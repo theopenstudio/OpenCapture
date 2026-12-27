@@ -87,6 +87,7 @@ enum Page: String, CaseIterable {
   @Published var installing: String?
   @Published var learning: Action?
   @Published var learningAgent = false
+  @Published var learningSnap = false
   /// Agent mode: talk and circle things. The result waits on the shelf.
   @Published var agentTake = false
   @Published var circles = 0

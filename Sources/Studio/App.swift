@@ -222,39 +222,7 @@ import SwiftUI
     if Dock.frame() != dockFrame { reposition() }
   }
   func presentHUD(_ visible: Bool) {
-    let size: NSSize
-    if studio.phase == .idle, studio.pasting {
-      size = NSSize(width: 130, height: 42)
-    } else if studio.showsShelf, let shelf = studio.shelf {
-      size = ShelfBox.size(shelf)
-    } else if studio.phase == .idle, studio.receipt.isEmpty, studio.previewText.isEmpty,
-      studio.shelf != nil
-    {
-      size = NSSize(width: 190, height: 42)
-    } else if studio.phase == .idle, studio.receipt == Studio.promptPasted {
-      size = NSSize(width: 250, height: 42)
-    } else if studio.phase == .idle, !studio.previewText.isEmpty {
-      let lines = max(1, min(4, Int(ceil(Double(studio.previewText.count) / 43))))
-      size = NSSize(width: 330, height: CGFloat(70 + lines * 17))
-    } else if studio.phase == .idle, studio.receipt.isEmpty {
-      size =
-        studio.widgetHovered
-        ? NSSize(width: 134, height: 40) : NSSize(width: 54, height: 20)
-    } else if studio.phase == .idle && studio.receipt == "Pasted" {
-      size = NSSize(width: 96, height: 40)
-    } else if studio.cancelling {
-      size = NSSize(width: 252, height: 42)
-    } else if studio.asking {
-      size = TransformBox.size(studio.ask)
-    } else if studio.phase == .recording || studio.phase == .paused {
-      size = NSSize(
-        width: studio.agentTake
-          ? (studio.recordingLocked ? 294 : 258) : studio.recordingLocked ? 244 : 181, height: 42)
-    } else {
-      // Long receipts, such as what to do next, need more room.
-      let room = studio.phase == .idle ? max(240, CGFloat(studio.receipt.count) * 7 + 60) : 178
-      size = NSSize(width: room, height: 42)
-    }
+    let size = WidgetSize.of(studio)
     let screen =
       NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
       ?? NSScreen.main
