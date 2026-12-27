@@ -7,3 +7,4 @@ dist/
 *.gguf
 *.mlmodelc/
 Verification/Audio/dictation-*.wav
+__pycache__/

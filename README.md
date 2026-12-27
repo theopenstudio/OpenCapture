@@ -218,6 +218,8 @@ python3 Scripts/fixtures.py "$PWD/Verification"
 swift test -c release --scratch-path "$PWD/.cache/build"
 ```
 
+Each build is about 2 GB. After installing one in `/Applications`, run `python3 Scripts/clean.py` to remove the other copies and build output. It keeps the downloaded models. Add `--dry-run` to see the list first.
+
 The builder verifies the runtime archive and model files, collects the required dylibs, compiles the worker supervisor, generates the icon, and signs and verifies the app. By default it signs with a self-signed identity that it creates on first use in `~/.config/openspeech-signing`, in its own keychain. macOS ties Accessibility approval to the signature, so reusing this identity keeps shortcuts working across builds. Keep that folder private and back it up: losing it means approving the app once more. Set `--identity` to another code-signing identity, or to `-` for an ad-hoc build. Xcode can open Package.swift. Use the packaging command to produce a standalone app with weights and runtime.
 
 For a repeatable, silent capture-to-insertion check, set APP to the built app. This exercises the production audio graph using a muted player, pause/resume, both models, actual NSTextView editing, undo, recall, a private clipboard and persistent history.
