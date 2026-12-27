@@ -1,8 +1,366 @@
 import AppKit
+import Combine
 import SwiftUI
+
+/// Where the shelf sits on a display, in macOS's own places (counted from the bottom left).
+enum CameraPlace {
+  static let tab = NSSize(width: 120, height: 5)
+  static let width: CGFloat = 420
+  /// The camera housing, from the free areas on either side of it. Only their sizes are used,
+  /// so it does not matter how macOS counts their places.
+  static func housing(screen: NSRect, top: CGFloat, left: NSRect?, right: NSRect?) -> NSRect? {
+    guard top > 0, let left, let right else { return nil }
+    let width = screen.width - left.width - right.width
+    guard width > 0 else { return nil }
+    return NSRect(x: screen.minX + left.width, y: screen.maxY - top, width: width, height: top)
+  }
+  /// What waits to be pointed at: the housing itself, or a thin tab.
+  static func closed(screen: NSRect, housing: NSRect?) -> NSRect {
+    housing
+      ?? NSRect(
+        x: (screen.midX - tab.width / 2).rounded(), y: screen.maxY - tab.height, width: tab.width,
+        height: tab.height)
+  }
+  static func open(screen: NSRect, housing: NSRect?, height: CGFloat) -> NSRect {
+    let width = min(width, screen.width)
+    let x = ((housing?.midX ?? screen.midX) - width / 2).rounded()
+    return NSRect(
+      x: min(max(x, screen.minX), screen.maxX - width), y: screen.maxY - height, width: width,
+      height: height)
+  }
+  /// A tab is only worth its place when there is something under it.
+  static func shows(enabled: Bool, snapping: Bool, housing: Bool, snaps: Bool) -> Bool {
+    enabled && !snapping && (housing || snaps)
+  }
+}
+
+/// Closes the shelf a moment after the pointer left, and never during a drag.
+struct ShelfLeave {
+  static let wait = 0.35
+  private var since: Double?
+  mutating func closes(inside: Bool, pressed: Bool, now: Double) -> Bool {
+    if inside || pressed {
+      since = nil
+      return false
+    }
+    let first = since ?? now
+    since = first
+    return now - first >= Self.wait
+  }
+}
 
 /// Pinned and recent snaps, dropped down from the camera housing.
 @MainActor final class CameraShelf {
-  init(studio: Studio) {}
-  var windows: [CGWindowID] { [] }
+  private let studio: Studio
+  private var shelves = [ScreenShelf]()
+  private var watching = Set<AnyCancellable>()
+  init(studio: Studio) {
+    self.studio = studio
+    // Published values change after these fire, so look again on the next turn.
+    studio.$snapState.map { _ in () }
+      .merge(with: studio.snaps.$snaps.map { _ in () }, studio.$library.map { _ in () })
+      .receive(on: DispatchQueue.main)
+      .sink { [weak self] in self?.shelves.forEach { $0.update() } }
+      .store(in: &watching)
+    NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+      .receive(on: DispatchQueue.main)
+      .sink { [weak self] _ in self?.rebuild() }
+      .store(in: &watching)
+    rebuild()
+  }
+  var windows: [CGWindowID] { shelves.compactMap(\.window) }
+  private func rebuild() {
+    shelves.forEach { $0.remove() }
+    shelves = NSScreen.screens.map { screen in
+      ScreenShelf(
+        studio: studio, screen: screen.frame,
+        housing: CameraPlace.housing(
+          screen: screen.frame, top: screen.safeAreaInsets.top,
+          left: screen.auxiliaryTopLeftArea, right: screen.auxiliaryTopRightArea))
+    }
+    shelves.forEach { $0.update() }
+  }
+}
+
+private final class ShelfPanel: NSPanel {
+  override var canBecomeKey: Bool { false }
+  override var canBecomeMain: Bool { false }
+  /// It belongs over the menu bar, where macOS would otherwise not leave a window.
+  override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+    frameRect
+  }
+}
+
+/// The shelf of one display.
+@MainActor private final class ScreenShelf {
+  private let studio: Studio
+  private let screen: NSRect
+  private let housing: NSRect?
+  private let panel = ShelfPanel(
+    contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
+    defer: true)
+  private let host = WidgetHost(rootView: AnyView(EmptyView()))
+  private var isOpen = false
+  private var opening: DispatchWorkItem?, watch: Timer?, leave = ShelfLeave()
+
+  init(studio: Studio, screen: NSRect, housing: NSRect?) {
+    (self.studio, self.screen, self.housing) = (studio, screen, housing)
+    panel.isReleasedWhenClosed = false
+    panel.isOpaque = false
+    panel.backgroundColor = .clear
+    panel.hasShadow = false
+    panel.isFloatingPanel = true
+    panel.level = .statusBar
+    panel.hidesOnDeactivate = false
+    panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
+    host.sizingOptions = []
+    panel.contentView = host
+    host.onHover = { [weak self] inside in self?.hover(inside) }
+  }
+  var window: CGWindowID? {
+    panel.windowNumber > 0 ? CGWindowID(panel.windowNumber) : nil
+  }
+  func update() {
+    let enabled = studio.library.preferences.cameraShelf != false
+    let snapping = studio.snapState != .off
+    // An open shelf stays when its last snap is tossed, so Undo and the next one have a place.
+    let shows = CameraPlace.shows(
+      enabled: enabled, snapping: snapping, housing: housing != nil,
+      snaps: isOpen || !studio.snaps.snaps.isEmpty)
+    if !shows { return hide() }
+    if !isOpen { rest() }
+  }
+  func remove() {
+    hide()
+    panel.close()
+  }
+  private func hide() {
+    stop()
+    isOpen = false
+    host.rootView = AnyView(EmptyView())
+    panel.orderOut(nil)
+  }
+  private func stop() {
+    opening?.cancel()
+    opening = nil
+    watch?.invalidate()
+    watch = nil
+  }
+  private func rest() {
+    host.rootView = AnyView(
+      ShelfTab(housing: housing != nil) { [weak self] in self?.open() })
+    panel.hasShadow = false
+    panel.setFrame(CameraPlace.closed(screen: screen, housing: housing), display: true)
+    panel.orderFrontRegardless()
+  }
+  private func close() {
+    stop()
+    isOpen = false
+    update()
+  }
+  private func hover(_ inside: Bool) {
+    guard !isOpen else { return }
+    opening?.cancel()
+    guard inside else { return }
+    let task = DispatchWorkItem { [weak self] in
+      guard let self, self.pointerInside else { return }
+      self.open()
+    }
+    opening = task
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: task)
+  }
+  /// The pointer rests on the very top row at the edge of a display, so allow for it.
+  private var pointerInside: Bool {
+    panel.frame.insetBy(dx: -2, dy: -2).contains(NSEvent.mouseLocation)
+  }
+  private func open() {
+    guard !isOpen, studio.snapState == .off else { return }
+    stop()
+    isOpen = true
+    leave = ShelfLeave()
+    studio.snaps.reload()
+    let lip = housing?.height ?? 0
+    // It starts as a sliver and drops to the height its contents ask for.
+    panel.setFrame(
+      CameraPlace.open(screen: screen, housing: housing, height: max(lip, CameraPlace.tab.height)),
+      display: false)
+    let drop = ShelfDrop(
+      s: studio, store: studio.snaps, lip: lip, close: { [weak self] in self?.close() })
+    host.rootView = AnyView(drop.measured { [weak self] height in self?.resize(height) })
+    panel.hasShadow = true
+    panel.orderFrontRegardless()
+    // Common modes keep it looking while something is being dragged.
+    let timer = Timer(timeInterval: 0.08, repeats: true) { [weak self] _ in
+      MainActor.assumeIsolated { self?.check() }
+    }
+    RunLoop.main.add(timer, forMode: .common)
+    watch = timer
+  }
+  private func resize(_ height: CGFloat) {
+    guard isOpen, height > 0 else { return }
+    let frame = CameraPlace.open(screen: screen, housing: housing, height: height)
+    guard frame != panel.frame else { return }
+    if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+      return panel.setFrame(frame, display: true)
+    }
+    NSAnimationContext.runAnimationGroup { motion in
+      motion.duration = 0.18
+      panel.animator().setFrame(frame, display: true)
+    }
+  }
+  private func check() {
+    let now = ProcessInfo.processInfo.systemUptime
+    if leave.closes(inside: pointerInside, pressed: NSEvent.pressedMouseButtons != 0, now: now) {
+      close()
+    }
+  }
+}
+
+/// Closed: nothing to see behind a camera housing, a thin tab elsewhere.
+struct ShelfTab: View {
+  let housing: Bool
+  let open: () -> Void
+  var body: some View {
+    ZStack {
+      UnevenRoundedRectangle(bottomLeadingRadius: 4, bottomTrailingRadius: 4).fill(.black)
+      if !housing { Capsule().fill(jade).frame(width: 30, height: 1.5) }
+    }
+    .contentShape(Rectangle())
+    .onTapGesture(perform: open)
+    .help("Show your snaps")
+    .accessibilityElement()
+    .accessibilityLabel("Snap shelf")
+    .accessibilityAddTraits(.isButton)
+    .accessibilityAction { open() }
+  }
+}
+
+/// Open: the snaps, pinned first.
+struct ShelfDrop: View {
+  @ObservedObject var s: Studio
+  @ObservedObject var store: SnapStore
+  /// The height of the camera housing the shelf hangs from, or 0.
+  let lip: CGFloat
+  /// Off only for pictures of the view, which cannot draw a scroll view.
+  var scrolls = true
+  let close: () -> Void
+  @ViewState private var picked: String?
+
+  init(
+    s: Studio, store: SnapStore, lip: CGFloat, scrolls: Bool = true, picked: String? = nil,
+    close: @escaping () -> Void
+  ) {
+    (self.s, self.store, self.lip, self.scrolls, self.close) = (s, store, lip, scrolls, close)
+    _picked = ViewState(initialValue: picked)
+  }
+  /// Says how tall it wants to be, whatever the height of the panel is at that moment.
+  func measured(_ report: @escaping (CGFloat) -> Void) -> some View {
+    fixedSize(horizontal: false, vertical: true)
+      .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { report($0) }
+      .frame(maxHeight: .infinity, alignment: .top)
+  }
+  var body: some View {
+    let snaps = SnapList.shelf(store.snaps)
+    VStack(alignment: .leading, spacing: 7) {
+      HStack(spacing: 12) {
+        Text(SnapList.heading(pinned: store.pinned.count, snaps: snaps.count))
+          .foregroundStyle(.white.opacity(0.62))
+        Spacer()
+        Button("Show in Finder") {
+          close()
+          s.revealSnap(nil)
+        }.help("Open the folder your snaps are in")
+        Button("Snap") {
+          close()
+          s.snap()
+        }.fontWeight(.bold).help("Take a picture or video of the screen")
+          .accessibilityLabel("New snap")
+      }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(jade)
+      if snaps.isEmpty {
+        Text("Snaps you take appear here.").font(.system(size: 12))
+          .foregroundStyle(.white.opacity(0.75)).frame(maxWidth: .infinity, minHeight: 56)
+      } else if scrolls {
+        ScrollView(.horizontal, showsIndicators: false) { strip(snaps) }
+      } else {
+        strip(snaps).frame(width: CameraPlace.width - 28, alignment: .leading).clipped()
+      }
+      if let snap = snaps.first(where: { $0.id == picked }) {
+        SnapThumb(snap: snap, size: CGSize(width: 392, height: 150), fit: true)
+          .id(snap.id).dragsSnap(snap).help("Drag it into another app")
+          .accessibilityLabel(SnapList.label(snap))
+        HStack {
+          Text("Drag it anywhere.").font(.system(size: 11)).foregroundStyle(.white.opacity(0.62))
+          Spacer()
+          SnapActions(s: s, snap: snap, compact: true)
+        }
+      }
+    }
+    .padding(.horizontal, 14).padding(.top, lip + 8).padding(.bottom, 11)
+    .frame(width: CameraPlace.width)
+    .background(.black, in: UnevenRoundedRectangle(bottomLeadingRadius: 20, bottomTrailingRadius: 20))
+    .foregroundStyle(.white).environment(\.colorScheme, .dark)
+  }
+  private func strip(_ snaps: [Snap]) -> some View {
+    HStack(alignment: .top, spacing: 9) {
+      ForEach(snaps) { snap in
+        VStack(alignment: .leading, spacing: 3) {
+          SnapThumb(snap: snap, size: CGSize(width: 96, height: 62))
+            .overlay(RoundedRectangle(cornerRadius: 7).stroke(jade, lineWidth: picked == snap.id ? 2 : 0))
+          Text(SnapList.caption(snap.made)).font(.system(size: 10.5))
+            .foregroundStyle(.white.opacity(0.72)).lineLimit(1)
+        }
+        .frame(width: 96)
+        .contentShape(Rectangle())
+        .onHover { if $0 { picked = snap.id } }
+        .onTapGesture { picked = snap.id }
+        .dragsSnap(snap)
+        .help("Drag it into another app")
+        .accessibilityElement()
+        .accessibilityLabel(SnapList.label(snap))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { picked = snap.id }
+      }
+    }.padding(2)
+  }
+}
+
+/// A snap's picture, with a mark for videos and pins.
+struct SnapThumb: View {
+  let snap: Snap
+  let size: CGSize
+  /// The whole picture, where there is room for it.
+  var fit: Bool
+  @ViewState private var image: NSImage?
+  init(snap: Snap, size: CGSize, fit: Bool = false) {
+    (self.snap, self.size, self.fit) = (snap, size, fit)
+    _image = ViewState(initialValue: SnapPictures.ready(snap))
+  }
+  var body: some View {
+    ZStack {
+      RoundedRectangle(cornerRadius: 7).fill(.white.opacity(0.09))
+      if let image {
+        Image(nsImage: image).resizable().aspectRatio(contentMode: fit ? .fit : .fill)
+          .frame(width: size.width, height: size.height)
+      } else {
+        Image(systemName: snap.kind == .video ? "film" : "photo")
+          .foregroundStyle(.white.opacity(0.45))
+      }
+    }
+    .frame(width: size.width, height: size.height)
+    .clipShape(RoundedRectangle(cornerRadius: 7))
+    .overlay(alignment: .bottomLeading) {
+      if snap.kind == .video { mark("play.fill") }
+    }
+    .overlay(alignment: .bottomTrailing) {
+      if snap.pinned { mark("pin.fill") }
+    }
+    .contentShape(Rectangle())
+    // Read off the main thread, so a shelf full of videos opens at once.
+    .task(id: snap.id) { image = await SnapPictures.load(snap) }
+  }
+  private func mark(_ symbol: String) -> some View {
+    Image(systemName: symbol).font(.system(size: 8, weight: .bold)).foregroundStyle(night)
+      .frame(width: 16, height: 14).background(jade, in: Capsule()).padding(4)
+      .accessibilityHidden(true)
+  }
 }
