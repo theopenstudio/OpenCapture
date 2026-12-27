@@ -16,7 +16,7 @@ enum ShelfBox {
     NSSize(
       width: width,
       height: 92 + CGFloat(lines(shelf.text)) * 17 + (shelf.shots.isEmpty ? 0 : 66)
-        + (shelf.missed ? 34 : 0))
+        + (shelf.missed ? 34 : 0) + (shelf.unheard == nil ? 0 : 34))
   }
 }
 /// The prompt waiting to be pasted: words that can be edited, and the pictures.
@@ -31,6 +31,10 @@ struct ShelfView: View {
         Text("Ready to paste").font(.system(size: 11, weight: .semibold))
           .foregroundStyle(.white.opacity(0.8))
         Spacer()
+        if s.pastedShelf?.shared == false {
+          Button("Previous") { s.bringBack() }.font(.system(size: 11, weight: .medium))
+            .foregroundStyle(.white.opacity(0.7)).help("Show the prompt you had before this one")
+        }
         Button {
           s.foldShelf()
         } label: {
@@ -49,6 +53,15 @@ struct ShelfView: View {
       ).textFieldStyle(.plain).font(.system(size: 13)).lineLimit(1...ShelfBox.maxLines)
         .onExitCommand { s.foldShelf() }.accessibilityLabel("Prompt words")
         .frame(maxWidth: .infinity, alignment: .leading)
+      if let microphone = shelf.unheard {
+        HStack {
+          Text(microphone.isEmpty ? "No words heard." : "No words heard from \(microphone).")
+            .foregroundStyle(.orange).lineLimit(1).truncationMode(.middle)
+          Spacer()
+          Button("Sound Settings") { s.openSoundSettings() }.fontWeight(.semibold)
+            .foregroundStyle(jade).fixedSize()
+        }.font(.system(size: 11.5)).frame(height: 24)
+      }
       if shelf.missed {
         HStack {
           Text("Circles need Screen Recording.").foregroundStyle(.orange)
@@ -98,6 +111,10 @@ struct ShelfView: View {
   }
 }
 extension Studio {
+  func openSoundSettings() {
+    NSWorkspace.shared.open(
+      URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension?input")!)
+  }
   func editShelf(_ text: String) {
     guard shelf != nil, shelf?.text != text else { return }
     shelf?.text = text

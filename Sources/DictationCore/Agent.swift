@@ -50,7 +50,7 @@ public struct LoopFinder {
       length += hypot(a.x - b.x, a.y - b.y)
       box = box.union(CGRect(origin: a, size: .zero))
       let diagonal = hypot(box.width, box.height)
-      guard box.width >= 36, box.height >= 22, length >= diagonal * 1.9,
+      guard box.width >= 44, box.height >= 28, length >= diagonal * 1.9,
         hypot(a.x - point.x, a.y - point.y) <= max(18, diagonal * 0.18)
       else { continue }
       let points = path[(i - 1)...].map(\.point)

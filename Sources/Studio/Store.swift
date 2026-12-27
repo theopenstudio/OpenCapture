@@ -83,6 +83,7 @@ enum Page: String, CaseIterable {
   /// Agent mode: talk and circle things. The result waits on the shelf.
   @Published var agentTake = false
   @Published var circles = 0
+  @Published var openingMicrophone = false
   @Published var shelf: Shelf?
   @Published var shelfOpen = false
   @Published var pasting = false
@@ -90,7 +91,8 @@ enum Page: String, CaseIterable {
   @Published var screen = false
   @Published var setup: SetupStep?
   @Published var practiceText = ""
-  var hadShelf = false
+  /// The prompt that was waiting before setup, while a practice one takes its place.
+  var waitingShelf: Shelf?, practicedPrompt = false
   @Published var heldModifiers = 0
   var showsShelf: Bool {
     phase == .idle && !pasting && receipt.isEmpty && previewText.isEmpty && shelf != nil && shelfOpen
@@ -549,20 +551,37 @@ enum Page: String, CaseIterable {
     }
     captureContext()
     let path = root.appendingPathComponent("Temporary/\(UUID().uuidString).wav")
-    do {
-      try recorder.start(path)
-      file = path
-      agentTake = agent
-      _ = state.apply(.toggle)
-      log(.recordingStarted, session: state.id, outcome: agent ? "agent" : nil)
-      sync()
-      onHUD(true)
-    } catch {
-      try? Files.fm.removeItem(at: path)
-      message = error.localizedDescription
-      log(.recordingFailed, outcome: "audio_engine", errorCode: (error as NSError).code)
-      toast("Microphone unavailable", "mic.slash")
+    file = path
+    agentTake = agent
+    _ = state.apply(.toggle)
+    let token = state.id, started = uptime
+    openingMicrophone = true
+    recorder.start(path) { [weak self] error in
+      MainActor.assumeIsolated { self?.microphoneOpened(token, after: started, error) }
     }
+    log(.recordingStarted, session: token, outcome: agent ? "agent" : nil)
+    sync()
+    onHUD(true)
+  }
+  private func microphoneOpened(_ token: UUID, after started: Double, _ error: Error?) {
+    guard state.id == token else { return }
+    openingMicrophone = false
+    guard let error else {
+      log(.microphoneOpened, session: token, seconds: uptime - started)
+      return
+    }
+    guard phase == .recording || phase == .paused else { return }
+    message = error.localizedDescription
+    let stuck = error is MicrophoneStuck
+    log(.recordingFailed, session: token, outcome: stuck ? "microphone_stuck" : "audio_engine",
+        errorCode: (error as NSError).code)
+    discardReceipt = (stuck ? "Microphone not responding · try again" : "Microphone unavailable", "mic.slash")
+    discard()
+  }
+  /// Names the microphone, because the usual cause is that macOS switched to another one.
+  static func unheard(_ microphone: String?) -> String {
+    guard let microphone, !microphone.isEmpty else { return "No speech heard" }
+    return "No speech heard · " + microphone.prefix(30)
   }
   private func captureContext() {
     stopLearning()
@@ -603,7 +622,14 @@ enum Page: String, CaseIterable {
     finish(fixture: true)
   }
   func finish(fixture: Bool = false) {
-    guard let path = file, state.apply(.toggle) else { return }
+    guard let path = file else { return }
+    if !fixture, recorder.opening, recorder.elapsed == 0 {
+      // Let go before the microphone was on. There is nothing to transcribe.
+      discardReceipt = ("Microphone was still starting", "mic.slash")
+      discard()
+      return
+    }
+    guard state.apply(.toggle) else { return }
     if !fixture {
       if phase != .paused { elapsed = recorder.elapsed }
       recorder.stop()
@@ -623,7 +649,7 @@ enum Page: String, CaseIterable {
       agent ? .prompt : prefs.useProfiles ? prefs.profiles[capturedBundle] ?? .standard : .standard
     let prompt = FormatterEngine.prompt(prefs.mode, profile, terms: terms, examples: activeExamples)
     let model = prefs.mode == .verbatim ? "Verbatim" : selected?.name ?? "Local rules"
-    let app = capturedApp
+    let app = capturedApp, heard = recorder.peak, microphone = recorder.microphone
     inFlight = Task {
       // This task owns the file once transcription starts, including cancellation.
       // A failure hands it back so the take can still be kept.
@@ -634,7 +660,10 @@ enum Page: String, CaseIterable {
         var raw = "", words = [SpokenWord]()
         do { (raw, words) = try await speech.transcribe(path) } catch
           where agent && !pictures.isEmpty && NoSpeech.matches(error)
-        {}  // Pictures alone are still a prompt.
+        {
+          // Pictures alone are still a prompt, but say that the words are missing.
+          log(.processingFailed, session: token, outcome: "noSpeech", decibels: heard)
+        }
         guard state.recognized(token), !Task.isCancelled else { return }
         sync()
         let recognized = uptime
@@ -704,7 +733,8 @@ enum Page: String, CaseIterable {
         }
         var result: DeliveryResult?
         if agent {
-          putOnShelf(final, words: words, shots: shots)
+          putOnShelf(
+            final, words: words, shots: shots, unheard: raw.isEmpty ? microphone ?? "" : nil)
           endAgentTake(keepingPictures: true)
         } else {
           result = delivery.send(
@@ -750,12 +780,12 @@ enum Page: String, CaseIterable {
         let empty = NoSpeech.matches(error)
         message = error.localizedDescription
         log(.processingFailed, session: token, outcome: empty ? "noSpeech" : phase.rawValue,
-            errorCode: (error as NSError).code)
+            errorCode: (error as NSError).code, decibels: empty ? heard : nil)
         // Keep can only help when a retry might succeed. A take with no words,
         // or one whose retry already failed, ends here instead of counting down again.
         if empty || retry {
           discardReceipt = empty
-            ? ("No speech heard", "mic.slash") : ("Couldn't transcribe this recording", "exclamationmark.circle")
+            ? (Self.unheard(microphone), "mic.slash") : ("Couldn't transcribe this recording", "exclamationmark.circle")
           discard()
           return
         }
@@ -836,6 +866,7 @@ enum Page: String, CaseIterable {
     endTransform()
     log(.cancelled, session: token)
     inFlight?.cancel()
+    openingMicrophone = false
     recorder.stop()
     if ownsFile, let file { try? Files.fm.removeItem(at: file) }
     self.file = nil
@@ -971,7 +1002,7 @@ enum Page: String, CaseIterable {
         lastShelfSweep = uptime
         if let pastedShelf, let folder = pastedShelf.folder,
           !Files.fm.fileExists(atPath: folder.path) { self.pastedShelf = nil }
-        shelfFolder.removeOld(keeping: [shelf?.folder, takeFolder].compactMap { $0 })
+        shelfFolder.removeOld(keeping: [shelf?.folder, waitingShelf?.folder, takeFolder].compactMap { $0 })
       }
     }
   }

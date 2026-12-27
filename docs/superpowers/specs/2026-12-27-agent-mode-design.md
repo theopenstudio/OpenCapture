@@ -20,7 +20,7 @@ Both can be changed in Settings. Existing dictation shortcuts are never changed.
 
 1. **Hold.** The widget shows the waveform and "Agent". A green trail follows the pointer. No clicking.
 2. **Circle.** Closing a loop takes one picture of that area with a margin, including the drawn circle. A number appears at once.
-3. **Release.** The shelf opens with the pictures and editable words. Pictures can be removed. Holding again adds to the same prompt.
+3. **Release.** The shelf opens with the pictures and editable words. Pictures can be removed. Every hold starts a new prompt at picture 1; an unpasted one stays reachable with Previous. (1.9.0 added to the same prompt, which was confusing in use.)
 4. **Move.** Switching apps folds the shelf into the widget with a count.
 5. **Paste.** The shelf empties after a paste, with an undo. Esc cancels a hold, as it does for dictation.
 

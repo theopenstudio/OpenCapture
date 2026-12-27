@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.1
+
+- Fix a freeze when a recording started while macOS was switching microphones, for example as Bluetooth hearing devices or headphones connected. The microphone now opens in the background. If it does not respond within 4 seconds, OpenSpeech says so and the next recording works.
+- Start every agent prompt fresh. Holding the agent keys again used to add to the waiting prompt, so old pictures piled up and numbers kept counting. **Previous** brings back a prompt you had not pasted.
+- Say when no words were heard, and name the microphone in use. Agent mode used to keep the pictures and stay silent about the missing words.
+- Ignore very small pointer wiggles in agent mode.
+
 ## 1.9.0
 
 - Add **agent mode**. Hold ⌃⌥ (or ⌥⌘ if you dictate with ⌃⌥), talk, and circle things on screen. Each circle becomes a numbered picture placed next to the words you were saying. The words and pictures wait above the Dock, where you can edit them, until **⌃⌘V** pastes them into an AI agent. Pictures are saved in a private folder on this Mac for up to 24 hours.

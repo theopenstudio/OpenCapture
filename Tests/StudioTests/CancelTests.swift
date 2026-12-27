@@ -28,7 +28,7 @@ extension DesktopTests {
       var failures = 0
       recorder.onFailure = { _ in failures += 1 }
       recorder.fixtureInput = audio
-      try recorder.start(take)
+      recorder.start(take) { #expect($0 == nil) }
       func breakRoute() throws {
         let engine = try #require(recorder.engine)
         engine.stop()
@@ -57,11 +57,55 @@ extension DesktopTests {
       #expect(abs(Double(file.length) / file.processingFormat.sampleRate - total) < 0.05)
 
       // A microphone that never comes back is reported once.
-      try recorder.start(take)
+      recorder.start(take) { #expect($0 == nil) }
+      try await Task.sleep(nanoseconds: 400_000_000)
       recorder.fixtureInput = folder.appendingPathComponent("missing.wav")
       try breakRoute()
       try await Task.sleep(nanoseconds: 4_000_000_000)
       #expect(failures == 1)
+      recorder.stop()
+    }
+    /// Core Audio can take forever while a device changes. The app must keep working.
+    @Test func aStuckMicrophoneNeverFreezesTheApp() async throws {
+      let folder = FileManager.default.temporaryDirectory.appendingPathComponent(
+        "OpenSpeech-stuck-" + UUID().uuidString)
+      try Files.dir(folder)
+      defer { try? Files.fm.removeItem(at: folder) }
+      let recorder = Recorder(), take = folder.appendingPathComponent("take.wav")
+      recorder.fixtureInput = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Verification/Audio/dictation-2.wav")
+      let driver = DispatchSemaphore(value: 0)
+      recorder.beforeOpening = { driver.wait() }
+      recorder.openLimit = 1.2
+      var results = [Error?]()
+      let started = ProcessInfo.processInfo.systemUptime
+      recorder.start(take) { results.append($0) }
+      #expect(ProcessInfo.processInfo.systemUptime - started < 0.1 && recorder.opening)
+      try await Task.sleep(nanoseconds: 1_500_000_000)
+      #expect(results.count == 1 && results[0] is MicrophoneStuck && !recorder.opening)
+
+      // The next take does not wait behind the stuck one, and the stuck one
+      // cannot write into it when it finally returns.
+      recorder.beforeOpening = {}
+      let second = folder.appendingPathComponent("second.wav")
+      recorder.start(second) { results.append($0) }
+      try await Task.sleep(nanoseconds: 300_000_000)
+      driver.signal()
+      try await Task.sleep(nanoseconds: 700_000_000)
+      #expect(results.count == 2 && results[1] == nil && recorder.elapsed > 0.3)
+      #expect(recorder.elapsed < 1.1 && recorder.peak > -50)
+      #expect(!Files.fm.fileExists(atPath: take.path))
+
+      // The audio thread that reports a change must not wait for the main thread,
+      // which may be waiting for audio.
+      let engine = try #require(recorder.engine), posted = DispatchSemaphore(value: 0)
+      Thread.detachNewThread {
+        NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engine)
+        posted.signal()
+      }
+      func block() -> Bool { posted.wait(timeout: .now() + 1) == .success }
+      #expect(block())
       recorder.stop()
     }
     @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENSPEECH_TEST_APP"] != nil))
@@ -219,6 +263,7 @@ extension DesktopTests {
         if handsFree { s.act(.toggle) } else { s.gesture(.start) }
         #expect(s.phase == .recording && !s.cancelling && s.library.entries.count == count)
         #expect(s.recordingLocked == handsFree && s.elapsed < 0.5)
+        try await waitFor { !s.openingMicrophone }
         #expect(try temporary().count == 1)
         try await waitFor { s.elapsed > 1 }
         if handsFree { s.act(.toggle) } else { s.gesture(.finish) }

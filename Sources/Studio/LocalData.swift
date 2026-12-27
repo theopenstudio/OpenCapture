@@ -14,7 +14,7 @@ enum DiagnosticEvent: String, Codable {
   case launched, permissionsChanged, modelsReady, modelFailure, recordingStarted, recordingFailed
   case paused, resumed, cancelling, kept, cancelled, transcribed, cleanupFallback, delivery, pasteBack, undo
   case processingFailed, libraryChanged, transformRequested, transformed, transformFailed
-  case pictureFailed, promptPasted
+  case pictureFailed, promptPasted, microphoneOpened
 }
 
 /// Only operational fields are accepted here. Transcript, clipboard and field content
@@ -30,6 +30,8 @@ struct DiagnosticLine: Codable {
   var microphone: Bool?
   var accessibility: Bool?
   var shortcuts: Bool?
+  /// The loudest moment of a take without words, to spot a silent microphone.
+  var decibels: Int?
 }
 
 final class LocalDiagnostics: @unchecked Sendable {
@@ -138,13 +140,14 @@ enum DataRemoval {
 extension Studio {
   var showsMenuIcon: Bool { library.preferences.showMenuBarIcon ?? true }
   func log(_ event: DiagnosticEvent, session: UUID? = nil, seconds: Double? = nil,
-           model: String? = nil, outcome: String? = nil, errorCode: Int? = nil) {
+           model: String? = nil, outcome: String? = nil, errorCode: Int? = nil, decibels: Double? = nil) {
     guard library.preferences.diagnosticLogging ?? true else { return }
     diagnostics.append(DiagnosticLine(event: event, session: session,
       milliseconds: seconds.map { Int(($0 * 1000).rounded()) }, model: model, outcome: outcome, errorCode: errorCode,
       microphone: (event == .permissionsChanged || event == .launched) ? mic : nil,
       accessibility: (event == .permissionsChanged || event == .launched) ? access : nil,
-      shortcuts: (event == .permissionsChanged || event == .launched) ? keysReady : nil))
+      shortcuts: (event == .permissionsChanged || event == .launched) ? keysReady : nil,
+      decibels: decibels.map { Int($0.rounded()) }))
   }
   func note(_ text: String, category: String) -> Bool {
     let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
