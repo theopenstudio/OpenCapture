@@ -210,6 +210,75 @@ public enum PromptText {
       .replacingOccurrences(of: marker(number) + " ", with: "")
       .replacingOccurrences(of: marker(number), with: "")
   }
+  /// The prompt without its markers, and where each one belongs in those words.
+  private static func split(_ text: String, pictures: [Int])
+    -> (words: String, places: [(offset: Int, number: Int)])
+  {
+    let source = text as NSString, words = NSMutableString()
+    var places = [(offset: Int, number: Int)](), start = 0
+    func copy(to end: Int) {
+      if end > start {
+        words.append(source.substring(with: NSRange(location: start, length: end - start)))
+      }
+      start = end
+    }
+    for (range, number) in markers(in: text) where pictures.contains(number) {
+      copy(to: range.location)
+      start = NSMaxRange(range)
+      // Each marker brought one space along: before it, or after it at the very start.
+      if words.length == 0 {
+        if start < source.length, source.character(at: start) == 32 { start += 1 }
+      } else if words.character(at: words.length - 1) == 32 {
+        words.deleteCharacters(in: NSRange(location: words.length - 1, length: 1))
+      }
+      places.append((words.length, number))
+    }
+    copy(to: source.length)
+    return (words as String, places)
+  }
+  /// What a person reads and edits. The numbered pictures are shown beside it.
+  public static func words(_ text: String, pictures: [Int]) -> String {
+    split(text, pictures: pictures).words
+  }
+  /// Changes the words and keeps every picture at the word it belonged to.
+  public static func edit(_ text: String, to words: String, pictures: [Int]) -> String {
+    let (old, places) = split(text, pictures: pictures)
+    guard old != words else { return text }
+    let a = Array(old.utf16), b = Array(words.utf16)
+    var head = 0, tail = 0
+    while head < min(a.count, b.count), a[head] == b[head] { head += 1 }
+    while tail < min(a.count, b.count) - head, a[a.count - 1 - tail] == b[b.count - 1 - tail] {
+      tail += 1
+    }
+    let source = words as NSString, letters = CharacterSet.alphanumerics
+    func insideWord(_ at: Int) -> Bool {
+      guard at > 0, at < b.count else { return false }
+      return [at - 1, at].allSatisfy {
+        let character = source.substring(with: source.rangeOfComposedCharacterSequence(at: $0))
+        return character.unicodeScalars.contains(where: letters.contains)
+      }
+    }
+    let result = NSMutableString(string: words)
+    let moved = places.map { place -> (offset: Int, number: Int) in
+      var offset =
+        place.offset <= head ? place.offset : max(head, place.offset + b.count - a.count)
+      offset = min(offset, b.count)
+      if offset > 0, offset < b.count {
+        offset = source.rangeOfComposedCharacterSequence(at: offset).location
+      }
+      while offset < b.count, insideWord(offset) {
+        offset = NSMaxRange(source.rangeOfComposedCharacterSequence(at: offset))
+      }
+      return (offset, place.number)
+    }
+    // From the end, so earlier places stay right. Pictures at one place keep their order.
+    for place in moved.reversed() {
+      result.insert(
+        place.offset == 0 ? marker(place.number) + " " : " " + marker(place.number),
+        at: place.offset)
+    }
+    return result as String
+  }
   /// Text and pictures in reading order. Pictures without a marker come last.
   public static func parts(_ text: String, pictures: [Int]) -> [Part] {
     var parts = [Part](), start = 0, seen = Set<Int>()
@@ -238,7 +307,8 @@ public enum PromptText {
   public static func withLinks(_ text: String, files: [(number: Int, path: String)]) -> String {
     guard !files.isEmpty else { return text }
     let list = files.map { marker($0.number) + " " + $0.path }.joined(separator: "\n")
-    return text.isEmpty ? list : text + "\n\n" + list
+    let silent = words(text, pictures: files.map(\.number)).allSatisfy(\.isWhitespace)
+    return silent ? list : text + "\n\n" + list
   }
 }
 
@@ -263,6 +333,9 @@ public enum PasteStyle: Equatable {
   public enum Step: Equatable { case text(String), picture(Int), path(Int) }
   public func steps(_ text: String, files: [(number: Int, path: String)]) -> [Step] {
     let numbers = files.map(\.number)
+    // Markers point into the words. Without words the pictures say it all.
+    let silent = PromptText.words(text, pictures: numbers).allSatisfy(\.isWhitespace)
+    let text = silent ? "" : text
     switch self {
     case .pictures:
       return (text.isEmpty ? [] : [.text(text)]) + numbers.map { .picture($0) }
