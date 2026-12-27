@@ -31,6 +31,31 @@ import SwiftUI
     menu.item(withTitle: "Undo Last Paste")?.isHidden = true
     return menu
   }
+  static let recentTag = 71
+  /// Rebuilds the last three dictations below Paste Back. A click copies one.
+  func refreshRecents(in menu: NSMenu) {
+    for old in menu.items where old.tag == Self.recentTag { menu.removeItem(old) }
+    let recent = studio.library.entries.prefix(3)
+    let paste = menu.indexOfItem(withTitle: "Paste Back")
+    guard !recent.isEmpty, paste >= 0 else { return }
+    let rows = recent.map { entry in
+      let words = entry.text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+      let row = NSMenuItem(
+        title: words.count > 44 ? words.prefix(43) + "…" : words,
+        action: #selector(copyRecent), keyEquivalent: "")
+      row.toolTip = entry.text.count > 1200 ? entry.text.prefix(1200) + "…" : entry.text
+      row.representedObject = entry.id
+      return row
+    }
+    let more = NSMenuItem(title: "See History…", action: #selector(history), keyEquivalent: "")
+    let section =
+      [.separator(), .sectionHeader(title: "Click to Copy")] + rows + [more, .separator()]
+    for (offset, row) in section.enumerated() {
+      row.tag = Self.recentTag
+      if row.action != nil { row.target = self }
+      menu.insertItem(row, at: paste + 1 + offset)
+    }
+  }
   func addUsageMeter(to menu: NSMenu) {
     let view = NSHostingView(rootView: UsageMeterView(monitor: usage))
     view.frame.size = view.fittingSize
@@ -40,6 +65,7 @@ import SwiftUI
     menu.addItem(entry)
     menu.delegate = self
   }
+  func menuNeedsUpdate(_ menu: NSMenu) { refreshRecents(in: menu) }
   func menuWillOpen(_ menu: NSMenu) { usage.menu(open: true) }
   func menuDidClose(_ menu: NSMenu) { usage.menu(open: false) }
   func applicationDidFinishLaunching(_ note: Notification) {
@@ -117,7 +143,7 @@ import SwiftUI
         systemSymbolName: self.studio.phase == .recording && !self.studio.cancelling
           ? "waveform.circle.fill" : "waveform",
         accessibilityDescription: "OpenSpeech")
-      self.item.menu?.item(at: 2)?.isEnabled = !self.studio.library.entries.isEmpty
+      self.item.menu?.item(withTitle: "Paste Back")?.isEnabled = !self.studio.library.entries.isEmpty
       if let undo = self.item.menu?.item(withTitle: "Undo Last Paste") {
         undo.isHidden = self.studio.remaining == 0
       }
@@ -225,6 +251,13 @@ import SwiftUI
     NSApp.activate(ignoringOtherApps: true)
   }
   @objc func undoLastPaste() { studio.undo() }
+  @objc func copyRecent(_ sender: NSMenuItem) {
+    if let id = sender.representedObject as? UUID { studio.copy(id) }
+  }
+  @objc func history() {
+    studio.page = .history
+    openStudio()
+  }
   @objc func settings() {
     studio.page = .settings
     openStudio()

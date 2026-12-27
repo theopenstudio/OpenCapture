@@ -35,6 +35,8 @@ The tested machine was an M3 Ultra Mac Studio with 96 GB of unified memory. The 
 
 To try **Paste Back**, click a different text field and press **Control + Command + V**. The latest transcript goes at the new caret or replaces the selection. A saved correction takes precedence.
 
+To copy something you said earlier, click the menu bar icon. Your last three dictations are listed under **Paste Back**. Click one to copy it, or rest the pointer on it to read the full text. **See History…** opens the rest.
+
 ## Shortcuts and widget
 
 | Action | Default | Availability |
@@ -152,7 +154,7 @@ Undo targets the recorded field and inserted span. It checks the deadline, focus
 
 ## History and approved examples
 
-**History** searches original and cleaned text, saved corrections, model and destination. Expand a record to inspect both versions, model, profile, mode, timings and duration. Give feedback, save a corrected version, then explicitly choose **Approve for export**. Editing a correction clears its approval.
+**History** searches original and cleaned text, saved corrections, model and destination. Rest the pointer on a dictation to expand it, and click it to copy it. The recent dictations on the first page work the same way. Choose **See more** to inspect both versions, model, profile, mode, timings and duration. Give feedback, save a corrected version, then explicitly choose **Approve for export**. Editing a correction clears its approval.
 
 **Export approved…** writes a UTF-8 JSONL file with one conversation per line. Each has system, user and assistant messages containing the editing prompt, original speech transcript and approved target. A thumbs-up alone does not approve a record. Approved corrections can become short style examples in later cleanup prompts. Two or more matching word/phrase corrections produce a dictionary suggestion for review. Training runs are separate from dictation. No model parameters change automatically.
 
@@ -173,7 +175,7 @@ CPU is measured like Activity Monitor: 100% is one full core. On Macs with less 
 
 Open **Feedback** to save a private problem report or idea. Each note records the app version. Transcription-specific ratings, corrections and approval for training live in **History**.
 
-**Settings → Storage** shows file sizes for recordings, the local library, diagnostics, temporary audio and models, with a combined total. Expand an entry in History to delete its audio while keeping the text and approval, or delete the dictation and its recording together. Storage also provides bulk deletion. Every deletion asks for confirmation. Files you exported elsewhere remain under your control.
+**Settings → Storage** shows file sizes for recordings, the local library, diagnostics, temporary audio and models, with a combined total. Choose **See more** on an entry in History to delete its audio while keeping the text and approval, or delete the dictation and its recording together. Storage also provides bulk deletion. Every deletion asks for confirmation. Files you exported elsewhere remain under your control.
 
 The optional local diagnostics contain event times, matched actions, model identity, processing durations, permission state and delivery outcomes such as a missing field or changed target. They exclude transcript text, audio and clipboard contents. View recent events, reveal the JSONL files, switch logging off or clear the logs in Storage. The current and previous log files together are capped at approximately 1 MiB.
 
