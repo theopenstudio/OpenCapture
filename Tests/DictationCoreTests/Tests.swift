@@ -245,6 +245,42 @@ struct DeliveryTests {
     #expect(editor.pasted == ["Hello", "Again"])
     #expect(clipboard.value == "Different focus")
   }
+  /// Chrome can accept an Accessibility write and apply nothing. Native Paste is
+  /// then safe, because the field shows the write had no effect.
+  @Test func ignoredDirectWriteFallsBackToNativePasteOnce() throws {
+    final class IgnoringEditor: NativePasteAccess {
+      let usesNativePaste = false
+      var state = FieldState("Start end", NSRange(location: 6, length: 0))
+      var garble = false
+      var pasted = [String]()
+      func read() -> FieldState? { state }
+      func select(_ range: NSRange) -> Bool { false }
+      func replaceSelected(_ text: String) -> Bool {
+        if garble { state = FieldState("Start ?? end", NSRange(location: 8, length: 0)) }
+        return true
+      }
+      func isPasteTargetCurrent() -> Bool { true }
+      func paste(_ text: String, before: FieldState?) -> NativePasteResult {
+        pasted.append(text)
+        return .dispatched
+      }
+    }
+    let editor = IgnoringEditor(), board = Board(), delivery = Delivery()
+    guard case .pasteDispatched = delivery.send("Hi", id: UUID(), to: try #require(Destination(editor)),
+      clipboard: board, now: 0, countdown: 5) else {
+      Issue.record("An ignored write should fall back to native Paste")
+      return
+    }
+    #expect(editor.pasted == ["Hi"] && delivery.lastReason == .pasteDispatched)
+    // A write that changed the field must never be followed by a second edit.
+    editor.garble = true
+    guard case .clipboard = delivery.send("Hi", id: UUID(), to: try #require(Destination(editor)),
+      clipboard: board, now: 0, countdown: 5) else {
+      Issue.record("A changed field must not receive Paste")
+      return
+    }
+    #expect(editor.pasted == ["Hi"] && delivery.lastReason == .editUnconfirmed)
+  }
   @Test func originalUnchangedFieldCanReceivePasteAfterFocusReturns() throws {
     let field = FakeField()
     let board = Board()

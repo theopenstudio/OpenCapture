@@ -189,17 +189,20 @@ extension DesktopTests {
       try await waitFor { s.phase == .idle }
       #expect(s.library.entries.count == 3)
 
-      // The dictation shortcut during the countdown inserts the take as usual.
-      for paused in [false, true] {
+      // The dictation shortcut during the countdown drops the take and starts a new one.
+      for (paused, handsFree) in [(false, false), (true, false), (false, true)] {
         let count = s.library.entries.count
         s.gesture(.start)
         try await waitFor { s.elapsed > 2.5 }
         if paused { s.act(.pause) }
         s.act(.cancel)
         #expect(s.cancelling)
-        s.gesture(.start)
-        #expect(s.phase == .transcribing && !s.cancelling)
-        s.gesture(.finish)
+        if handsFree { s.act(.toggle) } else { s.gesture(.start) }
+        #expect(s.phase == .recording && !s.cancelling && s.library.entries.count == count)
+        #expect(s.recordingLocked == handsFree && s.elapsed < 0.5)
+        #expect(try temporary().count == 1)
+        try await waitFor { s.elapsed > 1 }
+        if handsFree { s.act(.toggle) } else { s.gesture(.finish) }
         try await waitFor { s.phase == .idle }
         #expect(s.library.entries.count == count + 1 && !s.previewText.isEmpty)
       }
@@ -208,7 +211,7 @@ extension DesktopTests {
       s.gesture(.start)
       s.act(.cancel)
       #expect(s.phase == .idle && !s.cancelling)
-      #expect(try temporary().isEmpty && s.library.entries.count == 5)
+      #expect(try temporary().isEmpty && s.library.entries.count == 6)
       s.onHUD = { _ in }
       await s.shutdown()
     }

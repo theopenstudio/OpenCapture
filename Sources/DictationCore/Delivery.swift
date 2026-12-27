@@ -136,9 +136,26 @@ public final class Delivery {
       before = initial
       let expectedValue = (before.value as NSString).replacingCharacters(in: before.range, with: text)
       // A target can apply a write even when it reports an AX timeout. Never send a second edit.
-      guard d.target.insert(text, replacing: before, expected: expectedValue) else {
-        lastReason = .editUnconfirmed
-        return fallback()
+      if !d.target.insert(text, replacing: before, expected: expectedValue) {
+        // Chrome can accept the write and apply nothing. Only when the field still
+        // shows exactly the old text and caret is native Paste safe to send.
+        if let native = d.target as? NativePasteAccess, native.isPasteTargetCurrent(),
+          d.target.read() == before
+        {
+          switch native.paste(text, before: before) {
+          case .confirmed:
+            break
+          case .dispatched:
+            lastReason = .pasteDispatched
+            return .pasteDispatched
+          case .unavailable:
+            lastReason = .editUnconfirmed
+            return fallback()
+          }
+        } else {
+          lastReason = .editUnconfirmed
+          return fallback()
+        }
       }
     }
     let expectedValue = (before.value as NSString).replacingCharacters(in: before.range, with: text)
