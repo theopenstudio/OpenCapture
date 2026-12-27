@@ -349,3 +349,24 @@ private struct TransformField: View {
       .onAppear { DispatchQueue.main.async { focused = true } }
   }
 }
+/// Where the widget goes: centered, just above the Dock.
+enum WidgetPlace {
+  /// With several displays, macOS can keep reserving the Dock's space on the
+  /// display it left. The Dock's own frame decides; `visible` is the fallback.
+  static func frame(_ size: NSSize, screen: NSRect, visible: NSRect, dock: NSRect?) -> NSRect {
+    var bottom = visible.minY
+    if let dock, dock.width > dock.height {
+      let here =
+        dock.midX >= screen.minX && dock.midX < screen.maxX && dock.minY < screen.midY
+        && dock.maxY > screen.minY
+      bottom = here ? dock.maxY : screen.minY
+    }
+    return NSRect(
+      x: (visible.midX - size.width / 2).rounded(), y: bottom + 5, width: size.width,
+      height: size.height)
+  }
+  /// Accessibility measures down from the top of the main display.
+  static func flip(_ rect: CGRect, mainHeight: CGFloat) -> NSRect {
+    NSRect(x: rect.minX, y: mainHeight - rect.maxY, width: rect.width, height: rect.height)
+  }
+}

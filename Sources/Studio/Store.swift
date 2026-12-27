@@ -100,6 +100,7 @@ enum Page: String, CaseIterable {
   var clipboard: ClipboardSink = Clipboard()
   var destinationProvider: () -> Destination? = { AXField().flatMap(Destination.init) }
   var onHUD: (Bool) -> Void = { _ in }
+  var onDockCheck: () -> Void = {}
   var onOpenStudio: (Page) -> Void = { _ in }
   func hoverWidget(_ hover: Bool) {
     guard widgetHovered != hover else { return }
@@ -848,6 +849,7 @@ enum Page: String, CaseIterable {
     if interactive, uptime - lastAccessCheck > 1.2 {
       lastAccessCheck = uptime
       refreshPermissions()
+      onDockCheck()
     }
   }
   func shutdown() async {

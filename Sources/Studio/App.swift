@@ -13,6 +13,7 @@ import SwiftUI
     super.init()
   }
   var item: NSStatusItem!, window: NSWindow!, hud: NSPanel!
+  private var dockFrame: NSRect?
   func makeStatusMenu() -> NSMenu {
     let menu = NSMenu()
     menu.autoenablesItems = false
@@ -136,6 +137,7 @@ import SwiftUI
       self?.openStudio()
     }
     studio.onHUD = { [weak self] show in self?.presentHUD(show) }
+    studio.onDockCheck = { [weak self] in self?.followDock() }
     studio.onMenu = { [weak self] in
       guard let self else { return }
       if self.item.isVisible != self.studio.showsMenuIcon { self.item.isVisible = self.studio.showsMenuIcon }
@@ -205,6 +207,10 @@ import SwiftUI
     }
   }
   @objc func reposition() { presentHUD(true) }
+  /// macOS sends no notification when the Dock changes display or size.
+  func followDock() {
+    if Dock.frame() != dockFrame { reposition() }
+  }
   func presentHUD(_ visible: Bool) {
     let size: NSSize
     if studio.phase == .idle, !studio.previewText.isEmpty {
@@ -228,11 +234,11 @@ import SwiftUI
     let screen =
       NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
       ?? NSScreen.main
-    if let frame = screen?.visibleFrame {
+    if let screen {
+      dockFrame = Dock.frame()
       hud.setFrame(
-        NSRect(
-          x: (frame.midX - size.width / 2).rounded(), y: frame.minY + 5, width: size.width,
-          height: size.height), display: true)
+        WidgetPlace.frame(
+          size, screen: screen.frame, visible: screen.visibleFrame, dock: dockFrame), display: true)
     }
     let typing = studio.asking && !studio.cancelling
     if let panel = hud as? DockPanel, panel.takesTyping != typing {
