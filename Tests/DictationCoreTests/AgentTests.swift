@@ -149,6 +149,37 @@ struct AgentTests {
     #expect(PromptText.remove(1, from: "Keep [image 12]") == "Keep [image 12]")
   }
 
+  @Test func markersStayOutOfTheWordsPeopleEdit() {
+    func shown(_ text: String) -> String { PromptText.words(text, pictures: [1, 2]) }
+    func edit(_ text: String, _ words: String) -> String {
+      let next = PromptText.edit(text, to: words, pictures: [1, 2])
+      // The field must show exactly what was typed, or the cursor jumps.
+      #expect(shown(next) == words)
+      return next
+    }
+    #expect(shown("[image 1] [image 2]") == "" && shown("[image 1] is off") == "is off")
+    let text = "Make this [image 1] red, and that [image 2] big."
+    #expect(shown(text) == "Make this red, and that big.")
+    // A number without a picture is ordinary text.
+    #expect(shown("See [image 9]") == "See [image 9]")
+    #expect(edit(text, "Please make this red, and that big.") == "Please make this [image 1] red, and that [image 2] big.")
+    #expect(edit(text, "Make this red, and that huge.") == "Make this [image 1] red, and that [image 2] huge.")
+    #expect(edit(text, "Make this blue, and that big.") == "Make this [image 1] blue, and that [image 2] big.")
+    // Typing on at the end of a pointed word never splits it.
+    #expect(edit("Fix this [image 1]", "Fix thisone") == "Fix thisone [image 1]")
+    #expect(edit("Fix this [image 1]", "Fix this ") == "Fix this [image 1] ")
+    #expect(edit("[image 1] [image 2]", "Both") == "[image 1] [image 2] Both")
+    #expect(edit(text, "") == "[image 1] [image 2] ")
+    #expect(edit("Look 😀 [image 1] here", "Look 😁 here") == "Look 😁 [image 1] here")
+    // Every keystroke, including spaces at the ends.
+    var typed = "[image 1] [image 2]", so = ""
+    for letter in " Make  this\nred " {
+      so.append(letter)
+      typed = edit(typed, so)
+    }
+    #expect(PromptText.markers(in: typed).map(\.number) == [1, 2])
+  }
+
   // MARK: Pasting
   private let files = [(1, "/a/1.png"), (2, "/a/2.png")].map { (number: $0.0, path: $0.1) }
   @Test func eachKindOfAppGetsItsOwnSteps() {
@@ -166,6 +197,11 @@ struct AgentTests {
   }
   @Test func picturesWithoutWordsOrMarkersStillPaste() {
     #expect(PasteStyle.pictures.steps("", files: files) == [.picture(1), .picture(2)])
+    // Nothing was said, so there is nothing for the markers to point into.
+    let silent = "[image 1] [image 2]"
+    #expect(PasteStyle.pictures.steps(silent, files: files) == [.picture(1), .picture(2)])
+    #expect(PasteStyle.paths.steps(silent, files: files) == [.path(1), .text(" "), .path(2)])
+    #expect(PasteStyle.links.steps(silent, files: files) == [.text("[image 1] /a/1.png\n[image 2] /a/2.png")])
     #expect(PasteStyle.paths.steps("Look", files: files) == [
       .text("Look"), .text(" "), .path(1), .text(" "), .path(2),
     ])

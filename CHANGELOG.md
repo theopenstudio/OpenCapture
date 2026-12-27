@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.2
+
+- Show the recording as soon as you start one while a prompt is open, and keep that prompt folded afterwards. It used to open again by itself.
+- Show only your words in a waiting prompt, without `[image 1]` in the text. The pictures keep their numbers, and their places in the sentence are added when you paste.
+- Paste only the pictures, or their links, when you said nothing.
+
 ## 1.9.1
 
 - Fix a freeze when a recording started while macOS was switching microphones, for example as Bluetooth hearing devices or headphones connected. The microphone now opens in the background. If it does not respond within 4 seconds, OpenSpeech says so and the next recording works.

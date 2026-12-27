@@ -9,7 +9,9 @@ struct Shot: Identifiable {
 }
 /// The words and pictures waiting to be pasted. Kept in memory only.
 struct Shelf {
+  /// The words with `[image 1]` markers, as pasted. People see and edit `words`.
   var text = "", shots = [Shot]()
+  var words: String { PromptText.words(text, pictures: shots.map(\.number)) }
   var folder: URL?
   /// Its links were copied or pasted, so an agent may still need the files.
   var shared = false

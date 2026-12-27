@@ -46,14 +46,14 @@ Agent mode prepares a prompt for an AI agent from what you say and what you poin
 
 1. **Hold ⌃⌥ and talk.** If you already dictate with ⌃⌥, agent mode uses ⌥⌘ instead. Change it under **Settings → Shortcuts**.
 2. **Circle things with the pointer.** No clicking. A green line follows the pointer, and each circle gets a number: *“make **this** bigger and move **this** to the left”*.
-3. **Let go.** Your words and pictures wait above the Dock. Edit the words or remove a picture. Every hold starts a new prompt at picture 1. If you had not pasted the one before, **Previous** shows it again. The prompt folds away when you switch apps.
+3. **Let go.** Your words and pictures wait above the Dock. Edit the words or remove a picture. OpenSpeech remembers which word each picture belongs to and adds that when you paste. Every hold starts a new prompt at picture 1. If you had not pasted the one before, **Previous** shows it again. The prompt folds away when you switch apps or start another recording.
 4. **Click the agent’s text box and press ⌃⌘V.** To get the prompt back after pasting, click **Bring back**, or use the menu bar.
 
 How the pictures arrive depends on the app:
 
 | App | What it receives |
 |---|---|
-| Claude and ChatGPT desktop apps | Your words with `[image 1]` markers, then each picture |
+| Claude and ChatGPT desktop apps | Your words with `[image 1]` markers, then each picture. Only the pictures if you said nothing. |
 | Terminals, for Claude Code and Codex CLI | Words and picture paths in order. The agent attaches each picture inside the sentence. |
 | Anything else, including websites | Your words, then a link to each picture file. An agent running on this Mac can open the links. A website cannot. |
 
