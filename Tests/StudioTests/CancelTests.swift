@@ -189,6 +189,25 @@ extension DesktopTests {
       try await waitFor { s.phase == .idle }
       #expect(s.library.entries.count == 3)
 
+      // A retry that fails again ends the take instead of counting down again.
+      try s.runFixture(broken, duration: 3)
+      try await waitFor { s.cancelling }
+      s.keep()
+      try await waitFor { s.phase == .idle }
+      #expect(!s.cancelling && s.receipt == "Couldn't transcribe this recording")
+      #expect(try temporary().isEmpty && s.library.entries.count == 3)
+
+      // A silent take has nothing to keep, so it skips the countdown.
+      let silent = directory.appendingPathComponent("silent.wav")
+      let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1))
+      let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 48_000))
+      buffer.frameLength = 48_000
+      try AVAudioFile(forWriting: silent, settings: format.settings).write(from: buffer)
+      try s.runFixture(silent, duration: 3)
+      try await waitFor { s.phase == .idle }
+      #expect(!s.cancelling && s.receipt == "No speech heard")
+      #expect(try temporary().isEmpty && s.library.entries.count == 3)
+
       // The dictation shortcut during the countdown drops the take and starts a new one.
       for (paused, handsFree) in [(false, false), (true, false), (false, true)] {
         let count = s.library.entries.count

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.3
+
+- Stop **Keep this recording** from restarting the countdown. When transcription failed, Keep retried the same audio, failed again and started a new countdown, so the button seemed to do nothing. A failed retry now ends the take with a clear message. A take with no speech in it skips the countdown and says **No speech heard**.
+
 ## 1.8.2
 
 - Keep the widget above the Dock when you use more than one display. It could sit behind the Dock after the Dock moved to another display, because macOS kept reporting the old position. The widget now follows the Dock's real position.

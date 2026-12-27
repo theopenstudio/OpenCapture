@@ -8,6 +8,15 @@ struct Issue: LocalizedError {
   init(_ message: String) { self.message = message }
   var errorDescription: String? { message }
 }
+/// The take holds no words, so retrying it can never produce text.
+struct NoSpeech: LocalizedError {
+  var errorDescription: String? { "No speech heard. Check the microphone and try again." }
+  static func matches(_ error: Error) -> Bool {
+    if error is NoSpeech { return true }
+    if case ASRError.invalidAudioData = error { return true }
+    return false
+  }
+}
 struct Model: Decodable, Identifiable, Equatable {
   let name: String, file: String, bytes: Int, sha256: String, url: URL
   var id: String { file }
@@ -70,9 +79,7 @@ actor SpeechEngine {
     var state = try TdtDecoderState(decoderLayers: await manager.decoderLayerCount)
     let text = try await manager.transcribe(file, decoderState: &state).text.trimmingCharacters(
       in: .whitespaces)
-    guard !text.isEmpty else {
-      throw Issue("No speech detected. Try a little closer to the microphone.")
-    }
+    guard !text.isEmpty else { throw NoSpeech() }
     return text
   }
 }
