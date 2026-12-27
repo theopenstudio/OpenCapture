@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.1
+
+- Press the dictation shortcut during the Cancelling countdown to drop that take at once and start a new recording. It no longer keeps the cancelled take.
+- Fix Paste Back and insertion in Chrome fields that accept text from Accessibility but show nothing. When the field is left untouched, OpenSpeech now pastes the text instead.
+
 ## 1.8.0
 
 - Copy a recent dictation from the menu bar. The last three are listed under Paste Back: click one to copy it, rest the pointer on it to read all of it, or choose **See History…**.

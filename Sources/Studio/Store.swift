@@ -342,7 +342,7 @@ enum Page: String, CaseIterable {
   func gesture(_ effect: HoldEffect) {
     if cancelling {
       // Releasing the hold after clicking cancel must not submit the take.
-      if effect == .start || effect == .lock { keepAndFinish() }
+      if effect == .start || effect == .lock { discardAndBegin(locked: effect == .lock) }
       return
     }
     switch effect {
@@ -362,7 +362,7 @@ enum Page: String, CaseIterable {
       switch action {
       case .cancel:
         discard()
-      case .toggle, .lock: keepAndFinish()
+      case .toggle, .lock: discardAndBegin(locked: true)
       case .pause, .recall: break
       }
       return
@@ -694,15 +694,13 @@ enum Page: String, CaseIterable {
     case .idle: break
     }
   }
-  /// The dictation shortcut during the countdown inserts the take as usual.
-  private func keepAndFinish() {
-    guard phase == .recording || phase == .paused else {
-      keep()
-      return
-    }
-    endCountdown()
-    log(.kept, session: state.id)
-    finish()
+  /// The dictation shortcut during the countdown drops the cancelled take at once
+  /// and starts a new one, so a fresh start never waits for the countdown.
+  private func discardAndBegin(locked: Bool) {
+    discard()
+    guard phase == .idle else { return }
+    recordingLocked = locked
+    begin()
   }
   private func endCountdown() {
     countdown = nil
