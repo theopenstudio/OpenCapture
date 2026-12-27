@@ -373,10 +373,10 @@ enum Page: String, CaseIterable {
         toast("Nothing to paste yet", "text.badge.minus")
         return
       }
-      let result = delivery.send(latest.correction ?? latest.clean, id: UUID(), to: destinationProvider(),
+      let result = delivery.send(latest.text, id: UUID(), to: destinationProvider(),
                                  clipboard: clipboard, now: uptime, countdown: library.preferences.undoSeconds)
       log(.pasteBack, session: latest.id, outcome: delivery.lastReason.rawValue)
-      show(result, reason: delivery.lastReason, text: latest.correction ?? latest.clean)
+      show(result, reason: delivery.lastReason, text: latest.text)
       return
     }
     if asking {
@@ -782,6 +782,15 @@ enum Page: String, CaseIterable {
   func copyPreview() {
     guard !previewText.isEmpty else { return }
     if clipboard.put(previewText) { toast("Copied", "checkmark") }
+  }
+  /// Copies a saved dictation. During a take the widget keeps showing the take.
+  @discardableResult func copy(_ id: UUID) -> Bool {
+    guard let entry = library.entries.first(where: { $0.id == id }) else { return false }
+    let copied = clipboard.put(entry.text)
+    if phase == .idle {
+      toast(copied ? "Copied" : "Could not copy", copied ? "checkmark" : "exclamationmark.triangle")
+    }
+    return copied
   }
   func dismissReceipt() {
     previewText = ""

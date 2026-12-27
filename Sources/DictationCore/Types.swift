@@ -203,6 +203,8 @@ public struct Entry: Codable, Identifiable {
   public var audioFile: String?
   public var dictionary: [Term]
   public var instruction: String
+  /// What the person sees, pastes and copies. A saved correction takes precedence.
+  public var text: String { correction ?? clean }
   public init(
     raw: String, clean: String, model: String, mode: Mode, profile: Profile, application: String,
     seconds: Double, asrSeconds: Double, cleanSeconds: Double, dictionary: [Term],

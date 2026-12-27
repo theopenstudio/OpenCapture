@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0
+
+- Copy a recent dictation from the menu bar. The last three are listed under Paste Back: click one to copy it, rest the pointer on it to read all of it, or choose **See History…**.
+- Copy from the app. On Dictation and History, click a dictation to copy it. Resting the pointer on one expands it, and **See more** opens its details.
+
 ## 1.7.1
 
 - Keep shortcuts working after an update. Builds are now signed with one stable local identity, so macOS keeps the Accessibility and Microphone approvals. Moving to this version from an earlier one needs approval one last time.

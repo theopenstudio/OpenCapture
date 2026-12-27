@@ -58,6 +58,7 @@ struct StudioView: View {
         HStack(spacing: 9) {
           BrandMark()
           Text("OpenSpeech").font(.system(size: 24, weight: .medium, design: .serif))
+            .lineLimit(1).minimumScaleFactor(0.7)
         }.padding(.bottom, 38)
         ForEach(Page.allCases, id: \.self) { page in
           Button {
@@ -155,9 +156,58 @@ private struct DeskWave: View {
     }.frame(width: 104, height: 47).accessibilityHidden(true)
   }
 }
+/// One saved dictation. Resting the pointer on it expands the text and a click copies it.
+/// The list keeps rows open until the pointer leaves it: closing one above the pointer
+/// would slide a different dictation under the click.
+struct DictationRow: View {
+  let entry: Entry
+  let detail: String
+  var open = false
+  var full = false
+  var copy: () -> Bool
+  var onRest: () -> Void
+  let more: String
+  var onMore: () -> Void
+  @ViewState private var hovering = false
+  @ViewState private var copied = 0
+  @ViewState private var showsCopied = false
+  var body: some View {
+    HStack(alignment: .top, spacing: 14) {
+      Button {
+        if copy() { copied += 1 }
+      } label: {
+        HStack(alignment: .top, spacing: 14) {
+          VStack(alignment: .leading, spacing: 6) {
+            Text(entry.text).lineLimit(full ? nil : open ? 12 : 2).multilineTextAlignment(.leading)
+            Text(detail).font(.caption).foregroundStyle(muted)
+          }
+          Spacer(minLength: 0)
+          Label(
+            showsCopied ? "Copied" : "Copy", systemImage: showsCopied ? "checkmark" : "doc.on.doc"
+          ).font(.caption.weight(.medium)).foregroundStyle(hovering || showsCopied ? fern : muted)
+            .frame(width: 66, alignment: .leading)
+        }.contentShape(Rectangle())
+      }.buttonStyle(.plain).accessibilityHint("Copies this dictation")
+      Button(more, action: onMore).buttonStyle(.plain).font(.caption.weight(.medium))
+        .foregroundStyle(muted)
+    }.onHover { hovering = $0 }
+      .task(id: hovering) {
+        // A short rest keeps rows shut while scrolling or passing over them.
+        guard hovering, (try? await Task.sleep(nanoseconds: 150_000_000)) != nil else { return }
+        onRest()
+      }
+      .task(id: copied) {
+        guard copied > 0 else { return }
+        showsCopied = true
+        guard (try? await Task.sleep(nanoseconds: 1_400_000_000)) != nil else { return }
+        showsCopied = false
+      }
+  }
+}
 private struct Desk: View {
   @ObservedObject var s: Studio
   var select: (UUID) -> Void
+  @ViewState private var open = Set<UUID>()
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 22) {
@@ -226,7 +276,7 @@ private struct Desk: View {
         HStack {
           title("Recent dictations", 22)
           Spacer()
-          Button("View history") { s.page = .history }.buttonStyle(.link)
+          Button("See history") { s.page = .history }.buttonStyle(.link)
         }
         if s.library.entries.isEmpty {
           Plate {
@@ -236,21 +286,16 @@ private struct Desk: View {
               .font(.callout).foregroundStyle(muted)
           }
         } else {
-          ForEach(s.library.entries.prefix(4)) { entry in
-            Button {
-              select(entry.id)
-            } label: {
-              HStack {
-                VStack(alignment: .leading, spacing: 5) {
-                  Text(entry.correction ?? entry.clean).lineLimit(2)
-                  Text(entry.date.formatted()).font(.caption).foregroundStyle(muted)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(muted)
-              }.contentShape(Rectangle())
-            }.buttonStyle(.plain)
-            Divider()
-          }
+          VStack(alignment: .leading, spacing: 0) {
+            ForEach(s.library.entries.prefix(4)) { entry in
+              DictationRow(
+                entry: entry, detail: entry.date.formatted(), open: open.contains(entry.id),
+                copy: { s.copy(entry.id) }, onRest: { open.insert(entry.id) },
+                more: "See more", onMore: { select(entry.id) }
+              ).padding(.vertical, 11)
+              Divider()
+            }
+          }.onHover { if !$0 { open = [] } }
         }
         if !s.notice.isEmpty { Text(s.notice).font(.caption).foregroundStyle(muted) }
       }.padding(28).frame(maxWidth: .infinity, alignment: .leading)
@@ -261,6 +306,7 @@ private struct History: View {
   @ObservedObject var s: Studio
   @Binding var selected: UUID?
   @ViewState var search = ""
+  @ViewState private var open = Set<UUID>()
   var filtered: [Entry] {
     s.library.entries.filter { e in
       search.isEmpty
@@ -282,27 +328,19 @@ private struct History: View {
         LazyVStack(alignment: .leading, spacing: 10) {
           ForEach(filtered) { e in
             Plate {
-              Button {
-                selected = selected == e.id ? nil : e.id
-              } label: {
-                HStack {
-                  VStack(alignment: .leading, spacing: 7) {
-                    Text(
-                      e.date.formatted() + "   ·   "
-                        + (e.application.isEmpty ? "Dictation" : e.application)
-                    ).font(.caption).foregroundStyle(muted)
-                    Text(e.correction ?? e.clean).lineLimit(selected == e.id ? nil : 2)
-                      .multilineTextAlignment(.leading)
-                  }
-                  Spacer()
-                  Image(systemName: selected == e.id ? "chevron.up" : "chevron.down")
-                }.contentShape(Rectangle())
-              }.buttonStyle(.plain)
+              DictationRow(
+                entry: e,
+                detail: e.date.formatted() + "   ·   "
+                  + (e.application.isEmpty ? "Dictation" : e.application),
+                open: open.contains(e.id), full: selected == e.id,
+                copy: { s.copy(e.id) }, onRest: { open.insert(e.id) },
+                more: selected == e.id ? "See less" : "See more",
+                onMore: { selected = selected == e.id ? nil : e.id })
               if selected == e.id { EntryDetail(s: s, entry: e).id(e.id) }
             }
           }
         }
-      }
+      }.onHover { if !$0 { open = [] } }
     }.padding(24)
   }
 }

@@ -218,7 +218,7 @@ extension BindingKey {
   }
 }
 final class Keys {
-  private var port: CFMachPort?
+  private(set) var port: CFMachPort?
   private var source: CFRunLoopSource?
   private var router = ShortcutRouter()
   var hold = HoldShortcut()
@@ -233,6 +233,8 @@ final class Keys {
   private let systemChords = SystemChords()
   private var learnMods = 0
   private var ignoreUp: Int?
+  /// The event tap holds an unretained pointer to this object, so it must not outlive it.
+  deinit { stop() }
   var active: Bool {
     guard let port, CFMachPortIsValid(port) else { return false }
     return CGEvent.tapIsEnabled(tap: port)

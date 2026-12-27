@@ -1,3 +1,4 @@
+import CoreFoundation
 import Testing
 
 @testable import Studio
@@ -25,5 +26,13 @@ struct PermissionTests {
     let request = PermissionRequest("Microphone", access: false)
     #expect(request.reset.isEmpty)
     #expect(request.anchor == "Microphone")
+  }
+  /// A tap left behind calls into freed memory on the next key press.
+  @MainActor @Test func releasingTheShortcutsRemovesTheirEventTap() {
+    var keys: Keys? = Keys()
+    guard keys?.start() == true, let port = keys?.port else { return }  // Needs Accessibility.
+    #expect(CFMachPortIsValid(port))
+    keys = nil
+    #expect(!CFMachPortIsValid(port))
   }
 }
