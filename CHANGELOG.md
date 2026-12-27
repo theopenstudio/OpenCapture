@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.2
+
+- Keep the widget above the Dock when you use more than one display. It could sit behind the Dock after the Dock moved to another display, because macOS kept reporting the old position. The widget now follows the Dock's real position.
+
 ## 1.8.1
 
 - Press the dictation shortcut during the Cancelling countdown to drop that take at once and start a new recording. It no longer keeps the cancelled take.

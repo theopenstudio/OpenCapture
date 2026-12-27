@@ -15,6 +15,30 @@ private func element(_ object: CFTypeRef?) -> AXUIElement? {
   guard let object, CFGetTypeID(object) == AXUIElementGetTypeID() else { return nil }
   return (object as! AXUIElement)
 }
+enum Dock {
+  /// The Dock's frame on screen, or nil without Accessibility access.
+  @MainActor static func frame() -> NSRect? {
+    guard AXIsProcessTrusted(), let main = NSScreen.screens.first,
+      let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock")
+        .first
+    else { return nil }
+    let app = AXUIElementCreateApplication(dock.processIdentifier)
+    AXUIElementSetMessagingTimeout(app, 0.1)
+    guard let children = attribute(app, kAXChildrenAttribute) as? [AXUIElement],
+      let list = children.first(where: {
+        attribute($0, kAXRoleAttribute) as? String == kAXListRole
+      }),
+      let position = attribute(list, kAXPositionAttribute),
+      let extent = attribute(list, kAXSizeAttribute),
+      CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(extent) == AXValueGetTypeID()
+    else { return nil }
+    var origin = CGPoint.zero, size = CGSize.zero
+    guard AXValueGetValue(position as! AXValue, .cgPoint, &origin),
+      AXValueGetValue(extent as! AXValue, .cgSize, &size), size.width > 0, size.height > 0
+    else { return nil }
+    return WidgetPlace.flip(CGRect(origin: origin, size: size), mainHeight: main.frame.maxY)
+  }
+}
 private func isWebField(_ field: AXUIElement) -> Bool {
   var node: AXUIElement? = field
   for _ in 0..<32 {
