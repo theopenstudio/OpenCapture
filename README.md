@@ -28,14 +28,40 @@ The tested machine was an M3 Ultra Mac Studio with 96 GB of unified memory. The 
 
 1. **Install the app.** Download the ZIP above. If you’re on the releases page, choose **OpenSpeech-1.6.6-macOS-arm64.zip** under Assets. The two “Source code” archives are for developers. Double-click the ZIP, drag **OpenSpeech.app** to **Applications**, then open that copy.
 2. **Handle the first launch.** Version 1.6 is ad-hoc signed and lacks Apple notarization. If macOS says it can’t verify the developer, first confirm that you downloaded the official release and trust it. After attempting to open the app, go to **System Settings → Privacy & Security → Open Anyway** and confirm. This applies to the unverified-developer prompt only. [Apple’s guide](https://support.apple.com/en-us/102445)
-3. **Allow the microphone.** Click **Allow** when asked. In OpenSpeech, open **Settings → General** to check all three permission rows. If you missed a prompt, click **Enable** beside the relevant row.
-4. **Enable Accessibility** for OpenSpeech under **System Settings → Privacy & Security**. On macOS 27, the pane may be called **Device Control and Data Access**. This lets OpenSpeech listen for shortcuts, identify the selected text and insert the result. If **Keyboard** still shows **Enable**, click it and allow **Input Monitoring** if prompted. Reopen OpenSpeech if macOS asks. [Apple’s permission guide](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac)
-5. **Wait for “On-device models ready.”** Parakeet and Utter load automatically. You can skip the Models tab. The packaged app needs no account, API key, Terminal commands, Xcode, Python or separate model server.
-6. **Try it in TextEdit.** Create a blank document and click inside it. Hold **Option + Command** together until the waveform appears. Say **“Hello comma John period”** and release either key. Keep the cursor in place while OpenSpeech finishes. You should see **Hello, John.** in the document and a brief **Pasted** confirmation above the Dock.
+3. **Follow the short setup.** From 1.9.0 it asks for the two permissions below, then lets you try the shortcuts. Earlier versions: use the steps here.
+4. **Allow the microphone.** Click **Allow** when asked. In OpenSpeech, open **Settings → General** to check all three permission rows. If you missed a prompt, click **Enable** beside the relevant row.
+5. **Enable Accessibility** for OpenSpeech under **System Settings → Privacy & Security**. On macOS 27, the pane may be called **Device Control and Data Access**. This lets OpenSpeech listen for shortcuts, identify the selected text and insert the result. If **Keyboard** still shows **Enable**, click it and allow **Input Monitoring** if prompted. Reopen OpenSpeech if macOS asks. [Apple’s permission guide](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac)
+6. **Wait for “On-device models ready.”** Parakeet and Utter load automatically. You can skip the Models tab. The packaged app needs no account, API key, Terminal commands, Xcode, Python or separate model server.
+7. **Try it in TextEdit.** Create a blank document and click inside it. Hold **Option + Command** together until the waveform appears. Say **“Hello comma John period”** and release either key. Keep the cursor in place while OpenSpeech finishes. You should see **Hello, John.** in the document and a brief **Pasted** confirmation above the Dock.
 
 To try **Paste Back**, click a different text field and press **Control + Command + V**. The latest transcript goes at the new caret or replaces the selection. A saved correction takes precedence.
 
 To copy something you said earlier, click the menu bar icon. Your last three dictations are listed under **Paste Back**. Click one to copy it, or rest the pointer on it to read the full text. **See History…** opens the rest.
+
+## Show an AI what you mean
+
+> New in 1.9.0. The 1.6.6 download above does not include it yet, so [build from source](#build-and-verify) to use it.
+
+Agent mode prepares a prompt for an AI agent from what you say and what you point at.
+
+1. **Hold ⌃⌥ and talk.** If you already dictate with ⌃⌥, agent mode uses ⌥⌘ instead. Change it under **Settings → Shortcuts**.
+2. **Circle things with the pointer.** No clicking. A green line follows the pointer, and each circle gets a number: *“make **this** bigger and move **this** to the left”*.
+3. **Let go.** Your words and pictures wait above the Dock. Edit the words, remove a picture, or hold again to add more. The prompt folds away when you switch apps.
+4. **Click the agent’s text box and press ⌃⌘V.** To get the prompt back after pasting, click **Bring back**, or use the menu bar.
+
+How the pictures arrive depends on the app:
+
+| App | What it receives |
+|---|---|
+| Claude and ChatGPT desktop apps | Your words with `[image 1]` markers, then each picture |
+| Terminals, for Claude Code and Codex CLI | Words and picture paths in order. The agent attaches each picture inside the sentence. |
+| Anything else, including websites | Your words, then a link to each picture file. An agent running on this Mac can open the links. A website cannot. |
+
+These paste orders were checked by hand on 27 December 2026 with the Claude and ChatGPT apps, Claude Code 2.1.358 and Codex CLI 0.180.0. **Copy** puts the words and links on the clipboard for any other case.
+
+Pictures need **Screen Recording** permission. Without it, agent mode still keeps your words. OpenSpeech takes a picture only when you close a circle in agent mode. Pictures are saved in `~/.openspeech/shelf`, readable only by you, and deleted after 24 hours, or when you clear a prompt you have not copied or pasted. OpenSpeech uploads nothing. The app you paste into may.
+
+If a window or the clipboard changes while pasting, OpenSpeech stops and keeps the prompt.
 
 ## Shortcuts and widget
 
@@ -46,7 +72,8 @@ To copy something you said earlier, click the menu bar icon. Your last three dic
 | Finish locked recording | ⌥ ⌘ tap | Recording or paused |
 | Pause or resume | Widget controls | Hands-free recording or paused |
 | Cancel | Esc | Recording, paused, transcribing, or cleaning |
-| Paste Back | ⌃ ⌘ V | Idle |
+| Agent mode | Hold ⌃ ⌥, or ⌥ ⌘ if dictation uses ⌃ ⌥ | [Talk and circle](#show-an-ai-what-you-mean). Add Space for hands-free. |
+| Paste Back | ⌃ ⌘ V | Idle. Pastes a waiting agent prompt first, if there is one. |
 
 **Settings → Shortcuts** records replacement chords and also offers tap-to-toggle. The default hold has a 65 ms arming interval to filter ordinary Option–Command shortcuts. Another key, an extra modifier or a pointer gesture disarms a pending hold. Once recording starts, ordinary typing passes through, including Space, Return, Backspace and Tab. Escape cancels the active dictation, with five seconds to keep it. Pause and resume can be assigned a shortcut with a modifier; by default, use the widget buttons.
 

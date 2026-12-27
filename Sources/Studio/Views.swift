@@ -5,12 +5,12 @@ import SwiftUI
 
 typealias ViewState<Value> = SwiftUI.State<Value>
 
-private let paper = Color(red: 0.966, green: 0.961, blue: 0.937)
-private let ink = Color(red: 0.105, green: 0.157, blue: 0.147)
-private let fern = Color(red: 0.15, green: 0.34, blue: 0.275)
-private let muted = Color(red: 0.33, green: 0.38, blue: 0.35)
-private let rule = Color.black.opacity(0.11)
-private let mint = Color(red: 0.75, green: 0.88, blue: 0.71)
+let paper = Color(red: 0.966, green: 0.961, blue: 0.937)
+let ink = Color(red: 0.105, green: 0.157, blue: 0.147)
+let fern = Color(red: 0.15, green: 0.34, blue: 0.275)
+let muted = Color(red: 0.33, green: 0.38, blue: 0.35)
+let rule = Color.black.opacity(0.11)
+let mint = Color(red: 0.75, green: 0.88, blue: 0.71)
 private func timeText(_ seconds: Double) -> String {
   String(format: "%d:%02d", Int(max(0, seconds)) / 60, Int(max(0, seconds)) % 60)
 }
@@ -53,6 +53,14 @@ struct StudioView: View {
   @ObservedObject var s: Studio
   @ViewState private var selectedEntry: UUID?
   var body: some View {
+    if s.setup != nil {
+      SetupView(s: s).foregroundStyle(ink).tint(fern).preferredColorScheme(.light)
+        .frame(minWidth: 790, minHeight: 545)
+    } else {
+      studio
+    }
+  }
+  private var studio: some View {
     HStack(spacing: 0) {
       VStack(alignment: .leading, spacing: 4) {
         HStack(spacing: 9) {
@@ -232,6 +240,10 @@ private struct Desk: View {
                   ? "Hold \(s.keys.bindings[.toggle]?.label ?? "⌥⌘") to speak. Release to insert."
                   : "Tap \(s.keys.bindings[.toggle]?.label ?? "⌥⌘") to start or finish."
               ).foregroundStyle(.white.opacity(0.8))
+              if let agent = s.agentShortcut {
+                Text("Hold \(agent.label) to talk and circle things for an AI agent.")
+                  .foregroundStyle(.white.opacity(0.8))
+              }
             }
             Spacer()
             DeskWave(meter: s.meter, active: s.phase == .recording && !s.cancelling)

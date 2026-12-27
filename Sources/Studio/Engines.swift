@@ -74,13 +74,28 @@ actor SpeechEngine {
     try await model.loadModels(models)
     manager = model
   }
-  func transcribe(_ file: URL) async throws -> String {
+  func transcribe(_ file: URL) async throws -> (text: String, words: [SpokenWord]) {
     guard let manager else { throw Issue("Speech recognition is still warming up.") }
     var state = try TdtDecoderState(decoderLayers: await manager.decoderLayerCount)
-    let text = try await manager.transcribe(file, decoderState: &state).text.trimmingCharacters(
-      in: .whitespaces)
+    let result = try await manager.transcribe(file, decoderState: &state)
+    let text = result.text.trimmingCharacters(in: .whitespaces)
     guard !text.isEmpty else { throw NoSpeech() }
-    return text
+    return (text, Self.words(result.tokenTimings ?? []))
+  }
+  /// Tokens are word pieces. A leading space or "▁" starts a new word.
+  static func words(_ tokens: [TokenTiming]) -> [SpokenWord] {
+    var words = [(text: String, start: Double, end: Double)]()
+    for token in tokens {
+      let piece = token.token.replacingOccurrences(of: "▁", with: " ")
+      let text = piece.trimmingCharacters(in: .whitespaces)
+      if piece.hasPrefix(" ") || words.isEmpty {
+        words.append((text, token.startTime, token.endTime))
+      } else {
+        words[words.count - 1].text += text
+        words[words.count - 1].end = token.endTime
+      }
+    }
+    return words.filter { !$0.text.isEmpty }.map { SpokenWord($0.text, $0.start, $0.end) }
   }
 }
 

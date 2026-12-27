@@ -1,0 +1,180 @@
+import CoreGraphics
+import Foundation
+import Testing
+
+@testable import DictationCore
+
+struct AgentTests {
+  // MARK: Shortcuts
+  /// Both holds see every event, as they do behind the event tap.
+  private struct Pair {
+    var dictate = HoldShortcut(), agent = HoldShortcut()
+    let dictateKey: BindingKey, agentKey: BindingKey
+    mutating func flags(_ mods: Int) -> (HoldEffect?, HoldEffect?) {
+      func run(_ hold: inout HoldShortcut, _ key: BindingKey) -> HoldEffect? {
+        hold.handle(
+          .flags(mods), phase: .idle, locked: false, start: key, lock: .init(key.mods, 49),
+          cancel: .escape
+        ).0
+      }
+      return (run(&dictate, dictateKey), run(&agent, agentKey))
+    }
+  }
+  @Test func eachHoldStartsOnlyItsOwnMode() {
+    for (first, second) in [(3, 10), (10, 3)] {
+      for path in [[1, 3], [2, 3], [3], [2, 10], [8, 10], [10]] {
+        var pair = Pair(dictateKey: .init(first), agentKey: .init(second))
+        var dictate = [HoldEffect](), agent = [HoldEffect]()
+        for mods in path {
+          let (a, b) = pair.flags(mods)
+          if let a { dictate.append(a) }
+          if let b { agent.append(b) }
+        }
+        #expect(dictate == (path.last == first ? [.arm] : []))
+        #expect(agent == (path.last == second ? [.arm] : []))
+      }
+    }
+  }
+  @Test func slidingFromOneHoldToTheOtherStartsNothingNew() {
+    var pair = Pair(dictateKey: .init(3), agentKey: .init(10))
+    #expect(pair.flags(3).0 == .arm)
+    #expect(pair.flags(11).0 == .disarm)
+    let slid = pair.flags(10)
+    #expect(slid.0 == nil && slid.1 == nil)
+    _ = pair.flags(0)
+    #expect(pair.flags(10).1 == .arm)
+  }
+  @Test func agentShortcutAvoidsDictation() {
+    #expect(AgentShortcut.standard(beside: BindingKey.defaults) == BindingKey(3))
+    var mine = BindingKey.defaults
+    mine[.toggle] = .init(3)
+    mine[.lock] = .init(3, 49)
+    #expect(AgentShortcut.standard(beside: mine) == BindingKey(10))
+    #expect(AgentShortcut.lock(for: .init(10), mine) == BindingKey(10, 49))
+    // Dictation keeps ⌥⌘Space when it already has it.
+    mine[.lock] = .init(10, 49)
+    #expect(AgentShortcut.lock(for: .init(10), mine) == BindingKey(0))
+    // ⌥ alone would start dictation on the way to either chord.
+    mine[.toggle] = .init(2)
+    #expect(AgentShortcut.standard(beside: mine) == nil)
+  }
+
+  // MARK: Circles
+  private func circle(
+    _ finder: inout LoopFinder, _ center: CGPoint, _ rx: Double, _ ry: Double, turns: Double = 1.05,
+    start: Double = 0, seconds: Double = 0.9
+  ) -> [LoopFinder.Loop] {
+    (0...60).compactMap { i in
+      let part = Double(i) / 60, angle = part * turns * 2 * .pi
+      return finder.add(
+        CGPoint(x: center.x + rx * cos(angle), y: center.y + ry * sin(angle)),
+        at: start + part * seconds)
+    }
+  }
+  @Test func circlesAreFoundAtManySizes() {
+    for (rx, ry) in [(25.0, 18.0), (80, 40), (300, 60), (500, 350)] {
+      var finder = LoopFinder()
+      let loops = circle(&finder, CGPoint(x: 700, y: 500), rx, ry)
+      #expect(loops.count == 1)
+      let box = loops[0].bounds
+      #expect(box.width > rx * 1.7 && box.height > ry * 1.7)
+    }
+  }
+  @Test func goingAroundTwiceIsOnePictureAndTwoPlacesAreTwo() {
+    var finder = LoopFinder()
+    #expect(circle(&finder, CGPoint(x: 400, y: 400), 90, 60, turns: 2.1, seconds: 1.8).count == 1)
+    var other = LoopFinder()
+    let first = circle(&other, CGPoint(x: 200, y: 200), 60, 40)
+    let second = circle(&other, CGPoint(x: 900, y: 300), 90, 60, start: 1.4)
+    #expect(first.count == 1 && second.count == 1)
+  }
+  @Test func ordinaryMovementIsNotACircle() {
+    var finder = LoopFinder()
+    var found = 0
+    func move(_ x: Double, _ y: Double, _ t: Double) {
+      if finder.add(CGPoint(x: x, y: y), at: t) != nil { found += 1 }
+    }
+    for i in 0..<120 { move(Double(i) * 9, 300 + 40 * sin(Double(i) / 12), Double(i) / 60) }
+    // Back and forth along a line of text.
+    for i in 0..<240 { move(500 + 200 * sin(Double(i) / 15), 600 + Double(i % 9), 3 + Double(i) / 60) }
+    // A corner and back.
+    for i in 0..<60 { move(100 + Double(i) * 5, 100, 9 + Double(i) / 60) }
+    for i in 0..<60 { move(395, 100 + Double(i) * 5, 10 + Double(i) / 60) }
+    #expect(found == 0)
+    // A very slow drift around the screen.
+    var slow = LoopFinder()
+    #expect(circle(&slow, CGPoint(x: 500, y: 500), 300, 200, seconds: 12).isEmpty)
+  }
+
+  // MARK: Placing pictures
+  private func words(_ text: String, every: Double = 0.4) -> [SpokenWord] {
+    text.split(separator: " ").enumerated().map {
+      SpokenWord(String($1), Double($0) * every, Double($0) * every + 0.3)
+    }
+  }
+  @Test func picturesLandAfterTheWordThatPointsAtThem() {
+    let spoken = words("Can you make this red and make this picture bigger")
+    // Drawn while saying "this red" and "this picture".
+    let text = PromptText.place(
+      "Can you make this red, and make this picture bigger?", words: spoken,
+      circles: [(1, 1.2, 2.0), (2, 2.7, 3.6)])
+    #expect(text == "Can you make this [image 1] red, and make this [image 2] picture bigger?")
+  }
+  @Test func placesSurviveCleanupAndPunctuation() {
+    let spoken = words("um so can you uh move this over to the left")
+    #expect(
+      PromptText.place("Can you move this, over to the left?", words: spoken, circles: [(1, 2.3, 3)])
+        == "Can you move this [image 1], over to the left?")
+    // The pointing word itself was rewritten.
+    #expect(
+      PromptText.place("Can you move that left?", words: spoken, circles: [(1, 2.3, 3)])
+        == "Can you move [image 1] that left?")
+  }
+  @Test func placesWithoutAPointingWord() {
+    let spoken = words("the header looks wrong")
+    #expect(
+      PromptText.place("The header looks wrong.", words: spoken, circles: [(3, 0.2, 0.6)])
+        == "The header [image 3] looks wrong.")
+    #expect(PromptText.place("", words: [], circles: [(1, 0, 1), (2, 1, 2)]) == "[image 1] [image 2]")
+    // Two circles never share one "this" while another word is free.
+    let anchors = PromptText.anchors(words("compare this with this"), circles: [(0.3, 0.9), (0.9, 1.5)])
+    #expect(anchors == [1, 3])
+  }
+  @Test func removingAPictureRemovesItsMarker() {
+    #expect(PromptText.remove(1, from: "Make this [image 1] red") == "Make this red")
+    #expect(PromptText.remove(2, from: "[image 2] is off") == "is off")
+    #expect(PromptText.remove(1, from: "Keep [image 12]") == "Keep [image 12]")
+  }
+
+  // MARK: Pasting
+  private let files = [(1, "/a/1.png"), (2, "/a/2.png")].map { (number: $0.0, path: $0.1) }
+  @Test func eachKindOfAppGetsItsOwnSteps() {
+    let text = "Make this [image 1] red\nand this [image 2] big."
+    #expect(PasteStyle.of("com.anthropic.claudefordesktop").steps(text, files: files) == [
+      .text(text), .picture(1), .picture(2),
+    ])
+    #expect(PasteStyle.of("com.apple.Terminal").steps(text, files: files) == [
+      .text("Make this "), .path(1), .text(" red and this "), .path(2), .text(" big."),
+    ])
+    #expect(PasteStyle.of("com.example.unknown").steps(text, files: files) == [
+      .text(text + "\n\n[image 1] /a/1.png\n[image 2] /a/2.png")
+    ])
+    #expect(PasteStyle.of(nil) == .links)
+  }
+  @Test func picturesWithoutWordsOrMarkersStillPaste() {
+    #expect(PasteStyle.pictures.steps("", files: files) == [.picture(1), .picture(2)])
+    #expect(PasteStyle.paths.steps("Look", files: files) == [
+      .text("Look"), .text(" "), .path(1), .text(" "), .path(2),
+    ])
+    #expect(PasteStyle.links.steps("Look", files: []) == [.text("Look")])
+    // A number that is not on the shelf is ordinary text.
+    #expect(PasteStyle.paths.steps("See [image 9]", files: []) == [.text("See [image 9]")])
+  }
+  @Test func terminalPastesNeverContainLineBreaks() {
+    for case .text(let words) in PasteStyle.paths.steps("rm\n\r\nls\u{2028}x [image 1]\n", files: files)
+    {
+      let broken = words.contains { $0.isNewline }
+      #expect(!broken)
+    }
+  }
+}

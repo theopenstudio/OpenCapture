@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.0
+
+- Add **agent mode**. Hold ⌃⌥ (or ⌥⌘ if you dictate with ⌃⌥), talk, and circle things on screen. Each circle becomes a numbered picture placed next to the words you were saying. The words and pictures wait above the Dock, where you can edit them, until **⌃⌘V** pastes them into an AI agent. Pictures are saved in a private folder on this Mac for up to 24 hours.
+- Add a short first-launch setup: allow two permissions, try dictating, try agent mode. If you already use OpenSpeech, you see only the last step, once. **Settings → General → Show me how it works** replays it.
+- ⌃⌘V pastes the waiting prompt when there is one. Otherwise it pastes the last transcript, as before.
+
 ## 1.8.3
 
 - Stop **Keep this recording** from restarting the countdown. When transcription failed, Keep retried the same audio, failed again and started a new countdown, so the button seemed to do nothing. A failed retry now ends the take with a clear message. A take with no speech in it skips the countdown and says **No speech heard**.

@@ -21,6 +21,7 @@ import SwiftUI
       ("Open OpenSpeech", #selector(openStudio), ""),
       ("Start / finish dictation", #selector(toggle), ""),
       ("Paste Back", #selector(recall), ""),
+      ("Bring Back Last Prompt", #selector(bringBack), ""),
       ("Settings…", #selector(settings), ""),
       ("Undo Last Paste", #selector(undoLastPaste), ""),
       ("Quit OpenSpeech", #selector(quit), "q"),
@@ -30,6 +31,7 @@ import SwiftUI
       menu.addItem(entry)
     }
     menu.item(withTitle: "Undo Last Paste")?.isHidden = true
+    menu.item(withTitle: "Bring Back Last Prompt")?.isHidden = true
     return menu
   }
   static let recentTag = 71
@@ -145,12 +147,20 @@ import SwiftUI
         systemSymbolName: self.studio.phase == .recording && !self.studio.cancelling
           ? "waveform.circle.fill" : "waveform",
         accessibilityDescription: "OpenSpeech")
-      self.item.menu?.item(withTitle: "Paste Back")?.isEnabled = !self.studio.library.entries.isEmpty
+      self.item.menu?.item(withTitle: "Paste Back")?.isEnabled =
+        self.studio.shelf != nil || !self.studio.library.entries.isEmpty
+      self.item.menu?.item(withTitle: "Bring Back Last Prompt")?.isHidden =
+        self.studio.pastedShelf == nil
       if let undo = self.item.menu?.item(withTitle: "Undo Last Paste") {
         undo.isHidden = self.studio.remaining == 0
       }
     }
+    studio.ownWindows = { [weak self] in
+      self.map { [CGWindowID($0.hud.windowNumber)] } ?? []
+    }
+    let returning = studio.defaults.bool(forKey: "hasOpenedStudio")
     studio.launch()
+    studio.startSetup(returning: returning)
     item.isVisible = studio.showsMenuIcon
     presentHUD(true)
     NotificationCenter.default.addObserver(
@@ -159,7 +169,7 @@ import SwiftUI
     NSWorkspace.shared.notificationCenter.addObserver(
       self, selector: #selector(reposition), name: NSWorkspace.activeSpaceDidChangeNotification,
       object: nil)
-    if !UserDefaults.standard.bool(forKey: "hasOpenedStudio") || !studio.access || !studio.mic {
+    if studio.setup != nil || !returning || !studio.access || !studio.mic {
       openStudio()
       UserDefaults.standard.set(true, forKey: "hasOpenedStudio")
     }
@@ -213,7 +223,17 @@ import SwiftUI
   }
   func presentHUD(_ visible: Bool) {
     let size: NSSize
-    if studio.phase == .idle, !studio.previewText.isEmpty {
+    if studio.phase == .idle, studio.pasting {
+      size = NSSize(width: 130, height: 42)
+    } else if studio.showsShelf, let shelf = studio.shelf {
+      size = ShelfBox.size(shelf)
+    } else if studio.phase == .idle, studio.receipt.isEmpty, studio.previewText.isEmpty,
+      studio.shelf != nil
+    {
+      size = NSSize(width: 190, height: 42)
+    } else if studio.phase == .idle, studio.receipt == Studio.promptPasted {
+      size = NSSize(width: 250, height: 42)
+    } else if studio.phase == .idle, !studio.previewText.isEmpty {
       let lines = max(1, min(4, Int(ceil(Double(studio.previewText.count) / 43))))
       size = NSSize(width: 330, height: CGFloat(70 + lines * 17))
     } else if studio.phase == .idle, studio.receipt.isEmpty {
@@ -227,9 +247,13 @@ import SwiftUI
     } else if studio.asking {
       size = TransformBox.size(studio.ask)
     } else if studio.phase == .recording || studio.phase == .paused {
-      size = NSSize(width: studio.recordingLocked ? 244 : 181, height: 42)
+      size = NSSize(
+        width: studio.agentTake
+          ? (studio.recordingLocked ? 294 : 258) : studio.recordingLocked ? 244 : 181, height: 42)
     } else {
-      size = NSSize(width: studio.phase == .idle ? 240 : 178, height: 42)
+      // Long receipts, such as what to do next, need more room.
+      let room = studio.phase == .idle ? max(240, CGFloat(studio.receipt.count) * 7 + 60) : 178
+      size = NSSize(width: room, height: 42)
     }
     let screen =
       NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
@@ -241,10 +265,12 @@ import SwiftUI
           size, screen: screen.frame, visible: screen.visibleFrame, dock: dockFrame), display: true)
     }
     let typing = studio.asking && !studio.cancelling
-    if let panel = hud as? DockPanel, panel.takesTyping != typing {
-      panel.takesTyping = typing
+    // The shelf takes the keyboard only when its words are clicked.
+    let editable = typing || studio.showsShelf
+    if let panel = hud as? DockPanel, panel.takesTyping != editable {
+      panel.takesTyping = editable
       // Ordering out hands the keyboard back to the app in front.
-      if !typing { panel.orderOut(nil) }
+      if !editable { panel.orderOut(nil) }
       panel.orderFrontRegardless()
       if typing { panel.makeKey() }
       return
@@ -256,6 +282,7 @@ import SwiftUI
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
   }
+  @objc func bringBack() { studio.bringBack() }
   @objc func undoLastPaste() { studio.undo() }
   @objc func copyRecent(_ sender: NSMenuItem) {
     if let id = sender.representedObject as? UUID { studio.copy(id) }
@@ -276,7 +303,11 @@ import SwiftUI
     openStudio()
     return true
   }
-  func windowWillClose(_ notification: Notification) { studio.stopLearning() }
+  func windowWillClose(_ notification: Notification) {
+    studio.stopLearning()
+    // Closing the window means "enough", unless OpenSpeech cannot work yet.
+    if let step = studio.setup, step != .permissions { studio.endSetup() }
+  }
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     Task {
       await studio.shutdown()

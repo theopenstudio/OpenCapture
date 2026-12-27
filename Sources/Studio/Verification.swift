@@ -47,7 +47,7 @@ enum Verification {
       let path = fixtures.appendingPathComponent(sample.file)
       let audio = try AVAudioFile(forReading: path)
       let start = now()
-      let raw = try await speech.transcribe(path)
+      let raw = try await speech.transcribe(path).text
       recognized.append([
         "file": sample.file, "source": sample.group,
         "audio_seconds": Double(audio.length) / audio.processingFormat.sampleRate,

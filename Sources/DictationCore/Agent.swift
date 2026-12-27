@@ -1,0 +1,283 @@
+import CoreGraphics
+import Foundation
+
+/// The agent shortcut: hold it, talk and circle things on screen.
+public enum AgentShortcut {
+  /// ⌃⌥, or ⌥⌘ when dictation already uses ⌃⌥. Nil when dictation would start first.
+  public static func standard(beside bindings: [Action: BindingKey]) -> BindingKey? {
+    [BindingKey(3), BindingKey(10)].first { isFree($0, bindings) }
+  }
+  /// Two modifier-only chords cannot share a hold when one contains the other.
+  public static func isFree(_ chord: BindingKey, _ bindings: [Action: BindingKey]) -> Bool {
+    guard chord.mods != 0 else { return false }
+    return !bindings.values.contains { other in
+      if other == chord { return true }
+      guard other.key == nil, chord.key == nil else { return false }
+      let shared = other.mods & chord.mods
+      return shared == other.mods || shared == chord.mods
+    }
+  }
+  /// Space with the agent keys goes hands-free, unless another action owns that chord.
+  public static func lock(for chord: BindingKey, _ bindings: [Action: BindingKey]) -> BindingKey {
+    let space = BindingKey(chord.mods, 49)
+    return space == chord || bindings.values.contains(space) ? BindingKey(0) : space
+  }
+}
+
+/// Finds closed loops in the pointer's path. Points are in screen units, y in any direction.
+public struct LoopFinder {
+  public struct Loop {
+    public let points: [CGPoint], start: Double, end: Double
+    public var bounds: CGRect { LoopFinder.box(points) }
+  }
+  private struct Sample { let point: CGPoint, time: Double }
+  private var path = [Sample]()
+  private var last: (box: CGRect, time: Double)?
+  /// A loop drawn slower than this is not a gesture.
+  static let span = 3.5
+  public init() {}
+  /// The recent path, for drawing the trail.
+  public var trail: [(point: CGPoint, time: Double)] { path.map { ($0.point, $0.time) } }
+
+  public mutating func add(_ point: CGPoint, at time: Double) -> Loop? {
+    if let previous = path.last, previous.point == point { return nil }
+    path.append(.init(point: point, time: time))
+    path.removeAll { time - $0.time > Self.span }
+    var length: CGFloat = 0
+    var box = CGRect(origin: point, size: .zero)
+    for i in stride(from: path.count - 1, to: 0, by: -1) {
+      let a = path[i - 1].point, b = path[i].point
+      length += hypot(a.x - b.x, a.y - b.y)
+      box = box.union(CGRect(origin: a, size: .zero))
+      let diagonal = hypot(box.width, box.height)
+      guard box.width >= 36, box.height >= 22, length >= diagonal * 1.9,
+        hypot(a.x - point.x, a.y - point.y) <= max(18, diagonal * 0.18)
+      else { continue }
+      let points = path[(i - 1)...].map(\.point)
+      // Scrubbing back and forth returns to its start but encloses almost nothing.
+      guard Self.area(points) >= box.width * box.height * 0.4 else { continue }
+      let loop = Loop(points: points, start: path[i - 1].time, end: time)
+      path.removeAll()
+      // Going around the same thing twice is one circle.
+      if let last, loop.start - last.time < 0.8, Self.overlap(last.box, box) > 0.4 {
+        self.last = (box, time)
+        return nil
+      }
+      last = (box, time)
+      return loop
+    }
+    return nil
+  }
+  static func box(_ points: [CGPoint]) -> CGRect {
+    guard let first = points.first else { return .zero }
+    return points.reduce(CGRect(origin: first, size: .zero)) {
+      $0.union(CGRect(origin: $1, size: .zero))
+    }
+  }
+  static func area(_ points: [CGPoint]) -> CGFloat {
+    guard var a = points.last else { return 0 }
+    var sum: CGFloat = 0
+    for b in points {
+      sum += a.x * b.y - b.x * a.y
+      a = b
+    }
+    return abs(sum) / 2
+  }
+  static func overlap(_ a: CGRect, _ b: CGRect) -> CGFloat {
+    let shared = a.intersection(b)
+    guard !shared.isNull else { return 0 }
+    let common = shared.width * shared.height
+    return common / (a.width * a.height + b.width * b.height - common)
+  }
+}
+
+public struct SpokenWord: Equatable, Sendable {
+  public let text: String, start: Double, end: Double
+  public init(_ text: String, _ start: Double, _ end: Double) {
+    self.text = text
+    self.start = start
+    self.end = end
+  }
+}
+
+/// The words of an agent prompt with `[image 1]` marking where each picture belongs.
+public enum PromptText {
+  public enum Part: Equatable { case text(String), picture(Int) }
+  private static let pattern = try! NSRegularExpression(pattern: #"\[image (\d+)\]"#)
+  public static func marker(_ number: Int) -> String { "[image \(number)]" }
+  public static func markers(in text: String) -> [(range: NSRange, number: Int)] {
+    let source = text as NSString
+    return pattern.matches(in: text, range: NSRange(location: 0, length: source.length))
+      .compactMap { match in
+        Int(source.substring(with: match.range(at: 1))).map { (match.range, $0) }
+      }
+  }
+
+  private static let pointing: Set<String> = [
+    "this", "that", "these", "those", "here", "there", "it", "one",
+  ]
+  private static func plain(_ word: String) -> String {
+    String(word.lowercased().unicodeScalars.filter(CharacterSet.alphanumerics.contains))
+  }
+  /// The word each picture belongs to: the pointing word spoken around the time
+  /// of the circle, otherwise the last word spoken before the circle closed.
+  public static func anchors(_ words: [SpokenWord], circles: [(start: Double, end: Double)])
+    -> [Int?]
+  {
+    var used = Set<Int>()
+    return circles.map { circle in
+      let near = words.indices.filter {
+        !used.contains($0) && pointing.contains(plain(words[$0].text))
+          && words[$0].end >= circle.start - 1 && words[$0].start <= circle.end + 0.7
+      }
+      func distance(_ i: Int) -> Double {
+        let middle = (words[i].start + words[i].end) / 2
+        // "It" and "one" are weaker signs than "this".
+        let weak = ["it", "one", "there"].contains(plain(words[i].text)) ? 0.6 : 0
+        return abs(middle - (circle.start + circle.end) / 2) + weak
+      }
+      let choice =
+        near.min { distance($0) < distance($1) } ?? words.lastIndex { $0.start <= circle.end }
+      if let choice { used.insert(choice) }
+      return choice
+    }
+  }
+  /// Puts markers into `text`, an edited version of `words`. Cleanup can drop or
+  /// change words, so positions follow the words both versions share.
+  public static func place(
+    _ text: String, words: [SpokenWord], circles: [(number: Int, start: Double, end: Double)]
+  ) -> String {
+    guard !circles.isEmpty else { return text }
+    let source = text as NSString
+    let expression = try! NSRegularExpression(pattern: #"\S+"#)
+    let output = expression.matches(
+      in: text, range: NSRange(location: 0, length: source.length)
+    ).map(\.range)
+    let spoken = words.map { plain($0.text) }
+    let written = output.map { plain(source.substring(with: $0)) }
+    let match = common(spoken, written)
+    let places = anchors(words, circles: circles.map { ($0.start, $0.end) })
+    var insertions = [(offset: Int, number: Int)]()
+    for (circle, place) in zip(circles, places) {
+      var offset = 0
+      if let place, let word = (0...place).reversed().lazy.compactMap({ match[$0] }).first {
+        // Before closing punctuation: "make this [image 1], then".
+        let range = output[word]
+        var end = NSMaxRange(range)
+        while end > range.location + 1,
+          ",.;:!?)\"”’".contains(source.substring(with: NSRange(location: end - 1, length: 1)))
+        { end -= 1 }
+        offset = end
+      }
+      insertions.append((offset, circle.number))
+    }
+    let result = NSMutableString(string: text)
+    for (offset, number) in insertions.sorted(by: {
+      $0.offset == $1.offset ? $0.number > $1.number : $0.offset > $1.offset
+    }) {
+      result.insert(offset == 0 ? marker(number) + " " : " " + marker(number), at: offset)
+    }
+    return (result as String).trimmingCharacters(in: .whitespaces)
+  }
+  /// Longest common subsequence, as spoken index to written index.
+  private static func common(_ a: [String], _ b: [String]) -> [Int: Int] {
+    guard !a.isEmpty, !b.isEmpty else { return [:] }
+    var table = Array(repeating: Array(repeating: Int32(0), count: b.count + 1), count: a.count + 1)
+    for i in a.indices.reversed() {
+      for j in b.indices.reversed() {
+        table[i][j] =
+          a[i] == b[j] && !a[i].isEmpty
+          ? table[i + 1][j + 1] + 1 : max(table[i + 1][j], table[i][j + 1])
+      }
+    }
+    var pairs = [Int: Int](), i = 0, j = 0
+    while i < a.count, j < b.count {
+      if a[i] == b[j], !a[i].isEmpty {
+        pairs[i] = j
+        i += 1
+        j += 1
+      } else if table[i + 1][j] >= table[i][j + 1] {
+        i += 1
+      } else {
+        j += 1
+      }
+    }
+    return pairs
+  }
+
+  public static func remove(_ number: Int, from text: String) -> String {
+    text.replacingOccurrences(of: " " + marker(number), with: "")
+      .replacingOccurrences(of: marker(number) + " ", with: "")
+      .replacingOccurrences(of: marker(number), with: "")
+  }
+  /// Text and pictures in reading order. Pictures without a marker come last.
+  public static func parts(_ text: String, pictures: [Int]) -> [Part] {
+    var parts = [Part](), start = 0, seen = Set<Int>()
+    let source = text as NSString
+    for (range, number) in markers(in: text) where pictures.contains(number) {
+      if range.location > start {
+        parts.append(
+          .text(source.substring(with: NSRange(location: start, length: range.location - start))))
+      }
+      parts.append(.picture(number))
+      seen.insert(number)
+      start = NSMaxRange(range)
+    }
+    if start < source.length { parts.append(.text(source.substring(from: start))) }
+    for number in pictures where !seen.contains(number) {
+      switch parts.last {
+      case .text(let last)? where last.hasSuffix(" "): break
+      case nil: break
+      default: parts.append(.text(" "))
+      }
+      parts.append(.picture(number))
+    }
+    return parts
+  }
+  /// Words followed by where each picture is, for apps that only take text.
+  public static func withLinks(_ text: String, files: [(number: Int, path: String)]) -> String {
+    guard !files.isEmpty else { return text }
+    let list = files.map { marker($0.number) + " " + $0.path }.joined(separator: "\n")
+    return text.isEmpty ? list : text + "\n\n" + list
+  }
+}
+
+/// How an app takes pictures. Checked by hand with Claude, ChatGPT, Claude Code and Codex.
+public enum PasteStyle: Equatable {
+  /// Words first, then each picture file in a paste of its own.
+  case pictures
+  /// Words and file paths in turn. Coding agents attach a pasted path in place.
+  case paths
+  case links
+  private static let terminals: Set<String> = [
+    "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty",
+    "dev.warp.Warp-Stable", "net.kovidgoyal.kitty", "org.alacritty", "com.github.wez.wezterm",
+  ]
+  private static let attaching: Set<String> = [
+    "com.anthropic.claudefordesktop", "com.openai.codex", "com.openai.chat",
+  ]
+  public static func of(_ bundle: String?) -> PasteStyle {
+    guard let bundle else { return .links }
+    return terminals.contains(bundle) ? .paths : attaching.contains(bundle) ? .pictures : .links
+  }
+  public enum Step: Equatable { case text(String), picture(Int), path(Int) }
+  public func steps(_ text: String, files: [(number: Int, path: String)]) -> [Step] {
+    let numbers = files.map(\.number)
+    switch self {
+    case .pictures:
+      return (text.isEmpty ? [] : [.text(text)]) + numbers.map { .picture($0) }
+    case .links:
+      let all = PromptText.withLinks(text, files: files)
+      return all.isEmpty ? [] : [.text(all)]
+    case .paths:
+      // A line break can run a command in a plain shell.
+      let line = text.split(whereSeparator: \.isNewline).joined(separator: " ")
+      return PromptText.parts(line, pictures: numbers).map { part in
+        switch part {
+        case .text(let words): return .text(words)
+        case .picture(let number): return .path(number)
+        }
+      }
+    }
+  }
+}

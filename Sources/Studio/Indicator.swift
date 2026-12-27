@@ -66,10 +66,12 @@ final class WidgetHost<Content: View>: NSHostingView<Content> {
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: task)
   }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+  /// Buttons leave the keyboard with the app in front. Text fields ask for it themselves.
+  override var needsPanelToBecomeKey: Bool { false }
 }
 
-private let jade = Color(red: 0.75, green: 0.94, blue: 0.78)
-private let night = Color(red: 0.075, green: 0.115, blue: 0.108)
+let jade = Color(red: 0.75, green: 0.94, blue: 0.78)
+let night = Color(red: 0.075, green: 0.115, blue: 0.108)
 private let cancelRed = Color(red: 1, green: 0.42, blue: 0.40)
 
 /// Layered curves driven by measured signal energy. They are drawn with shape
@@ -159,6 +161,20 @@ struct Indicator: View {
         cancelling
       } else if s.asking {
         TransformField(s: s)
+      } else if s.phase == .idle && s.pasting {
+        pill {
+          ProgressView().controlSize(.small).scaleEffect(0.8).frame(width: 16, height: 16)
+          Text("Pasting").font(.system(size: 12, weight: .medium))
+        }
+      } else if s.phase == .idle && s.receipt == Studio.promptPasted {
+        pill {
+          Image(systemName: "checkmark").foregroundStyle(jade)
+          Text(s.receipt).font(.system(size: 12, weight: .medium))
+          Button("Bring back") { s.bringBack() }.font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(jade)
+        }
+      } else if s.phase == .idle && s.receipt.isEmpty && s.previewText.isEmpty && s.shelf != nil {
+        if s.shelfOpen { ShelfView(s: s) } else { heldPrompt }
       } else if s.phase == .idle && !s.previewText.isEmpty {
         preview
       } else if s.phase == .idle && s.receipt.isEmpty && s.widgetHovered {
@@ -209,6 +225,17 @@ struct Indicator: View {
             } else {
               Ribbon(meter: s.meter).accessibilityHidden(true).frame(width: s.recordingLocked ? 56 : 70, height: 24)
             }
+            if s.agentTake {
+              HStack(spacing: 4) {
+                Text("Agent").font(.system(size: 11, weight: .semibold))
+                if s.circles > 0 {
+                  Image(systemName: "photo").font(.system(size: 9, weight: .semibold))
+                  Text("\(s.circles)").font(.system(size: 11, weight: .bold)).monospacedDigit()
+                }
+              }.foregroundStyle(night).padding(.horizontal, 7).frame(height: 18)
+                .background(jade, in: Capsule()).fixedSize()
+                .accessibilityLabel("Agent mode, \(s.circles) pictures")
+            }
             Text(String(format: "%d:%02d", s.elapsedSeconds / 60, s.elapsedSeconds % 60)).font(
               .system(size: 11, weight: .medium, design: .monospaced)
             ).foregroundStyle(.white.opacity(0.82))
@@ -218,17 +245,19 @@ struct Indicator: View {
               } label: {
                 Image(systemName: s.phase == .paused ? "play.fill" : "pause.fill")
               }.help(s.phase == .paused ? "Resume" : "Pause")
-              Button {
-                s.transform()
-              } label: {
-                Image(systemName: "wand.and.stars").font(.system(size: 13, weight: .semibold))
-              }.help("Transform: stop and say what to do with it").accessibilityLabel("Transform")
+              if !s.agentTake {
+                Button {
+                  s.transform()
+                } label: {
+                  Image(systemName: "wand.and.stars").font(.system(size: 13, weight: .semibold))
+                }.help("Transform: stop and say what to do with it").accessibilityLabel("Transform")
+              }
               Button {
                 s.act(.toggle)
               } label: {
                 Image(systemName: "checkmark.circle.fill").font(.system(size: 16)).foregroundStyle(
                   jade)
-              }.help("Finish and insert")
+              }.help(s.agentTake ? "Finish" : "Finish and insert")
             }
             cancelButton
           } else if s.phase == .transcribing || s.phase == .cleaning {
@@ -246,10 +275,29 @@ struct Indicator: View {
       }
     }.contextMenu {
       if s.remaining > 0 { Button("Undo Last Paste") { s.undo() } }
+      if s.pastedShelf != nil { Button("Bring Back Last Prompt") { s.bringBack() } }
       Button("Settings…") { s.openFromWidget(.settings) }
       Button("Quit OpenSpeech") { NSApp.terminate(nil) }
     }.foregroundStyle(.white).preferredColorScheme(.dark).frame(
       maxWidth: .infinity, maxHeight: .infinity)
+  }
+  private func pill<T: View>(@ViewBuilder _ content: () -> T) -> some View {
+    HStack(spacing: 9) { content() }.buttonStyle(.plain).lineLimit(1).fixedSize()
+      .padding(.horizontal, 14).frame(height: 34).background(night, in: Capsule())
+      .overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 0.8).allowsHitTesting(false))
+  }
+  /// The folded shelf. It stays small until it is pasted or opened.
+  private var heldPrompt: some View {
+    Button {
+      s.openShelf()
+    } label: {
+      pill {
+        Image(systemName: "tray.full.fill").font(.system(size: 12)).foregroundStyle(jade)
+        Text("Prompt held").font(.system(size: 12, weight: .medium))
+        Text(s.pasteLabel).font(.system(size: 11, weight: .semibold)).foregroundStyle(jade)
+      }.contentShape(Capsule())
+    }.buttonStyle(.plain).help("Open the held prompt. \(s.pasteLabel) pastes it.")
+      .accessibilityLabel("Prompt held. \(s.pasteLabel) pastes it.")
   }
   /// The pill fills from the left; the take is discarded when it is full.
   private var cancelling: some View {

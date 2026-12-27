@@ -15,6 +15,9 @@ struct PermissionRequest: Equatable {
     case "Microphone":
       anchor = "Microphone"
       reset = []
+    case "Screen Recording":
+      anchor = "ScreenCapture"
+      reset = access ? [] : ["ScreenCapture"]
     case "Keyboard" where access:
       anchor = "ListenEvent"
       reset = ["ListenEvent"]

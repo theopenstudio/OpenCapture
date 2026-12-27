@@ -25,6 +25,10 @@ struct Options: View {
               s.access
                 ? "Use your shortcuts while another app is active."
                 : "Turns on with Accessibility.")
+            permission(
+              "Screen Recording", s.screen,
+              "Optional. Take a picture of what you circle in agent mode, and nothing else.")
+            Button("Show me how it works") { s.replaySetup() }.disabled(s.phase != .idle)
             Divider()
             Toggle("Show menu bar icon", isOn: Binding(get: { s.showsMenuIcon }, set: {
               s.library.preferences.showMenuBarIcon = $0
@@ -125,7 +129,7 @@ struct Options: View {
                   .toggle: "Available across apps", .lock: "During a hold or from idle",
                   .pause: "Use the widget, or assign a shortcut with a modifier",
                   .cancel: "During recording or processing (Esc always works)",
-                  .recall: "Insert the last transcript at the current caret",
+                  .recall: "Insert the held prompt, or else the last transcript",
                 ][action]!
               ) {
                 Button(
@@ -135,10 +139,29 @@ struct Options: View {
               }
               Divider()
             }
+            heading("Agent mode")
+            Toggle(
+              "Talk and circle things for an AI agent",
+              isOn: Binding(
+                get: { s.library.preferences.agentOff != true }, set: { s.setAgentMode($0) }))
+            Text(
+              "Hold the keys, talk, and circle anything on screen. Let go, and your words and pictures wait above the Dock. \(s.pasteLabel) pastes them into Claude, ChatGPT or a coding agent."
+            ).font(.callout).foregroundStyle(.secondary)
+            if s.library.preferences.agentOff != true {
+              row("Hold to talk and circle", "Always a hold. Add Space for hands-free.") {
+                Button(
+                  s.learningAgent ? "Press shortcut…" : s.agentShortcut?.label ?? "Assign"
+                ) { if s.learningAgent { s.stopLearning() } else { s.learnAgent() } }
+              }
+            }
+            Divider()
             Button("Restore default shortcuts") {
               s.stopLearning()
               s.keys.bindings = BindingKey.defaults
               s.library.preferences.bindings = BindingKey.defaults
+              s.library.preferences.agentBinding = nil
+              s.library.preferences.agentOff = nil
+              s.updateAgentKey()
               s.save()
             }
           default:

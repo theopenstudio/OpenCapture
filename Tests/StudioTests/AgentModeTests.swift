@@ -1,0 +1,549 @@
+import AppKit
+import DictationCore
+import FluidAudio
+import SwiftUI
+import Testing
+
+@testable import Studio
+
+private func temporaryFolder() -> URL {
+  FileManager.default.temporaryDirectory.appendingPathComponent("OpenSpeech-agent-" + UUID().uuidString)
+}
+private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
+  let c = CGContext(
+    data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+  c.setFillColor(CGColor(red: 0.2, green: 0.3, blue: 0.8, alpha: 1))
+  c.fill(CGRect(x: 0, y: 0, width: width, height: height))
+  return c.makeImage()!
+}
+@MainActor private final class Target: PromptTarget {
+  var bundle: String?, current = true, got = [String](), leaveAfter = Int.max
+  let board: NSPasteboard
+  init(_ bundle: String?, _ board: NSPasteboard) {
+    self.bundle = bundle
+    self.board = board
+  }
+  func isCurrent() -> Bool { current && got.count < leaveAfter }
+  func paste() {
+    got.append(board.string(forType: .fileURL).map { "file " + URL(string: $0)!.lastPathComponent }
+      ?? board.string(forType: .string) ?? "nothing")
+  }
+}
+
+@MainActor struct AgentModeTests {
+  private func board() -> NSPasteboard {
+    NSPasteboard(name: .init("OpenSpeech-agent-" + UUID().uuidString))
+  }
+  private func studio(_ folder: URL) -> Studio {
+    let s = Studio(root: folder)
+    s.shelfFolder.root = folder.appendingPathComponent("shelf")
+    s.clipboard = MenuTests.Board()
+    s.keysReleased = {}
+    s.defaults = UserDefaults(suiteName: folder.lastPathComponent)!
+    return s
+  }
+  private func shot(_ number: Int, in folder: URL) throws -> Shot {
+    let url = folder.appendingPathComponent("\(number).png")
+    try ScreenPicture.save(picture(), to: url)
+    return Shot(number: number, url: url, start: 0, end: 1, thumbnail: NSImage())
+  }
+
+  @Test func tokensBecomeTimedWords() {
+    let tokens = [("▁Make", 0.0), ("▁th", 0.4), ("is", 0.5), (",", 0.6), (" red", 0.9)].map {
+      TokenTiming(token: $0.0, tokenId: 0, startTime: $0.1, endTime: $0.1 + 0.1, confidence: 1)
+    }
+    let words = SpeechEngine.words(tokens)
+    #expect(words.map(\.text) == ["Make", "this,", "red"])
+    #expect(words[1].start == 0.4 && abs(words[1].end - 0.7) < 0.001)
+  }
+  @Test func pictureAreaHasSurroundingsAndStaysOnItsScreen() {
+    let second = CGRect(x: -1920, y: 200, width: 1920, height: 1080)
+    let small = ScreenPicture.area(CGRect(x: -1910, y: 1260, width: 40, height: 20), in: second)
+    #expect(small.width >= 320 && small.height >= 200 && second.contains(small))
+    let large = ScreenPicture.area(second.insetBy(dx: 5, dy: 5), in: second)
+    #expect(large == second)
+  }
+  @Test func circleIsDrawnWhereItWasMade() throws {
+    let area = CGRect(x: 100, y: 100, width: 320, height: 200)
+    let box = [CGPoint(x: 150, y: 150), CGPoint(x: 250, y: 150), CGPoint(x: 250, y: 250), CGPoint(x: 150, y: 250)]
+    let marked = NSBitmapImageRep(cgImage: try #require(
+      ScreenPicture.mark(picture(), circle: box, area: area)))
+    func green(_ x: Int, _ y: Int) -> Bool {
+      let c = marked.colorAt(x: x, y: y)!.usingColorSpace(.sRGB)!
+      return c.greenComponent > 0.6 && c.blueComponent < 0.5
+    }
+    // The left edge at x 150 is 100 pixels in; rows count from the top.
+    #expect(green(100, 200) && green(300, 200) && !green(200, 200) && !green(20, 20))
+  }
+  /// A real screenshot. Runs only where the test runner may record the screen.
+  @Test(.enabled(if: ScreenPicture.allowed))
+  func realPictureShowsTheRightPlaceWithoutOurOwnWindows() async throws {
+    _ = NSApplication.shared
+    let screen = try #require(NSScreen.screens.first)
+    let area = CGRect(x: screen.frame.minX + 40, y: screen.frame.minY + 300, width: 320, height: 200)
+    func panel(_ rect: CGRect, _ color: NSColor) -> NSPanel {
+      let p = NSPanel(
+        contentRect: rect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
+        defer: false)
+      p.isReleasedWhenClosed = false
+      p.level = .statusBar
+      p.ignoresMouseEvents = true
+      p.backgroundColor = color
+      p.orderFrontRegardless()
+      return p
+    }
+    let shown = panel(CGRect(x: area.minX, y: area.minY, width: 60, height: 40), .red)
+    let ours = panel(CGRect(x: area.maxX - 60, y: area.maxY - 40, width: 60, height: 40), .red)
+    defer {
+      shown.close()
+      ours.close()
+    }
+    try await Task.sleep(nanoseconds: 250_000_000)
+    let display = try #require(
+      screen.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID)
+    let started = ProcessInfo.processInfo.systemUptime
+    let image = try await ScreenPicture.take(
+      .init(
+        area: area, screen: screen.frame, display: display, scale: screen.backingScaleFactor,
+        circle: [], hidden: [CGWindowID(ours.windowNumber)]))
+    print("PICTURE", ProcessInfo.processInfo.systemUptime - started, "s")
+    let pixels = NSBitmapImageRep(cgImage: image), scale = Int(screen.backingScaleFactor)
+    #expect(image.width == 320 * scale && image.height == 200 * scale)
+    func red(_ x: Int, _ y: Int) -> Bool {
+      let c = pixels.colorAt(x: x * scale, y: y * scale)!.usingColorSpace(.sRGB)!
+      return c.redComponent > 0.8 && c.greenComponent < 0.4 && c.blueComponent < 0.4
+    }
+    #expect(red(30, 180))  // Bottom left, counted from the top.
+    #expect(!red(290, 20))  // Our own window is left out.
+  }
+  @Test func onlyOurOldFoldersAreDeleted() throws {
+    let root = temporaryFolder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let shelf = ShelfFolder(root: root)
+    let now = Date()
+    let old = try shelf.make(now: now.addingTimeInterval(-90000)), kept = try shelf.make(now: now)
+    let again = try shelf.make(now: now)
+    #expect(again != kept && again.lastPathComponent.hasSuffix("-2"))
+    let other = root.appendingPathComponent("notes"), outside = temporaryFolder()
+    let link = root.appendingPathComponent("20200101-000000")
+    for folder in [other, outside] {
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+    defer { try? FileManager.default.removeItem(at: outside) }
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: outside)
+    for url in [old, other, outside] {
+      try FileManager.default.setAttributes(
+        [.modificationDate: now.addingTimeInterval(-90000)], ofItemAtPath: url.path)
+    }
+    shelf.removeOld(now: now)
+    let left = try FileManager.default.contentsOfDirectory(atPath: root.path)
+    #expect(Set(left) == [kept.lastPathComponent, again.lastPathComponent, "notes", "20200101-000000"])
+    shelf.remove(link)
+    shelf.remove(outside)
+    #expect(FileManager.default.fileExists(atPath: outside.path))
+    let mode = try FileManager.default.attributesOfItem(atPath: kept.path)[.posixPermissions] as? Int
+    #expect(mode == 0o700)
+  }
+
+  // MARK: Pasting
+  @Test func pasteSendsEachStepAndPutsTheClipboardBack() async {
+    let board = board()
+    defer { board.releaseGlobally() }
+    board.clearContents()
+    board.setString("mine", forType: .string)
+    let target = Target("com.anthropic.claudefordesktop", board)
+    let files = [1: URL(fileURLWithPath: "/a/1.png"), 2: URL(fileURLWithPath: "/a/2.png")]
+    let done = await PromptPaste.run(
+      [.text("Make this"), .picture(1), .picture(2)], style: .pictures, files: files, target: target,
+      board: board, wait: { _ in })
+    #expect(done && target.got == ["Make this", "file 1.png", "file 2.png"])
+    #expect(board.string(forType: .string) == "mine")
+  }
+  @Test func pasteStopsWhenTheWindowOrClipboardChanges() async {
+    let board = board()
+    defer { board.releaseGlobally() }
+    board.clearContents()
+    board.setString("mine", forType: .string)
+    let target = Target(nil, board)
+    target.leaveAfter = 1
+    let steps: [PasteStyle.Step] = [.text("one"), .path(1), .text("two")]
+    let files = [1: URL(fileURLWithPath: "/a/1.png")]
+    #expect(await !PromptPaste.run(steps, style: .paths, files: files, target: target, board: board, wait: { _ in }))
+    #expect(target.got == ["one"] && board.string(forType: .string) == "mine")
+    let second = Target(nil, board)
+    let done = await PromptPaste.run(
+      steps, style: .paths, files: files, target: second, board: board,
+      wait: { _ in
+        board.clearContents()
+        board.setString("newer", forType: .string)
+      })
+    #expect(!done && second.got == ["one"] && board.string(forType: .string) == "newer")
+  }
+  private func settle(_ s: Studio) async throws {
+    for _ in 0..<400 where s.pasting { try await Task.sleep(nanoseconds: 10_000_000) }
+    #expect(!s.pasting)
+  }
+  @Test func pasteShortcutEmptiesTheShelfAndItCanComeBack() async throws {
+    let root = temporaryFolder(), board = board()
+    defer { try? FileManager.default.removeItem(at: root); board.releaseGlobally() }
+    let s = studio(root)
+    s.promptBoard = board
+    let folder = try s.shelfFolder.make()
+    s.takeFolder = folder
+    s.putOnShelf(
+      "Make this red", words: [.init("Make", 0, 0.2), .init("this", 0.3, 0.5), .init("red", 0.6, 0.8)],
+      shots: [try shot(1, in: folder)])
+    #expect(s.shelf?.text == "Make this [image 1] red" && s.showsShelf)
+
+    // Nowhere to paste: nothing is lost.
+    s.promptTarget = { nil }
+    s.act(.recall)
+    try await settle(s)
+    #expect(s.shelf != nil && s.receipt.hasPrefix("Click a text box"))
+
+    let target = Target("com.apple.Terminal", board)
+    s.promptTarget = { target }
+    s.act(.recall)
+    try await settle(s)
+    #expect(target.got == ["Make this ", folder.path + "/1.png", " red"])
+    #expect(s.shelf == nil && s.receipt == Studio.promptPasted)
+    #expect(FileManager.default.fileExists(atPath: folder.path + "/1.png"))
+    s.bringBack()
+    #expect(s.shelf?.text == "Make this [image 1] red" && s.showsShelf)
+    // The agent may still read these files, so Clear only hides the prompt.
+    s.clearShelf()
+    #expect(s.shelf == nil && FileManager.default.fileExists(atPath: folder.path))
+  }
+  @Test func shelfCanBeEditedCopiedAndCleared() throws {
+    let root = temporaryFolder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let s = studio(root), folder = try s.shelfFolder.make()
+    s.takeFolder = folder
+    s.putOnShelf("First", words: [.init("First", 0, 1)], shots: [try shot(1, in: folder), try shot(2, in: folder)])
+    s.putOnShelf("Second", words: [], shots: [])
+    #expect(s.shelf?.text == "First [image 1] [image 2]\nSecond")
+    s.removeShot(1)
+    #expect(s.shelf?.text == "First [image 2]\nSecond" && s.shelf?.shots.map(\.number) == [2])
+    #expect(!FileManager.default.fileExists(atPath: folder.path + "/1.png"))
+    s.foldShelf()
+    #expect(!s.showsShelf && s.shelf != nil)
+    s.openShelf()
+    s.editShelf("")
+    s.removeShot(2)
+    #expect(s.shelf == nil && !FileManager.default.fileExists(atPath: folder.path))
+    let next = try s.shelfFolder.make()
+    s.takeFolder = next
+    s.putOnShelf("", words: [], shots: [try shot(1, in: next)])
+    #expect(s.copyShelf())
+    #expect((s.clipboard as! MenuTests.Board).text == "[image 1]\n\n[image 1] \(next.path)/1.png")
+  }
+
+  // MARK: Shortcuts
+  @Test func eachShortcutKeepsItsOwnKeys() {
+    let s = studio(temporaryFolder())
+    #expect(s.agentShortcut == BindingKey(3))
+    s.keys.bindings[.toggle] = .init(3)
+    #expect(s.agentShortcut == BindingKey(10))
+    s.library.preferences.agentBinding = .init(5)
+    #expect(s.agentShortcut == BindingKey(5))
+    s.keys.bindings[.toggle] = .init(5)
+    #expect(s.agentShortcut == BindingKey(3))
+    s.library.preferences.agentOff = true
+    #expect(s.agentShortcut == nil)
+  }
+  @Test func settingsSavedBeforeAgentModeStillLoad() throws {
+    var old = try #require(
+      try JSONSerialization.jsonObject(with: JSONEncoder().encode(Library())) as? [String: Any])
+    var preferences = try #require(old["preferences"] as? [String: Any])
+    #expect(preferences["agentBinding"] == nil && preferences["agentOff"] == nil)
+    preferences["undoSeconds"] = 9
+    old["preferences"] = preferences
+    let read = try JSONDecoder().decode(Library.self, from: JSONSerialization.data(withJSONObject: old))
+    #expect(read.preferences.undoSeconds == 9 && read.preferences.agentBinding == nil)
+  }
+  /// Real key routing and timing, with a stand-in for the recorder.
+  @Test func holdingEitherPairStartsOnlyThatMode() async throws {
+    for (dictate, agent) in [(10, 3), (3, 10)] {
+      let keys = Keys()
+      var phase = Phase.idle, agentTake = false, log = [String]()
+      keys.bindings[.toggle] = .init(dictate)
+      keys.bindings[.lock] = .init(dictate, 49)
+      keys.agentKey = .init(agent)
+      keys.phase = { phase }
+      keys.agentTake = { agentTake }
+      func handle(_ name: String, _ effect: HoldEffect) {
+        log.append("\(name) \(effect)")
+        if effect == .start { phase = .recording; agentTake = name == "agent" }
+        if effect == .finish || effect == .cancel { phase = .idle; agentTake = false }
+      }
+      keys.onHold = { handle("dictate", $0) }
+      keys.onAgentHold = { handle("agent", $0) }
+      keys.onAgentInterrupted = { log.append("interrupted"); phase = .idle; agentTake = false }
+      keys.onAction = { log.append("action \($0)") }
+      func pause(_ ms: UInt64 = 130) async throws { try await Task.sleep(nanoseconds: ms * 1_000_000) }
+      func hold(_ mods: Int, _ first: Int) async throws {
+        _ = keys.route(.flags(first))
+        _ = keys.route(.flags(mods))
+        try await pause()
+      }
+      func release(_ first: Int) async throws {
+        _ = keys.route(.flags(first))
+        _ = keys.route(.flags(0))
+        try await pause(30)
+      }
+      for shared in [2, 1, 8] {
+        if shared & dictate != 0 {
+          try await hold(dictate, shared)
+          try await release(shared)
+          #expect(log == ["dictate start", "dictate finish"])
+          log = []
+        }
+        if shared & agent != 0 {
+          try await hold(agent, shared)
+          try await release(shared)
+          #expect(log == ["agent start", "agent finish"])
+          log = []
+        }
+      }
+      // The other pair does nothing while one is recording.
+      try await hold(agent, 2)
+      _ = keys.route(.flags(11))
+      _ = keys.route(.flags(dictate))
+      try await pause()
+      _ = keys.route(.flags(0))
+      try await pause(30)
+      #expect(log == ["agent start", "agent finish"])
+      log = []
+      // The start of another app's shortcut leaves no recording behind.
+      try await hold(agent, 2)
+      #expect(!keys.route(.down(34, agent, false)))
+      try await pause(30)
+      #expect(!keys.route(.up(34)))
+      _ = keys.route(.flags(0))
+      try await pause(30)
+      #expect(log.prefix(2) == ["agent start", "interrupted"] && phase == .idle)
+      log = []
+      // A quick tap or a fast shortcut never starts a take.
+      _ = keys.route(.flags(agent))
+      _ = keys.route(.down(34, agent, false))
+      try await pause()
+      _ = keys.route(.up(34))
+      _ = keys.route(.flags(0))
+      try await pause(30)
+      #expect(log.isEmpty)
+      // Paste is unaffected.
+      #expect(keys.route(.down(9, 9, false)))
+      _ = keys.route(.up(9))
+      try await pause(30)
+      #expect(log == ["action recall"])
+    }
+  }
+
+  // MARK: Setup
+  @Test func setupIsShortAndShownOnce() {
+    #expect(SetupStep.first(returning: false, done: false, saved: nil) == .permissions)
+    #expect(SetupStep.first(returning: true, done: false, saved: nil) == .agent)
+    #expect(SetupStep.first(returning: true, done: true, saved: nil) == nil)
+    // macOS reopened the app after an approval.
+    #expect(SetupStep.first(returning: true, done: false, saved: "dictate") == .dictate)
+    let root = temporaryFolder(), s = studio(root)
+    defer { UserDefaults.standard.removePersistentDomain(forName: root.lastPathComponent) }
+    s.startSetup(returning: false)
+    s.nextSetupStep()
+    s.nextSetupStep()
+    #expect(s.setup == .agent)
+    s.putOnShelf("make this bigger", words: [], shots: [])
+    s.nextSetupStep()
+    #expect(s.setup == nil && s.shelf == nil && s.keys.onModifiers == nil)
+    s.startSetup(returning: true)
+    #expect(s.setup == nil)
+    // A prompt that was already waiting is kept when someone replays setup.
+    s.putOnShelf("real", words: [], shots: [])
+    s.replaySetup()
+    s.endSetup()
+    #expect(s.shelf?.text == "real")
+  }
+  @Test func screenRecordingClearsOnlyAnOutdatedApproval() {
+    #expect(PermissionRequest("Screen Recording", access: false).reset == ["ScreenCapture"])
+    #expect(PermissionRequest("Screen Recording", access: true).reset.isEmpty)
+    #expect(PermissionRequest("Screen Recording", access: true).anchor == "ScreenCapture")
+  }
+}
+
+extension DesktopTests {
+  /// Records muted speech, circles while it plays and pastes, with the shipping
+  /// panel and real models. Needs OPENSPEECH_TEST_APP.
+  @MainActor struct AgentFlowTests {
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENSPEECH_TEST_APP"] != nil))
+    func talkCircleHoldAndPaste() async throws {
+      _ = NSApplication.shared
+      let environment = ProcessInfo.processInfo.environment
+      let root = temporaryFolder()
+      defer { try? FileManager.default.removeItem(at: root) }
+      let s = Studio(
+        root: root,
+        resources: URL(fileURLWithPath: environment["OPENSPEECH_TEST_APP"]!)
+          .appendingPathComponent("Contents/Resources"))
+      s.shelfFolder.root = root.appendingPathComponent("shelf")
+      s.defaults = UserDefaults(suiteName: root.lastPathComponent)!
+      defer { UserDefaults.standard.removePersistentDomain(forName: root.lastPathComponent) }
+      let delegate = AppDelegate(studio: s)
+      let panel = DockPanel(
+        contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
+        defer: false)
+      panel.isReleasedWhenClosed = false
+      panel.isOpaque = false
+      panel.backgroundColor = .clear
+      panel.alphaValue = 0
+      panel.becomesKeyOnlyIfNeeded = true
+      panel.contentView = WidgetHost(rootView: Indicator(s: s))
+      delegate.hud = panel
+      defer { panel.close() }
+      s.onHUD = { delegate.presentHUD($0) }
+      let board = NSPasteboard(name: .init(root.lastPathComponent))
+      defer { board.releaseGlobally() }
+      s.clipboard = Clipboard(board)
+      s.promptBoard = board
+      s.keysReleased = {}
+      s.destinationProvider = { nil }
+      s.screenAllowed = { true }
+      s.takePicture = { request in
+        try await Task.sleep(nanoseconds: 80_000_000)
+        return ScreenPicture.mark(picture(), circle: request.circle, area: request.area)!
+      }
+      s.launch(interactive: false)
+      defer { Task { await s.shutdown() } }
+      func waitFor(_ seconds: Double = 20, _ predicate: () -> Bool) async throws {
+        let until = s.uptime + seconds
+        while !predicate() {
+          if s.uptime > until { throw Issue("Timed out. " + s.message) }
+          try await Task.sleep(nanoseconds: 20_000_000)
+        }
+      }
+      func snapshot(_ name: String, _ view: NSView? = nil) async throws {
+        try await Task.sleep(nanoseconds: 150_000_000)
+        guard let path = environment["OPENSPEECH_WIDGET_CAPTURES"], let v = view ?? panel.contentView,
+          let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)
+        else { return }
+        v.cacheDisplay(in: v.bounds, to: rep)
+        try rep.representation(using: .png, properties: [:])?.write(
+          to: URL(fileURLWithPath: path).appendingPathComponent(name + ".png"))
+      }
+      func circle(_ x: Double) -> Int? {
+        var finder = LoopFinder()
+        for i in 0...40 {
+          let a = Double(i) / 40 * 2.1 * .pi
+          if let loop = finder.add(
+            CGPoint(x: x + 70 * cos(a), y: 400 + 45 * sin(a)), at: Double(i) * 0.02)
+          {
+            return s.circled(
+              loop, screen: CGRect(x: 0, y: 0, width: 1600, height: 1000), display: 1, scale: 2)
+          }
+        }
+        return nil
+      }
+      func pictures() -> [String] {
+        (FileManager.default.enumerator(atPath: s.shelfFolder.root.path)?.allObjects as? [String] ?? [])
+          .filter { $0.hasSuffix(".png") }
+      }
+      try await waitFor(90) { s.ready }
+      let audio = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Verification/Audio")
+      s.recorder.fixtureInput = audio.appendingPathComponent("dictation-2.wav")
+
+      s.agentGesture(.start)
+      #expect(s.agentTake && s.phase == .recording)
+      s.gesture(.finish)  // The dictation keys do not end an agent take.
+      #expect(s.phase == .recording)
+      try await waitFor { s.elapsed > 1.2 }
+      #expect(circle(500) == 1)
+      try await waitFor { s.elapsed > 2.4 }
+      #expect(circle(900) == 2)
+      try await snapshot("agent-recording")
+      try await waitFor { s.elapsed > 3.4 }
+      s.agentGesture(.finish)
+      try await waitFor { s.phase == .idle }
+      let shelf = try #require(s.shelf)
+      print("AGENT", shelf.text)
+      #expect(PromptText.markers(in: shelf.text).map(\.number) == [1, 2])
+      #expect(shelf.text.count > 30 && pictures().count == 2)
+      #expect(!s.agentTake && s.showsShelf && s.library.entries.count == 1)
+      #expect(!s.library.entries[0].clean.contains("[image"))
+      try await snapshot("shelf")
+
+      // Clicking the words takes the keyboard, and only then.
+      #expect(panel.canBecomeKey && !panel.isKeyWindow)
+      func takesKeyboard(_ x: CGFloat, _ y: CGFloat) -> Bool {
+        panel.contentView?.hitTest(NSPoint(x: x, y: y))?.needsPanelToBecomeKey ?? false
+      }
+      let height = panel.frame.height
+      #expect((0..<Int(height)).contains { takesKeyboard(90, CGFloat($0)) })
+      #expect(!takesKeyboard(60, height - 18) && !takesKeyboard(60, 20))
+
+      // A cancelled take adds nothing and removes only its own picture.
+      s.agentGesture(.start)
+      try await waitFor { s.elapsed > 0.6 }
+      #expect(circle(500) == 3)
+      s.agentGesture(.cancel)
+      try await waitFor { s.phase == .idle && pictures().count == 2 }
+      #expect(s.shelf?.text == shelf.text)
+
+      // Holding again adds to the same prompt.
+      s.receipt = ""
+      s.agentGesture(.start)
+      try await waitFor { s.elapsed > 1.5 }
+      #expect(circle(500) == 3)
+      s.agentGesture(.finish)
+      try await waitFor { s.phase == .idle }
+      #expect(PromptText.markers(in: s.shelf!.text).map(\.number) == [1, 2, 3])
+      try await snapshot("shelf-three")
+      s.foldShelf()
+      #expect(!panel.canBecomeKey)
+      try await snapshot("held")
+
+      let target = Target("com.anthropic.claudefordesktop", board)
+      s.promptTarget = { target }
+      let words = s.shelf!.text
+      s.act(.recall)
+      try await snapshot("pasting")
+      try await waitFor { !s.pasting }
+      #expect(target.got == [words, "file 1.png", "file 2.png", "file 3.png"])
+      try await snapshot("pasted")
+
+      // Without permission the words still arrive, with a way to allow pictures.
+      s.receipt = ""
+      s.screenAllowed = { false }
+      s.agentGesture(.start)
+      try await waitFor { s.elapsed > 1.5 }
+      #expect(circle(500) == nil)
+      s.agentGesture(.finish)
+      try await waitFor { s.phase == .idle }
+      #expect(s.shelf?.missed == true && s.shelf?.shots.isEmpty == true)
+      try await snapshot("shelf-no-permission")
+      s.clearShelf()
+
+      if environment["OPENSPEECH_WIDGET_CAPTURES"] != nil {
+        s.mic = true
+        s.access = true
+        s.keysReady = true
+        for (step, screen) in [(SetupStep.permissions, false), (.dictate, false), (.agent, false), (.agent, true)] {
+          s.screen = screen
+          s.showSetup(step)
+          if step == .dictate { s.practiceText = "Hello, this is my first dictation." ; s.heldModifiers = 10 }
+          else { s.heldModifiers = 0 }
+          let host = NSHostingView(rootView: StudioView(s: s))
+          let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 930, height: 650), styleMask: [.titled],
+            backing: .buffered, defer: false)
+          window.isReleasedWhenClosed = false
+          window.contentView = host
+          host.layoutSubtreeIfNeeded()
+          try await snapshot("setup-\(step.rawValue)\(screen ? "-allowed" : "")", host)
+          window.close()
+        }
+      }
+    }
+  }
+}
