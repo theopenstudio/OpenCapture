@@ -542,7 +542,7 @@ enum Page: String, CaseIterable {
     process(path)
   }
   // Also the retry path when a failed transcription is kept.
-  private func process(_ path: URL) {
+  private func process(_ path: URL, retry: Bool = false) {
     let token = state.id
     let duration = elapsed
     let prefs = activePrefs
@@ -646,10 +646,20 @@ enum Page: String, CaseIterable {
         }
       } catch {
         guard state.id == token else { return }
+        let empty = NoSpeech.matches(error)
+        message = error.localizedDescription
+        log(.processingFailed, session: token, outcome: empty ? "noSpeech" : phase.rawValue,
+            errorCode: (error as NSError).code)
+        // Keep can only help when a retry might succeed. A take with no words,
+        // or one whose retry already failed, ends here instead of counting down again.
+        if empty || retry {
+          discardReceipt = empty
+            ? ("No speech heard", "mic.slash") : ("Couldn't transcribe this recording", "exclamationmark.circle")
+          discard()
+          return
+        }
         handedBack = true
         needsRetry = true
-        message = error.localizedDescription
-        log(.processingFailed, session: token, outcome: phase.rawValue, errorCode: (error as NSError).code)
         startCancelling("Transcription stopped", "exclamationmark.circle")
       }
     }
@@ -691,7 +701,7 @@ enum Page: String, CaseIterable {
       }
     case .transcribing, .cleaning:
       sync()
-      if retry, let file { process(file) }
+      if retry, let file { process(file, retry: true) }
     case .idle: break
     }
   }
