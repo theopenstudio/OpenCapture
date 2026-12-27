@@ -159,6 +159,23 @@ func snapImage(_ width: Int = 60, _ height: Int = 40) -> CGImage {
     try await b.until { b.s.receipt == "Couldn't snap the screen" }
     #expect(b.s.snapState == .off)
   }
+  /// macOS can keep a request for the screen forever. That must not lock the widget.
+  @Test func aPictureThatNeverComesGivesTheWidgetBack() async throws {
+    let b = SnapBench()
+    defer { b.end() }
+    b.s.screenLimit = 0.05
+    b.s.snapPicture = { _, _ in
+      await withUnsafeContinuation { (_: UnsafeContinuation<Void, Never>) in }
+      return snapImage()
+    }
+    b.s.snap()
+    b.picker.choose(SnapChoice(target: b.anywhere))
+    #expect(b.s.snapState == .taking)
+    try await b.until { b.s.receipt == "Couldn't snap the screen" }
+    #expect(b.s.snapState == .off && b.s.snaps.snaps.isEmpty)
+    b.s.snapPicture = { _, _ in snapImage() }
+    _ = try await b.snapPicture()
+  }
   @Test func pinsSurviveARestartAndTossUndoes() async throws {
     let b = SnapBench()
     defer { b.end() }
