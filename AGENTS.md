@@ -24,6 +24,14 @@ python3 Scripts/build-app.py --cache "$PWD/.cache" --output "$PWD/dist/OpenSpeec
 swift test -c release --scratch-path "$PWD/.cache/build"
 ```
 
+After installing a build and checking that it launches, or when you stop working on one, clean up:
+
+```sh
+python3 Scripts/clean.py
+```
+
+It leaves one OpenSpeech on the Mac, the one in `/Applications`. It removes other copies, build output and old install backups, and keeps the downloaded models, settings and history. `--dry-run` shows what would go. It lists copies outside this folder but does not delete them, so remove any you made in a temporary folder or worktree. To go back to an older version, check out its commit and build it.
+
 The desktop and microphone checks take over the keyboard and focus. Ask before running them on a Mac someone is using, and never quit their running copy of OpenSpeech without asking.
 
 ## Rules
@@ -31,6 +39,7 @@ The desktop and microphone checks take over the keyboard and focus. Ask before r
 - **Dictation stays on the Mac.** Never send audio, transcripts or history to a server.
 - **Keep the signing identity private.** It lives in `~/.config/openspeech-signing`, outside this repository. Never commit, print or replace it: a new identity makes people approve the app again.
 - **No secrets, personal recordings or private links** in code, fixtures, commits or issues.
+- **One OpenSpeech per Mac.** Keep the backup you make during an install only until the new version launches, then run `Scripts/clean.py`. Stop every process you started.
 - **Fix the cause and add a test** that fails without the fix.
 - **Back up speed, memory and compatibility claims** with a measurement, and say which Mac it was made on.
 - **Update the README in the same change** when behavior, shortcuts, settings or requirements change. Add user-visible changes to [CHANGELOG.md](CHANGELOG.md).
