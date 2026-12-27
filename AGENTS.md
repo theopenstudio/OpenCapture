@@ -1,0 +1,38 @@
+# Working on OpenSpeech
+
+OpenSpeech is a private, on-device dictation app for Apple Silicon Macs. It is open source, so everything in this repository is public.
+
+Read [README.md](README.md) first. It covers what the app does, how it behaves and how to build it. [BENCHMARK.md](BENCHMARK.md) holds the measurements and [RESEARCH.md](RESEARCH.md) the background to the model choices.
+
+## Where things are
+
+| Path | What it holds |
+|---|---|
+| `Sources/DictationCore/` | Shared logic: types, spoken commands and formatting, the hold shortcut, delivery, usage limits |
+| `Sources/Studio/` | The Mac app: recording, models, widget, settings, permissions and inserting text |
+| `Tests/` | Tests for both |
+| `Scripts/` | Packaging, signing, model downloads, fixtures and the live checks |
+| `Resources/` | Brand images and the model list |
+| `Verification/` | Speech samples, references and saved results |
+
+## Build and test
+
+Run these from the repository root. The first build downloads the pinned source, runtime and models. See [Build and verify](README.md#build-and-verify) for requirements and the longer checks.
+
+```sh
+python3 Scripts/build-app.py --cache "$PWD/.cache" --output "$PWD/dist/OpenSpeech.app"
+swift test -c release --scratch-path "$PWD/.cache/build"
+```
+
+The desktop and microphone checks take over the keyboard and focus. Ask before running them on a Mac someone is using, and never quit their running copy of OpenSpeech without asking.
+
+## Rules
+
+- **Dictation stays on the Mac.** Never send audio, transcripts or history to a server.
+- **Keep the signing identity private.** It lives in `~/.config/openspeech-signing`, outside this repository. Never commit, print or replace it: a new identity makes people approve the app again.
+- **No secrets, personal recordings or private links** in code, fixtures, commits or issues.
+- **Fix the cause and add a test** that fails without the fix.
+- **Back up speed, memory and compatibility claims** with a measurement, and say which Mac it was made on.
+- **Update the README in the same change** when behavior, shortcuts, settings or requirements change. Add user-visible changes to [CHANGELOG.md](CHANGELOG.md).
+- **Check the license** before adding a model or library, and add its notice under `Licenses/`.
+- **Work on a branch** and open a pull request. Do not commit to `main` directly.
