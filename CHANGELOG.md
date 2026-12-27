@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.10.0
+
+- Add **Screen Snap**. Press **⇧⌘2**, then drag an area, click a window or press Return for the whole screen, as a picture or a video. Snaps are saved as ordinary files in `~/Recordings/Snaps`, copied, and shown in the widget with Copy, Path, Pin and Toss. Toss moves a file to the Trash and can be undone.
+- Rename agent mode to **Magic Capture**.
+- Magic Capture now pastes as soon as you let go. The prompt still opens above the Dock when there is no text box, when no words were heard, when circles could not be pictured, during setup, or when **Paste when I let go** is off.
+- Show the widget as icons for Speech, Magic Capture, Snap and Settings, with one recording pill and one result card for all three.
+- Keep pinned and recent snaps under the camera, and open a tray of snaps, words and prompts from the menu bar icon. Right-click opens the plain menu.
+
 ## 1.9.1
 
 - Fix a freeze when a recording started while macOS was switching microphones, for example as Bluetooth hearing devices or headphones connected. The microphone now opens in the background. If it does not respond within 4 seconds, OpenSpeech says so and the next recording works.

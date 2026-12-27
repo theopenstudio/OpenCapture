@@ -53,7 +53,10 @@ extension Studio {
     onHUD(true)
     Task {
       do {
-        let image = try await snapPicture(target, ownWindows())
+        let picture = snapPicture, hidden = ownWindows()
+        let image = try await screenAnswer(within: screenLimit) {
+          try await picture(target, hidden)
+        }
         land(try snaps.add(image))
       } catch { snapFailed(error) }
     }

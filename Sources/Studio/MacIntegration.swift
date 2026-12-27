@@ -305,6 +305,10 @@ final class Keys {
   /// Another key followed the agent keys at once, so they belonged to another app.
   var onAgentInterrupted: () -> Void = {}
   private var agentHold = HoldShortcut(), agentPending: DispatchWorkItem?, agentStarted = 0.0
+  /// Screen Snap is a single press. Its key stays ours until it comes up.
+  var snapKey: BindingKey?
+  var onSnap: () -> Void = {}
+  private var snapHeld: Int?
   /// The modifiers now held down, for the key check during setup.
   var onModifiers: ((Int) -> Void)?
   var bindings = BindingKey.defaults
@@ -335,6 +339,7 @@ final class Keys {
         keys.hold = HoldShortcut()
         keys.pending?.cancel()
         keys.resetAgent()
+        keys.snapHeld = nil
         DispatchQueue.main.async { [weak keys] in keys?.releaseHeldTake() }
         if let p = keys.port { CGEvent.tapEnable(tap: p, enable: true) }
         return Unmanaged.passUnretained(event)
@@ -425,8 +430,63 @@ final class Keys {
     }
     return consumed
   }
+  private func routeSnap(_ input: KeyEvent) -> Bool {
+    switch input {
+    case .down(let key, let mods, let repeated):
+      if repeated {
+        return key == snapHeld
+      }
+      guard learn == nil, snapKey == BindingKey(mods, key) else {
+        if key == snapHeld { snapHeld = nil }  // Its release was never seen.
+        return false
+      }
+      snapHeld = key
+      passBy(input)
+      guard phase() == .idle else {
+        // Agent keys that turned out to start this shortcut give way to it.
+        if agentTake(), !locked(), ProcessInfo.processInfo.systemUptime - agentStarted < 1 {
+          DispatchQueue.main.async {
+            self.onAgentInterrupted()
+            self.onSnap()
+          }
+        }
+        return true
+      }
+      DispatchQueue.main.async { self.onSnap() }
+      return true
+    case .up(let key):
+      guard key == snapHeld else { return false }
+      snapHeld = nil
+      passBy(input)
+      return true
+    default: return false
+    }
+  }
+  /// The other shortcuts still see that a key was pressed, so a pending hold
+  /// disarms and releasing the modifiers is not taken for a tap.
+  private func passBy(_ input: KeyEvent) {
+    let escape = bindings[.cancel] ?? .escape
+    if usesHold, let start = bindings[.toggle], let lock = bindings[.lock],
+      hold.handle(
+        input, phase: phase(forAgent: false), locked: !agentTake() && locked(), start: start,
+        lock: lock, cancel: escape
+      ).0 == .disarm
+    {
+      pending?.cancel()
+    }
+    if let agentKey,
+      agentHold.handle(
+        input, phase: phase(forAgent: true), locked: agentTake() && locked(), start: agentKey,
+        lock: AgentShortcut.lock(for: agentKey, bindings), cancel: escape
+      ).0 == .disarm
+    {
+      agentPending?.cancel()
+    }
+    _ = router.handle(input, time: ProcessInfo.processInfo.systemUptime, phase: phase(), bindings: [:])
+  }
   /// Applies one keyboard event to the shortcuts. True means it was ours to swallow.
   func route(_ input: KeyEvent) -> Bool {
+    if routeSnap(input) { return true }
     var regular = bindings
     if usesHold, let start = regular.removeValue(forKey: .toggle), let lock = regular[.lock],
       let cancel = regular[.cancel]
@@ -471,7 +531,7 @@ final class Keys {
     }
     systemChords.register(
       SecureInputChords.needed(
-        phase: phase(), holding: usesHold, bindings: bindings, agent: agentKey))
+        phase: phase(), holding: usesHold, bindings: bindings, agent: agentKey, snap: snapKey))
   }
   func stop() {
     systemChords.register([])
@@ -487,6 +547,7 @@ final class Keys {
     self.port = nil
     source = nil
     ignoreUp = nil
+    snapHeld = nil
     pending?.cancel()
     pending = nil
     router = ShortcutRouter()

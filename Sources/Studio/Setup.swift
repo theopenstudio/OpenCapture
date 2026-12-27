@@ -160,7 +160,10 @@ struct SetupView: View {
     Group {
       heading(
         "Show an AI what you mean",
-        "Hold these keys, talk, and circle things with your pointer. No clicking. Let go, and your words and pictures wait above the Dock.")
+        "Hold these keys, talk, and circle things with your pointer. No clicking. "
+          + (s.magicPastes
+            ? "Let go, and your words and pictures are pasted where your cursor is. With no text box, they wait above the Dock."
+            : "Let go, and your words and pictures wait above the Dock."))
       card {
         HStack(alignment: .center) {
           if let chord = s.agentShortcut { keys(chord) }
@@ -177,13 +180,13 @@ struct SetupView: View {
           }
         } else {
           allow(
-            "Screen Recording", "To take a picture of what you circle, and nothing else.", false)
+            "Screen Recording", "For what you circle in Magic Capture and the snaps you take.", false)
           Text("macOS may reopen OpenSpeech. You will come back to this step.")
             .font(.caption).foregroundStyle(muted)
         }
       }
-      (Text("Then click a text box in Claude, ChatGPT or a coding agent and press ")
-        + Text(s.pasteLabel).bold() + Text(".")).foregroundStyle(muted)
+      (Text("It works in Claude, ChatGPT and coding agents. ")
+        + Text(s.pasteLabel).bold() + Text(" pastes a prompt that is waiting.")).foregroundStyle(muted)
         .fixedSize(horizontal: false, vertical: true)
     }
   }

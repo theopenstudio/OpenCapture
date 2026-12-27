@@ -96,7 +96,8 @@ public struct BindingKey: Codable, Equatable {
 /// needs nothing here.
 public enum SecureInputChords {
   public static func needed(
-    phase: Phase, holding: Bool, bindings: [Action: BindingKey], agent: BindingKey? = nil
+    phase: Phase, holding: Bool, bindings: [Action: BindingKey], agent: BindingKey? = nil,
+    snap: BindingKey? = nil
   ) -> [BindingKey] {
     var chords = [BindingKey]()
     func add(_ chord: BindingKey) {
@@ -115,6 +116,8 @@ public enum SecureInputChords {
       let lock = AgentShortcut.lock(for: agent, bindings)
       if lock.isAllowed(for: .lock) { add(lock) }
     }
+    // Registered during a take too, so it never reaches the app underneath.
+    if let snap { add(snap) }
     if phase != .idle {
       add(.escape)
       if holding, let start = bindings[.toggle] { add(.init(start.mods, BindingKey.escape.key)) }

@@ -88,6 +88,8 @@ enum Page: String, CaseIterable {
   @Published var learning: Action?
   @Published var learningAgent = false
   @Published var learningSnap = false
+  /// This take's prompt opens to be added to instead of being pasted.
+  var keepsPrompt = false
   /// Agent mode: talk and circle things. The result waits on the shelf.
   @Published var agentTake = false
   @Published var circles = 0
@@ -131,6 +133,8 @@ enum Page: String, CaseIterable {
   var pictures = [Task<Shot?, Never>](), takeFolder: URL?, lastNumber = 0, missedCircles = false
   var tracksPointer = false
   var screenAllowed: () -> Bool = { ScreenPicture.allowed }
+  /// How long to wait for macOS to hand over a picture.
+  var screenLimit = 10.0
   var takePicture: (ScreenPicture.Request) async throws -> CGImage = { try await ScreenPicture.take($0) }
   var ownWindows: () -> [CGWindowID] = { [] }
   var promptTarget: () -> PromptTarget? = { FrontApp() }
@@ -243,7 +247,8 @@ enum Page: String, CaseIterable {
     keys.agentTake = { [weak self] in self?.agentTake ?? false }
     keys.onAgentHold = { [weak self] in self?.agentGesture($0) }
     keys.onAgentInterrupted = { [weak self] in self?.abandonAgentTake() }
-    keys.agentKey = agentShortcut
+    keys.onSnap = { [weak self] in self?.snap() }
+    updateAgentKey()
     trail.onCircle = { [weak self] loop, screen in
       let id = screen.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID
       return self?.circled(
@@ -421,26 +426,36 @@ enum Page: String, CaseIterable {
       if let own = self.library.preferences.agentBinding, self.agentShortcut == own,
         !AgentShortcut.isFree(own, next)
       {
-        self.message = "\(binding.label) overlaps agent mode's \(own.label). Choose different keys."
+        self.message =
+          "\(binding.label) overlaps Magic Capture's \(own.label). Choose different keys."
         return
       }
-      let before = self.agentShortcut
+      if let own = self.chosenSnap,
+        !SnapShortcut.isFree(own, next, agent: self.agentShortcut(beside: next))
+      {
+        self.message = "\(binding.label) overlaps Screen Snap's \(own.label). Choose different keys."
+        return
+      }
+      let before = self.agentShortcut, snapped = self.snapShortcut != nil
       self.library.preferences.bindings = next
       self.keys.bindings = next
       self.updateAgentKey()
       if let before, before != self.agentShortcut {
         self.message =
-          self.agentShortcut.map { "Agent mode moved to \($0.label), so both can work." }
-          ?? "Agent mode needs its own keys now. Choose them below."
+          self.agentShortcut.map { "Magic Capture moved to \($0.label), so both can work." }
+          ?? "Magic Capture needs its own keys now. Choose them below."
+      } else if snapped, self.snapShortcut == nil {
+        self.message = Studio.snapNeedsKeys
       }
       self.save()
     }
   }
   func stopLearning() {
-    guard learning != nil || learningAgent || keys.learn != nil else { return }
+    guard learning != nil || learningAgent || learningSnap || keys.learn != nil else { return }
     keys.endLearn()
     learning = nil
     learningAgent = false
+    learningSnap = false
   }
   func gesture(_ effect: HoldEffect) {
     if cancelling {
@@ -622,6 +637,7 @@ enum Page: String, CaseIterable {
   private func captureContext() {
     stopLearning()
     notice = ""
+    keepsPrompt = false
     clearResult()
     showsQuickSettings = false
     receipt = ""
@@ -781,6 +797,7 @@ enum Page: String, CaseIterable {
         guard !final.isEmpty else {
           file = nil
           sync()
+          if agent { deliverPrompt() }
           return
         }
         var e = Entry(
@@ -803,6 +820,7 @@ enum Page: String, CaseIterable {
         sync()
         guard let result else {
           log(.delivery, session: token, seconds: e.cleanSeconds, model: model, outcome: "shelf")
+          deliverPrompt()
           return
         }
         log(.delivery, session: token, seconds: e.cleanSeconds, model: model, outcome: delivery.lastReason.rawValue)
@@ -899,6 +917,7 @@ enum Page: String, CaseIterable {
     guard state.apply(.cancel) else { return }
     let receipt = discardReceipt
     discardReceipt = ("Cancelled", "xmark")
+    keepsPrompt = false
     endCountdown()
     endTransform()
     log(.cancelled, session: token)

@@ -440,6 +440,8 @@ extension DesktopTests {
       s.keysReleased = {}
       s.destinationProvider = { nil }
       s.screenAllowed = { true }
+      // Nothing may reach a real app, and these takes are read from the shelf.
+      s.promptTarget = { nil }
       s.takePicture = { request in
         try await Task.sleep(nanoseconds: 80_000_000)
         return ScreenPicture.mark(picture(), circle: request.circle, area: request.area)!
@@ -484,6 +486,7 @@ extension DesktopTests {
         .deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("Verification/Audio")
       s.recorder.fixtureInput = audio.appendingPathComponent("dictation-2.wav")
+      s.library.preferences.magicPaste = false
 
       s.agentGesture(.start)
       #expect(s.agentTake && s.phase == .recording && s.openingMicrophone)

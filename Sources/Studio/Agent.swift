@@ -300,15 +300,19 @@ enum ScreenPicture {
 }
 
 extension Studio {
-  var agentShortcut: BindingKey? {
+  var agentShortcut: BindingKey? { agentShortcut(beside: keys.bindings) }
+  /// Also answers for shortcuts that are about to be saved.
+  func agentShortcut(beside bindings: [Action: BindingKey]) -> BindingKey? {
     let prefs = library.preferences
     if prefs.agentOff == true { return nil }
-    if let own = prefs.agentBinding, AgentShortcut.isFree(own, keys.bindings) { return own }
-    return AgentShortcut.standard(beside: keys.bindings)
+    if let own = prefs.agentBinding, AgentShortcut.isFree(own, bindings) { return own }
+    return AgentShortcut.standard(beside: bindings)
   }
   var pasteLabel: String { keys.bindings[.recall]?.label ?? "⌃⌘V" }
+  /// Snap stays clear of the agent keys, so the two always change together.
   func updateAgentKey() {
     keys.agentKey = agentShortcut
+    keys.snapKey = snapShortcut
     objectWillChange.send()
   }
   func setAgentMode(_ on: Bool) {
@@ -332,12 +336,20 @@ extension Studio {
         self.message =
           chord.mods == 0
           ? "Include a modifier so ordinary typing stays available."
-          : "\(chord.label) overlaps another shortcut. Choose different keys for agent mode."
+          : "\(chord.label) overlaps another shortcut. Choose different keys for Magic Capture."
         return
       }
+      if let own = self.chosenSnap,
+        !SnapShortcut.isFree(own, self.keys.bindings, agent: chord)
+      {
+        self.message = "\(chord.label) overlaps Screen Snap's \(own.label). Choose different keys."
+        return
+      }
+      let snapped = self.snapShortcut != nil
       self.library.preferences.agentBinding = chord
       self.library.preferences.agentOff = nil
       self.updateAgentKey()
+      if snapped, self.snapShortcut == nil { self.message = Studio.snapNeedsKeys }
       self.save()
     }
   }
@@ -388,11 +400,11 @@ extension Studio {
     let request = ScreenPicture.Request(
       area: ScreenPicture.area(loop.bounds, in: screen), screen: screen, display: display,
       scale: scale, circle: loop.points, hidden: trail.windows + ownWindows())
-    let take = takePicture
+    let take = takePicture, limit = screenLimit
     pictures.append(
       Task {
         do {
-          let image = try await take(request)
+          let image = try await screenAnswer(within: limit) { try await take(request) }
           try Task.checkCancellation()
           if self.takeFolder == nil { self.takeFolder = try self.shelfFolder.make() }
           let url = self.takeFolder!.appendingPathComponent("\(number).png")
