@@ -1,0 +1,298 @@
+import AppKit
+import DictationCore
+
+/// Screen Snap: pick something on screen, and it is saved, copied and ready to use.
+extension Studio {
+  /// Something finished and its contents are on show in the widget.
+  var showsResult: Bool {
+    phase == .idle && !pasting && (!previewText.isEmpty || shownSnap != nil || shownPrompt != nil)
+  }
+  func clearResult() {
+    previewText = ""
+    shownSnap = nil
+    shownPrompt = nil
+    largeSnap = false
+    adding = false
+    addition = ""
+  }
+  /// The shortcut and the button: start, give up picking, or finish a video.
+  func snap() {
+    switch snapState {
+    case .off: startSnap()
+    case .picking: snapPicker?.cancel()
+    case .filming: finishSnap()
+    case .taking, .saving: break
+    }
+  }
+  private func startSnap() {
+    guard phase == .idle, !pasting, let snapPicker else { return }
+    stopLearning()
+    guard screenAllowed() else {
+      toast("Allow Screen Recording, then snap again", "rectangle.dashed.badge.record")
+      permissions("Screen Recording")
+      return
+    }
+    dismissReceipt()
+    foldShelf()
+    widgetHovered = false
+    snapState = .picking
+    onHUD(true)
+    snapPicker.pick { [weak self] choice in self?.picked(choice) }
+  }
+  private func picked(_ choice: SnapChoice?) {
+    guard snapState == .picking else { return }
+    guard let choice else {
+      snapState = .off
+      onHUD(true)
+      return
+    }
+    if choice.video { film(choice.target) } else { take(choice.target) }
+  }
+  private func take(_ target: SnapTarget) {
+    snapState = .taking
+    onHUD(true)
+    Task {
+      do {
+        let image = try await snapPicture(target, ownWindows())
+        land(try snaps.add(image))
+      } catch { snapFailed(error) }
+    }
+  }
+  private func film(_ target: SnapTarget) {
+    guard let snapFilm else { return snapFailed(Issue("Video is not available.")) }
+    snapState = .filming
+    snapStarted = uptime
+    snapSeconds = 0
+    meter.reset()
+    onHUD(true)
+    Task {
+      do {
+        let url = try snaps.newFile(.video)
+        snapFile = url
+        try await snapFilm.start(
+          target, to: url, sound: snapSound, hidden: ownWindows(),
+          level: { [weak self] in self?.meter.add($0) },
+          failed: { [weak self] in self?.filmingStopped($0) })
+        snapStarted = uptime
+        snapFilmRunning = true
+        // Finish may have been pressed while it was starting.
+        if snapState == .saving { await saveFilm() }
+      } catch { snapFailed(error) }
+      onMenu()
+    }
+  }
+  /// `adding` opens the prompt field as soon as the video is saved.
+  func finishSnap(adding: Bool = false) {
+    guard snapState == .filming else { return }
+    addAfterSnap = adding
+    snapState = .saving
+    onHUD(true)
+    if snapFilmRunning { Task { await saveFilm() } }
+  }
+  /// Tosses the video that is being recorded. It goes to the Trash and can come back.
+  func cancelSnap() {
+    guard snapState == .filming else { return }
+    tossAfterSnap = true
+    finishSnap()
+  }
+  private func saveFilm() async {
+    guard let url = snapFile else { return }
+    do {
+      try await snapFilm?.stop()
+      let snap = try snaps.added(url)
+      if tossAfterSnap {
+        endSnap()
+        tossSnap(snap)
+      } else {
+        land(snap)
+      }
+    } catch { snapFailed(error) }
+  }
+  /// macOS ended the recording. What it wrote so far is still worth keeping.
+  private func filmingStopped(_ error: Error) {
+    guard snapState == .filming else { return }
+    message = error.localizedDescription
+    finishSnap()
+  }
+  private func snapFailed(_ error: Error) {
+    log(.snapFailed, errorCode: (error as NSError).code)
+    message = error.localizedDescription
+    endSnap()
+    snaps.reload()
+    toast("Couldn't snap the screen", "exclamationmark.circle")
+  }
+  private func endSnap() {
+    snapState = .off
+    snapFile = nil
+    snapStarted = nil
+    snapFilmRunning = false
+    addAfterSnap = false
+    tossAfterSnap = false
+    snapSeconds = 0
+    meter.reset()
+    onMenu()
+  }
+  private func land(_ snap: Snap) {
+    let add = addAfterSnap
+    endSnap()
+    log(.snapTaken, outcome: snap.kind.rawValue)
+    let copied = put(snap)
+    show(snap, copied ? "Copied to clipboard" : "Saved")
+    if add { return addWords() }
+    let paste = library.preferences.snapPaste ?? .off
+    guard paste != .off else { return }
+    Task {
+      await keysReleased()
+      guard shownSnap?.id == snap.id, let target = await waitForTarget() else { return }
+      if paste == .path || PasteStyle.of(target.bundle) == .paths {
+        guard await PromptPaste.run(
+          [.text(snap.url.path)], style: .paths, files: [:], target: target, board: promptBoard)
+        else { return }
+      } else {
+        guard target.isCurrent() else { return }
+        target.paste()
+      }
+      if shownSnap?.id == snap.id { receipt = "Pasted" }
+    }
+  }
+  func waitForTarget() async -> PromptTarget? {
+    for attempt in 0..<4 {
+      if attempt > 0 { try? await Task.sleep(nanoseconds: 100_000_000) }
+      if let target = promptTarget() { return target }
+    }
+    return nil
+  }
+  /// Shows a snap in the widget with everything that can be done to it.
+  func show(_ snap: Snap, _ title: String) {
+    clearResult()
+    receipt = title
+    shownSnap = snap
+    forgetUndo()
+    startCountdown(8)
+  }
+  func startCountdown(_ seconds: Double) {
+    previewFraction = 1
+    receiptSpan = seconds
+    receiptUntil = uptime + seconds
+    onHUD(true)
+    onMenu()
+  }
+  /// The file and, for a picture, the pixels, so both editors and chats accept it.
+  @discardableResult private func put(_ snap: Snap) -> Bool {
+    let item = NSPasteboardItem()
+    item.setString(snap.url.absoluteString, forType: .fileURL)
+    if snap.kind == .picture, let png = try? Data(contentsOf: snap.url) {
+      item.setData(png, forType: .png)
+    }
+    promptBoard.clearContents()
+    return promptBoard.writeObjects([item])
+  }
+  func copySnap(_ snap: Snap) { say(put(snap) ? "Copied" : "Could not copy", snap) }
+  func copyPath(_ snap: Snap) {
+    promptBoard.clearContents()
+    let done = promptBoard.setString(snap.url.path, forType: .string)
+    say(done ? "Path copied" : "Could not copy", snap)
+  }
+  /// Keeps the snap on show. From the camera shelf or the menu bar there is nothing to update.
+  private func say(_ text: String, _ snap: Snap) {
+    guard shownSnap?.id == snap.id else { return }
+    receipt = text
+    startCountdown(receiptSpan)
+  }
+  func pinSnap(_ snap: Snap, _ on: Bool) {
+    snaps.pin(snap, on)
+    guard shownSnap?.id == snap.id else { return }
+    shownSnap = snaps.snaps.first { $0.id == snap.id }
+    say(on ? "Pinned" : "Unpinned", snap)
+  }
+  func tossSnap(_ snap: Snap) {
+    do {
+      try snaps.toss(snap)
+      if shownSnap?.id == snap.id { clearResult() }
+      guard phase == .idle, snapState == .off else { return }
+      toast(Self.tossed, "trash")
+      receiptUntil = uptime + 5
+    } catch {
+      message = error.localizedDescription
+      toast("Could not move it to the Trash", "exclamationmark.circle")
+    }
+  }
+  func undoToss() {
+    guard let snap = snaps.tossed?.snap, snaps.undoToss() else {
+      toast("It is no longer in the Trash", "trash")
+      return
+    }
+    show(snaps.snaps.first { $0.id == snap.id } ?? snap, "Back again")
+  }
+  static let tossed = "Moved to Trash"
+  func revealSnap(_ snap: Snap?) {
+    if let snap { return NSWorkspace.shared.activateFileViewerSelecting([snap.url]) }
+    try? Files.fm.createDirectory(at: snaps.root, withIntermediateDirectories: true)
+    NSWorkspace.shared.open(snaps.root)
+  }
+
+  // MARK: Add a prompt
+
+  /// Opens the field on the result. The countdown waits while it is open.
+  func addWords() {
+    guard showsResult, !working else { return }
+    if shownPrompt != nil { return bringBack() }
+    if shownSnap == nil, reshapeModel == nil {
+      message = "Download a Gemma or Qwen model in Settings to change your words."
+      return openFromWidget(.settings)
+    }
+    addition = ""
+    adding = true
+    onHUD(true)
+  }
+  func closeWords() {
+    guard adding else { return }
+    adding = false
+    addition = ""
+    startCountdown(receiptSpan)
+  }
+  func submitWords() {
+    let words = addition.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard adding, !words.isEmpty else { return closeWords() }
+    if let snap = shownSnap {
+      // A snap with words is a prompt, so it takes the same road as Magic Capture.
+      let shot = Shot(
+        number: 1, url: snap.url, start: 0, end: 0, thumbnail: snaps.thumbnail(snap) ?? NSImage())
+      if let shelf, !shelf.isEmpty { pastedShelf = shelf }
+      // Shared, so clearing the prompt never deletes the snap itself.
+      shelf = Shelf(text: words + " " + PromptText.marker(1), shots: [shot], shared: true)
+      clearResult()
+      receipt = ""
+      pasteShelf(orOpen: true)
+    } else {
+      reshapeResult(words)
+    }
+  }
+  private func reshapeResult(_ request: String) {
+    guard let model = reshapeModel else { return }
+    let text = previewText
+    adding = false
+    addition = ""
+    working = true
+    onHUD(true)
+    Task {
+      var changed: String?
+      do {
+        try await reshaper.prepare(model: model.url, runtime: runtime)
+        changed = try await reshaper.reshape(text, request: request)
+        log(.transformed)
+      } catch { log(.transformFailed, errorCode: (error as NSError).code) }
+      await reshaper.stop()
+      working = false
+      // A new recording may have started meanwhile. It owns the widget now.
+      guard phase == .idle, previewText == text else { return }
+      if let changed, !changed.isEmpty, clipboard.put(changed) {
+        previewText = changed
+        receipt = "Changed and copied"
+      } else {
+        receipt = "Couldn't change it · kept as it was"
+      }
+      startCountdown(6)
+    }
+  }
+}

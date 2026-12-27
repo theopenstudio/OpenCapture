@@ -484,26 +484,24 @@ extension Studio {
     // Something new may be waiting already. Keep both.
     if let current = shelf, !current.isEmpty { pastedShelf = current }
     shelf = last
+    clearResult()
     receipt = ""
     openShelf()
     onMenu()
   }
-  func pasteShelf() {
+  /// `orOpen` shows the prompt when there is nowhere to paste it, instead of a hint.
+  func pasteShelf(orOpen: Bool = false) {
     guard phase == .idle, !pasting, let waiting = shelf else { return }
     guard !waiting.isEmpty else { return clearShelf() }
     pasting = true
     receipt = ""
-    previewText = ""
+    clearResult()
     onHUD(true)  // Hands the keyboard back when the words were being edited.
     Task {
       await keysReleased()
-      var target: PromptTarget?
-      for attempt in 0..<4 where target == nil {
-        if attempt > 0 { try? await Task.sleep(nanoseconds: 100_000_000) }
-        target = promptTarget()
-      }
-      guard let target else {
+      guard let target = await waitForTarget() else {
         pasting = false
+        if orOpen { return openShelf() }
         shelfOpen = false
         toast("Click a text box, then \(pasteLabel)", "cursorarrow.click")
         return
@@ -520,8 +518,10 @@ extension Studio {
         pastedShelf = waiting
         pastedShelf?.shared = true
         shelf = nil
-        toast(Self.promptPasted, "checkmark")
-        receiptUntil = uptime + 5
+        receipt = Self.promptPasted
+        receiptIcon = "checkmark"
+        shownPrompt = waiting
+        startCountdown(5)
       } else {
         shelf?.shared = true
         toast("Paste stopped · still held", "tray")

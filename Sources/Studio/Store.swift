@@ -20,6 +20,13 @@ struct Preferences: Codable {
   /// Chosen agent keys. Nil uses the first standard pair that is free.
   var agentBinding: BindingKey?
   var agentOff: Bool?
+  /// Nil means the standard choice, so older libraries keep opening.
+  var magicPaste: Bool?
+  var snapBinding: BindingKey?
+  var snapOff: Bool?
+  var snapPaste: SnapPaste?
+  var snapSound: Bool?
+  var cameraShelf: Bool?
 }
 struct Library: Codable {
   var feedback: [FeedbackNote]?
@@ -88,6 +95,27 @@ enum Page: String, CaseIterable {
   @Published var shelfOpen = false
   @Published var pasting = false
   @Published var pastedShelf: Shelf?
+  // Screen Snap. See SnapMode.swift.
+  let snaps: SnapStore
+  @Published var snapState = SnapState.off { didSet { if snapState != oldValue { onMenu() } } }
+  @Published var snapSeconds = 0
+  /// The finished snap or pasted prompt on show in the widget. Words use `previewText`.
+  @Published var shownSnap: Snap?
+  @Published var shownPrompt: Shelf?
+  @Published var largeSnap = false { didSet { if largeSnap != oldValue { onHUD(true) } } }
+  /// The field for adding words to what is on show.
+  @Published var adding = false
+  @Published var addition = "" { didSet { if adding { onHUD(true) } } }
+  /// A local model is changing the words on show.
+  @Published var working = false
+  @Published var showsQuickSettings = false { didSet { if showsQuickSettings != oldValue { onHUD(true) } } }
+  var snapPicker: SnapPicking?, snapFilm: SnapFilming?
+  var snapPicture: (SnapTarget, [CGWindowID]) async throws -> CGImage = { _, _ in
+    throw Issue("Pictures are not available.")
+  }
+  var snapFile: URL?, snapStarted: Double?, addAfterSnap = false, tossAfterSnap = false
+  var snapFilmRunning = false
+  var snapSound: Bool { (library.preferences.snapSound ?? true) && mic }
   @Published var screen = false
   @Published var setup: SetupStep?
   @Published var practiceText = ""
@@ -158,7 +186,13 @@ enum Page: String, CaseIterable {
   private var activePrefs = Preferences(), activeTerms = [Term](), activeExamples = [Entry]()
   private var generation = UUID()
   var uptime: Double { ProcessInfo.processInfo.systemUptime }
-  init(root: URL = Files.root, resources: URL = Files.resources, runtime: URL? = nil) {
+  init(
+    root: URL = Files.root, resources: URL = Files.resources, runtime: URL? = nil, snaps: URL? = nil
+  ) {
+    // A Studio on another library, as in tests, must not touch the person's snaps.
+    let folder = snaps
+      ?? (root == Files.root ? SnapStore.standardRoot : root.appendingPathComponent("Snaps"))
+    self.snaps = SnapStore(root: folder, pins: root.appendingPathComponent("SnapPins.json"))
     self.diagnostics = LocalDiagnostics(root: root)
     self.root = root
     self.resources = resources
@@ -534,7 +568,8 @@ enum Page: String, CaseIterable {
     Task { await reshaper.stop() }
   }
   func begin(agent: Bool = false) {
-    guard !pasting else { return }
+    // A video may be using the microphone, and the widget shows one thing at a time.
+    guard !pasting, snapState == .off else { return }
     guard ready, !warming else {
       log(.recordingFailed, outcome: warming ? "warming_models" : "models_unavailable")
       toast(warming ? "Warming local models" : "Open Settings to prepare models", "cpu")
@@ -586,7 +621,8 @@ enum Page: String, CaseIterable {
   private func captureContext() {
     stopLearning()
     notice = ""
-    previewText = ""
+    clearResult()
+    showsQuickSettings = false
     receipt = ""
     remaining = 0
     ticket = nil
@@ -939,8 +975,12 @@ enum Page: String, CaseIterable {
     }
     return copied
   }
+  func forgetUndo() {
+    ticket = nil
+    remaining = 0
+  }
   func dismissReceipt() {
-    previewText = ""
+    clearResult()
     receipt = ""
     remaining = 0
     ticket = nil
@@ -954,7 +994,7 @@ enum Page: String, CaseIterable {
       ok ? "Insertion undone" : "Text changed · undo expired", ok ? "arrow.uturn.backward" : "lock")
   }
   func toast(_ text: String, _ icon: String) {
-    previewText = ""
+    clearResult()
     previewFraction = 1
     receiptSpan = 3
     receipt = text
@@ -975,13 +1015,21 @@ enum Page: String, CaseIterable {
       elapsed = recorder.elapsed
       meter.add(recorder.power)
     }
+    if snapState == .filming, let snapStarted {
+      let seconds = Int(uptime - snapStarted)
+      if snapSeconds != seconds { snapSeconds = seconds }
+    }
     if phase == .idle && !receipt.isEmpty {
-      if !previewText.isEmpty {
+      if showsResult {
+        // It stays while the pointer is on it, or while words are being added.
+        if widgetHovered || adding || working {
+          receiptUntil = uptime + previewFraction * receiptSpan
+        }
         previewFraction = min(1, max(0, (receiptUntil - uptime) / receiptSpan))
       }
       if uptime >= receiptUntil {
         receipt = ""
-        previewText = ""
+        clearResult()
         onHUD(false)
         onMenu()
       }
