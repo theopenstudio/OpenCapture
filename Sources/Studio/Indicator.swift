@@ -222,6 +222,11 @@ struct Indicator: View {
           if s.phase == .recording || s.phase == .paused {
             if s.phase == .paused {
               Image(systemName: "pause.fill").foregroundStyle(jade)
+            } else if s.openingMicrophone {
+              // Words are lost until the microphone is on, so do not look ready.
+              ProgressView().controlSize(.small).scaleEffect(0.7)
+                .frame(width: s.recordingLocked ? 56 : 70, height: 24)
+                .accessibilityLabel("Starting the microphone")
             } else {
               Ribbon(meter: s.meter).accessibilityHidden(true).frame(width: s.recordingLocked ? 56 : 70, height: 24)
             }

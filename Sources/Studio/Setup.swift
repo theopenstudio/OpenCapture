@@ -24,7 +24,6 @@ extension Studio {
   func showSetup(_ step: SetupStep) {
     stopLearning()
     practiceText = ""
-    if setup == nil { hadShelf = shelf != nil }
     setup = step
     defaults.set(step.rawValue, forKey: Self.setupStep)
     defaults.set(false, forKey: Self.setupDone)
@@ -37,7 +36,15 @@ extension Studio {
   }
   func endSetup() {
     // A practice prompt must not wait there and take over Paste Back.
-    if setup != nil, !hadShelf, shelf != nil, phase == .idle, !pasting { clearShelf() }
+    if practicedPrompt, phase == .idle, !pasting {
+      clearShelf()
+      shelf = waitingShelf
+      onHUD(true)
+    } else if let waitingShelf {
+      pastedShelf = waitingShelf
+    }
+    waitingShelf = nil
+    practicedPrompt = false
     setup = nil
     practiceText = ""
     heldModifiers = 0

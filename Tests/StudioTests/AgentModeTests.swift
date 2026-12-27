@@ -1,3 +1,4 @@
+import AVFoundation
 import AppKit
 import DictationCore
 import FluidAudio
@@ -221,10 +222,9 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
     let s = studio(root), folder = try s.shelfFolder.make()
     s.takeFolder = folder
     s.putOnShelf("First", words: [.init("First", 0, 1)], shots: [try shot(1, in: folder), try shot(2, in: folder)])
-    s.putOnShelf("Second", words: [], shots: [])
-    #expect(s.shelf?.text == "First [image 1] [image 2]\nSecond")
+    #expect(s.shelf?.text == "First [image 1] [image 2]")
     s.removeShot(1)
-    #expect(s.shelf?.text == "First [image 2]\nSecond" && s.shelf?.shots.map(\.number) == [2])
+    #expect(s.shelf?.text == "First [image 2]" && s.shelf?.shots.map(\.number) == [2])
     #expect(!FileManager.default.fileExists(atPath: folder.path + "/1.png"))
     s.foldShelf()
     #expect(!s.showsShelf && s.shelf != nil)
@@ -237,6 +237,35 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
     s.putOnShelf("", words: [], shots: [try shot(1, in: next)])
     #expect(s.copyShelf())
     #expect((s.clipboard as! MenuTests.Board).text == "[image 1]\n\n[image 1] \(next.path)/1.png")
+  }
+
+  @Test func everyHoldStartsANewPrompt() throws {
+    let root = temporaryFolder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let s = studio(root), first = try s.shelfFolder.make()
+    s.takeFolder = first
+    s.putOnShelf("First", words: [.init("First", 0, 1)], shots: [try shot(1, in: first)])
+    s.endAgentTake(keepingPictures: true)
+    let second = try s.shelfFolder.make()
+    s.takeFolder = second
+    s.putOnShelf("Second", words: [.init("Second", 0, 1)], shots: [try shot(1, in: second)])
+    s.endAgentTake(keepingPictures: true)
+    #expect(s.shelf?.text == "Second [image 1]" && s.shelf?.shots.count == 1)
+    #expect(s.shelf?.folder == second)
+    // The one before was never pasted, so it can be shown again, both ways.
+    s.bringBack()
+    #expect(s.shelf?.text == "First [image 1]" && s.shelf?.shots.first?.url.path == first.path + "/1.png")
+    #expect(FileManager.default.fileExists(atPath: first.path + "/1.png"))
+    s.bringBack()
+    #expect(s.shelf?.text == "Second [image 1]")
+  }
+  @Test func missingWordsNameTheMicrophone() {
+    #expect(Studio.unheard("RØDE PodMic USB") == "No speech heard · RØDE PodMic USB")
+    #expect(Studio.unheard(nil) == "No speech heard")
+    var shelf = Shelf(text: "[image 1]")
+    let height = ShelfBox.size(shelf).height
+    shelf.unheard = "RØDE PodMic USB"
+    #expect(ShelfBox.size(shelf).height == height + 34)
   }
 
   // MARK: Shortcuts
@@ -361,8 +390,11 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
     // A prompt that was already waiting is kept when someone replays setup.
     s.putOnShelf("real", words: [], shots: [])
     s.replaySetup()
+    s.putOnShelf("practice", words: [], shots: [])
+    s.putOnShelf("practice again", words: [], shots: [])
+    #expect(s.shelf?.text == "practice again")
     s.endSetup()
-    #expect(s.shelf?.text == "real")
+    #expect(s.shelf?.text == "real" && s.pastedShelf == nil)
   }
   @Test func screenRecordingClearsOnlyAnOutdatedApproval() {
     #expect(PermissionRequest("Screen Recording", access: false).reset == ["ScreenCapture"])
@@ -454,7 +486,8 @@ extension DesktopTests {
       s.recorder.fixtureInput = audio.appendingPathComponent("dictation-2.wav")
 
       s.agentGesture(.start)
-      #expect(s.agentTake && s.phase == .recording)
+      #expect(s.agentTake && s.phase == .recording && s.openingMicrophone)
+      try await waitFor(3) { !s.openingMicrophone }
       s.gesture(.finish)  // The dictation keys do not end an agent take.
       #expect(s.phase == .recording)
       try await waitFor { s.elapsed > 1.2 }
@@ -485,20 +518,23 @@ extension DesktopTests {
       // A cancelled take adds nothing and removes only its own picture.
       s.agentGesture(.start)
       try await waitFor { s.elapsed > 0.6 }
-      #expect(circle(500) == 3)
+      #expect(circle(500) == 1)
       s.agentGesture(.cancel)
       try await waitFor { s.phase == .idle && pictures().count == 2 }
       #expect(s.shelf?.text == shelf.text)
 
-      // Holding again adds to the same prompt.
+      // Holding again starts over at picture 1.
       s.receipt = ""
       s.agentGesture(.start)
       try await waitFor { s.elapsed > 1.5 }
-      #expect(circle(500) == 3)
+      #expect(circle(500) == 1)
       s.agentGesture(.finish)
       try await waitFor { s.phase == .idle }
-      #expect(PromptText.markers(in: s.shelf!.text).map(\.number) == [1, 2, 3])
-      try await snapshot("shelf-three")
+      #expect(PromptText.markers(in: s.shelf!.text).map(\.number) == [1])
+      #expect(s.shelf?.shots.count == 1 && s.shelf?.unheard == nil && pictures().count == 3)
+      try await snapshot("shelf-second")
+      s.bringBack()
+      #expect(s.shelf?.text == shelf.text)
       s.foldShelf()
       #expect(!panel.canBecomeKey)
       try await snapshot("held")
@@ -509,7 +545,7 @@ extension DesktopTests {
       s.act(.recall)
       try await snapshot("pasting")
       try await waitFor { !s.pasting }
-      #expect(target.got == [words, "file 1.png", "file 2.png", "file 3.png"])
+      #expect(target.got == [words, "file 1.png", "file 2.png"])
       try await snapshot("pasted")
 
       // Without permission the words still arrive, with a way to allow pictures.
@@ -523,6 +559,45 @@ extension DesktopTests {
       #expect(s.shelf?.missed == true && s.shelf?.shots.isEmpty == true)
       try await snapshot("shelf-no-permission")
       s.clearShelf()
+
+      // A silent microphone: the pictures stay, and the shelf says why there are no words.
+      s.screenAllowed = { true }
+      let silence = root.appendingPathComponent("silence.wav")
+      do {
+        let format = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1)!
+        let quiet = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 48000 * 4)!
+        quiet.frameLength = quiet.frameCapacity
+        try AVAudioFile(forWriting: silence, settings: format.settings).write(from: quiet)
+      }
+      let speech = s.recorder.fixtureInput, saved = s.library.entries.count
+      s.recorder.fixtureInput = silence
+      s.agentGesture(.start)
+      try await waitFor { s.elapsed > 1.6 }
+      #expect(circle(500) == 1)
+      s.agentGesture(.finish)
+      try await waitFor { s.phase == .idle }
+      #expect(s.shelf?.text == "[image 1]" && s.shelf?.unheard != nil)
+      #expect(s.recorder.peak < -90 && s.library.entries.count == saved)
+      s.shelf?.unheard = "RØDE PodMic USB"
+      delegate.presentHUD(true)
+      try await snapshot("shelf-no-words")
+      s.clearShelf()
+
+      // Letting go before the microphone is on ends quietly.
+      s.recorder.fixtureInput = speech
+      s.recorder.beforeOpening = { Thread.sleep(forTimeInterval: 0.6) }
+      s.agentGesture(.start)
+      try await snapshot("agent-starting")
+      s.agentGesture(.finish)
+      #expect(s.phase == .idle && s.receipt == "Microphone was still starting" && !s.cancelling)
+      // A microphone that never opens says so and frees the shortcut.
+      s.receipt = ""
+      s.recorder.openLimit = 0.3
+      s.agentGesture(.start)
+      try await waitFor(3) { s.phase == .idle }
+      #expect(s.receipt.hasPrefix("Microphone not responding") && !s.agentTake)
+      s.recorder.beforeOpening = {}
+      s.recorder.openLimit = 4
 
       if environment["OPENSPEECH_WIDGET_CAPTURES"] != nil {
         s.mic = true

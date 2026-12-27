@@ -15,6 +15,8 @@ struct Shelf {
   var shared = false
   /// Circles were drawn without permission to take pictures.
   var missed = false
+  /// Nothing was heard. Holds the microphone's name, or "" when it is unknown.
+  var unheard: String?
   var isEmpty: Bool {
     shots.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
   }
@@ -379,7 +381,7 @@ extension Studio {
       missedCircles = true
       return nil
     }
-    let number = max(shelf?.shots.map(\.number).max() ?? 0, lastNumber) + 1
+    let number = lastNumber + 1
     lastNumber = number
     circles += 1
     let end = recorder.elapsed, start = max(0, end - (loop.end - loop.start))
@@ -392,7 +394,7 @@ extension Studio {
         do {
           let image = try await take(request)
           try Task.checkCancellation()
-          if self.takeFolder == nil { self.takeFolder = try self.shelf?.folder ?? self.shelfFolder.make() }
+          if self.takeFolder == nil { self.takeFolder = try self.shelfFolder.make() }
           let url = self.takeFolder!.appendingPathComponent("\(number).png")
           try ScreenPicture.save(image, to: url)
           return Shot(
@@ -411,7 +413,7 @@ extension Studio {
     return shots
   }
   func endAgentTake(keepingPictures: Bool) {
-    let running = pictures, folder = takeFolder, reused = folder == shelf?.folder
+    let running = pictures, folder = takeFolder
     pictures = []
     takeFolder = nil
     agentTake = false
@@ -424,18 +426,23 @@ extension Studio {
       for picture in running {
         if let shot = await picture.value { try? Files.fm.removeItem(at: shot.url) }
       }
-      if let folder, !reused { shelfFolder.remove(folder) }
+      if let folder { shelfFolder.remove(folder) }
     }
   }
-  func putOnShelf(_ text: String, words: [SpokenWord], shots: [Shot]) {
+  /// Every take is a new prompt. One that was never pasted can still be brought back.
+  func putOnShelf(
+    _ text: String, words: [SpokenWord], shots: [Shot], unheard: String? = nil
+  ) {
     let marked = PromptText.place(
       text, words: words, circles: shots.map { ($0.number, $0.start, $0.end) })
-    var next = shelf ?? Shelf()
-    next.text = [next.text, marked].filter { !$0.isEmpty }.joined(separator: "\n")
-    next.shots += shots
-    next.folder = next.folder ?? takeFolder
-    next.missed = missedCircles
-    shelf = next
+    if setup != nil {
+      if !practicedPrompt { waitingShelf = shelf }
+      practicedPrompt = true
+    } else if let shelf, !shelf.isEmpty {
+      pastedShelf = shelf
+    }
+    shelf = Shelf(
+      text: marked, shots: shots, folder: takeFolder, missed: missedCircles, unheard: unheard)
     shelfOpen = true
   }
   func removeShot(_ number: Int) {

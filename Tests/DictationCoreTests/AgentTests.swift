@@ -101,6 +101,9 @@ struct AgentTests {
     for i in 0..<60 { move(100 + Double(i) * 5, 100, 9 + Double(i) / 60) }
     for i in 0..<60 { move(395, 100 + Double(i) * 5, 10 + Double(i) / 60) }
     #expect(found == 0)
+    // A small wiggle while resting on something.
+    var small = LoopFinder()
+    #expect(circle(&small, CGPoint(x: 500, y: 500), 19, 12).isEmpty)
     // A very slow drift around the screen.
     var slow = LoopFinder()
     #expect(circle(&slow, CGPoint(x: 500, y: 500), 300, 200, seconds: 12).isEmpty)

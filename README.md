@@ -46,7 +46,7 @@ Agent mode prepares a prompt for an AI agent from what you say and what you poin
 
 1. **Hold ⌃⌥ and talk.** If you already dictate with ⌃⌥, agent mode uses ⌥⌘ instead. Change it under **Settings → Shortcuts**.
 2. **Circle things with the pointer.** No clicking. A green line follows the pointer, and each circle gets a number: *“make **this** bigger and move **this** to the left”*.
-3. **Let go.** Your words and pictures wait above the Dock. Edit the words, remove a picture, or hold again to add more. The prompt folds away when you switch apps.
+3. **Let go.** Your words and pictures wait above the Dock. Edit the words or remove a picture. Every hold starts a new prompt at picture 1. If you had not pasted the one before, **Previous** shows it again. The prompt folds away when you switch apps.
 4. **Click the agent’s text box and press ⌃⌘V.** To get the prompt back after pasting, click **Bring back**, or use the menu bar.
 
 How the pictures arrive depends on the app:
@@ -59,7 +59,7 @@ How the pictures arrive depends on the app:
 
 These paste orders were checked by hand on 27 December 2026 with the Claude and ChatGPT apps, Claude Code 2.1.358 and Codex CLI 0.180.0. **Copy** puts the words and links on the clipboard for any other case.
 
-Pictures need **Screen Recording** permission. Without it, agent mode still keeps your words. OpenSpeech takes a picture only when you close a circle in agent mode. Pictures are saved in `~/.openspeech/shelf`, readable only by you, and deleted after 24 hours, or when you clear a prompt you have not copied or pasted. OpenSpeech uploads nothing. The app you paste into may.
+Pictures need **Screen Recording** permission. Without it, agent mode still keeps your words. If no words were heard, the shelf says so and names the microphone macOS is using. OpenSpeech takes a picture only when you close a circle in agent mode. Pictures are saved in `~/.openspeech/shelf`, readable only by you, and deleted after 24 hours, or when you clear a prompt you have not copied or pasted. OpenSpeech uploads nothing. The app you paste into may.
 
 If a window or the clipboard changes while pasting, OpenSpeech stops and keeps the prompt.
 
