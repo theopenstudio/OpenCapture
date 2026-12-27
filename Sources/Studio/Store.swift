@@ -17,6 +17,9 @@ struct Preferences: Codable {
     "com.apple.dt.Xcode": .code,
   ]
   var bindings = BindingKey.defaults
+  /// Chosen agent keys. Nil uses the first standard pair that is free.
+  var agentBinding: BindingKey?
+  var agentOff: Bool?
 }
 struct Library: Codable {
   var feedback: [FeedbackNote]?
@@ -76,6 +79,34 @@ enum Page: String, CaseIterable {
   @Published var warming = false
   @Published var installing: String?
   @Published var learning: Action?
+  @Published var learningAgent = false
+  /// Agent mode: talk and circle things. The result waits on the shelf.
+  @Published var agentTake = false
+  @Published var circles = 0
+  @Published var shelf: Shelf?
+  @Published var shelfOpen = false
+  @Published var pasting = false
+  @Published var pastedShelf: Shelf?
+  @Published var screen = false
+  @Published var setup: SetupStep?
+  @Published var practiceText = ""
+  var hadShelf = false
+  @Published var heldModifiers = 0
+  var showsShelf: Bool {
+    phase == .idle && !pasting && receipt.isEmpty && previewText.isEmpty && shelf != nil && shelfOpen
+  }
+  let trail = PointerTrail()
+  var shelfFolder = ShelfFolder()
+  var pictures = [Task<Shot?, Never>](), takeFolder: URL?, lastNumber = 0, missedCircles = false
+  var tracksPointer = false
+  var screenAllowed: () -> Bool = { ScreenPicture.allowed }
+  var takePicture: (ScreenPicture.Request) async throws -> CGImage = { try await ScreenPicture.take($0) }
+  var ownWindows: () -> [CGWindowID] = { [] }
+  var promptTarget: () -> PromptTarget? = { FrontApp() }
+  var promptBoard = NSPasteboard.general
+  var keysReleased: () async -> Void = { await FrontApp.keysReleased() }
+  var defaults = UserDefaults.standard
+  private var lastShelfSweep: Double = 0
   @Published var message = ""
   @Published var notice = ""
   @Published var receipt = ""
@@ -118,7 +149,8 @@ enum Page: String, CaseIterable {
   // What Keep has to do, and what the widget says if the countdown runs out.
   private var wasPaused = false, captureEnded = false, needsRetry = false
   private var discardReceipt = ("Cancelled", "xmark")
-  private var capturedApp = "", capturedBundle = "", receiptUntil: Double = 0, undoUntil: Double = 0,
+  var receiptUntil: Double = 0
+  private var capturedApp = "", capturedBundle = "", undoUntil: Double = 0,
     lastAccessCheck: Double = 0, lockedLibrary = false
   private var timer: Timer?, observers = [NSObjectProtocol]()
   private var activePrefs = Preferences(), activeTerms = [Term](), activeExamples = [Entry]()
@@ -171,6 +203,17 @@ enum Page: String, CaseIterable {
       return self.phase
     }
     keys.onAction = { [weak self] in self?.act($0) }
+    keys.agentTake = { [weak self] in self?.agentTake ?? false }
+    keys.onAgentHold = { [weak self] in self?.agentGesture($0) }
+    keys.onAgentInterrupted = { [weak self] in self?.abandonAgentTake() }
+    keys.agentKey = agentShortcut
+    trail.onCircle = { [weak self] loop, screen in
+      let id = screen.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID
+      return self?.circled(
+        loop, screen: screen.frame, display: id ?? CGMainDisplayID(),
+        scale: screen.backingScaleFactor)
+    }
+    tracksPointer = interactive
     recorder.onFailure = { [weak self] reason in Task { @MainActor in self?.failRecording(reason) }
     }
     if interactive {
@@ -191,6 +234,7 @@ enum Page: String, CaseIterable {
             }
             if app?.processIdentifier != ProcessInfo.processInfo.processIdentifier {
               self.stopLearning()
+              self.foldShelf()
             }
           }
         })
@@ -274,6 +318,8 @@ enum Page: String, CaseIterable {
       AXField.prepareAccessibility(for: NSWorkspace.shared.frontmostApplication)
     }
     if access != granted { access = granted }
+    let pictures = screenAllowed()
+    if screen != pictures { screen = pictures }
     var listening = false
     if granted { listening = keys.start() } else { keys.stop() }
     if keysReady != listening { keysReady = listening }
@@ -291,13 +337,15 @@ enum Page: String, CaseIterable {
       }
     default: break
     }
-    let request = PermissionRequest(kind, access: AXIsProcessTrusted())
+    let request = PermissionRequest(
+      kind, access: kind == "Screen Recording" ? screenAllowed() : AXIsProcessTrusted())
     Task {
       await Task.detached { request.clearStaleApprovals() }.value
       switch request.anchor {
       case "Accessibility":
         _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
       case "ListenEvent": _ = CGRequestListenEventAccess()
+      case "ScreenCapture": _ = CGRequestScreenCaptureAccess()
       default: break
       }
       if let url = URL(
@@ -312,6 +360,7 @@ enum Page: String, CaseIterable {
       message = "Enable Accessibility and keyboard access before recording a shortcut."
       return
     }
+    stopLearning()
     learning = action
     keys.learn = { [weak self] binding in
       guard let self else { return }
@@ -330,15 +379,31 @@ enum Page: String, CaseIterable {
         self.message = "Include a modifier so ordinary typing stays available during dictation."
         return
       }
-      self.library.preferences.bindings[action] = binding
-      self.keys.bindings = self.library.preferences.bindings
+      var next = self.library.preferences.bindings
+      next[action] = binding
+      if let own = self.library.preferences.agentBinding, self.agentShortcut == own,
+        !AgentShortcut.isFree(own, next)
+      {
+        self.message = "\(binding.label) overlaps agent mode's \(own.label). Choose different keys."
+        return
+      }
+      let before = self.agentShortcut
+      self.library.preferences.bindings = next
+      self.keys.bindings = next
+      self.updateAgentKey()
+      if let before, before != self.agentShortcut {
+        self.message =
+          self.agentShortcut.map { "Agent mode moved to \($0.label), so both can work." }
+          ?? "Agent mode needs its own keys now. Choose them below."
+      }
       self.save()
     }
   }
   func stopLearning() {
-    guard learning != nil || keys.learn != nil else { return }
+    guard learning != nil || learningAgent || keys.learn != nil else { return }
     keys.endLearn()
     learning = nil
+    learningAgent = false
   }
   func gesture(_ effect: HoldEffect) {
     if cancelling {
@@ -353,8 +418,8 @@ enum Page: String, CaseIterable {
         begin()
       }
     case .lock: act(.lock)
-    case .finish: if phase == .recording || phase == .paused { finish() }
-    case .cancel: if phase == .recording || phase == .paused { cancel() }
+    case .finish: if !agentTake, phase == .recording || phase == .paused { finish() }
+    case .cancel: if !agentTake, phase == .recording || phase == .paused { cancel() }
     case .arm, .disarm: break
     }
   }
@@ -369,7 +434,11 @@ enum Page: String, CaseIterable {
       return
     }
     if action == .recall {
-      guard phase == .idle else { return }
+      guard phase == .idle, !pasting else { return }
+      if shelf != nil {
+        pasteShelf()
+        return
+      }
       guard let latest = library.entries.first else {
         toast("Nothing to paste yet", "text.badge.minus")
         return
@@ -433,7 +502,7 @@ enum Page: String, CaseIterable {
   /// Stops the take and asks what to do with it. Transcription starts at once and
   /// the model loads while the request is being typed.
   func transform() {
-    guard !cancelling, !asking, phase == .recording || phase == .paused else { return }
+    guard !agentTake, !cancelling, !asking, phase == .recording || phase == .paused else { return }
     guard let model = reshapeModel else {
       message = "Download a Gemma or Qwen model in Settings to use Transform."
       openFromWidget(.settings)
@@ -462,7 +531,8 @@ enum Page: String, CaseIterable {
     reshapeReady = nil
     Task { await reshaper.stop() }
   }
-  private func begin() {
+  func begin(agent: Bool = false) {
+    guard !pasting else { return }
     guard ready, !warming else {
       log(.recordingFailed, outcome: warming ? "warming_models" : "models_unavailable")
       toast(warming ? "Warming local models" : "Open Settings to prepare models", "cpu")
@@ -482,8 +552,9 @@ enum Page: String, CaseIterable {
     do {
       try recorder.start(path)
       file = path
+      agentTake = agent
       _ = state.apply(.toggle)
-      log(.recordingStarted, session: state.id)
+      log(.recordingStarted, session: state.id, outcome: agent ? "agent" : nil)
       sync()
       onHUD(true)
     } catch {
@@ -531,7 +602,7 @@ enum Page: String, CaseIterable {
     elapsed = duration
     finish(fixture: true)
   }
-  private func finish(fixture: Bool = false) {
+  func finish(fixture: Bool = false) {
     guard let path = file, state.apply(.toggle) else { return }
     if !fixture {
       if phase != .paused { elapsed = recorder.elapsed }
@@ -547,7 +618,9 @@ enum Page: String, CaseIterable {
     let duration = elapsed
     let prefs = activePrefs
     let terms = activeTerms
-    let profile = prefs.useProfiles ? prefs.profiles[capturedBundle] ?? .standard : .standard
+    let agent = agentTake
+    let profile: Profile =
+      agent ? .prompt : prefs.useProfiles ? prefs.profiles[capturedBundle] ?? .standard : .standard
     let prompt = FormatterEngine.prompt(prefs.mode, profile, terms: terms, examples: activeExamples)
     let model = prefs.mode == .verbatim ? "Verbatim" : selected?.name ?? "Local rules"
     let app = capturedApp
@@ -558,14 +631,17 @@ enum Page: String, CaseIterable {
       defer { if !handedBack { try? Files.fm.removeItem(at: path) } }
       do {
         let started = uptime
-        let raw = try await speech.transcribe(path)
+        var raw = "", words = [SpokenWord]()
+        do { (raw, words) = try await speech.transcribe(path) } catch
+          where agent && !pictures.isEmpty && NoSpeech.matches(error)
+        {}  // Pictures alone are still a prompt.
         guard state.recognized(token), !Task.isCancelled else { return }
         sync()
         let recognized = uptime
         log(.transcribed, session: token, seconds: recognized - started)
-        let output: String
-        let detail: String?
-        do {
+        var output = ""
+        var detail: String?
+        if !raw.isEmpty { do {
           if prefs.mode != .verbatim {
             guard let selected, let path = Files.model(selected, resources: resources) else {
               throw Issue("Cleanup model unavailable.")
@@ -577,15 +653,18 @@ enum Page: String, CaseIterable {
         } catch {
           output = FormatterEngine.baseline(raw, mode: prefs.mode, terms: terms)
           detail = "Cleanup unavailable · light rules used"
-        }
+        } }
         var cleanSeconds = uptime - recognized
         // Finish the work during a countdown or an open Transform box, but
         // deliver only if the take is kept and the box is submitted.
         while cancelling || asking { try await Task.sleep(nanoseconds: 30_000_000) }
-        guard !output.isEmpty else {
+        let shots = agent ? await collectPictures() : []
+        while cancelling { try await Task.sleep(nanoseconds: 30_000_000) }
+        guard !output.isEmpty || !shots.isEmpty else {
           guard !Task.isCancelled, state.complete(token) else { return }
           endTransform()
           file = nil
+          if agent { endAgentTake(keepingPictures: false) }
           sync()
           toast("No text to insert", "text.badge.minus")
           return
@@ -611,14 +690,32 @@ enum Page: String, CaseIterable {
           // A cancel pressed while the model was working still applies.
           while cancelling { try await Task.sleep(nanoseconds: 30_000_000) }
         }
-        let target = try await currentDestination()
+        let practice = setup != nil && !agent && NSApp.isActive
+        let target = agent || practice ? nil : try await currentDestination()
         guard !Task.isCancelled, state.complete(token) else { return }
         // Capture and insert without yielding back to the main run loop, so
         // the focused field and selection are as recent as possible.
         endTransform()
-        let result = delivery.send(
-          final, id: token, to: target, clipboard: clipboard, now: uptime,
-          countdown: prefs.undoSeconds)
+        if practice {
+          practiceText = final
+          file = nil
+          sync()
+          return
+        }
+        var result: DeliveryResult?
+        if agent {
+          putOnShelf(final, words: words, shots: shots)
+          endAgentTake(keepingPictures: true)
+        } else {
+          result = delivery.send(
+            final, id: token, to: target, clipboard: clipboard, now: uptime,
+            countdown: prefs.undoSeconds)
+        }
+        guard !final.isEmpty else {
+          file = nil
+          sync()
+          return
+        }
         var e = Entry(
           raw: raw, clean: final, model: detail.map { usedModel + " · " + $0 } ?? usedModel,
           mode: prefs.mode, profile: profile, application: app, seconds: duration,
@@ -637,6 +734,10 @@ enum Page: String, CaseIterable {
         file = nil
         notice = detail ?? ""
         sync()
+        guard let result else {
+          log(.delivery, session: token, seconds: e.cleanSeconds, model: model, outcome: "shelf")
+          return
+        }
         log(.delivery, session: token, seconds: e.cleanSeconds, model: model, outcome: delivery.lastReason.rawValue)
         show(result, reason: delivery.lastReason, text: final)
         if transformFailed, !receipt.isEmpty {
@@ -707,11 +808,11 @@ enum Page: String, CaseIterable {
   }
   /// The dictation shortcut during the countdown drops the cancelled take at once
   /// and starts a new one, so a fresh start never waits for the countdown.
-  private func discardAndBegin(locked: Bool) {
+  func discardAndBegin(locked: Bool, agent: Bool = false) {
     discard()
     guard phase == .idle else { return }
     recordingLocked = locked
-    begin()
+    begin(agent: agent)
   }
   private func endCountdown() {
     countdown = nil
@@ -719,6 +820,10 @@ enum Page: String, CaseIterable {
     cancelFraction = 0
     captureEnded = false
     needsRetry = false
+  }
+  func discardSilently() {
+    discardReceipt = ("", "")
+    discard()
   }
   /// Drops the active take immediately.
   func discard() {
@@ -734,6 +839,7 @@ enum Page: String, CaseIterable {
     recorder.stop()
     if ownsFile, let file { try? Files.fm.removeItem(at: file) }
     self.file = nil
+    if agentTake { endAgentTake(keepingPictures: false) }
     sync()
     toast(receipt.0, receipt.1)
   }
@@ -747,6 +853,7 @@ enum Page: String, CaseIterable {
   }
   func sync() {
     phase = state.phase
+    followPointer()
     onMenu()
     onHUD(true)
   }
@@ -860,11 +967,18 @@ enum Page: String, CaseIterable {
       lastAccessCheck = uptime
       refreshPermissions()
       onDockCheck()
+      if lastShelfSweep == 0 || uptime - lastShelfSweep > 1800 {
+        lastShelfSweep = uptime
+        if let pastedShelf, let folder = pastedShelf.folder,
+          !Files.fm.fileExists(atPath: folder.path) { self.pastedShelf = nil }
+        shelfFolder.removeOld(keeping: [shelf?.folder, takeFolder].compactMap { $0 })
+      }
     }
   }
   func shutdown() async {
     timer?.invalidate()
     keys.stop()
+    trail.stop()
     discard()
     await cleanup.stop()
     await reshaper.stop()

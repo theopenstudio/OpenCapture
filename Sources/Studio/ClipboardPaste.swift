@@ -2,6 +2,35 @@ import AppKit
 import ApplicationServices
 import DictationCore
 
+/// Everything on the clipboard, so it can be put back after a paste.
+struct ClipboardSnapshot {
+  private var items = [[NSPasteboard.PasteboardType: Data]]()
+  /// Nil for concealed, unreadable or very large contents.
+  init?(_ board: NSPasteboard) {
+    var bytes = 0
+    for item in board.pasteboardItems ?? [] {
+      var copy = [NSPasteboard.PasteboardType: Data]()
+      for type in item.types {
+        guard !type.rawValue.lowercased().contains("concealed"), let data = item.data(forType: type)
+        else { return nil }
+        bytes += data.count
+        guard bytes <= 16 * 1024 * 1024 else { return nil }
+        copy[type] = data
+      }
+      items.append(copy)
+    }
+  }
+  func restore(to board: NSPasteboard) {
+    let copies = items.map { data -> NSPasteboardItem in
+      let item = NSPasteboardItem()
+      for (type, value) in data { item.setData(value, forType: type) }
+      return item
+    }
+    board.clearContents()
+    if !copies.isEmpty { _ = board.writeObjects(copies) }
+  }
+}
+
 /// Native Paste also works in editors whose AX value is absent or volatile.
 /// Retain the original focus, send at most one event pair, and only restore the
 /// clipboard after a confirmed edit while its temporary contents are still ours.
@@ -15,19 +44,7 @@ enum ClipboardPaste {
     guard current() else { return .unavailable }
     let board = NSPasteboard.general
     let first = board.changeCount
-    var snapshot = [[NSPasteboard.PasteboardType: Data]]()
-    var bytes = 0
-    for item in board.pasteboardItems ?? [] {
-      var copy = [NSPasteboard.PasteboardType: Data]()
-      for type in item.types {
-        guard !type.rawValue.lowercased().contains("concealed"), let data = item.data(forType: type)
-        else { return .unavailable }
-        bytes += data.count
-        guard bytes <= 16 * 1024 * 1024 else { return .unavailable }
-        copy[type] = data
-      }
-      snapshot.append(copy)
-    }
+    guard let snapshot = ClipboardSnapshot(board) else { return .unavailable }
     guard first == board.changeCount, current() else { return .unavailable }
     guard let down = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: true),
       let up = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: false)
@@ -37,13 +54,7 @@ enum ClipboardPaste {
     let owned = board.changeCount
     func restoreIfOwned() {
       guard board.changeCount == owned else { return }
-      let items = snapshot.map { data -> NSPasteboardItem in
-        let item = NSPasteboardItem()
-        for (type, value) in data { item.setData(value, forType: type) }
-        return item
-      }
-      board.clearContents()
-      if !items.isEmpty { _ = board.writeObjects(items) }
+      snapshot.restore(to: board)
     }
     guard current() else {
       restoreIfOwned()

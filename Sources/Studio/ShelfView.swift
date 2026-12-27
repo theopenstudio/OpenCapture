@@ -1,0 +1,106 @@
+import AppKit
+import DictationCore
+import SwiftUI
+
+enum ShelfBox {
+  static let width: CGFloat = 372
+  static let maxLines = 6
+  static func lines(_ text: String) -> Int {
+    let box = ((text.isEmpty ? " " : text) as NSString).boundingRect(
+      with: NSSize(width: width - 46, height: .greatestFiniteMagnitude),
+      options: [.usesLineFragmentOrigin, .usesFontLeading],
+      attributes: [.font: NSFont.systemFont(ofSize: 13)])
+    return min(maxLines, max(1, Int((box.height / 16).rounded())))
+  }
+  static func size(_ shelf: Shelf) -> NSSize {
+    NSSize(
+      width: width,
+      height: 92 + CGFloat(lines(shelf.text)) * 17 + (shelf.shots.isEmpty ? 0 : 66)
+        + (shelf.missed ? 34 : 0))
+  }
+}
+/// The prompt waiting to be pasted: words that can be edited, and the pictures.
+struct ShelfView: View {
+  @ObservedObject var s: Studio
+  @ViewState private var copied = false
+  var body: some View {
+    let shelf = s.shelf ?? Shelf()
+    VStack(alignment: .leading, spacing: 10) {
+      HStack(spacing: 8) {
+        Image(systemName: "tray.full.fill").font(.system(size: 11)).foregroundStyle(jade)
+        Text("Ready to paste").font(.system(size: 11, weight: .semibold))
+          .foregroundStyle(.white.opacity(0.8))
+        Spacer()
+        Button {
+          s.foldShelf()
+        } label: {
+          Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
+            .frame(width: 22, height: 20).contentShape(Rectangle())
+        }.help("Fold").accessibilityLabel("Fold the prompt")
+      }.frame(height: 18)
+      if !shelf.shots.isEmpty {
+        ScrollView(.horizontal, showsIndicators: false) {
+          HStack(spacing: 8) { ForEach(shelf.shots) { picture($0) } }
+        }.frame(height: 56)
+      }
+      TextField(
+        "Add words", text: Binding(get: { s.shelf?.text ?? "" }, set: { s.editShelf($0) }),
+        axis: .vertical
+      ).textFieldStyle(.plain).font(.system(size: 13)).lineLimit(1...ShelfBox.maxLines)
+        .onExitCommand { s.foldShelf() }.accessibilityLabel("Prompt words")
+        .frame(maxWidth: .infinity, alignment: .leading)
+      if shelf.missed {
+        HStack {
+          Text("Circles need Screen Recording.").foregroundStyle(.orange)
+          Spacer()
+          Button("Allow") { s.permissions("Screen Recording") }.fontWeight(.semibold)
+            .foregroundStyle(jade)
+        }.font(.system(size: 11.5)).frame(height: 24)
+      }
+      HStack(spacing: 12) {
+        Text("Click a text box, then").foregroundStyle(.white.opacity(0.6))
+          + Text(" " + s.pasteLabel).bold().foregroundStyle(jade)
+        Spacer()
+        Button(copied ? "Copied" : "Copy") {
+          copied = s.copyShelf()
+          DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { copied = false }
+        }.help("Copy the words with a link to each picture")
+        if let folder = shelf.folder, !shelf.shots.isEmpty {
+          Button("Files") { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
+            .help("Show the pictures in Finder")
+        }
+        Button("Clear") { s.clearShelf() }
+      }.font(.system(size: 11.5, weight: .medium)).frame(height: 18)
+    }.buttonStyle(.plain).padding(.horizontal, 14).padding(.vertical, 12)
+      .frame(width: ShelfBox.width - 6, alignment: .leading)
+      .background(night, in: RoundedRectangle(cornerRadius: 16))
+      .overlay(
+        RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.18)).allowsHitTesting(false))
+  }
+  private func picture(_ shot: Shot) -> some View {
+    Image(nsImage: shot.thumbnail).resizable().aspectRatio(contentMode: .fill)
+      .frame(width: 84, height: 54).clipShape(RoundedRectangle(cornerRadius: 7))
+      .overlay(RoundedRectangle(cornerRadius: 7).stroke(.white.opacity(0.25)))
+      .overlay(alignment: .bottomLeading) {
+        Text("\(shot.number)").font(.system(size: 10, weight: .bold)).foregroundStyle(night)
+          .frame(minWidth: 16, minHeight: 15).background(jade, in: Capsule()).padding(4)
+      }
+      .overlay(alignment: .topTrailing) {
+        Button {
+          s.removeShot(shot.number)
+        } label: {
+          Image(systemName: "xmark.circle.fill").font(.system(size: 14))
+            .symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.7))
+            .frame(width: 22, height: 22).contentShape(Rectangle())
+        }.accessibilityLabel("Remove picture \(shot.number)")
+      }
+      .accessibilityElement(children: .contain).accessibilityLabel("Picture \(shot.number)")
+  }
+}
+extension Studio {
+  func editShelf(_ text: String) {
+    guard shelf != nil, shelf?.text != text else { return }
+    shelf?.text = text
+    onHUD(true)
+  }
+}

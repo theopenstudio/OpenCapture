@@ -1,0 +1,525 @@
+import AppKit
+import DictationCore
+import ScreenCaptureKit
+
+/// One circled picture, saved as a file so agents can open it.
+struct Shot: Identifiable {
+  let number: Int, url: URL, start: Double, end: Double, thumbnail: NSImage
+  var id: Int { number }
+}
+/// The words and pictures waiting to be pasted. Kept in memory only.
+struct Shelf {
+  var text = "", shots = [Shot]()
+  var folder: URL?
+  /// Its links were copied or pasted, so an agent may still need the files.
+  var shared = false
+  /// Circles were drawn without permission to take pictures.
+  var missed = false
+  var isEmpty: Bool {
+    shots.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+  }
+  var files: [(number: Int, path: String)] { shots.map { ($0.number, $0.url.path) } }
+}
+
+/// Pictures live at a short path without spaces, which agents open reliably.
+struct ShelfFolder {
+  static let lifetime = 24.0 * 3600
+  var root = FileManager.default.homeDirectoryForCurrentUser
+    .appendingPathComponent(".openspeech/shelf", isDirectory: true)
+  private static func isOurs(_ url: URL) -> Bool {
+    let name = url.lastPathComponent
+    guard name.range(of: #"^\d{8}-\d{6}(-\d+)?$"#, options: .regularExpression) != nil,
+      let kind = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+    else { return false }
+    return kind.isDirectory == true && kind.isSymbolicLink != true
+  }
+  func make(now: Date = Date()) throws -> URL {
+    try Files.dir(root)
+    let format = DateFormatter()
+    format.locale = Locale(identifier: "en_US_POSIX")
+    format.dateFormat = "yyyyMMdd-HHmmss"
+    let name = format.string(from: now)
+    var url = root.appendingPathComponent(name, isDirectory: true)
+    var copy = 2
+    while Files.fm.fileExists(atPath: url.path) {
+      url = root.appendingPathComponent("\(name)-\(copy)", isDirectory: true)
+      copy += 1
+    }
+    try Files.dir(url)
+    return url
+  }
+  func remove(_ folder: URL) {
+    guard folder.deletingLastPathComponent().standardizedFileURL.path
+      == root.standardizedFileURL.path, Self.isOurs(folder)
+    else { return }
+    try? Files.fm.removeItem(at: folder)
+  }
+  func removeOld(now: Date = Date(), keeping: [URL] = []) {
+    let kept = Set(keeping.map(\.lastPathComponent))
+    let folders = try? Files.fm.contentsOfDirectory(
+      at: root, includingPropertiesForKeys: [.contentModificationDateKey])
+    for folder in folders ?? [] where Self.isOurs(folder) && !kept.contains(folder.lastPathComponent) {
+      let changed = try? folder.resourceValues(forKeys: [.contentModificationDateKey])
+        .contentModificationDate
+      if let changed, now.timeIntervalSince(changed) > Self.lifetime { remove(folder) }
+    }
+  }
+}
+
+/// Takes a picture of the circled part of the screen, with the circle drawn on it.
+enum ScreenPicture {
+  struct Request {
+    let area: CGRect, screen: CGRect, display: CGDirectDisplayID, scale: CGFloat
+    let circle: [CGPoint], hidden: [CGWindowID]
+  }
+  static var allowed: Bool { CGPreflightScreenCaptureAccess() }
+  /// The circled area with some surroundings, kept on the screen.
+  static func area(_ circle: CGRect, in screen: CGRect) -> CGRect {
+    var area = circle.insetBy(dx: -48, dy: -48)
+    area = area.insetBy(dx: min(0, (area.width - 320) / 2), dy: min(0, (area.height - 200) / 2))
+    area.size.width = min(area.width, screen.width)
+    area.size.height = min(area.height, screen.height)
+    area.origin.x = min(max(area.minX, screen.minX), screen.maxX - area.width)
+    area.origin.y = min(max(area.minY, screen.minY), screen.maxY - area.height)
+    return area.integral.intersection(screen)
+  }
+  static func take(_ request: Request) async throws -> CGImage {
+    let content = try await SCShareableContent.excludingDesktopWindows(
+      false, onScreenWindowsOnly: true)
+    guard let display = content.displays.first(where: { $0.displayID == request.display }) else {
+      throw Issue("That display is not available.")
+    }
+    let hidden = content.windows.filter { request.hidden.contains($0.windowID) }
+    let options = SCStreamConfiguration()
+    options.sourceRect = CGRect(
+      x: request.area.minX - request.screen.minX, y: request.screen.maxY - request.area.maxY,
+      width: request.area.width, height: request.area.height)
+    options.width = Int(request.area.width * request.scale)
+    options.height = Int(request.area.height * request.scale)
+    options.showsCursor = false
+    let image = try await SCScreenshotManager.captureImage(
+      contentFilter: SCContentFilter(display: display, excludingWindows: hidden),
+      configuration: options)
+    return mark(image, circle: request.circle, area: request.area) ?? image
+  }
+  static func mark(_ image: CGImage, circle: [CGPoint], area: CGRect) -> CGImage? {
+    guard let first = circle.first,
+      let canvas = CGContext(
+        data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    else { return nil }
+    let size = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+    canvas.draw(image, in: size)
+    let scale = CGFloat(image.width) / area.width
+    func place(_ p: CGPoint) -> CGPoint {
+      CGPoint(x: (p.x - area.minX) * scale, y: (p.y - area.minY) * scale)
+    }
+    canvas.move(to: place(first))
+    circle.dropFirst().forEach { canvas.addLine(to: place($0)) }
+    canvas.closePath()
+    canvas.setLineWidth(3 * scale)
+    canvas.setLineJoin(.round)
+    canvas.setStrokeColor(CGColor(srgbRed: 0.10, green: 0.75, blue: 0.36, alpha: 1))
+    canvas.strokePath()
+    return canvas.makeImage()
+  }
+  static func save(_ image: CGImage, to url: URL) throws {
+    guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+    else { throw Issue("The picture could not be saved.") }
+    try png.write(to: url, options: .atomic)
+    try Files.fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+  }
+}
+
+/// Follows the pointer while an agent take records. Clicks pass straight through.
+@MainActor final class PointerTrail {
+  /// Returns the number to show, or nil when no picture could be taken.
+  var onCircle: (LoopFinder.Loop, NSScreen) -> Int? = { _, _ in nil }
+  private var finder = LoopFinder(), timer: Timer?, panels = [(NSScreen, NSPanel, CAShapeLayer)]()
+  private static let green = NSColor(red: 0.20, green: 0.84, blue: 0.45, alpha: 1)
+  var windows: [CGWindowID] { panels.map { CGWindowID($0.1.windowNumber) } }
+  func start() {
+    guard timer == nil else { return }
+    finder = LoopFinder()
+    panels = NSScreen.screens.map { screen in
+      let panel = NSPanel(
+        contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel],
+        backing: .buffered, defer: false)
+      panel.isReleasedWhenClosed = false
+      panel.isOpaque = false
+      panel.backgroundColor = .clear
+      panel.hasShadow = false
+      panel.ignoresMouseEvents = true
+      panel.hidesOnDeactivate = false
+      panel.level = .statusBar
+      panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
+      let view = NSView(frame: NSRect(origin: .zero, size: screen.frame.size))
+      view.wantsLayer = true
+      panel.contentView = view
+      let line = Self.line(scale: screen.backingScaleFactor)
+      view.layer?.addSublayer(line)
+      panel.setFrame(screen.frame, display: false)
+      panel.orderFrontRegardless()
+      return (screen, panel, line)
+    }
+    let next = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+      MainActor.assumeIsolated { self?.follow() }
+    }
+    RunLoop.main.add(next, forMode: .common)
+    timer = next
+  }
+  func stop() {
+    timer?.invalidate()
+    timer = nil
+    panels.forEach { $0.1.close() }
+    panels = []
+  }
+  private static func line(scale: CGFloat) -> CAShapeLayer {
+    let line = CAShapeLayer()
+    line.fillColor = nil
+    line.strokeColor = green.cgColor
+    line.lineWidth = 3
+    line.lineCap = .round
+    line.lineJoin = .round
+    line.contentsScale = scale
+    return line
+  }
+  private func follow() {
+    // A drag selects or moves something. It is not a circle.
+    guard NSEvent.pressedMouseButtons == 0 else {
+      finder = LoopFinder()
+      draw([])
+      return
+    }
+    let now = ProcessInfo.processInfo.systemUptime
+    let loop = finder.add(NSEvent.mouseLocation, at: now)
+    draw(finder.trail.filter { now - $0.time < 0.9 }.map(\.point))
+    guard let loop else { return }
+    let center = CGPoint(x: loop.bounds.midX, y: loop.bounds.midY)
+    guard let (screen, panel, _) = panels.first(where: { $0.0.frame.contains(center) }) else { return }
+    if let number = onCircle(loop, screen) { show(loop, number, panel, screen) }
+  }
+  private static func path(_ points: [CGPoint], _ origin: CGPoint) -> CGPath {
+    let path = CGMutablePath()
+    for (i, p) in points.enumerated() {
+      let q = CGPoint(x: p.x - origin.x, y: p.y - origin.y)
+      if i == 0 { path.move(to: q) } else { path.addLine(to: q) }
+    }
+    return path
+  }
+  private func draw(_ points: [CGPoint]) {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    for (screen, _, line) in panels { line.path = Self.path(points, screen.frame.origin) }
+    CATransaction.commit()
+  }
+  private func show(_ loop: LoopFinder.Loop, _ number: Int, _ panel: NSPanel, _ screen: NSScreen) {
+    let holder = CALayer()
+    let ring = Self.line(scale: screen.backingScaleFactor)
+    let path = Self.path(loop.points, screen.frame.origin).mutableCopy()!
+    path.closeSubpath()
+    ring.path = path
+    let badge = CATextLayer()
+    badge.string = NSAttributedString(
+      string: "\(number)",
+      attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .bold), .foregroundColor: NSColor.black])
+    badge.alignmentMode = .center
+    badge.contentsScale = screen.backingScaleFactor
+    badge.backgroundColor = Self.green.cgColor
+    badge.cornerRadius = 11
+    let corner = CGPoint(
+      x: min(loop.bounds.maxX - screen.frame.minX, screen.frame.width - 24),
+      y: min(loop.bounds.maxY - screen.frame.minY, screen.frame.height - 24))
+    badge.frame = CGRect(x: corner.x - 6, y: corner.y - 10, width: 22, height: 19)
+    holder.addSublayer(ring)
+    holder.addSublayer(badge)
+    panel.contentView?.layer?.addSublayer(holder)
+    let fade = CABasicAnimation(keyPath: "opacity")
+    fade.fromValue = 1
+    fade.toValue = 0
+    fade.beginTime = CACurrentMediaTime() + 1.2
+    fade.duration = 0.5
+    fade.fillMode = .forwards
+    fade.isRemovedOnCompletion = false
+    holder.add(fade, forKey: nil)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { holder.removeFromSuperlayer() }
+  }
+}
+
+/// Where a prompt is pasted. The window must stay in front for every step.
+@MainActor protocol PromptTarget {
+  var bundle: String? { get }
+  func isCurrent() -> Bool
+  func paste()
+}
+@MainActor enum PromptPaste {
+  /// Waits measured by hand: the app has to read one paste before the next replaces it.
+  static func pause(after step: PasteStyle.Step, _ style: PasteStyle) -> Double {
+    switch step {
+    case .picture: return 1.0
+    case .path: return 0.45
+    case .text: return style == .paths ? 0.3 : 0.5
+    }
+  }
+  /// False when the window or clipboard changed on the way. Nothing is sent after that.
+  static func run(
+    _ steps: [PasteStyle.Step], style: PasteStyle, files: [Int: URL], target: PromptTarget,
+    board: NSPasteboard = .general,
+    wait: (Double) async -> Void = { try? await Task.sleep(nanoseconds: UInt64($0 * 1e9)) }
+  ) async -> Bool {
+    let before = ClipboardSnapshot(board)
+    var owned: Int?
+    func restore() {
+      if let owned, board.changeCount == owned { before?.restore(to: board) }
+    }
+    for step in steps {
+      if let owned, board.changeCount != owned { return false }
+      guard target.isCurrent() else {
+        restore()
+        return false
+      }
+      let item = NSPasteboardItem()
+      switch step {
+      case .text(let words): item.setString(words, forType: .string)
+      case .path(let number): item.setString(files[number]?.path ?? "", forType: .string)
+      case .picture(let number):
+        item.setString(files[number]?.absoluteString ?? "", forType: .fileURL)
+      }
+      board.clearContents()
+      guard board.writeObjects([item]) else { return false }
+      owned = board.changeCount
+      target.paste()
+      await wait(pause(after: step, style))
+    }
+    restore()
+    return true
+  }
+}
+
+extension Studio {
+  var agentShortcut: BindingKey? {
+    let prefs = library.preferences
+    if prefs.agentOff == true { return nil }
+    if let own = prefs.agentBinding, AgentShortcut.isFree(own, keys.bindings) { return own }
+    return AgentShortcut.standard(beside: keys.bindings)
+  }
+  var pasteLabel: String { keys.bindings[.recall]?.label ?? "⌃⌘V" }
+  func updateAgentKey() {
+    keys.agentKey = agentShortcut
+    objectWillChange.send()
+  }
+  func setAgentMode(_ on: Bool) {
+    stopLearning()
+    library.preferences.agentOff = on ? nil : true
+    updateAgentKey()
+    save()
+  }
+  func learnAgent() {
+    guard keysReady, phase == .idle else {
+      message = "Enable Accessibility and keyboard access before recording a shortcut."
+      return
+    }
+    stopLearning()
+    learningAgent = true
+    keys.learn = { [weak self] chord in
+      guard let self else { return }
+      self.learningAgent = false
+      guard chord != .escape else { return }
+      guard AgentShortcut.isFree(chord, self.keys.bindings) else {
+        self.message =
+          chord.mods == 0
+          ? "Include a modifier so ordinary typing stays available."
+          : "\(chord.label) overlaps another shortcut. Choose different keys for agent mode."
+        return
+      }
+      self.library.preferences.agentBinding = chord
+      self.library.preferences.agentOff = nil
+      self.updateAgentKey()
+      self.save()
+    }
+  }
+  func agentGesture(_ effect: HoldEffect) {
+    if cancelling {
+      if effect == .start || effect == .lock {
+        discardAndBegin(locked: effect == .lock, agent: true)
+      }
+      return
+    }
+    let active = agentTake && (phase == .recording || phase == .paused)
+    switch effect {
+    case .start, .lock:
+      if phase == .idle {
+        recordingLocked = effect == .lock
+        begin(agent: true)
+      } else if active, effect == .lock {
+        recordingLocked = true
+        onHUD(true)
+      }
+    case .finish: if active { finish() }
+    case .cancel: if active { cancel() }
+    case .arm, .disarm: break
+    }
+  }
+  /// The agent keys turned out to be the start of another app's shortcut.
+  func abandonAgentTake() {
+    guard agentTake, phase == .recording, !recordingLocked, !cancelling else { return }
+    discardSilently()
+  }
+  func followPointer() {
+    guard tracksPointer else { return }
+    if agentTake && phase == .recording && !cancelling { trail.start() } else { trail.stop() }
+  }
+  /// Returns the picture's number, or nil when macOS does not allow pictures yet.
+  func circled(_ loop: LoopFinder.Loop, screen: CGRect, display: CGDirectDisplayID, scale: CGFloat)
+    -> Int?
+  {
+    guard agentTake, phase == .recording else { return nil }
+    guard screenAllowed() else {
+      missedCircles = true
+      return nil
+    }
+    let number = max(shelf?.shots.map(\.number).max() ?? 0, lastNumber) + 1
+    lastNumber = number
+    circles += 1
+    let end = recorder.elapsed, start = max(0, end - (loop.end - loop.start))
+    let request = ScreenPicture.Request(
+      area: ScreenPicture.area(loop.bounds, in: screen), screen: screen, display: display,
+      scale: scale, circle: loop.points, hidden: trail.windows + ownWindows())
+    let take = takePicture
+    pictures.append(
+      Task {
+        do {
+          let image = try await take(request)
+          try Task.checkCancellation()
+          if self.takeFolder == nil { self.takeFolder = try self.shelf?.folder ?? self.shelfFolder.make() }
+          let url = self.takeFolder!.appendingPathComponent("\(number).png")
+          try ScreenPicture.save(image, to: url)
+          return Shot(
+            number: number, url: url, start: start, end: end,
+            thumbnail: NSImage(cgImage: image, size: request.area.size))
+        } catch {
+          if !Task.isCancelled { self.log(.pictureFailed, errorCode: (error as NSError).code) }
+          return nil
+        }
+      })
+    return number
+  }
+  func collectPictures() async -> [Shot] {
+    var shots = [Shot]()
+    for picture in pictures { if let shot = await picture.value { shots.append(shot) } }
+    return shots
+  }
+  func endAgentTake(keepingPictures: Bool) {
+    let running = pictures, folder = takeFolder, reused = folder == shelf?.folder
+    pictures = []
+    takeFolder = nil
+    agentTake = false
+    circles = 0
+    lastNumber = 0
+    missedCircles = false
+    guard !keepingPictures, !running.isEmpty else { return }
+    running.forEach { $0.cancel() }
+    Task {
+      for picture in running {
+        if let shot = await picture.value { try? Files.fm.removeItem(at: shot.url) }
+      }
+      if let folder, !reused { shelfFolder.remove(folder) }
+    }
+  }
+  func putOnShelf(_ text: String, words: [SpokenWord], shots: [Shot]) {
+    let marked = PromptText.place(
+      text, words: words, circles: shots.map { ($0.number, $0.start, $0.end) })
+    var next = shelf ?? Shelf()
+    next.text = [next.text, marked].filter { !$0.isEmpty }.joined(separator: "\n")
+    next.shots += shots
+    next.folder = next.folder ?? takeFolder
+    next.missed = missedCircles
+    shelf = next
+    shelfOpen = true
+  }
+  func removeShot(_ number: Int) {
+    guard var next = shelf, let shot = next.shots.first(where: { $0.number == number }) else { return }
+    if !next.shared { try? Files.fm.removeItem(at: shot.url) }
+    next.shots.removeAll { $0.number == number }
+    next.text = PromptText.remove(number, from: next.text)
+    shelf = next
+    if next.isEmpty { clearShelf() } else { onHUD(true) }
+  }
+  func clearShelf() {
+    if let shelf, !shelf.shared, let folder = shelf.folder { shelfFolder.remove(folder) }
+    shelf = nil
+    shelfOpen = false
+    onHUD(true)
+    onMenu()
+  }
+  func foldShelf() {
+    guard shelfOpen else { return }
+    if shelf?.isEmpty == true { return clearShelf() }
+    shelfOpen = false
+    onHUD(true)
+  }
+  func openShelf() {
+    guard shelf != nil else { return }
+    shelfOpen = true
+    onHUD(true)
+  }
+  @discardableResult func copyShelf() -> Bool {
+    guard let shelf, clipboard.put(PromptText.withLinks(shelf.text, files: shelf.files)) else {
+      return false
+    }
+    self.shelf?.shared = true
+    return true
+  }
+  func bringBack() {
+    guard phase == .idle, !pasting, let last = pastedShelf else { return }
+    pastedShelf = nil
+    // Something new may be waiting already. Keep both.
+    if let current = shelf, !current.isEmpty { pastedShelf = current }
+    shelf = last
+    receipt = ""
+    openShelf()
+    onMenu()
+  }
+  func pasteShelf() {
+    guard phase == .idle, !pasting, let waiting = shelf else { return }
+    guard !waiting.isEmpty else { return clearShelf() }
+    pasting = true
+    receipt = ""
+    previewText = ""
+    onHUD(true)  // Hands the keyboard back when the words were being edited.
+    Task {
+      await keysReleased()
+      var target: PromptTarget?
+      for attempt in 0..<4 where target == nil {
+        if attempt > 0 { try? await Task.sleep(nanoseconds: 100_000_000) }
+        target = promptTarget()
+      }
+      guard let target else {
+        pasting = false
+        shelfOpen = false
+        toast("Click a text box, then \(pasteLabel)", "cursorarrow.click")
+        return
+      }
+      let style = PasteStyle.of(target.bundle)
+      let done = await PromptPaste.run(
+        style.steps(waiting.text, files: waiting.files), style: style,
+        files: Dictionary(uniqueKeysWithValues: waiting.shots.map { ($0.number, $0.url) }),
+        target: target, board: promptBoard)
+      pasting = false
+      shelfOpen = false
+      log(.promptPasted, outcome: done ? "\(style)" : "stopped")
+      if done {
+        pastedShelf = waiting
+        pastedShelf?.shared = true
+        shelf = nil
+        toast(Self.promptPasted, "checkmark")
+        receiptUntil = uptime + 5
+      } else {
+        shelf?.shared = true
+        toast("Paste stopped · still held", "tray")
+      }
+    }
+  }
+  static let promptPasted = "Prompt pasted"
+}

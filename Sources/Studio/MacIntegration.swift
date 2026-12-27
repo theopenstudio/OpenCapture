@@ -194,6 +194,54 @@ final class AXField: NativePasteAccess {
     ClipboardPaste.perform(text, in: self, before: before, requireUnchanged: false)
   }
 }
+/// The app in front when a prompt is pasted. Editors redraw their fields when
+/// pictures arrive, so later steps check the window instead of the exact field.
+@MainActor final class FrontApp: PromptTarget {
+  let bundle: String?
+  private let pid: pid_t, app: AXUIElement, window: AXUIElement?, needsField: Bool
+  init?() {
+    guard AXIsProcessTrusted(), let front = NSWorkspace.shared.frontmostApplication,
+      front.processIdentifier != getpid()
+    else { return nil }
+    bundle = front.bundleIdentifier
+    pid = front.processIdentifier
+    app = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(app, 0.25)
+    // Several terminals draw their own text and expose no field.
+    needsField = PasteStyle.of(bundle) != .paths
+    window = element(attribute(app, kAXFocusedWindowAttribute))
+    if needsField, AXField() == nil { return nil }
+  }
+  private var matches: Bool {
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return false }
+    if let window {
+      guard let now = element(attribute(app, kAXFocusedWindowAttribute)), CFEqual(now, window)
+      else { return false }
+    }
+    return !needsField || AXField() != nil
+  }
+  func isCurrent() -> Bool {
+    for attempt in 0..<4 {
+      if attempt > 0 { Thread.sleep(forTimeInterval: 0.06) }
+      if matches { return true }
+    }
+    return false
+  }
+  func paste() {
+    for down in [true, false] {
+      let event = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: down)
+      event?.flags = .maskCommand
+      event?.postToPid(pid)
+    }
+  }
+  /// The paste shortcut's own keys must be up before several pastes follow it.
+  static func keysReleased() async {
+    for _ in 0..<60 {
+      if BindingKey.flags(CGEventSource.flagsState(.combinedSessionState)) & 15 == 0 { return }
+      try? await Task.sleep(nanoseconds: 25_000_000)
+    }
+  }
+}
 struct Clipboard: ClipboardSink {
   let board: NSPasteboard
   init(_ board: NSPasteboard = .general) { self.board = board }
@@ -250,6 +298,15 @@ final class Keys {
   var locked: () -> Bool = { false }
   var onHold: (HoldEffect) -> Void = { _ in }
   var pending: DispatchWorkItem?
+  // Agent mode is a second hold. Each one sees the other's take as busy.
+  var agentKey: BindingKey? { didSet { if agentKey != oldValue { resetAgent() } } }
+  var agentTake: () -> Bool = { false }
+  var onAgentHold: (HoldEffect) -> Void = { _ in }
+  /// Another key followed the agent keys at once, so they belonged to another app.
+  var onAgentInterrupted: () -> Void = {}
+  private var agentHold = HoldShortcut(), agentPending: DispatchWorkItem?, agentStarted = 0.0
+  /// The modifiers now held down, for the key check during setup.
+  var onModifiers: ((Int) -> Void)?
   var bindings = BindingKey.defaults
   var phase: () -> Phase = { .idle }
   var onAction: (Action) -> Void = { _ in }
@@ -277,13 +334,15 @@ final class Keys {
         keys.router = ShortcutRouter()
         keys.hold = HoldShortcut()
         keys.pending?.cancel()
-        if keys.usesHold && keys.phase() == .recording && !keys.locked() {
-          DispatchQueue.main.async { keys.onHold(.cancel) }
-        }
+        keys.resetAgent()
+        DispatchQueue.main.async { [weak keys] in keys?.releaseHeldTake() }
         if let p = keys.port { CGEvent.tapEnable(tap: p, enable: true) }
         return Unmanaged.passUnretained(event)
       }
       let mods = BindingKey.flags(event.flags)
+      if type == .flagsChanged, let report = keys.onModifiers {
+        DispatchQueue.main.async { report(mods) }
+      }
       let code = Int(event.getIntegerValueField(.keyboardEventKeycode))
       if type == .keyUp, keys.ignoreUp == code {
         keys.ignoreUp = nil
@@ -327,15 +386,54 @@ final class Keys {
     CGEvent.tapEnable(tap: tap, enable: true)
     return active
   }
+  private func resetAgent() {
+    agentPending?.cancel()
+    agentPending = nil
+    agentHold = HoldShortcut()
+  }
+  /// The release of a held take can no longer be seen, so it must not keep recording.
+  private func releaseHeldTake() {
+    guard phase() == .recording, !locked() else { return }
+    if agentTake() { onAgentHold(.cancel) } else if usesHold { onHold(.cancel) }
+  }
+  private func phase(forAgent agent: Bool) -> Phase {
+    let now = phase()
+    return now == .idle || agentTake() == agent ? now : .transcribing
+  }
+  private func routeAgent(_ input: KeyEvent) -> Bool {
+    guard let agentKey else { return false }
+    let (effect, consumed) = agentHold.handle(
+      input, phase: phase(forAgent: true), locked: agentTake() && locked(), start: agentKey,
+      lock: AgentShortcut.lock(for: agentKey, bindings), cancel: bindings[.cancel] ?? .escape)
+    if let effect {
+      agentPending?.cancel()
+      if effect == .arm {
+        let work = DispatchWorkItem { [weak self] in
+          guard let self, let action = self.agentHold.fire() else { return }
+          self.agentStarted = ProcessInfo.processInfo.systemUptime
+          self.onAgentHold(action)
+        }
+        agentPending = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.065, execute: work)
+      } else if effect != .disarm {
+        DispatchQueue.main.async { self.onAgentHold(effect) }
+      }
+    } else if !consumed, case .down(_, _, false) = input, agentTake(), !locked(),
+      ProcessInfo.processInfo.systemUptime - agentStarted < 1
+    {
+      DispatchQueue.main.async { self.onAgentInterrupted() }
+    }
+    return consumed
+  }
   /// Applies one keyboard event to the shortcuts. True means it was ours to swallow.
-  private func route(_ input: KeyEvent) -> Bool {
+  func route(_ input: KeyEvent) -> Bool {
     var regular = bindings
     if usesHold, let start = regular.removeValue(forKey: .toggle), let lock = regular[.lock],
       let cancel = regular[.cancel]
     {
       let (effect, consumed) = hold.handle(
-        input, phase: phase(), locked: locked(), start: start, lock: lock,
-        cancel: cancel)
+        input, phase: phase(forAgent: false), locked: !agentTake() && locked(), start: start,
+        lock: lock, cancel: cancel)
       if let effect {
         pending?.cancel()
         if effect == .arm {
@@ -352,6 +450,7 @@ final class Keys {
       if lock.key != nil { regular.removeValue(forKey: .lock) }
       if consumed { return true }
     }
+    if routeAgent(input) { return true }
     let (action, consume) = router.handle(
       input, time: ProcessInfo.processInfo.systemUptime, phase: phase(),
       bindings: regular)
@@ -371,7 +470,8 @@ final class Keys {
       _ = self.route(.up(key))
     }
     systemChords.register(
-      SecureInputChords.needed(phase: phase(), holding: usesHold, bindings: bindings))
+      SecureInputChords.needed(
+        phase: phase(), holding: usesHold, bindings: bindings, agent: agentKey))
   }
   func stop() {
     systemChords.register([])
@@ -391,7 +491,8 @@ final class Keys {
     pending = nil
     router = ShortcutRouter()
     hold = HoldShortcut()
-    if usesHold && phase() == .recording && !locked() { onHold(.cancel) }
+    resetAgent()
+    releaseHeldTake()
   }
   func endLearn() {
     learn = nil
@@ -399,6 +500,7 @@ final class Keys {
     pending?.cancel()
     hold = HoldShortcut()
     router = ShortcutRouter()
+    resetAgent()
   }
 }
 
