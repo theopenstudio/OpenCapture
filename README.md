@@ -158,7 +158,7 @@ Undo targets the recorded field and inserted span. It checks the deadline, focus
 
 **Export approved…** writes a UTF-8 JSONL file with one conversation per line. Each has system, user and assistant messages containing the editing prompt, original speech transcript and approved target. A thumbs-up alone does not approve a record. Approved corrections can become short style examples in later cleanup prompts. Two or more matching word/phrase corrections produce a dictionary suggestion for review. Training runs are separate from dictation. No model parameters change automatically.
 
-Local files are under `~/Library/Application Support/OpenSpeech/`. Library.json stores history, settings, approval state and the dictionary. Models contains optional installed GGUFs. Temporary contains active takes. Completed, failed and cancelled takes are removed unless audio retention was enabled for a completed recording. The next launch clears interrupted temporary WAV files. Retained WAVs are accessible from History. Model downloads are the app’s outbound network operation. Inference calls use a filesystem Unix socket in a private directory.
+Local files are under `~/Library/Application Support/Stilltype/`. Library.json stores history, settings, approval state and the dictionary. Models contains optional installed GGUFs. Temporary contains active takes. Completed, failed and cancelled takes are removed unless audio retention was enabled for a completed recording. The next launch clears interrupted temporary WAV files. Retained WAVs are accessible from History. Model downloads are the app’s outbound network operation. Inference calls use a filesystem Unix socket in a private directory.
 
 ## Memory and CPU use
 
