@@ -250,7 +250,7 @@ struct TrayView: View {
             .foregroundStyle(.white.opacity(0.62))
         }
       }.font(.system(size: 11.5))
-      Text(shelf.text.isEmpty ? "No words" : shelf.text).font(.system(size: 12)).lineLimit(4)
+      Text(shelf.words.isEmpty ? "No words" : shelf.words).font(.system(size: 12)).lineLimit(4)
       HStack(spacing: 14) { actions() }
     }
   }

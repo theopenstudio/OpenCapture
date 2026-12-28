@@ -15,7 +15,7 @@ enum ShelfBox {
   static func size(_ shelf: Shelf) -> NSSize {
     NSSize(
       width: width,
-      height: 92 + CGFloat(lines(shelf.text)) * 17 + (shelf.shots.isEmpty ? 0 : 66)
+      height: 92 + CGFloat(lines(shelf.words)) * 17 + (shelf.shots.isEmpty ? 0 : 66)
         + (shelf.missed ? 34 : 0) + (shelf.unheard == nil ? 0 : 34))
   }
 }
@@ -48,7 +48,7 @@ struct ShelfView: View {
         }.frame(height: 56)
       }
       TextField(
-        "Add words", text: Binding(get: { s.shelf?.text ?? "" }, set: { s.editShelf($0) }),
+        "Add words", text: Binding(get: { s.shelf?.words ?? "" }, set: { s.editShelf($0) }),
         axis: .vertical
       ).textFieldStyle(.plain).font(.system(size: 13)).lineLimit(1...ShelfBox.maxLines)
         .onExitCommand { s.foldShelf() }.accessibilityLabel("Prompt words")
@@ -115,9 +115,9 @@ extension Studio {
     NSWorkspace.shared.open(
       URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension?input")!)
   }
-  func editShelf(_ text: String) {
-    guard shelf != nil, shelf?.text != text else { return }
-    shelf?.text = text
+  func editShelf(_ words: String) {
+    guard let shelf, shelf.words != words else { return }
+    self.shelf?.text = PromptText.edit(shelf.text, to: words, pictures: shelf.shots.map(\.number))
     onHUD(true)
   }
 }

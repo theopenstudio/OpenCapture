@@ -213,8 +213,15 @@ import Testing
       entry("Can you send me the numbers for Thursday?"), entry("Let’s move the call to three."),
       entry(String(repeating: "Remind me to check the slow day. ", count: 6)),
     ]
-    b.s.shelf = Shelf(text: "Why is this bar [image 1] so much lower than [image 2]?")
-    b.s.pastedShelf = Shelf(text: "Make this button [image 1] match the one above.")
+    let shots = (1...2).map {
+      Shot(
+        number: $0, url: b.folder, start: 0, end: 0,
+        thumbnail: NSImage(cgImage: snapImage(400, 260), size: .zero))
+    }
+    b.s.shelf = Shelf(
+      text: "Why is this bar [image 1] so much lower than the others [image 2]?", shots: shots)
+    b.s.pastedShelf = Shelf(
+      text: "Make this button [image 1] match the one above.", shots: [shots[0]])
     try await save(tray(.snaps, made[0].id), "tray-snaps")
     try await save(tray(.words, nil), "tray-words")
     try await save(tray(.prompts, nil), "tray-prompts")

@@ -104,7 +104,7 @@ extension View {
   static func field(_ text: String) -> CGFloat {
     32 + CGFloat(lines(text, width: inner - 20, max: 4) - 1) * 16
   }
-  static func words(_ s: Studio) -> String { s.shownPrompt?.text ?? s.previewText }
+  static func words(_ s: Studio) -> String { s.shownPrompt?.words ?? s.previewText }
   /// The panel, with 3 points around the card.
   static func size(_ s: Studio) -> NSSize {
     var rows = [header]
@@ -120,7 +120,7 @@ extension View {
       rows.append(actions)
     } else if let prompt = s.shownPrompt {
       if !prompt.shots.isEmpty { rows.append(pictures) }
-      if !prompt.text.isEmpty { rows.append(CGFloat(lines(prompt.text, max: 3)) * line) }
+      if !prompt.words.isEmpty { rows.append(CGFloat(lines(prompt.words, max: 3)) * line) }
     } else {
       rows.append(CGFloat(lines(s.previewText, max: 4)) * line)
     }
@@ -148,12 +148,12 @@ struct ResultCard: View {
         SnapActions(s: s, snap: snap)
       } else if let prompt = s.shownPrompt {
         if !prompt.shots.isEmpty { shots(prompt.shots) }
-        if !prompt.text.isEmpty {
-          Text(prompt.text).font(.system(size: 13)).lineSpacing(2)
+        if !prompt.words.isEmpty {
+          Text(prompt.words).font(.system(size: 13)).lineSpacing(2)
             .lineLimit(3).truncationMode(.tail)
             .frame(
               width: ResultBox.inner,
-              height: CGFloat(ResultBox.lines(prompt.text, max: 3)) * ResultBox.line,
+              height: CGFloat(ResultBox.lines(prompt.words, max: 3)) * ResultBox.line,
               alignment: .topLeading)
         }
       } else {

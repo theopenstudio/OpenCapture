@@ -222,7 +222,10 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
     let s = studio(root), folder = try s.shelfFolder.make()
     s.takeFolder = folder
     s.putOnShelf("First", words: [.init("First", 0, 1)], shots: [try shot(1, in: folder), try shot(2, in: folder)])
-    #expect(s.shelf?.text == "First [image 1] [image 2]")
+    #expect(s.shelf?.text == "First [image 1] [image 2]" && s.shelf?.words == "First")
+    s.editShelf("First one")
+    #expect(s.shelf?.text == "First [image 1] [image 2] one")
+    s.editShelf("First")
     s.removeShot(1)
     #expect(s.shelf?.text == "First [image 2]" && s.shelf?.shots.map(\.number) == [2])
     #expect(!FileManager.default.fileExists(atPath: folder.path + "/1.png"))
@@ -236,7 +239,7 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
     s.takeFolder = next
     s.putOnShelf("", words: [], shots: [try shot(1, in: next)])
     #expect(s.copyShelf())
-    #expect((s.clipboard as! MenuTests.Board).text == "[image 1]\n\n[image 1] \(next.path)/1.png")
+    #expect((s.clipboard as! MenuTests.Board).text == "[image 1] \(next.path)/1.png")
   }
 
   @Test func everyHoldStartsANewPrompt() throws {
@@ -517,6 +520,17 @@ extension DesktopTests {
       let height = panel.frame.height
       #expect((0..<Int(height)).contains { takesKeyboard(90, CGFloat($0)) })
       #expect(!takesKeyboard(60, height - 18) && !takesKeyboard(60, 20))
+
+      // Dictating over the open prompt shows the recording at once, and the
+      // prompt stays folded afterwards.
+      s.gesture(.start)
+      #expect(s.phase == .recording && !s.showsShelf && panel.frame.height == 42)
+      try await snapshot("recording-over-shelf")
+      try await waitFor { s.elapsed > 1.5 }
+      s.gesture(.finish)
+      try await waitFor { s.phase == .idle }
+      s.dismissReceipt()
+      #expect(s.shelf?.text == shelf.text && !s.showsShelf && panel.frame.height == 42)
 
       // A cancelled take adds nothing and removes only its own picture.
       s.agentGesture(.start)

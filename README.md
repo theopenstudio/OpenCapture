@@ -16,7 +16,7 @@ OpenSpeech has three modes, each with its own shortcut and icon. Everything stay
 | [Magic Capture](#magic-capture-show-an-ai-what-you-mean) | Hold ⌃⌥ | Your words and what you circled, pasted when you let go |
 | [Screen Snap](#screen-snap) | Press ⇧⌘2 | A picture or video of the screen, saved, copied and ready to use |
 
-![Live waveform and recording timer](Verification/Widget/waveform.png)
+<img src="Verification/Widget/hover.png" width="190" alt="The widget with icons for Speech, Magic Capture, Snap and Settings"> <img src="Verification/Widget/waveform.png" width="266" alt="A live waveform, the recording time, and buttons to pause, add a prompt, finish or cancel">
 
 ## Will it run on my Mac?
 
@@ -56,13 +56,13 @@ Magic Capture prepares a prompt for an AI agent from what you say and what you p
 2. **Circle things with the pointer.** No clicking. A green line follows the pointer, and each circle gets a number: *“make **this** bigger and move **this** to the left”*.
 3. **Let go.** Your words and pictures are pasted where your cursor is, so click the agent’s text box first. To get the prompt back afterwards, click **Bring back**, or use the menu bar.
 
-Sometimes the prompt opens above the Dock and waits instead: when there is no text box, when no words were heard, when circles could not be pictured, during setup, or when **Paste when I let go** is off under **Settings → Shortcuts**. The wand in the recording pill also finishes and opens it, so you can add to it. Edit the words or remove a picture, then click a text box and press **⌃⌘V**. Every hold starts a new prompt at picture 1. If you had not pasted the one before, **Previous** shows it again. A waiting prompt folds away when you switch apps.
+Sometimes the prompt opens above the Dock and waits instead: when there is no text box, when no words were heard, when circles could not be pictured, during setup, or when **Paste when I let go** is off under **Settings → Shortcuts**. The wand in the recording pill also finishes and opens it, so you can add to it. Edit the words or remove a picture. OpenSpeech remembers which word each picture belongs to and adds that when you paste. Then click a text box and press **⌃⌘V**. Every hold starts a new prompt at picture 1. If you had not pasted the one before, **Previous** shows it again. A waiting prompt folds away when you switch apps or start another recording.
 
 How the pictures arrive depends on the app:
 
 | App | What it receives |
 |---|---|
-| Claude and ChatGPT desktop apps | Your words with `[image 1]` markers, then each picture |
+| Claude and ChatGPT desktop apps | Your words with `[image 1]` markers, then each picture. Only the pictures if you said nothing. |
 | Terminals, for Claude Code and Codex CLI | Words and picture paths in order. The agent attaches each picture inside the sentence. |
 | Anything else, including websites | Your words, then a link to each picture file. An agent running on this Mac can open the links. A website cannot. |
 
@@ -73,6 +73,8 @@ Pictures need **Screen Recording** permission. Without it, Magic Capture still k
 If a window or the clipboard changes while pasting, OpenSpeech stops and keeps the prompt.
 
 ## Screen Snap
+
+<img src="Verification/Widget/snap.png" width="326" alt="A finished snap with buttons for Copy, Path, Pin and Toss">
 
 > New in 1.10.0. The 1.6.6 download above does not include it yet, so [build from source](#build-and-verify) to use it.
 
@@ -203,7 +205,9 @@ If OpenSpeech finds no usable input field at delivery time, it opens a six-secon
 
 A confirmed paste flashes **Pasted** for under a second. If OpenSpeech sends native Paste without an accessible receipt, it flashes **Paste sent** and leaves the transcript available on the clipboard. If the selected field changes during the write itself, delivery can fall back to the clipboard. Check the field before using **⌃⌘V** to avoid inserting the same text twice.
 
-![Clipboard fallback with a copy button and a countdown bar](Verification/Widget/fallback.png) Automatic insertion support depends on the target app’s macOS Accessibility implementation.
+<img src="Verification/Widget/fallback.png" width="326" alt="Words copied to the clipboard, with a copy button and a countdown bar">
+
+Automatic insertion support depends on the target app’s macOS Accessibility implementation.
 
 Undo targets the recorded field and inserted span. It checks the deadline, focus, expected full text and selection and restores replaced text where applicable. It never sends a global Command–Z. Choose **Undo Last Paste** from the menu bar or right-click the widget. The default window is five seconds. Adjust it from zero to 30 seconds in **Settings → General**.
 

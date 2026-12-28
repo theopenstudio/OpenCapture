@@ -244,6 +244,10 @@ private struct Desk: View {
                 Text("Hold \(agent.label) to talk and circle things for an AI agent.")
                   .foregroundStyle(.white.opacity(0.8))
               }
+              if let snap = s.snapShortcut {
+                Text("Press \(snap.label) to snap the screen.")
+                  .foregroundStyle(.white.opacity(0.8))
+              }
             }
             Spacer()
             DeskWave(meter: s.meter, active: s.phase == .recording && !s.cancelling)

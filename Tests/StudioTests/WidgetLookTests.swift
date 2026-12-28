@@ -174,7 +174,9 @@ import Testing
       shots: (1...2).map {
         Shot(number: $0, url: b.folder, start: 0, end: 0, thumbnail: thumbnail)
       })
-    size(s, 332, 171)
+    // People see their own words. The markers are only for pasting.
+    #expect(ResultBox.words(s) == "Why is this bar so much lower than?")
+    size(s, 332, 153)
     try capture(s, "16-result-prompt")
   }
 

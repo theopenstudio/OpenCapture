@@ -604,6 +604,8 @@ enum Page: String, CaseIterable {
     let path = root.appendingPathComponent("Temporary/\(UUID().uuidString).wav")
     file = path
     agentTake = agent
+    // The recording takes over the widget. An older prompt stays folded afterwards.
+    shelfOpen = false
     _ = state.apply(.toggle)
     let token = state.id, started = uptime
     openingMicrophone = true
