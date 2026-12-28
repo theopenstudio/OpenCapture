@@ -7,7 +7,7 @@ import Testing
 
 @testable import Studio
 
-private func temporaryFolder() -> URL {
+func temporaryFolder() -> URL {
   FileManager.default.temporaryDirectory.appendingPathComponent("OpenSpeech-agent-" + UUID().uuidString)
 }
 private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {

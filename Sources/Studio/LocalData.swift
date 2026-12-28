@@ -15,6 +15,8 @@ enum DiagnosticEvent: String, Codable {
   case paused, resumed, cancelling, kept, cancelled, transcribed, cleanupFallback, delivery, pasteBack, undo
   case processingFailed, libraryChanged, transformRequested, transformed, transformFailed
   case pictureFailed, promptPasted, microphoneOpened, snapTaken, snapFailed
+  case drafted, salvaged
+  case demoSaved, demoFailed
 }
 
 /// Only operational fields are accepted here. Transcript, clipboard and field content
@@ -92,9 +94,10 @@ final class LocalDiagnostics: @unchecked Sendable {
 }
 
 struct StorageUsage: Sendable {
-  var recordings = 0, library = 0, logs = 0, temporary = 0, models = 0
-  var total: Int { recordings + library + logs + temporary + models }
-  static func measure(root: URL, resources: URL) -> Self {
+  var recordings = 0, library = 0, logs = 0, temporary = 0, drafts = 0, models = 0
+  var prompts = 0, snaps = 0, demos = 0
+  var total: Int { recordings + library + logs + temporary + drafts + models + prompts + snaps + demos }
+  static func measure(root: URL, resources: URL, prompts: URL? = nil, snaps: URL? = nil) -> Self {
     let fm = FileManager.default
     let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
     func bytes(_ url: URL) -> Int {
@@ -111,18 +114,23 @@ struct StorageUsage: Sendable {
     }
     return Self(recordings: bytes(root.appendingPathComponent("Recordings")), library: bytes(root.appendingPathComponent("Library.json")),
       logs: bytes(root.appendingPathComponent("Diagnostics")), temporary: bytes(root.appendingPathComponent("Temporary")),
-      models: bytes(root.appendingPathComponent("Models")) + bytes(resources.appendingPathComponent("Models")))
+      drafts: bytes(root.appendingPathComponent("Drafts")),
+      models: bytes(root.appendingPathComponent("Models")) + bytes(resources.appendingPathComponent("Models")),
+      prompts: prompts.map(bytes) ?? 0, snaps: snaps.map(bytes) ?? 0,
+      demos: bytes(root.appendingPathComponent("Demos")))
   }
 }
 
 enum DataRemoval {
-  case audio(UUID), entry(UUID), allAudio, allEntries, logs, note(UUID)
+  case audio(UUID), entry(UUID), prompt(UUID), allAudio, allEntries, allDrafts, logs, note(UUID)
   var title: String {
     switch self {
     case .audio: return "Delete this recording?"
     case .entry: return "Delete this dictation?"
+    case .prompt: return "Delete this Magic Capture?"
     case .allAudio: return "Delete all retained audio?"
     case .allEntries: return "Delete all dictations?"
+    case .allDrafts: return "Delete all drafts?"
     case .logs: return "Clear diagnostic logs?"
     case .note: return "Delete this feedback note?"
     }
@@ -130,7 +138,9 @@ enum DataRemoval {
   var detail: String {
     switch self {
     case .audio, .allAudio: return "The audio files are permanently deleted. Transcripts, corrections and training approvals are kept."
-    case .entry, .allEntries: return "This permanently deletes the selected transcripts, their recordings, corrections and approvals. Previously exported files are yours to manage."
+    case .entry, .allEntries: return "This permanently deletes the selected transcripts, their recordings, corrections and approvals, and the Magic Captures they belong to. Previously exported files are yours to manage."
+    case .prompt: return "This permanently deletes its words and circled pictures, here and in History. An agent that still has a link to a picture can no longer open it."
+    case .allDrafts: return "This permanently deletes every recording in Drafts, with its pictures or video."
     case .logs: return "This removes all local diagnostic events."
     case .note: return "This permanently removes the saved note from this Mac."
     }
@@ -167,9 +177,30 @@ extension Studio {
     do {
       var next = library
       var files = [URL]()
+      // What was said is in both places, so it goes from both.
+      func drop(_ prompt: Shelf) {
+        if shelf?.id == prompt.id { shelf = nil }
+        if pastedShelf?.id == prompt.id { pastedShelf = nil }
+        prompts.delete(prompt.id)
+      }
+      var choice = choice
+      if case .prompt(let id) = choice {
+        guard let prompt = prompts.prompts.first(where: { $0.id == id }) else { return }
+        guard let take = prompt.take, next.entries.contains(where: { $0.id == take }) else {
+          drop(prompt)
+          dataRevision += 1
+          return
+        }
+        choice = .entry(take)
+      }
       switch choice {
+      case .prompt: return
       case .logs:
         try diagnostics.clear()
+        dataRevision += 1
+        return
+      case .allDrafts:
+        drafts.deleteAll()
         dataRevision += 1
         return
       case .note(let id):
@@ -194,8 +225,14 @@ extension Studio {
       }
       for url in files where Files.fm.fileExists(atPath: url.path) { try Files.fm.removeItem(at: url) }
       guard commit(next) else { return }
-      if case .entry = choice { dismissReceipt() }
-      if case .allEntries = choice { dismissReceipt() }
+      if case .entry(let id) = choice {
+        dismissReceipt()
+        prompts.prompts.filter { $0.take == id }.forEach(drop)
+      }
+      if case .allEntries = choice {
+        dismissReceipt()
+        prompts.prompts.forEach(drop)
+      }
       log(.libraryChanged, outcome: "deleted")
     } catch { message = "Could not finish deleting data. " + error.localizedDescription }
   }

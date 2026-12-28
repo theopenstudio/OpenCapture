@@ -58,11 +58,11 @@ public struct Session {
   }
 }
 
-/// The grace period between asking to cancel a take and discarding it.
+/// How long the question about a cancelled take waits for an answer.
 public struct CancelCountdown {
   public static let seconds = 5.0
-  /// Anything shorter is treated as a misfire and discarded at once.
-  public static let minimumTake = 2.0
+  /// Anything shorter is treated as a misfire and discarded at once. The rest can be salvaged.
+  public static let minimumTake = 3.0
   public static func applies(to take: Double) -> Bool { take >= minimumTake }
   private let started: Double
   public init(at time: Double) { started = time }

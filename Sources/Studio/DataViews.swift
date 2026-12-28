@@ -35,6 +35,10 @@ struct StoragePanel: View {
       line("History, dictionary, settings and feedback", usage.library)
       line("Diagnostic logs", usage.logs)
       line("Temporary audio", usage.temporary)
+      line("Magic Captures", usage.prompts)
+      line("Snaps", usage.snaps)
+      line("Drafts", usage.drafts)
+      line("Feature demos", usage.demos)
       line("Installed and bundled models", usage.models)
       Divider()
       line("Total file size", usage.total).fontWeight(.semibold)
@@ -44,6 +48,8 @@ struct StoragePanel: View {
         Button("Delete all retained audio…") { removal = .allAudio }.disabled(usage.recordings == 0 || !s.canChangeData)
         Button("Delete all dictations…", role: .destructive) { removal = .allEntries }
           .disabled((s.library.entries.isEmpty && usage.recordings == 0) || !s.canChangeData)
+        Button("Delete all drafts…", role: .destructive) { removal = .allDrafts }
+          .disabled(s.drafts.drafts.isEmpty || !s.canChangeData)
       }
       Divider().padding(.vertical, 5)
       Text("Diagnostics").font(.title2)
@@ -71,8 +77,9 @@ struct StoragePanel: View {
     }.dataRemovalAlert($removal, studio: s)
       .task(id: [refresh, s.dataRevision]) {
         let root = s.root, resources = s.resources, diagnostics = s.diagnostics
+        let prompts = s.shelfFolder.root, snaps = s.snaps.root
         let result = await Task.detached(priority: .utility) {
-          (StorageUsage.measure(root: root, resources: resources), diagnostics.recent())
+          (StorageUsage.measure(root: root, resources: resources, prompts: prompts, snaps: snaps), diagnostics.recent())
         }.value
         guard !Task.isCancelled else { return }
         usage = result.0

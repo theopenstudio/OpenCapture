@@ -167,7 +167,7 @@ struct Indicator: View {
     let shows = WidgetSize.shows(s)
     Group {
       switch shows {
-      case .cancelling: cancelling
+      case .cancelling: SavePill(s: s)
       case .asking: TransformField(s: s)
       case .picking: Color.clear.accessibilityHidden(true)
       case .filming, .recording: RecordingPill(s: s).padding(.bottom, 3)
@@ -188,6 +188,16 @@ struct Indicator: View {
           Text(s.receipt).font(.system(size: 12, weight: .medium))
           Button("Undo") { s.undoToss() }.font(.system(size: 12, weight: .semibold))
             .foregroundStyle(jade).tip("Bring the snap back")
+        }.padding(.bottom, 3)
+      case .drafted:
+        pill {
+          Image(systemName: s.receiptIcon).foregroundStyle(jade)
+          Text(s.receipt).font(.system(size: 12, weight: .medium))
+          Button("See drafts") {
+            s.dismissReceipt()
+            s.openFromWidget(.drafts)
+          }.font(.system(size: 12, weight: .semibold)).foregroundStyle(jade)
+            .tip("Play it, save it or delete it")
         }.padding(.bottom, 3)
       case .shelf: ShelfView(s: s)
       case .note: NoteView(s: s)
@@ -252,33 +262,6 @@ struct Indicator: View {
         .contentShape(Capsule())
     }.buttonStyle(.plain).tip("Open the held prompt. \(s.pasteLabel) pastes it.")
       .accessibilityLabel("Prompt held. \(s.pasteLabel) pastes it.")
-  }
-  /// The pill fills from the left; the take is discarded when it is full.
-  private var cancelling: some View {
-    HStack(spacing: 10) {
-      Text("Cancelling").font(.system(size: 12, weight: .medium))
-        .foregroundStyle(.white.opacity(0.85))
-      Button {
-        s.keep()
-      } label: {
-        Text("Keep this recording").font(.system(size: 12, weight: .semibold))
-          .foregroundStyle(night).padding(.horizontal, 10).frame(height: 24)
-          .background(jade, in: Capsule()).contentShape(Capsule())
-      }.tip("Stop cancelling and keep what you said")
-    }.buttonStyle(.plain).lineLimit(1).fixedSize()
-      .padding(.leading, 14).padding(.trailing, 5).frame(height: 36)
-      .background {
-        ZStack(alignment: .leading) {
-          night
-          GeometryReader { box in
-            cancelRed.opacity(0.38).frame(width: box.size.width * s.cancelFraction)
-              .animation(.linear(duration: 0.1), value: s.cancelFraction)
-          }
-        }.clipShape(Capsule()).accessibilityHidden(true)
-      }
-      .overlay(
-        Capsule().stroke(.white.opacity(0.18), lineWidth: 0.8).allowsHitTesting(false))
-      .padding(.bottom, 3)
   }
 }
 
@@ -391,7 +374,7 @@ struct RecordingPill: View {
   }
 }
 
-enum WidgetTip { case held, speech, magic, snap, settings, feedback }
+enum WidgetTip: CaseIterable { case held, speech, magic, snap, settings, feedback }
 
 /// Icons only. The name and shortcut of the one under the pointer show above it.
 private struct OpenWidget: View {

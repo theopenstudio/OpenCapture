@@ -32,7 +32,7 @@ struct UsageMeterTests {
     #expect(spent > 0.3 && spent < 1.5)
   }
   @MainActor @Test func levelsAndRepeatedChecksDoNotRedrawTheApp() {
-    let studio = Studio()
+    let studio = Studio(root: temporaryFolder())
     studio.refreshPermissions()
     var redraws = 0
     let watch = studio.objectWillChange.sink { redraws += 1 }
@@ -48,7 +48,7 @@ struct UsageMeterTests {
     watch.cancel()
   }
   @MainActor @Test func meterIsTheLastMenuItem() throws {
-    let delegate = AppDelegate(studio: Studio())
+    let delegate = AppDelegate(studio: Studio(root: temporaryFolder()))
     let menu = delegate.makeStatusMenu()
     delegate.addUsageMeter(to: menu)
     #expect(menu.items.last?.view != nil)

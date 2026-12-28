@@ -38,13 +38,16 @@ enum CaptureList {
   static let limit = 100
   /// Newest first. `entries` and `snaps` already are.
   static func make(
-    entries: [Entry], snaps: [Snap], held: Shelf?, last: Shelf?, filter: CaptureFilter? = nil
+    entries: [Entry], snaps: [Snap], held: Shelf?, last: Shelf?, kept: [Shelf] = [],
+    filter: CaptureFilter? = nil, limit: Int = limit
   ) -> [Capture] {
-    let prompts = [(held, true), (last, false)].compactMap { shelf, held in
-      shelf.flatMap { $0.isEmpty ? nil : Capture.prompt($0, held: held) }
-    }
+    let live = Set([held, last].compactMap { $0?.id })
+    let prompts = ([(held, true), (last, false)] + kept.filter { !live.contains($0.id) }.map { ($0, false) })
+      .compactMap { shelf, held in
+        shelf.flatMap { $0.isEmpty ? nil : Capture.prompt($0, held: held) }
+      }
     // A prompt's words are in the history too. Show them once, with their pictures.
-    let takes = Set([held, last].compactMap { $0?.take })
+    let takes = Set(([held, last] + kept).compactMap { $0?.take })
     let wanted = { (item: Capture) in filter.map(item.fits) ?? true }
     let words = entries.lazy.filter { !takes.contains($0.id) }.map(Capture.words)
       .filter(wanted).prefix(limit)

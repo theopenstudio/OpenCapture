@@ -9,6 +9,7 @@ extension Studio {
   }
   func clearResult() {
     previewText = ""
+    offersDrafts = false
     shownSnap = nil
     shownPrompt = nil
     largeSnap = false
@@ -91,22 +92,57 @@ extension Studio {
   func finishSnap(adding: Bool = false) {
     guard snapState == .filming else { return }
     addAfterSnap = adding
+    endQuestion()
     snapState = .saving
     onHUD(true)
     if snapFilmRunning { Task { await saveFilm() } }
   }
-  /// Tosses the video that is being recorded. It goes to the Trash and can come back.
+  /// Asks first, unless there is hardly anything to lose. The video goes on until the answer.
   func cancelSnap() {
+    guard snapState == .filming, !snapAsks else { return }
+    guard let snapStarted, CancelCountdown.applies(to: uptime - snapStarted) else { return dropSnap() }
+    snapCountdown = CancelCountdown(at: uptime)
+    cancelFraction = 0
+    snapAsks = true
+    onHUD(true)
+  }
+  private func endQuestion() {
+    snapCountdown = nil
+    snapAsks = false
+  }
+  func keepFilming() {
+    endQuestion()
+    onHUD(true)
+  }
+  func draftSnap() {
     guard snapState == .filming else { return }
-    tossAfterSnap = true
+    snapFate = .draft
+    finishSnap()
+  }
+  /// It goes to the Trash and can come back.
+  func dropSnap() {
+    guard snapState == .filming else { return }
+    snapFate = .toss
     finishSnap()
   }
   private func saveFilm() async {
     guard let url = snapFile else { return }
+    let seconds = snapStarted.map { uptime - $0 } ?? 0
     do {
       try await snapFilm?.stop()
+      if snapFate == .draft {
+        let draft = Draft(kind: .video, reason: .cancelled, seconds: seconds)
+        if (try? drafts.add(draft, moving: url)) != nil {
+          endSnap()
+          snaps.reload()
+          log(.drafted, outcome: draft.reason.rawValue)
+          toast(Self.drafted, "tray.and.arrow.down")
+          return offerDrafts()
+        }
+        // Better an unwanted snap than no video.
+      }
       let snap = try snaps.added(url)
-      if tossAfterSnap {
+      if snapFate == .toss {
         endSnap()
         tossSnap(snap)
       } else {
@@ -133,7 +169,8 @@ extension Studio {
     snapStarted = nil
     snapFilmRunning = false
     addAfterSnap = false
-    tossAfterSnap = false
+    snapFate = .keep
+    endQuestion()
     snapSeconds = 0
     meter.reset()
     onMenu()
@@ -272,7 +309,7 @@ extension Studio {
     if let snap = shownSnap {
       // A snap with words is a prompt, so it takes the same road as Magic Capture.
       let shot = Shot(
-        number: 1, url: snap.url, start: 0, end: 0, thumbnail: snaps.thumbnail(snap) ?? NSImage())
+        number: 1, url: snap.url, start: 0, end: 0, thumbnail: snaps.thumbnail(snap))
       if let shelf, !shelf.isEmpty { pastedShelf = shelf }
       // Shared, so clearing the prompt never deletes the snap itself.
       shelf = Shelf(text: words + " " + PromptText.marker(1), shots: [shot], shared: true)

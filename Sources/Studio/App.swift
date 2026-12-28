@@ -16,6 +16,7 @@ import SwiftUI
   private var dockFrame: NSRect?
   var statusMenu: NSMenu?
   private var cameraShelf: CameraShelf?
+  private var demoBar: DemoBar?
   private var tray: NSPopover?
   /// Who had the keyboard when the tray opened.
   private var previousApp: NSRunningApplication?
@@ -276,9 +277,11 @@ import SwiftUI
     studio.snapPicker = SnapPicker()
     studio.snapFilm = SnapFilm()
     studio.snapPicture = SnapCapture.picture
+    setUpDemos()
     studio.ownWindows = { [weak self] in
       guard let self else { return [] }
       var windows = [CGWindowID(self.hud.windowNumber)] + (self.cameraShelf?.windows ?? [])
+      windows += self.demoBar?.windows ?? []
       if let tip = Tips.shared.window { windows.append(tip) }
       if let number = self.tray?.contentViewController?.view.window?.windowNumber, number > 0 {
         windows.append(CGWindowID(number))
@@ -341,6 +344,29 @@ import SwiftUI
             "global_shortcuts": studio.keysReady, "message": studio.message,
             "window_visible": window.isVisible,
           ], directory.appendingPathComponent("launch.json"))
+      }
+    }
+  }
+  private func setUpDemos() {
+    let bar = DemoBar(studio: studio)
+    demoBar = bar
+    studio.demoFilm = SnapFilm()
+    studio.demoDisplay = {
+      NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
+        ?? NSScreen.main
+    }
+    studio.onDemo = { screen in
+      if let screen { bar.show(on: screen) } else { bar.hide() }
+      return bar.windows
+    }
+    studio.onStepAside = { [weak self] in
+      guard let window = self?.window, window.isVisible else { return }
+      window.orderOut(nil)
+      // The keyboard goes back to the app behind it, which still owns the menu bar.
+      if let app = NSWorkspace.shared.menuBarOwningApplication,
+        app.processIdentifier != getpid()
+      {
+        app.activate()
       }
     }
   }

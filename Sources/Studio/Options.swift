@@ -65,6 +65,14 @@ struct Options: View {
                   s.library.preferences.keepAudio = $0
                   s.save()
                 }))
+            Toggle(
+              "Keep Magic Captures in the Drive",
+              isOn: Binding(
+                get: { s.keepsPrompts },
+                set: {
+                  s.library.preferences.forgetsPrompts = $0 ? nil : true
+                  s.save()
+                }))
           case "Models":
             heading("Speech recognition")
             row("Parakeet TDT 0.6B v3", "Core ML · Neural Engine · 25 languages") {
@@ -222,7 +230,10 @@ struct Options: View {
           }
         }.padding(2).frame(maxWidth: .infinity, alignment: .leading)
       }
-    }.padding(24).onDisappear { s.stopLearning() }
+    }.padding(24).onDisappear { s.stopLearning() }.onAppear {
+      if let wanted = s.openSection { section = wanted }
+      s.openSection = nil
+    }
   }
   @ViewBuilder private var snapSettings: some View {
     heading("Screen Snap")

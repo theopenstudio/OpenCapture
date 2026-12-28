@@ -75,7 +75,7 @@ import Testing
     #expect(!panel.isVisible)
   }
   @Test func everyMenuCommandHasATip() {
-    let menu = AppDelegate(studio: Studio()).makeStatusMenu()
+    let menu = AppDelegate(studio: Studio(root: temporaryFolder())).makeStatusMenu()
     #expect(menu.items.allSatisfy { $0.toolTip?.isEmpty == false })
   }
   /// macOS shows `.help` only in the app in front, which OpenSpeech rarely is.
@@ -83,7 +83,7 @@ import Testing
     let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
       .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources/Studio")
     for name in ["Indicator", "NoteBox", "QuickSettings", "ResultCard", "ShelfView", "CameraShelf",
-      "Tray", "SnapPicker"]
+      "Tray", "SnapPicker", "Demo"]
     {
       let text = try String(contentsOf: sources.appendingPathComponent(name + ".swift"), encoding: .utf8)
       #expect(!text.contains(".help("), "\(name).swift")

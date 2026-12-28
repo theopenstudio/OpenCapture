@@ -7,7 +7,7 @@ import Testing
 
 struct MenuTests {
   @MainActor @Test func quitUsesStandardCommandQ() throws {
-    let delegate = AppDelegate(studio: Studio())
+    let delegate = AppDelegate(studio: Studio(root: temporaryFolder()))
     let menu = delegate.makeStatusMenu()
     let quit = try #require(menu.item(withTitle: "Quit OpenSpeech"))
     #expect(quit.keyEquivalent == "q")
@@ -32,7 +32,7 @@ struct MenuTests {
   }
 
   @MainActor @Test func menuCopiesTheLastThreeDictations() throws {
-    let studio = Studio(), board = Board()
+    let studio = Studio(root: temporaryFolder()), board = Board()
     studio.clipboard = board
     let delegate = AppDelegate(studio: studio)
     let menu = delegate.makeStatusMenu()
@@ -65,7 +65,7 @@ struct MenuTests {
   }
 
   @MainActor @Test func copyingDuringATakeLeavesTheWidgetAlone() {
-    let studio = Studio(), board = Board()
+    let studio = Studio(root: temporaryFolder()), board = Board()
     studio.clipboard = board
     studio.library.entries = [entry("earlier")]
     studio.phase = .recording
@@ -96,7 +96,7 @@ struct MenuTests {
   func captures() throws {
     let folder = URL(
       fileURLWithPath: ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"]!)
-    let studio = Studio()
+    let studio = Studio(root: temporaryFolder())
     studio.ready = true
     studio.mic = true
     studio.keysReady = true
