@@ -8,7 +8,7 @@ OpenCapture was called OpenSpeech until 1.20.0. Your settings, history, captures
 
 **Hold ⌥⌘, speak, and release to paste at your cursor.** OpenCapture is an open-source alternative to Wispr Flow for Apple Silicon Macs. It recognizes speech and edits the transcript on your Mac. Both dictation models come in the app, so everyday dictation works offline from the first launch. A third, optional model [transforms a take](#transform-a-take) on request.
 
-[**Download 1.12.0 for Mac, still called OpenSpeech · 1.98 GB ZIP**](https://github.com/theopenstudio/OpenCapture/releases/download/v1.12.0/OpenSpeech-1.12.0-macOS-arm64.zip) · [Setup](#first-dictation) · [Spoken commands](#spoken-commands) · [Model choices](#models-and-writing) · [Troubleshooting](#troubleshooting)
+[**Download 1.25.1 for Mac · 1.98 GB ZIP**](https://github.com/theopenstudio/OpenCapture/releases/download/v1.25.1/OpenCapture-1.25.1-macOS-arm64.zip) · [Setup](#first-dictation) · [Spoken commands](#spoken-commands) · [Model choices](#models-and-writing) · [Troubleshooting](#troubleshooting)
 
 OpenCapture has three ways to capture, each with its own shortcut and icon. Everything stays on your Mac.
 
@@ -38,7 +38,7 @@ The tested machine was an M3 Ultra Mac Studio with 96 GB of unified memory. The 
 
 ## First dictation
 
-1. **Install the app.** Download the ZIP above. If you’re on the releases page, choose **OpenSpeech-1.12.0-macOS-arm64.zip** under Assets. The two “Source code” archives are for developers. Double-click the ZIP, drag the app to **Applications**, then open that copy.
+1. **Install the app.** Download the ZIP above. If you’re on the releases page, choose **OpenCapture-1.25.1-macOS-arm64.zip** under Assets. The two “Source code” archives are for developers. Double-click the ZIP, drag the app to **Applications**, then open that copy.
 2. **Handle the first launch.** The app is signed with our own certificate and is not notarized by Apple. If macOS says it can’t verify the developer, first confirm that you downloaded the official release and trust it. After attempting to open the app, go to **System Settings → Privacy & Security → Open Anyway** and confirm. This applies to the unverified-developer prompt only. [Apple’s guide](https://support.apple.com/en-us/102445)
 3. **Follow the short setup.** It asks for the two permissions below, then lets you try the shortcuts.
 4. **Allow the microphone.** Click **Allow** when asked. In OpenCapture, open **Settings → General** to check all three permission rows. If you missed a prompt, click **Allow** beside the relevant row.
