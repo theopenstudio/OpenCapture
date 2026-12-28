@@ -32,6 +32,8 @@ python3 Scripts/clean.py
 
 It leaves one OpenSpeech on the Mac, the one in `/Applications`. It removes other copies, build output and old install backups, and keeps the downloaded models, settings and history. `--dry-run` shows what would go. It lists copies outside this folder but does not delete them, so remove any you made in a temporary folder or worktree. To go back to an older version, check out its commit and build it.
 
+To read the feedback people left in the app on this Mac, run `python3 Scripts/feedback.py` (`--json` for data, `--days 7` for recent notes). It prints nothing from the dictation history. The notes are private: reword them before anything goes into a public issue, commit or pull request.
+
 The desktop and microphone checks take over the keyboard and focus. Ask before running them on a Mac someone is using, and never quit their running copy of OpenSpeech without asking.
 
 ## Rules

@@ -89,7 +89,8 @@ struct FeedbackPage: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 14) {
-        Text("Leave a note about OpenSpeech. Feedback is saved on this Mac.")
+        Text("Leave a note about OpenSpeech, here or with the light bulb next to the widget. Feedback is saved on this Mac.")
+          .fixedSize(horizontal: false, vertical: true)
         Picker("Category", selection: $category) {
           ForEach(["Idea", "Problem", "Other"], id: \.self) { Text($0) }
         }.pickerStyle(.segmented).frame(maxWidth: 340)

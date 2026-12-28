@@ -77,6 +77,7 @@ import Testing
     try capture(s, "02-open")
     for (tip, name) in [
       (WidgetTip.speech, "speech"), (.magic, "magic"), (.snap, "snap"), (.settings, "settings"),
+      (.feedback, "feedback"),
     ] {
       try capture(s, "03-tip-" + name, tip: tip)
     }
@@ -105,6 +106,7 @@ import Testing
     size(s, 380, 74)
     try capture(s, "06-held-open")
     try capture(s, "06-held-open-magic-tip", tip: .magic)
+    try capture(s, "06-held-open-feedback-tip", tip: .feedback)
     s.showsQuickSettings = true
     size(s, 380, QuickSettings.height + 48)
     try capture(s, "22-held-settings")
@@ -114,6 +116,19 @@ import Testing
     s.shelf = Shelf(text: "Make this red", lost: true)
     s.shelfOpen = true
     try capture(s, "26-circle-without-picture")
+  }
+
+  @Test func theFeedbackBox() throws {
+    let b = SnapBench()
+    defer { b.end() }
+    b.s.openNote()
+    size(b.s, 340, 105)
+    try capture(b.s, "27-feedback")
+    b.s.noteDraft = String(repeating: "Let me drag the pill to another side of the screen. ", count: 4)
+    try capture(b.s, "28-feedback-long")
+    b.s.noteDraft = String(repeating: "Let me drag the pill to another side of the screen. ", count: 20)
+    size(b.s, 340, 190)
+    try capture(b.s, "29-feedback-longest")
   }
 
   @Test func recordingLooksTheSameInEveryMode() throws {

@@ -16,7 +16,7 @@ OpenSpeech has three modes, each with its own shortcut and icon. Everything stay
 | [Magic Capture](#magic-capture-show-an-ai-what-you-mean) | Hold ⌃⌥ | Your words and what you circled, pasted when you let go |
 | [Screen Snap](#screen-snap) | Press ⇧⌘2 | A picture or video of the screen, saved, copied and ready to use |
 
-<img src="Verification/Widget/hover.png" width="190" alt="The widget with icons for Speech, Magic Capture, Snap and Settings"> <img src="Verification/Widget/waveform.png" width="266" alt="A live waveform, the recording time, and buttons to pause, add a prompt, finish or cancel">
+<img src="Verification/Widget/hover.png" width="237" alt="A light bulb for feedback, next to the widget with icons for Speech, Magic Capture, Snap and Settings"> <img src="Verification/Widget/waveform.png" width="266" alt="A live waveform, the recording time, and buttons to pause, add a prompt, finish or cancel">
 
 ## Will it run on my Mac?
 
@@ -232,7 +232,11 @@ CPU is measured like Activity Monitor: 100% is one full core. On Macs with less 
 
 ## Feedback, storage and deletion
 
-Open **Feedback** to save a private problem report or idea. Each note records the app version. Transcription-specific ratings, corrections and approval for training live in **History**.
+Rest the pointer on the widget and choose the light bulb next to it to leave an idea or a problem. Type it, or choose **Speak** and say it. Return saves and Escape closes. If you close it or start something else, the words are kept until OpenSpeech quits. You can also right-click the widget and choose **Give Feedback…**.
+
+The **Feedback** page lists every note, and you can write one there too. Each note records the app version and stays on this Mac. To give your notes to a coding agent, run `python3 Scripts/feedback.py`. It prints only the notes, never your dictations.
+
+Transcription-specific ratings, corrections and approval for training live in **History**.
 
 **Settings → Storage** shows file sizes for recordings, the local library, diagnostics, temporary audio and models, with a combined total. Choose **See more** on an entry in History to delete its audio while keeping the text and approval, or delete the dictation and its recording together. Storage also provides bulk deletion. Every deletion asks for confirmation. Files you exported elsewhere remain under your control.
 

@@ -116,6 +116,18 @@ enum Page: String, CaseIterable {
   /// What to record as soon as the paste is done.
   var afterPaste: CaptureMode?
   var quitting = false
+  /// The feedback box. See NoteBox.swift.
+  @Published var noting = false
+  @Published var noteDraft = "" {
+    didSet {
+      if noteDraft.count > NoteBox.limit { noteDraft = String(noteDraft.prefix(NoteBox.limit)) }
+      if noting { onHUD(true) }
+    }
+  }
+  @Published var noteCategory = "Idea"
+  var noteListens = false, noteHasKeyboard: () -> Bool = { false }
+  /// This take's words go into the note.
+  private var takesNote = false
   @Published var showsQuickSettings = false { didSet { if showsQuickSettings != oldValue { onHUD(true) } } }
   var snapPicker: SnapPicking?, snapFilm: SnapFilming?
   var snapPicture: (SnapTarget, [CGWindowID]) async throws -> CGImage = { _, _ in
@@ -285,6 +297,7 @@ enum Page: String, CaseIterable {
             if app?.processIdentifier != ProcessInfo.processInfo.processIdentifier {
               self.stopLearning()
               self.foldShelf()
+              self.closeNote()
             }
           }
         })
@@ -644,6 +657,9 @@ enum Page: String, CaseIterable {
     agentTake = agent
     // The recording takes over the widget. An older prompt stays folded afterwards.
     shelfOpen = false
+    // Speaking somewhere else puts the feedback box away. Its words are kept.
+    takesNote = noting && !agent && (noteListens || noteHasKeyboard())
+    if !takesNote { noting = false }
     _ = state.apply(.toggle)
     let token = state.id, started = uptime
     openingMicrophone = true
@@ -813,13 +829,20 @@ enum Page: String, CaseIterable {
           while cancelling { try await Task.sleep(nanoseconds: 30_000_000) }
         }
         let practice = setup != nil && !agent && NSApp.isActive
-        let target = agent || practice ? nil : try await currentDestination()
+        let forNote = takesNote && noting
+        let target = agent || practice || forNote ? nil : try await currentDestination()
         guard !Task.isCancelled, state.complete(token) else { return }
         // Capture and insert without yielding back to the main run loop, so
         // the focused field and selection are as recent as possible.
         endTransform()
         if practice {
           practiceText = final
+          file = nil
+          sync()
+          return
+        }
+        if forNote {
+          addToNote(final)
           file = nil
           sync()
           return
