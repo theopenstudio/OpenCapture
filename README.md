@@ -6,7 +6,7 @@
 
 **Hold ⌥⌘, speak, and release to paste at your cursor.** OpenSpeech is an open-source alternative to Wispr Flow for Apple Silicon Macs. It recognizes speech and edits the transcript on your Mac. Both dictation models come in the app, so everyday dictation works offline from the first launch. A third, optional model [transforms a take](#transform-a-take) on request.
 
-[**Download OpenSpeech 1.6.6 for Mac · 1.98 GB ZIP**](https://github.com/theopenstudio/openspeech/releases/download/v1.6.6/OpenSpeech-1.6.6-macOS-arm64.zip) · [Setup](#first-dictation) · [Spoken commands](#spoken-commands) · [Model choices](#models-and-writing) · [Troubleshooting](#troubleshooting)
+[**Download OpenSpeech 1.12.0 for Mac · 1.98 GB ZIP**](https://github.com/theopenstudio/OpenSpeech/releases/download/v1.12.0/OpenSpeech-1.12.0-macOS-arm64.zip) · [Setup](#first-dictation) · [Spoken commands](#spoken-commands) · [Model choices](#models-and-writing) · [Troubleshooting](#troubleshooting)
 
 OpenSpeech has three modes, each with its own shortcut and icon. Everything stays on your Mac.
 
@@ -34,9 +34,9 @@ The tested machine was an M3 Ultra Mac Studio with 96 GB of unified memory. The 
 
 ## First dictation
 
-1. **Install the app.** Download the ZIP above. If you’re on the releases page, choose **OpenSpeech-1.6.6-macOS-arm64.zip** under Assets. The two “Source code” archives are for developers. Double-click the ZIP, drag **OpenSpeech.app** to **Applications**, then open that copy.
-2. **Handle the first launch.** Version 1.6 is ad-hoc signed and lacks Apple notarization. If macOS says it can’t verify the developer, first confirm that you downloaded the official release and trust it. After attempting to open the app, go to **System Settings → Privacy & Security → Open Anyway** and confirm. This applies to the unverified-developer prompt only. [Apple’s guide](https://support.apple.com/en-us/102445)
-3. **Follow the short setup.** From 1.9.0 it asks for the two permissions below, then lets you try the shortcuts. Earlier versions: use the steps here.
+1. **Install the app.** Download the ZIP above. If you’re on the releases page, choose **OpenSpeech-1.12.0-macOS-arm64.zip** under Assets. The two “Source code” archives are for developers. Double-click the ZIP, drag **OpenSpeech.app** to **Applications**, then open that copy.
+2. **Handle the first launch.** The app is signed with our own certificate and is not notarized by Apple. If macOS says it can’t verify the developer, first confirm that you downloaded the official release and trust it. After attempting to open the app, go to **System Settings → Privacy & Security → Open Anyway** and confirm. This applies to the unverified-developer prompt only. [Apple’s guide](https://support.apple.com/en-us/102445)
+3. **Follow the short setup.** It asks for the two permissions below, then lets you try the shortcuts.
 4. **Allow the microphone.** Click **Allow** when asked. In OpenSpeech, open **Settings → General** to check all three permission rows. If you missed a prompt, click **Enable** beside the relevant row.
 5. **Enable Accessibility** for OpenSpeech under **System Settings → Privacy & Security**. On macOS 27, the pane may be called **Device Control and Data Access**. This lets OpenSpeech listen for shortcuts, identify the selected text and insert the result. If **Keyboard** still shows **Enable**, click it and allow **Input Monitoring** if prompted. Reopen OpenSpeech if macOS asks. [Apple’s permission guide](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac)
 6. **Wait for “On-device models ready.”** Parakeet and Utter load automatically. You can skip the Models tab. The packaged app needs no account, API key, Terminal commands, Xcode, Python or separate model server.
@@ -47,8 +47,6 @@ To try **Paste Back**, click a different text field and press **Control + Comman
 To copy something you said earlier, click the menu bar icon. It opens on the last thing you captured, with everything before it below: words, pictures, videos and prompts, newest first. Click one to copy it. Click **Words**, **Pictures**, **Videos**, **Prompts** or **Pinned** to see only those, and **Clear filter** to see everything again. Right-click the icon for a plain menu.
 
 ## Magic Capture: show an AI what you mean
-
-> New in 1.9.0 as agent mode, and renamed in 1.10.0, when it started pasting on release. The 1.6.6 download above does not include it yet, so [build from source](#build-and-verify) to use it.
 
 Magic Capture prepares a prompt for an AI agent from what you say and what you point at.
 
@@ -75,8 +73,6 @@ If a window or the clipboard changes while pasting, OpenSpeech stops and keeps t
 ## Screen Snap
 
 <img src="Verification/Widget/snap.png" width="326" alt="A finished snap with buttons for Copy, Path, Pin and Toss">
-
-> New in 1.10.0. The 1.6.6 download above does not include it yet, so [build from source](#build-and-verify) to use it.
 
 1. **Press ⇧⌘2.** The screen darkens slightly. If another shortcut already uses those keys, choose others under **Settings → Shortcuts**.
 2. **Pick.** Drag an area, click a window, or press Return for the whole screen. A bar switches between **Picture** and **Video**. Esc gives up.
@@ -156,8 +152,6 @@ Go to **Settings → General → Cleanup**.
 For example, *“Um, let’s schedule it for Tuesday, actually no, Wednesday at five period”* can become **“Let’s schedule it for Wednesday at five.”** The model is instructed to preserve the original language. OpenSpeech checks details such as numbers, negation and dictionary spellings and can fall back to the rule-based version. Ambiguous edits may still need correction.
 
 ### Transform a take
-
-> New in 1.7.0. The 1.6.6 download above does not include it yet, so [build from source](#build-and-verify) to use it.
 
 While recording hands-free, click the wand button. Recording stops and a small box asks what to do with what you said: *make this a short email*, *bullet points*, *translate to Hebrew*. Press Return to insert the result, or Return on an empty box to insert the take as usual. Esc cancels, with the usual five seconds to keep the recording.
 
