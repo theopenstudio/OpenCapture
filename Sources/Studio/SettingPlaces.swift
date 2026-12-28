@@ -1,0 +1,86 @@
+import Foundation
+
+/// The parts of Settings, in the order they are listed.
+enum SettingsSection: String, CaseIterable, Identifiable {
+  case general = "General", shortcuts = "Shortcuts"
+  case words = "Words", magic = "Magic Capture", snap = "Screen Snap"
+  case models = "Models", profiles = "Profiles", storage = "Storage"
+  var id: String { rawValue }
+  static let groups: [(name: String, sections: [SettingsSection])] = [
+    ("App", [.general, .shortcuts]), ("Captures", [.words, .magic, .snap]),
+    ("On this Mac", [.models, .profiles, .storage]),
+  ]
+  var icon: String {
+    switch self {
+    case .general: return "gearshape"
+    case .shortcuts: return "keyboard"
+    case .words: return "mic"
+    case .magic: return "wand.and.stars"
+    case .snap: return "viewfinder"
+    case .models: return "cpu"
+    case .profiles: return "macwindow"
+    case .storage: return "internaldrive"
+    }
+  }
+  var detail: String {
+    switch self {
+    case .general: return "Permissions, the look of the app and the tour."
+    case .shortcuts: return "Click the keys next to an action, then press the new ones."
+    case .words: return "How your dictation is cleaned up and what is kept."
+    case .magic: return "Talk and circle things on screen for an AI agent."
+    case .snap: return "Pictures and videos of the screen, and where they go."
+    case .models: return "Everything runs on this Mac. Only a download uses the internet."
+    case .profiles: return "A different writing style for each app."
+    case .storage: return "How much space everything takes, and what you can delete."
+    }
+  }
+}
+
+/// One setting, so search can find it. The titles are the ones people read on the page.
+struct SettingPlace: Identifiable {
+  let title: String, section: SettingsSection
+  /// What else people would type.
+  var words = ""
+  var id: String { section.rawValue + "/" + title }
+  static let all: [SettingPlace] = [
+    .init(title: "Microphone", section: .general, words: "permission allow enable"),
+    .init(title: "Accessibility", section: .general, words: "permission allow enable paste insert"),
+    .init(title: "Keyboard", section: .general, words: "permission shortcuts do not work"),
+    .init(title: "Screen Recording", section: .general, words: "permission pictures snaps"),
+    .init(title: "Appearance", section: .general, words: "dark light mode theme look color"),
+    .init(title: "Show menu bar icon", section: .general, words: "tray hide"),
+    .init(title: "Show me how it works", section: .general, words: "tour tutorial setup practice"),
+    .init(title: "Activation", section: .shortcuts, words: "hold to talk tap to toggle"),
+    .init(title: "Record / finish", section: .shortcuts, words: "keys dictate speak hotkey"),
+    .init(title: "Lock hands-free", section: .shortcuts, words: "keys hotkey"),
+    .init(title: "Pause / resume", section: .shortcuts, words: "keys hotkey"),
+    .init(title: "Cancel", section: .shortcuts, words: "keys escape hotkey"),
+    .init(title: "Paste Back", section: .shortcuts, words: "keys hotkey last transcript prompt"),
+    .init(title: "Restore default shortcuts", section: .shortcuts, words: "reset keys"),
+    .init(title: "Cleanup", section: .words, words: "verbatim light polished grammar filler"),
+    .init(title: "Undo window", section: .words, words: "seconds undo paste"),
+    .init(title: "Keep the sound of dictations", section: .words, words: "retain audio recording wav"),
+    .init(title: "Magic Capture", section: .magic, words: "talk and circle agent on off"),
+    .init(title: "Paste when I let go", section: .magic, words: "prompt automatic"),
+    .init(title: "Keep Magic Captures in the Drive", section: .magic, words: "delete 24 hours forget"),
+    .init(title: "Screen Snap", section: .snap, words: "screenshot picture video on off"),
+    .init(title: "Paste a snap by itself", section: .snap, words: "path automatic"),
+    .init(title: "Record my voice in videos", section: .snap, words: "sound microphone"),
+    .init(title: "Show my face in videos", section: .snap, words: "camera webcam bubble"),
+    .init(title: "Show snaps under the camera", section: .snap, words: "notch shelf"),
+    .init(title: "Pictures are saved in", section: .snap, words: "folder location change"),
+    .init(title: "Videos are saved in", section: .snap, words: "folder location change"),
+    .init(title: "Cleanup model", section: .models, words: "download gemma qwen utter transform"),
+    .init(title: "Speech recognition", section: .models, words: "parakeet languages"),
+    .init(title: "Apply formatting by destination app", section: .profiles, words: "style email code notes"),
+    .init(title: "Local storage", section: .storage, words: "disk space size delete"),
+    .init(title: "Keep local diagnostic logs", section: .storage, words: "privacy errors"),
+  ]
+  static func find(_ words: [String]) -> [SettingPlace] {
+    guard !words.isEmpty else { return [] }
+    return all.filter { place in
+      let text = [place.title, place.section.rawValue, place.words].joined(separator: " ")
+      return words.allSatisfy { text.localizedCaseInsensitiveContains($0) }
+    }
+  }
+}

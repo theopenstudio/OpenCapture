@@ -368,10 +368,10 @@ import Testing
     s.openFeature = nil
     try await capture(
       FeaturesPage(s: s, search: "video").frame(width: 760, height: 560).background(paper)
-        .foregroundStyle(ink).tint(fern), NSSize(width: 760, height: 560), "features-05-search")
+        .foregroundStyle(ink).tint(ink), NSSize(width: 760, height: 560), "features-05-search")
     try await capture(
       FeaturesPage(s: s, search: "xyzzy").frame(width: 760, height: 200).background(paper)
-        .foregroundStyle(ink).tint(fern), NSSize(width: 760, height: 200), "features-06-nothing")
+        .foregroundStyle(ink).tint(ink), NSSize(width: 760, height: 200), "features-06-nothing")
     s.demo = Demo(feature: "tray", state: .filming, started: 0, seconds: 83)
     s.openFeature = "tray"
     try await capture(StudioView(s: s), NSSize(width: 960, height: 760), "features-07-recording", wait: 0.6)

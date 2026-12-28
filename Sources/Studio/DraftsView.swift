@@ -209,7 +209,7 @@ struct DraftsPage: View {
       VStack(alignment: .leading, spacing: 14) {
         Text("Recordings you cancelled or lost. Play one to see what it was, then save it or delete it.")
           .fixedSize(horizontal: false, vertical: true)
-        DraftList(s: s, accent: fern, onAccent: .white)
+        DraftList(s: s, accent: ink, onAccent: .white)
       }.padding(24).frame(maxWidth: 560, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)
     }

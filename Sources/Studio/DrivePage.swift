@@ -201,7 +201,7 @@ struct DrivePage: View {
         Text("\(count)").monospacedDigit().opacity(0.7)
       }.font(.system(size: 12)).lineLimit(1).fixedSize()
         .foregroundStyle(on ? .white : ink).padding(.horizontal, 9).frame(height: 25)
-        .background(on ? fern : .white.opacity(0.6), in: Capsule())
+        .background(on ? ink : .white.opacity(0.6), in: Capsule())
         .overlay(Capsule().stroke(rule)).contentShape(Capsule())
     }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
   }
@@ -273,18 +273,18 @@ private struct DriveCard: View {
           .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 9)
           .padding(.top, 7).background(.white.opacity(0.7))
         HStack(spacing: 5) {
-          Image(systemName: DriveList.icon(item)).foregroundStyle(fern).frame(width: 15)
+          Image(systemName: DriveList.icon(item)).foregroundStyle(ink).frame(width: 15)
           // The full name does not fit next to the time.
           Text(item.fits(.prompts) ? "Magic" : DriveList.kind(item)).fontWeight(.medium)
           Spacer(minLength: 2)
-          if item.fits(.pinned) { Image(systemName: "pin.fill").foregroundStyle(fern) }
+          if item.fits(.pinned) { Image(systemName: "pin.fill").foregroundStyle(ink) }
           Text(item.made.formatted(date: .omitted, time: .shortened)).foregroundStyle(muted)
         }.font(.system(size: 11)).lineLimit(1).padding(.horizontal, 9).frame(height: 24)
           .background(.white.opacity(0.7))
       }.background(.white.opacity(0.5)).clipShape(RoundedRectangle(cornerRadius: 10))
         .overlay(
           RoundedRectangle(cornerRadius: 10)
-            .stroke(hovering ? fern : rule, lineWidth: hovering ? 1.5 : 1))
+            .stroke(hovering ? ink : rule, lineWidth: hovering ? 1.5 : 1))
         .contentShape(RoundedRectangle(cornerRadius: 10))
     }.buttonStyle(.plain).onHover { hovering = $0 }
       .contextMenu {
@@ -313,7 +313,7 @@ private struct DriveCard: View {
             .overlay(alignment: .topTrailing) {
               if shelf.shots.count > 1 {
                 Text("\(shelf.shots.count)").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
-                  .frame(minWidth: 18, minHeight: 17).background(fern, in: Capsule()).padding(5)
+                  .frame(minWidth: 18, minHeight: 17).background(ink, in: Capsule()).padding(5)
               }
             }
           if !shelf.words.isEmpty {
@@ -332,7 +332,7 @@ private struct DriveCard: View {
   }
 }
 
-@MainActor private enum DriveActions {
+@MainActor enum DriveActions {
   static func words(_ item: Capture) -> String {
     switch item {
     case .words(let entry): return entry.text
@@ -368,7 +368,7 @@ private struct DriveDetail: View {
         } label: {
           Label("Back", systemImage: "chevron.left")
         }.keyboardShortcut(.escape, modifiers: []).help("Back to everything (Esc)")
-        Image(systemName: DriveList.icon(item)).foregroundStyle(fern).padding(.leading, 6)
+        Image(systemName: DriveList.icon(item)).foregroundStyle(ink).padding(.leading, 6)
         Text(DriveList.kind(item)).fontWeight(.medium)
         Text(when).foregroundStyle(muted).lineLimit(1)
         Spacer(minLength: 0)
@@ -381,7 +381,7 @@ private struct DriveDetail: View {
           rename(item)
         } label: {
           Image(systemName: "pencil")
-        }.buttonStyle(.plain).foregroundStyle(fern).help("Rename…").accessibilityLabel("Rename…")
+        }.buttonStyle(.plain).foregroundStyle(ink).help("Rename…").accessibilityLabel("Rename…")
       }.contentShape(Rectangle()).contextMenu { Button("Rename…") { rename(item) } }
       content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       actions
@@ -467,7 +467,7 @@ private struct DriveDetail: View {
       Button(copied ? "Copied" : "Copy") {
         copied = DriveActions.copy(item, s)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { copied = false }
-      }.buttonStyle(.borderedProminent).tint(fern)
+      }.buttonStyle(.borderedProminent).tint(ink)
         .help(item.fits(.prompts) ? "Copy the words with a link to each picture" : "Copy it")
       switch item {
       case .words(let entry):

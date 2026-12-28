@@ -10,8 +10,8 @@ struct PageHelp: View {
       Button {
         s.explain(s.page.feature)
       } label: {
-        Image(systemName: "questionmark.circle").font(.system(size: 17)).foregroundStyle(fern)
-          .frame(width: 32, height: 32).contentShape(Rectangle())
+        Image(systemName: "questionmark.circle").font(.system(size: 14)).foregroundStyle(dim)
+          .frame(width: 28, height: 28).contentShape(Rectangle())
       }.buttonStyle(.plain).help("How \(s.page.rawValue) works")
         .accessibilityLabel("How \(s.page.rawValue) works")
     }
@@ -95,7 +95,7 @@ private struct FeatureRow: View {
             case .symbol(let name): Image(systemName: name).font(.system(size: 15))
             case .mode(let mode): ModeIcon(mode: mode, size: 19)
             }
-          }.foregroundStyle(fern).frame(width: 24)
+          }.foregroundStyle(ink).frame(width: 24)
           Text(feature.title).font(.system(size: 14, weight: open ? .semibold : .medium))
             .multilineTextAlignment(.leading)
           Spacer(minLength: 8)
@@ -119,7 +119,7 @@ private struct FeatureRow: View {
         VStack(alignment: .leading, spacing: 6) {
           ForEach(feature.highlights, id: \.self) { line in
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-              Circle().fill(fern.opacity(0.6)).frame(width: 4, height: 4).offset(y: -3)
+              Circle().fill(ink.opacity(0.6)).frame(width: 4, height: 4).offset(y: -3)
               words(line)
             }
           }

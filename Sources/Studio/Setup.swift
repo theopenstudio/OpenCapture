@@ -92,7 +92,7 @@ struct SetupView: View {
       }
       Spacer()
       if on {
-        Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(fern)
+        Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(ink)
       } else {
         Button("Allow") { s.permissions(name) }
       }
@@ -109,7 +109,7 @@ struct SetupView: View {
           Text(name).font(.system(size: 10))
         }.frame(width: 70, height: 58)
           .foregroundStyle(down ? .white : ink)
-          .background(down ? fern : .white, in: RoundedRectangle(cornerRadius: 9))
+          .background(down ? ink : .white, in: RoundedRectangle(cornerRadius: 9))
           .overlay(RoundedRectangle(cornerRadius: 9).stroke(rule))
       }
       if chord.key != nil { Text(chord.label).font(.system(size: 22, weight: .medium)) }
@@ -173,9 +173,9 @@ struct SetupView: View {
         Divider()
         if s.screen {
           HStack(spacing: 18) {
-            Image(systemName: "cup.and.saucer.fill").font(.system(size: 40)).foregroundStyle(fern)
+            Image(systemName: "cup.and.saucer.fill").font(.system(size: 40)).foregroundStyle(ink)
               .frame(width: 110, height: 70)
-              .background(mint.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+              .background(liveGreen.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
             Text("Try it: circle the cup and say “make this bigger”.")
           }
         } else {
@@ -195,7 +195,7 @@ struct SetupView: View {
       let step = s.setup ?? .agent
       HStack(spacing: 6) {
         ForEach(SetupStep.allCases, id: \.self) {
-          Circle().fill($0 == step ? fern : rule).frame(width: 7, height: 7)
+          Circle().fill($0 == step ? ink : rule).frame(width: 7, height: 7)
         }
       }.accessibilityHidden(true)
       Spacer()

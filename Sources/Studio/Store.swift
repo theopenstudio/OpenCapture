@@ -31,6 +31,9 @@ struct Preferences: Codable {
   var snapFaceSpot: FaceSpot?
   var cameraShelf: Bool?
   var forgetsPrompts: Bool?
+  var appearance: Appearance?
+  /// Suggestions for the dictionary that were turned down on Home.
+  var ignoredTerms: [String]?
 }
 struct Library: Codable {
   var feedback: [FeedbackNote]?
@@ -39,7 +42,7 @@ struct Library: Codable {
   var preferences = Preferences()
 }
 enum Page: String, CaseIterable {
-  case desk = "Dictation"
+  case desk = "Home"
   case drive = "Drive"
   case history = "History"
   case drafts = "Drafts"
@@ -50,13 +53,13 @@ enum Page: String, CaseIterable {
   var icon: String {
     switch self {
     case .feedback: return "bubble.left"
-    case .desk: return "waveform"
-    case .drive: return "externaldrive"
-    case .history: return "clock.arrow.circlepath"
-    case .drafts: return "tray.and.arrow.down"
-    case .dictionary: return "character.book.closed"
+    case .desk: return "house"
+    case .drive: return "square.grid.2x2"
+    case .history: return "clock"
+    case .drafts: return "tray"
+    case .dictionary: return "book.closed"
     case .settings: return "slider.horizontal.3"
-    case .features: return "square.grid.2x2"
+    case .features: return "sparkle"
     }
   }
 }
@@ -188,7 +191,7 @@ enum Page: String, CaseIterable {
   @Published var demo: Demo?
   /// The feature that is open on the Features page, and the part of Settings to open.
   @Published var openFeature: String?
-  var openSection: String?
+  @Published var openSection: String?
   /// A film of its own, so snaps can be shown in a demo.
   var demoFilm: SnapFilming?, demoFile: URL?, demoRuns = false
   var demoDisplay: () -> NSScreen? = { NSScreen.main }
