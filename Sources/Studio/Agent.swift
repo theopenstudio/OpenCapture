@@ -365,7 +365,7 @@ extension Studio {
   func agentGesture(_ effect: HoldEffect) {
     if cancelling {
       if effect == .start || effect == .lock {
-        discardAndBegin(locked: effect == .lock, agent: true)
+        draftAndBegin(locked: effect == .lock, agent: true)
       }
       return
     }

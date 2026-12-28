@@ -38,6 +38,7 @@ The desktop and microphone checks take over the keyboard and focus. Ask before r
 
 ## Rules
 
+- **Never lose a recording.** One of three seconds or more goes to Drafts unless the person discards it. A new way for a take to end must keep that promise.
 - **Dictation stays on the Mac.** Never send audio, transcripts or history to a server.
 - **Keep the signing identity private.** It lives in `~/.config/openspeech-signing`, outside this repository. Never commit, print or replace it: a new identity makes people approve the app again.
 - **No secrets, personal recordings or private links** in code, fixtures, commits or issues.

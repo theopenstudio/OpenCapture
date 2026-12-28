@@ -3,14 +3,14 @@ import DictationCore
 
 /// What the widget shows. The views and the panel's size both follow this.
 enum WidgetShows {
-  case cancelling, asking, picking, filming, snapping, pasting, result, tossed, shelf, note, open, held,
+  case cancelling, asking, picking, filming, snapping, pasting, result, tossed, drafted, shelf, note, open, held,
     rest, receipt, recording, busy
 }
 
 /// The panel's size for what the widget shows. It changes together with the views.
 @MainActor enum WidgetSize {
   static func shows(_ s: Studio) -> WidgetShows {
-    if s.cancelling { return .cancelling }
+    if s.cancelling || s.snapAsks { return .cancelling }
     if s.asking { return .asking }
     switch s.snapState {
     case .picking: return .picking
@@ -23,7 +23,7 @@ enum WidgetShows {
     if s.pasting { return .pasting }
     if s.showsResult { return .result }
     if s.receipt == Studio.tossed { return .tossed }
-    guard s.receipt.isEmpty else { return .receipt }
+    guard s.receipt.isEmpty else { return s.offersDrafts ? .drafted : .receipt }
     if s.noting { return .note }
     if s.showsShelf { return .shelf }
     if s.showsQuickSettings || s.widgetHovered { return .open }
@@ -49,7 +49,9 @@ enum WidgetShows {
     case .note: return NoteBox.size(s.noteDraft)
     case .result: return ResultBox.size(s)
     case .tossed: return NSSize(width: 220, height: 42)
-    case .cancelling: return NSSize(width: 252, height: 42)
+    case .drafted:
+      return NSSize(width: CGFloat(s.receipt.count) * 7 + 150, height: 42)
+    case .cancelling: return NSSize(width: SavePill.width(s) + 8, height: 42)
     case .asking: return TransformBox.size(s.ask)
     case .busy: return NSSize(width: 178, height: 42)
     case .receipt:

@@ -155,9 +155,9 @@ extension DesktopTests {
           to: URL(fileURLWithPath: path).appendingPathComponent(name + ".png"))
       }
       func clickKeep() {
-        // The Keep button occupies the right half of the pill.
+        // The first button, right after the question.
         let view = delegate.hud.contentView!
-        let point = NSPoint(x: view.bounds.width * 0.7, y: view.bounds.midY)
+        let point = NSPoint(x: view.bounds.width * 0.4, y: view.bounds.midY)
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
           delegate.hud.sendEvent(NSEvent.mouseEvent(
             with: type, location: point, modifierFlags: [], timestamp: s.uptime,
@@ -177,7 +177,7 @@ extension DesktopTests {
 
       // Hold, cancel with the button while still holding, release, then keep.
       s.gesture(.start)
-      try await waitFor { s.elapsed > 2.1 }
+      try await waitFor { s.elapsed > 3.1 }
       s.act(.cancel)
       #expect(s.cancelling && s.phase == .recording && s.keys.phase() == .idle)
       s.gesture(.finish)
@@ -202,19 +202,19 @@ extension DesktopTests {
       #expect(s.library.entries.count == 1 && !s.previewText.isEmpty)
       s.dismissReceipt()
 
-      // Left alone, the take is discarded after five seconds.
+      // Left alone, the take is a draft after five seconds.
       s.gesture(.start)
-      try await waitFor { s.elapsed > 2.1 }
+      try await waitFor { s.elapsed > 3.1 }
       let asked = s.uptime
       s.act(.cancel)
       try await waitFor(7) { s.phase == .idle }
       #expect(s.uptime - asked > 4.9 && s.uptime - asked < 5.6)
-      #expect(s.receipt == "Cancelled" && !s.cancelling)
+      #expect(s.receipt == Studio.drafted && !s.cancelling && s.drafts.drafts.count == 1)
       #expect(try temporary().isEmpty && s.library.entries.count == 1)
 
       // An interrupted microphone cannot resume, so keeping transcribes the capture.
       s.gesture(.start)
-      try await waitFor { s.elapsed > 2.5 }
+      try await waitFor { s.elapsed > 3.1 }
       s.failRecording("Test interruption")
       #expect(s.cancelling)
       s.keep()
@@ -233,15 +233,16 @@ extension DesktopTests {
       try await waitFor { s.phase == .idle }
       #expect(s.library.entries.count == 3)
 
-      // A retry that fails again ends the take instead of counting down again.
+      // A retry that fails again goes to Drafts instead of asking again.
       try s.runFixture(broken, duration: 3)
       try await waitFor { s.cancelling }
       s.keep()
       try await waitFor { s.phase == .idle }
       #expect(!s.cancelling && s.receipt == "Couldn't transcribe this recording")
+      #expect(s.drafts.drafts.first?.reason == .failed)
       #expect(try temporary().isEmpty && s.library.entries.count == 3)
 
-      // A silent take has nothing to keep, so it skips the countdown.
+      // A silent take has nothing to go on with, so it skips the question.
       let silent = directory.appendingPathComponent("silent.wav")
       let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1))
       let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 48_000))
@@ -249,19 +250,20 @@ extension DesktopTests {
       try AVAudioFile(forWriting: silent, settings: format.settings).write(from: buffer)
       try s.runFixture(silent, duration: 3)
       try await waitFor { s.phase == .idle }
-      #expect(!s.cancelling && s.receipt == "No speech heard")
+      #expect(!s.cancelling && s.receipt == "No speech heard" && s.drafts.drafts.count == 3)
       #expect(try temporary().isEmpty && s.library.entries.count == 3)
 
-      // The dictation shortcut during the countdown drops the take and starts a new one.
+      // The dictation shortcut during the question saves the take as a draft and starts a new one.
       for (paused, handsFree) in [(false, false), (true, false), (false, true)] {
-        let count = s.library.entries.count
+        let count = s.library.entries.count, drafts = s.drafts.drafts.count
         s.gesture(.start)
-        try await waitFor { s.elapsed > 2.5 }
+        try await waitFor { s.elapsed > 3.1 }
         if paused { s.act(.pause) }
         s.act(.cancel)
         #expect(s.cancelling)
         if handsFree { s.act(.toggle) } else { s.gesture(.start) }
         #expect(s.phase == .recording && !s.cancelling && s.library.entries.count == count)
+        #expect(s.drafts.drafts.count == drafts + 1)
         #expect(s.recordingLocked == handsFree && s.elapsed < 0.5)
         try await waitFor { !s.openingMicrophone }
         #expect(try temporary().count == 1)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.0
+
+- Ask **Save this?** when a recording of three seconds or more is cancelled, with **Keep going**, **Save draft** and **Discard**. Without an answer it is saved as a draft after five seconds. It used to be deleted. Cancelling a screen video asks the same.
+- Add **Drafts**, for recordings that were cancelled, had no words, could not be transcribed, or were cut off by a quit or a crash. Play one to see what it was, then turn it into words or a prompt, or save the video. Drafts appear in the menu bar tray and the window only when there are any, stay on this Mac, and are deleted after seven days.
+- Recordings of two to three seconds are now dropped at once when cancelled. They used to have the countdown too.
+
 ## 1.12.0
 
 - Open the menu bar tray on the last thing you captured, with words, pictures, videos and prompts in one list, newest first. One click shows only one kind or only pinned snaps, and **Clear filter** shows everything again. Click anything to copy it.

@@ -35,6 +35,7 @@ struct StoragePanel: View {
       line("History, dictionary, settings and feedback", usage.library)
       line("Diagnostic logs", usage.logs)
       line("Temporary audio", usage.temporary)
+      line("Drafts", usage.drafts)
       line("Installed and bundled models", usage.models)
       Divider()
       line("Total file size", usage.total).fontWeight(.semibold)
@@ -44,6 +45,8 @@ struct StoragePanel: View {
         Button("Delete all retained audio…") { removal = .allAudio }.disabled(usage.recordings == 0 || !s.canChangeData)
         Button("Delete all dictations…", role: .destructive) { removal = .allEntries }
           .disabled((s.library.entries.isEmpty && usage.recordings == 0) || !s.canChangeData)
+        Button("Delete all drafts…", role: .destructive) { removal = .allDrafts }
+          .disabled(s.drafts.drafts.isEmpty || !s.canChangeData)
       }
       Divider().padding(.vertical, 5)
       Text("Diagnostics").font(.title2)

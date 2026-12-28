@@ -49,6 +49,12 @@ struct BrandMark: View {
     }.frame(width: 38, height: 38).background(fern, in: RoundedRectangle(cornerRadius: 11))
   }
 }
+/// Redraws its content when the first draft comes or the last one goes.
+private struct DraftWatch<Content: View>: View {
+  @ObservedObject var store: DraftStore
+  @ViewBuilder let content: (Bool) -> Content
+  var body: some View { content(!store.drafts.isEmpty) }
+}
 struct StudioView: View {
   @ObservedObject var s: Studio
   @ViewState private var selectedEntry: UUID?
@@ -68,20 +74,24 @@ struct StudioView: View {
           Text("OpenSpeech").font(.system(size: 24, weight: .medium, design: .serif))
             .lineLimit(1).minimumScaleFactor(0.7)
         }.padding(.bottom, 38)
-        ForEach(Page.allCases, id: \.self) { page in
-          Button {
-            s.stopLearning()
-            s.page = page
-          } label: {
-            HStack(spacing: 12) {
-              Image(systemName: page.icon).frame(width: 18)
-              Text(page.rawValue)
-              Spacer()
-            }.padding(.horizontal, 12).padding(.vertical, 10).contentShape(Rectangle())
-          }.buttonStyle(.plain).foregroundStyle(s.page == page ? mint : Color.white.opacity(0.8))
-            .background(
-              s.page == page ? Color.white.opacity(0.09) : .clear,
-              in: RoundedRectangle(cornerRadius: 9))
+        DraftWatch(store: s.drafts) { any in
+          // Only when there is something in it, so nobody has to wonder about an empty one.
+          let pages = Page.allCases.filter { $0 != .drafts || any || s.page == .drafts }
+          ForEach(pages, id: \.self) { page in
+            Button {
+              s.stopLearning()
+              s.page = page
+            } label: {
+              HStack(spacing: 12) {
+                Image(systemName: page.icon).frame(width: 18)
+                Text(page.rawValue)
+                Spacer()
+              }.padding(.horizontal, 12).padding(.vertical, 10).contentShape(Rectangle())
+            }.buttonStyle(.plain).foregroundStyle(s.page == page ? mint : Color.white.opacity(0.8))
+              .background(
+                s.page == page ? Color.white.opacity(0.09) : .clear,
+                in: RoundedRectangle(cornerRadius: 9))
+          }
         }
         Spacer()
         HStack(spacing: 7) {
@@ -124,6 +134,7 @@ struct StudioView: View {
               s.page = .history
             })
         case .history: History(s: s, selected: $selectedEntry)
+        case .drafts: DraftsPage(s: s)
         case .dictionary: Vocabulary(s: s)
         case .settings: Options(s: s)
         case .feedback: FeedbackPage(s: s)

@@ -36,6 +36,7 @@ enum SnapList {
 struct TrayView: View {
   @ObservedObject var s: Studio
   @ObservedObject var store: SnapStore
+  @ObservedObject var drafts: DraftStore
   let usage: UsageMonitor
   /// Closes the tray. `true` gives the keyboard back to the app that had it.
   let close: (Bool) -> Void
@@ -44,15 +45,18 @@ struct TrayView: View {
   /// Always starts off, so the tray opens on the last capture.
   @ViewState private var filter: CaptureFilter?
   @ViewState private var picked: String?
+  @ViewState private var showsDrafts = false
   /// The capture that was just copied, and what to say about it.
   @ViewState private var copied: (id: String, text: String)?
   @ViewState private var listHeight: CGFloat = 160
 
   init(
     s: Studio, usage: UsageMonitor, filter: CaptureFilter? = nil, picked: String? = nil,
-    scrolls: Bool = true, close: @escaping (Bool) -> Void
+    showsDrafts: Bool = false, scrolls: Bool = true, close: @escaping (Bool) -> Void
   ) {
     (self.s, store, self.usage, self.scrolls, self.close) = (s, s.snaps, usage, scrolls, close)
+    drafts = s.drafts
+    _showsDrafts = ViewState(initialValue: showsDrafts)
     _filter = ViewState(initialValue: filter)
     _picked = ViewState(initialValue: picked)
   }
@@ -64,17 +68,20 @@ struct TrayView: View {
       entries: s.library.entries, snaps: store.snaps, held: s.shelf, last: s.pastedShelf,
       filter: filter)
     VStack(alignment: .leading, spacing: 8) {
-      filters
-      order
+      if !drafts.drafts.isEmpty || showsDrafts { draftsRow }
+      if !showsDrafts {
+        filters
+        order
+      }
       if scrolls {
         ScrollView {
-          captures(list)
+          content(list)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
         }.frame(height: min(listHeight, 350))
           // Another filter starts at its own newest capture.
-          .id(filter)
+          .id(showsDrafts ? "drafts" : filter?.rawValue ?? "")
       } else {
-        captures(list)
+        content(list)
       }
       tossed
       Divider()
@@ -84,6 +91,35 @@ struct TrayView: View {
     }
     .padding(11).frame(width: Self.width)
     .background(night).foregroundStyle(.white).environment(\.colorScheme, .dark)
+  }
+
+  // MARK: Drafts
+
+  @ViewBuilder private func content(_ list: [Capture]) -> some View {
+    if showsDrafts {
+      DraftList(s: s, accent: jade, onAccent: night, leave: leave).frame(width: Self.inner)
+    } else {
+      captures(list)
+    }
+  }
+  /// Only there when something was cancelled or lost.
+  private var draftsRow: some View {
+    let count = drafts.drafts.count
+    return Button {
+      showsDrafts.toggle()
+    } label: {
+      HStack(spacing: 7) {
+        Image(systemName: "tray.and.arrow.down").font(.system(size: 12, weight: .semibold))
+          .foregroundStyle(jade)
+        Text(count == 1 ? "1 draft" : "\(count) drafts").fontWeight(.semibold)
+        Text("cancelled or lost").foregroundStyle(.white.opacity(0.62))
+        Spacer(minLength: 0)
+        Text(showsDrafts ? "Back" : "See drafts").fontWeight(.semibold).foregroundStyle(jade)
+      }.font(.system(size: 12)).padding(.horizontal, 9).frame(height: 30)
+        .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 8))
+        .contentShape(RoundedRectangle(cornerRadius: 8))
+    }.buttonStyle(.plain)
+      .tip(showsDrafts ? "Show what you captured" : "Play, save or delete them")
   }
 
   // MARK: Filter

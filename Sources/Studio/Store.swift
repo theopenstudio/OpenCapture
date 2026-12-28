@@ -37,6 +37,7 @@ struct Library: Codable {
 enum Page: String, CaseIterable {
   case desk = "Dictation"
   case history = "History"
+  case drafts = "Drafts"
   case dictionary = "Dictionary"
   case settings = "Settings"
   case feedback = "Feedback"
@@ -45,6 +46,7 @@ enum Page: String, CaseIterable {
     case .feedback: return "bubble.left"
     case .desk: return "waveform"
     case .history: return "clock.arrow.circlepath"
+    case .drafts: return "tray.and.arrow.down"
     case .dictionary: return "character.book.closed"
     case .settings: return "slider.horizontal.3"
     }
@@ -70,9 +72,9 @@ enum Page: String, CaseIterable {
   var receiptSpan = 3.0
   @Published var page = Page.desk
   @Published var phase = Phase.idle
-  /// True while a cancelled take can still be kept. The take holds its phase until then.
+  /// True while the widget asks what to do with a cancelled take. The take holds its phase until then.
   @Published private(set) var cancelling = false
-  @Published private(set) var cancelFraction = 0.0
+  @Published var cancelFraction = 0.0
   /// True while the take waits for the Transform box to be filled in.
   @Published private(set) var asking = false
   @Published var ask = "" { didSet { if asking { onHUD(true) } } }
@@ -100,6 +102,15 @@ enum Page: String, CaseIterable {
   @Published var pastedShelf: Shelf?
   // Screen Snap. See SnapMode.swift.
   let snaps: SnapStore
+  /// Recordings that were cancelled or lost. See Drafts.swift.
+  let drafts: DraftStore
+  /// The draft this take is made from. It is deleted once its words are safe.
+  private(set) var salvaging: Draft?
+  /// The receipt on show has a button to Drafts.
+  @Published var offersDrafts = false
+  /// The same question for a video, which goes on recording until it is answered.
+  @Published var snapAsks = false
+  var snapCountdown: CancelCountdown?, snapFate = SnapFate.keep
   @Published var snapState = SnapState.off { didSet { if snapState != oldValue { onMenu() } } }
   @Published var snapSeconds = 0
   /// The finished snap or pasted prompt on show in the widget. Words use `previewText`.
@@ -133,7 +144,7 @@ enum Page: String, CaseIterable {
   var snapPicture: (SnapTarget, [CGWindowID]) async throws -> CGImage = { _, _ in
     throw Issue("Pictures are not available.")
   }
-  var snapFile: URL?, snapStarted: Double?, addAfterSnap = false, tossAfterSnap = false
+  var snapFile: URL?, snapStarted: Double?, addAfterSnap = false
   var snapFilmRunning = false
   var snapSound: Bool { (library.preferences.snapSound ?? true) && mic }
   @Published var screen = false
@@ -200,8 +211,10 @@ enum Page: String, CaseIterable {
   private var state = Session(), ticket: UndoTicket?, file: URL?,
     inFlight: Task<Void, Never>?
   private var countdown: CancelCountdown?
-  // What Keep has to do, and what the widget says if the countdown runs out.
-  private var wasPaused = false, captureEnded = false, needsRetry = false
+  // What Keep has to do, and what the widget says if the take ends without it.
+  private var wasPaused = false
+  private(set) var captureEnded = false, needsRetry = false
+  private var draftReason = Draft.Reason.cancelled, draftWork: Task<Void, Never>?
   private var discardReceipt = ("Cancelled", "xmark")
   var receiptUntil: Double = 0
   private var capturedApp = "", capturedBundle = "", undoUntil: Double = 0,
@@ -217,6 +230,7 @@ enum Page: String, CaseIterable {
     let folder = snaps
       ?? (root == Files.root ? SnapStore.standardRoot : root.appendingPathComponent("Snaps"))
     self.snaps = SnapStore(root: folder, pins: root.appendingPathComponent("SnapPins.json"))
+    self.drafts = DraftStore(root: root.appendingPathComponent("Drafts", isDirectory: true))
     self.diagnostics = LocalDiagnostics(root: root)
     self.root = root
     self.resources = resources
@@ -237,10 +251,7 @@ enum Page: String, CaseIterable {
             "The history file could not be read. Your library has been preserved at \(db.path).")
         }
       }
-      for f
-        in (try? Files.fm.contentsOfDirectory(
-          at: root.appendingPathComponent("Temporary"), includingPropertiesForKeys: nil)) ?? []
-      where f.pathExtension == "wav" { try? Files.fm.removeItem(at: f) }
+      rescueLeftovers()
       models = try Files.catalog(resources)
       defaultModel =
         (try String(
@@ -481,7 +492,7 @@ enum Page: String, CaseIterable {
   func gesture(_ effect: HoldEffect) {
     if cancelling {
       // Releasing the hold after clicking cancel must not submit the take.
-      if effect == .start || effect == .lock { discardAndBegin(locked: effect == .lock) }
+      if effect == .start || effect == .lock { draftAndBegin(locked: effect == .lock) }
       return
     }
     switch effect {
@@ -518,9 +529,8 @@ enum Page: String, CaseIterable {
   func act(_ action: Action) {
     if cancelling {
       switch action {
-      case .cancel:
-        discard()
-      case .toggle, .lock: discardAndBegin(locked: true)
+      case .cancel: saveDraft()
+      case .toggle, .lock: draftAndBegin(locked: true)
       case .pause, .recall: break
       }
       return
@@ -699,6 +709,7 @@ enum Page: String, CaseIterable {
     receipt = ""
     remaining = 0
     ticket = nil
+    salvaging = nil
     elapsed = 0
     meter.reset()
     let app = NSWorkspace.shared.frontmostApplication
@@ -729,6 +740,45 @@ enum Page: String, CaseIterable {
     sync()
     elapsed = duration
     finish(fixture: true)
+  }
+  /// The road of any other take, with the sound and pictures of a draft. Copies, so that the
+  /// draft is still whole if it does not work out.
+  func startSalvage(_ draft: Draft) throws {
+    captureContext()
+    let owned = root.appendingPathComponent("Temporary/\(UUID().uuidString).wav")
+    try Files.fm.copyItem(at: drafts.file(draft), to: owned)
+    if draft.kind == .magic {
+      let folder = try shelfFolder.make()
+      takeFolder = folder
+      pictures = draft.pictures.compactMap { picture in
+        let url = folder.appendingPathComponent("\(picture.number).png")
+        guard (try? Files.fm.copyItem(at: drafts.picture(picture.number, draft), to: url)) != nil,
+          let image = NSImage(contentsOf: url)
+        else { return nil }
+        let shot = Shot(
+          number: picture.number, url: url, start: picture.start, end: picture.end, thumbnail: image)
+        return Task { shot }
+      }
+      circles = pictures.count
+      keepsPrompt = true
+    }
+    file = owned
+    salvaging = draft
+    agentTake = draft.kind == .magic
+    takesNote = false
+    capturedApp = draft.app
+    capturedBundle = draft.bundle
+    _ = state.apply(.toggle)
+    sync()
+    elapsed = draft.seconds
+    finish(fixture: true)
+  }
+  /// The words are in the history now, so the draft has done its work.
+  private func salvaged() {
+    guard let draft = salvaging else { return }
+    salvaging = nil
+    drafts.delete(draft)
+    log(.salvaged, outcome: draft.kind.rawValue)
   }
   func finish(fixture: Bool = false) {
     guard let path = file else { return }
@@ -828,9 +878,11 @@ enum Page: String, CaseIterable {
           // A cancel pressed while the model was working still applies.
           while cancelling { try await Task.sleep(nanoseconds: 30_000_000) }
         }
-        let practice = setup != nil && !agent && NSApp.isActive
+        let practice = setup != nil && !agent && salvaging == nil && NSApp.isActive
         let forNote = takesNote && noting
-        let target = agent || practice || forNote ? nil : try await currentDestination()
+        // A draft is opened from a list, so there is no text box waiting for its words.
+        let target =
+          agent || practice || forNote || salvaging != nil ? nil : try await currentDestination()
         guard !Task.isCancelled, state.complete(token) else { return }
         // Capture and insert without yielding back to the main run loop, so
         // the focused field and selection are as recent as possible.
@@ -849,6 +901,10 @@ enum Page: String, CaseIterable {
         }
         var result: DeliveryResult?
         if agent {
+          // The pictures are safe in the prompt. What was said is not, so it waits in Drafts.
+          if raw.isEmpty, salvaging == nil {
+            _ = keepDraft(.noWords, kind: .speech, from: path)
+          }
           putOnShelf(
             final, words: words, shots: shots, unheard: raw.isEmpty ? microphone ?? "" : nil,
             take: token)
@@ -878,7 +934,7 @@ enum Page: String, CaseIterable {
           } catch { message = "Recording could not be archived." }
         }
         library.entries.insert(e, at: 0)
-        save()
+        if commit(library) { salvaged() }
         file = nil
         notice = detail ?? ""
         sync()
@@ -900,26 +956,40 @@ enum Page: String, CaseIterable {
         message = error.localizedDescription
         log(.processingFailed, session: token, outcome: empty ? "noSpeech" : phase.rawValue,
             errorCode: (error as NSError).code, decibels: empty ? heard : nil)
-        // Keep can only help when a retry might succeed. A take with no words,
-        // or one whose retry already failed, ends here instead of counting down again.
+        // Keep can only help when a retry might succeed. A take with no words, or one
+        // whose retry already failed, goes to Drafts instead of asking again.
+        if salvaging != nil {
+          discardReceipt = empty
+            ? ("No words in this draft", "mic.slash") : ("Couldn't transcribe this draft", "exclamationmark.circle")
+          discard()
+          return
+        }
         if empty || retry {
           discardReceipt = empty
             ? (Self.unheard(microphone), "mic.slash") : ("Couldn't transcribe this recording", "exclamationmark.circle")
-          discard()
+          draftReason = empty ? .noWords : .failed
+          saveDraft()
           return
         }
         handedBack = true
         needsRetry = true
-        startCancelling("Transcription stopped", "exclamationmark.circle")
+        startCancelling("Transcription stopped", "exclamationmark.circle", .failed)
       }
     }
   }
-  func cancel() { startCancelling("Cancelled", "xmark") }
-  /// Holds the take for a few seconds so an accidental cancel can be reversed.
-  private func startCancelling(_ receipt: String, _ icon: String) {
+  func cancel() {
+    if salvaging != nil {
+      discardReceipt = ("Still in Drafts", "xmark")
+      return discard()
+    }
+    startCancelling("Cancelled", "xmark", .cancelled)
+  }
+  /// Holds the take and asks what to do with it, so an accidental cancel loses nothing.
+  private func startCancelling(_ receipt: String, _ icon: String, _ reason: Draft.Reason) {
     guard phase != .idle else { return }
     discardReceipt = (receipt, icon)
     guard !cancelling else { return }
+    draftReason = reason
     if phase == .recording || phase == .paused { elapsed = recorder.elapsed }
     guard CancelCountdown.applies(to: elapsed) else {
       discard()
@@ -934,6 +1004,7 @@ enum Page: String, CaseIterable {
     sync()
   }
   func keep() {
+    if snapAsks { return keepFilming() }
     guard cancelling else { return }
     let retry = needsRetry, ended = captureEnded
     endCountdown()
@@ -955,10 +1026,10 @@ enum Page: String, CaseIterable {
     case .idle: break
     }
   }
-  /// The dictation shortcut during the countdown drops the cancelled take at once
-  /// and starts a new one, so a fresh start never waits for the countdown.
-  func discardAndBegin(locked: Bool, agent: Bool = false) {
-    discard()
+  /// The dictation shortcut during the countdown puts the cancelled take in Drafts and
+  /// starts a new one, so a fresh start never waits for the countdown.
+  func draftAndBegin(locked: Bool, agent: Bool = false) {
+    saveDraft()
     guard phase == .idle else { return }
     recordingLocked = locked
     begin(agent: agent)
@@ -974,8 +1045,51 @@ enum Page: String, CaseIterable {
     discardReceipt = ("", "")
     discard()
   }
+  /// Ends the take and puts it in Drafts, unless it is too short to be worth it.
+  func saveDraft() {
+    if snapAsks { return draftSnap() }
+    guard phase != .idle else { return }
+    if phase == .recording || phase == .paused {
+      if !captureEnded { elapsed = recorder.elapsed }
+      recorder.stop()  // Closes the file, so it can be moved.
+    }
+    let saved = file.map { keepDraft(draftReason, kind: agentTake ? .magic : .speech, from: $0) } ?? false
+    if saved, draftReason == .cancelled { discardReceipt = (Self.drafted, "tray.and.arrow.down") }
+    discard()
+    if saved { offerDrafts() }
+  }
+  func offerDrafts() {
+    offersDrafts = true
+    receiptUntil = max(receiptUntil, uptime + 5)
+    onHUD(true)
+  }
+  private func keepDraft(_ reason: Draft.Reason, kind: Draft.Kind, from path: URL) -> Bool {
+    guard salvaging == nil, CancelCountdown.applies(to: elapsed) else { return false }
+    let draft = Draft(
+      kind: kind, reason: reason, seconds: elapsed, app: capturedApp, bundle: capturedBundle)
+    do { try drafts.add(draft, moving: path) } catch {
+      message = "Couldn't save this recording in Drafts. " + error.localizedDescription
+      return false
+    }
+    log(.drafted, session: state.id, outcome: reason.rawValue)
+    guard kind == .magic, !pictures.isEmpty else { return true }
+    let taken = pictures, folder = takeFolder, earlier = draftWork
+    pictures = []
+    takeFolder = nil
+    // One that is still being taken would arrive in the next take's folder.
+    taken.forEach { $0.cancel() }
+    draftWork = Task {
+      await earlier?.value
+      var shots = [Shot]()
+      for picture in taken { if let shot = await picture.value { shots.append(shot) } }
+      drafts.add(shots, to: draft.id)
+      if let folder { shelfFolder.remove(folder) }
+    }
+    return true
+  }
   /// Drops the active take immediately.
   func discard() {
+    if snapAsks { return dropSnap() }
     let ownsFile = phase == .recording || phase == .paused || needsRetry
     let token = state.id
     guard state.apply(.cancel) else { return }
@@ -991,14 +1105,18 @@ enum Page: String, CaseIterable {
     if ownsFile, let file { try? Files.fm.removeItem(at: file) }
     self.file = nil
     if agentTake { endAgentTake(keepingPictures: false) }
+    let fromDraft = salvaging != nil
+    salvaging = nil
+    draftReason = .cancelled
     sync()
     toast(receipt.0, receipt.1)
+    if fromDraft { offerDrafts() }
   }
   func failRecording(_ reason: String) {
     if phase == .recording || phase == .paused {
       message = reason
       captureEnded = true
-      startCancelling("Recording interrupted", "mic.slash")
+      startCancelling("Recording interrupted", "mic.slash", .interrupted)
       recorder.stop()
     }
   }
@@ -1093,7 +1211,11 @@ enum Page: String, CaseIterable {
     if interactive { keys.followSecureInput() }
     if let countdown {
       cancelFraction = countdown.fraction(at: uptime)
-      if countdown.expired(at: uptime) { discard() }
+      if countdown.expired(at: uptime) { saveDraft() }
+    }
+    if let snapCountdown {
+      cancelFraction = snapCountdown.fraction(at: uptime)
+      if snapCountdown.expired(at: uptime) { draftSnap() }
     }
     if phase == .recording && !cancelling {
       elapsed = recorder.elapsed
@@ -1132,6 +1254,7 @@ enum Page: String, CaseIterable {
       onDockCheck()
       if lastShelfSweep == 0 || uptime - lastShelfSweep > 1800 {
         lastShelfSweep = uptime
+        drafts.removeOld()
         if let pastedShelf, let folder = pastedShelf.folder,
           !Files.fm.fileExists(atPath: folder.path) { self.pastedShelf = nil }
         shelfFolder.removeOld(keeping: [shelf?.folder, waitingShelf?.folder, takeFolder].compactMap { $0 })
@@ -1142,7 +1265,7 @@ enum Page: String, CaseIterable {
   private func settleSnap() async {
     quitting = true
     snapPicker?.cancel()
-    if snapState == .filming { finishSnap() }
+    if snapAsks { draftSnap() } else if snapState == .filming { finishSnap() }
     let limit = uptime + 16
     while snapState != .off, uptime < limit { try? await Task.sleep(nanoseconds: 30_000_000) }
   }
@@ -1151,7 +1274,9 @@ enum Page: String, CaseIterable {
     timer?.invalidate()
     keys.stop()
     trail.stop()
-    discard()
+    if !cancelling { draftReason = .leftOpen }
+    saveDraft()
+    await draftWork?.value
     await cleanup.stop()
     await reshaper.stop()
   }

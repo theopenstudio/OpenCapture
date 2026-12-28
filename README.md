@@ -68,7 +68,7 @@ How the pictures arrive depends on the app:
 
 These paste orders were checked by hand on 27 December 2026 with the Claude and ChatGPT apps, Claude Code 2.1.358 and Codex CLI 0.180.0. **Copy** puts the words and links on the clipboard for any other case.
 
-Pictures need **Screen Recording** permission. Without it, Magic Capture still keeps your words. If no words were heard, the prompt says so and names the microphone macOS is using. OpenSpeech takes a picture of the screen only when you close a circle in Magic Capture or take a [snap](#screen-snap). Pictures are saved in `~/.openspeech/shelf`, readable only by you, and deleted after 24 hours, or when you clear a prompt you have not copied or pasted. Snaps are separate and stay until you toss them. OpenSpeech uploads nothing. The app you paste into may.
+Pictures need **Screen Recording** permission. Without it, Magic Capture still keeps your words. If no words were heard, the prompt says so and names the microphone macOS is using. OpenSpeech takes a picture of the screen only when you close a circle in Magic Capture or take a [snap](#screen-snap). Pictures are saved in `~/.openspeech/shelf`, readable only by you, and deleted after 24 hours, unless they belong to a [draft](#cancelled-and-lost-recordings), or when you clear a prompt you have not copied or pasted. Snaps are separate and stay until you toss them. OpenSpeech uploads nothing. The app you paste into may.
 
 If a window or the clipboard changes while pasting, OpenSpeech stops and keeps the prompt.
 
@@ -80,7 +80,7 @@ If a window or the clipboard changes while pasting, OpenSpeech stops and keeps t
 
 1. **Press ⇧⌘2.** The screen darkens slightly. If another shortcut already uses those keys, choose others under **Settings → Shortcuts**.
 2. **Pick.** Drag an area, click a window, or press Return for the whole screen. A bar switches between **Picture** and **Video**. Esc gives up.
-3. **Picture** is taken when you let go. **Video** records until you press ⇧⌘2 again or click the checkmark, with your voice if **Record my voice in videos** is on. A cancelled video goes to the Trash.
+3. **Picture** is taken when you let go. **Video** records until you press ⇧⌘2 again or click the checkmark, with your voice if **Record my voice in videos** is on. The red × asks whether to [save it](#cancelled-and-lost-recordings). Esc is left to the app you are filming.
 4. **Use it.** The snap is copied, and a result card appears in the widget with **Copy**, **Path**, **Pin** and **Toss**. Rest on it for a large picture, or drag it into any app. The wand takes your words and pastes them with the snap as a prompt.
 
 The picker, the widget and the camera shelf are never in the picture. The OpenSpeech window is, when it is open where you snap. Screen Snap needs **Screen Recording** permission.
@@ -105,11 +105,29 @@ Not there yet: pausing a video, recording sound from other apps, and recording s
 | Screen Snap | ⇧ ⌘ 2 | Press to [snap](#screen-snap), and again to finish a video. Ignored during a dictation. |
 | Paste Back | ⌃ ⌘ V | Idle. Pastes a waiting Magic Capture prompt first, if there is one. |
 
-**Settings → Shortcuts** records replacement chords and also offers tap-to-toggle. The default hold has a 65 ms arming interval to filter ordinary Option–Command shortcuts. Another key, an extra modifier or a pointer gesture disarms a pending hold. Once recording starts, ordinary typing passes through, including Space, Return, Backspace and Tab. Escape cancels the active dictation, with five seconds to keep it. Pause and resume can be assigned a shortcut with a modifier; by default, use the widget buttons.
+**Settings → Shortcuts** records replacement chords and also offers tap-to-toggle. The default hold has a 65 ms arming interval to filter ordinary Option–Command shortcuts. Another key, an extra modifier or a pointer gesture disarms a pending hold. Once recording starts, ordinary typing passes through, including Space, Return, Backspace and Tab. Escape cancels the active dictation, and asks first if there is something to lose. Pause and resume can be assigned a shortcut with a modifier; by default, use the widget buttons.
 
 For hands-free dictation, press Space while holding ⌥⌘, then release all three keys. Keep speaking and tap ⌥⌘ again or click the checkmark to finish.
 
-The dormant widget sits above the Dock across Spaces, and follows the Dock when it moves to another display. During capture it expands into a live audio waveform with elapsed time. Rest the pointer on the dormant widget to open it: Speech, Magic Capture, Snap and Settings, shown as icons, with a word and the shortcut above the one you point at. Settings opens a small box with the shortcuts and the two paste choices, and **All settings…** for the rest. The controls retract when the pointer leaves. Rest the pointer on any other control in the widget, the menu bar tray or the camera shelf to read what it does. Clicking Speech starts a hands-free take. Pause, Resume and Finish are available during a hands-free take. Click the red × or press Esc to cancel the active take while recording, paused, transcribing or cleaning up. The widget then shows **Cancelling** and fills over five seconds. Click **Keep this recording** before it is full to carry on: a recording resumes hands-free, and a take already being processed is inserted as usual. The same countdown appears when the microphone disconnects or transcription fails; keeping the take then transcribes what was captured. If that second try also fails, the take ends with **Couldn't transcribe this recording** instead of counting down again. A take with no speech in it ends at once with **No speech heard**, since there is nothing to keep. Takes under two seconds are discarded at once. Pressing the dictation shortcut during the countdown drops the cancelled take at once and starts a new recording. Esc remains available alongside any custom cancel shortcut. Closing the studio window leaves the widget and global shortcuts running. In OpenSpeech 1.6.2 or later, press **Command-Q** while the studio window is active to quit the app. Use **Settings → General → Show menu bar icon** to hide or restore the status item. **All settings…** in the widget and reopening OpenSpeech from Applications both open the studio. Right-click the widget for Settings, Quit and an active Undo Last Paste action.
+The dormant widget sits above the Dock across Spaces, and follows the Dock when it moves to another display. During capture it expands into a live audio waveform with elapsed time. Rest the pointer on the dormant widget to open it: Speech, Magic Capture, Snap and Settings, shown as icons, with a word and the shortcut above the one you point at. Settings opens a small box with the shortcuts and the two paste choices, and **All settings…** for the rest. The controls retract when the pointer leaves. Rest the pointer on any other control in the widget, the menu bar tray or the camera shelf to read what it does. Clicking Speech starts a hands-free take. Pause, Resume and Finish are available during a hands-free take. Click the red × or press Esc to cancel the active take while recording, paused, transcribing or cleaning up. A recording of three seconds or more is never thrown away without asking: see [Save this?](#cancelled-and-lost-recordings). Esc remains available alongside any custom cancel shortcut. Closing the studio window leaves the widget and global shortcuts running. In OpenSpeech 1.6.2 or later, press **Command-Q** while the studio window is active to quit the app. Use **Settings → General → Show menu bar icon** to hide or restore the status item. **All settings…** in the widget and reopening OpenSpeech from Applications both open the studio. Right-click the widget for Settings, Quit and an active Undo Last Paste action.
+
+## Cancelled and lost recordings
+
+> New in 1.13.0. Build from source to use it.
+
+<img src="Verification/Widget/save-this.png" width="164" alt="The widget asks Save this? with the buttons Keep going, Save draft and Discard">
+
+Press Esc or click the red × on a recording of three seconds or more, and the widget asks **Save this?**
+
+- **Keep going** takes the cancel back. A recording resumes hands-free, and a take that was already being processed is inserted as usual. After a lost microphone it says **Use it**, and after a failed transcription **Try again**.
+- **Save draft** stops and keeps it.
+- **Discard** deletes it now. A video goes to the Trash.
+
+If you do nothing for five seconds, it is saved as a draft. Starting a new recording also saves the old one as a draft. A screen video asks the same when you click its red ×, and goes on recording until you answer. Shorter recordings are dropped at once.
+
+**Drafts** also keeps recordings of three seconds or more in which no words were heard, that could not be transcribed, or that were cut off because OpenSpeech quit or crashed. It appears in the menu bar tray and in the OpenSpeech window only when there is something in it. Play a draft to hear or see what it was, then choose **Turn into words**, **Turn into a prompt** or **Save the video**, or delete it. The words are copied and added to History. You cannot go on recording a draft.
+
+Drafts stay in OpenSpeech’s data folder on your Mac and are deleted after seven days. After a crash, a Magic Capture comes back as sound without its pictures, and a screen video cannot be rescued.
 
 ## Spoken commands
 
@@ -159,7 +177,7 @@ For example, *“Um, let’s schedule it for Tuesday, actually no, Wednesday at 
 
 > New in 1.7.0. The 1.6.6 download above does not include it yet, so [build from source](#build-and-verify) to use it.
 
-While recording hands-free, click the wand button. Recording stops and a small box asks what to do with what you said: *make this a short email*, *bullet points*, *translate to Hebrew*. Press Return to insert the result, or Return on an empty box to insert the take as usual. Esc cancels, with the usual five seconds to keep the recording.
+While recording hands-free, click the wand button. Recording stops and a small box asks what to do with what you said: *make this a short email*, *bullet points*, *translate to Hebrew*. Press Return to insert the result, or Return on an empty box to insert the take as usual. Esc cancels, and asks **Save this?** first.
 
 This is the **Reshape** step. It runs on your Mac over a private socket. Download **Gemma 4 · E4B** under **Settings → Models** for the best results, especially outside English. OpenSpeech picks it automatically, and otherwise uses Qwen3.5 4B or 2B if one is installed. You do not need to **Select** it: that button changes the cleanup model. The model is loaded only while a take is being transformed. History keeps both what you said and the result. Check translations and rewritten facts before sending.
 
@@ -193,6 +211,7 @@ Only optional model downloads need internet access after installation. The app v
 | Holding ⌥⌘ does nothing | Hold both keys until the waveform appears. Confirm all three rows in **Settings → General** are enabled. Check **Settings → Shortcuts** for changes or conflicts. |
 | OpenSpeech is already enabled but shortcuts fail after updating | Quit OpenSpeech. In **Privacy & Security → Accessibility**, remove the old OpenSpeech entry and use **+** to add the copy in Applications. Turn it on and reopen the app. From 1.7.1, **Settings → Enable** clears the outdated entry for you. Ad-hoc builds need fresh approval after every update; builds signed with the same identity do not. |
 | No speech is detected | Check **System Settings → Sound → Input**. Speak and confirm the input meter moves. Verify the app’s Microphone permission. |
+| A recording is gone | Click the menu bar icon and look for **Drafts**. Cancelled, silent and failed recordings of three seconds or more wait there for seven days. |
 | A preview appears instead of a paste | Click an editable field and press **⌃⌘V**. If the app cannot verify the field, use **Copy** and paste manually. Some web editors expose limited accessibility information. |
 | A model won’t load | Check free space and open **Settings → Models → Retry model preparation** if shown. For a failed optional download, reconnect and retry or select bundled Utter. Verbatim can run with speech recognition alone. |
 | You closed the window or hid the menu icon | Hover above the Dock and open Settings, or reopen OpenSpeech from Applications. Right-click the widget to quit. |
@@ -217,7 +236,7 @@ Undo targets the recorded field and inserted span. It checks the deadline, focus
 
 **Export approved…** writes a UTF-8 JSONL file with one conversation per line. Each has system, user and assistant messages containing the editing prompt, original speech transcript and approved target. A thumbs-up alone does not approve a record. Approved corrections can become short style examples in later cleanup prompts. Two or more matching word/phrase corrections produce a dictionary suggestion for review. Training runs are separate from dictation. No model parameters change automatically.
 
-Local files are under `~/Library/Application Support/Stilltype/`. Library.json stores history, settings, approval state and the dictionary. Models contains optional installed GGUFs. Temporary contains active takes. Completed, failed and cancelled takes are removed unless audio retention was enabled for a completed recording. The next launch clears interrupted temporary WAV files. Retained WAVs are accessible from History. Model downloads are the app’s outbound network operation. Inference calls use a filesystem Unix socket in a private directory.
+Local files are under `~/Library/Application Support/Stilltype/`. Library.json stores history, settings, approval state and the dictionary. Models contains optional installed GGUFs. Temporary contains active takes. Drafts holds [cancelled and lost recordings](#cancelled-and-lost-recordings) for seven days. The audio of a completed take is removed unless audio retention is on. The next launch moves what a crash left in Temporary to Drafts. Retained WAVs are accessible from History. Model downloads are the app’s outbound network operation. Inference calls use a filesystem Unix socket in a private directory.
 
 ## Memory and CPU use
 
@@ -238,7 +257,7 @@ The **Feedback** page lists every note, and you can write one there too. Each no
 
 Transcription-specific ratings, corrections and approval for training live in **History**.
 
-**Settings → Storage** shows file sizes for recordings, the local library, diagnostics, temporary audio and models, with a combined total. Choose **See more** on an entry in History to delete its audio while keeping the text and approval, or delete the dictation and its recording together. Storage also provides bulk deletion. Every deletion asks for confirmation. Files you exported elsewhere remain under your control.
+**Settings → Storage** shows file sizes for recordings, the local library, diagnostics, temporary audio, drafts and models, with a combined total. Choose **See more** on an entry in History to delete its audio while keeping the text and approval, or delete the dictation and its recording together. Storage also provides bulk deletion. Every deletion asks for confirmation. Files you exported elsewhere remain under your control.
 
 The optional local diagnostics contain event times, matched actions, model identity, processing durations, permission state and delivery outcomes such as a missing field or changed target. They exclude transcript text, audio and clipboard contents. View recent events, reveal the JSONL files, switch logging off or clear the logs in Storage. The current and previous log files together are capped at approximately 1 MiB.
 

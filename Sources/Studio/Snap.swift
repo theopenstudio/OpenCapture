@@ -117,7 +117,7 @@ struct Snap: Identifiable, Equatable {
     thumbnails.setObject(made, forKey: snap.id as NSString)
     return made
   }
-  private static func read(_ snap: Snap, side: CGFloat = 1000) -> CGImage? {
+  static func read(_ snap: Snap, side: CGFloat = 1000) -> CGImage? {
     switch snap.kind {
     case .picture:
       guard let source = CGImageSourceCreateWithURL(snap.url as CFURL, nil) else { return nil }
@@ -143,6 +143,8 @@ enum SnapTarget {
 }
 struct SnapChoice { var target: SnapTarget, video = false }
 enum SnapPaste: String, Codable, CaseIterable { case off, snap, path }
+/// What happens to a video once it is complete.
+enum SnapFate { case keep, draft, toss }
 enum SnapState { case off, picking, taking, filming, saving }
 
 /// Records one video. `level` gets the microphone's loudness from 0 to 1.
