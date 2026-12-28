@@ -35,6 +35,9 @@ import Testing
       }
       keys.onAction = { [unowned self] in log.append("action \($0)") }
       keys.onSnap = { [unowned self] in log.append("snap") }
+      keys.recordKey = PressShortcut.record.standard
+      keys.recordFaceKey = PressShortcut.recordFace.standard
+      keys.onRecord = { [unowned self] in log.append($0 ? "record with face" : "record") }
     }
     private func handle(_ name: String, _ effect: HoldEffect) {
       log.append("\(name) \(effect)")
@@ -129,6 +132,120 @@ import Testing
           phase: phase, holding: true, bindings: BindingKey.defaults, snap: usual
         ).contains(usual))
     }
+  }
+
+  // MARK: The record keys
+  private let records = [(BindingKey(10, 19), "record"), (BindingKey(14, 19), "record with face")]
+
+  @Test func theRecordChordsFireOnceAndAreSwallowedWhole() async throws {
+    for (chord, said) in records {
+      let b = Bench(snap: usual), keys = b.keys
+      // Pressed at once, before the hold on the same keys has begun.
+      _ = keys.route(.flags(chord.mods))
+      #expect(keys.route(.down(19, chord.mods, false)))
+      #expect(keys.route(.down(19, chord.mods, true)) && keys.route(.up(19)))
+      _ = keys.route(.flags(0))
+      try await pause()
+      #expect(b.log == [said], "\(b.log)")
+    }
+  }
+  /// ⌥⌘2 starts with the dictation keys, and the face one passes them on the way.
+  @Test func aRecordChordPressedSlowlyTakesOverFromAHold() async throws {
+    for (chord, said) in records {
+      for dictation in [true, false] {
+        let b = Bench(snap: usual), keys = b.keys
+        // Magic Capture uses ⌥⌘ when dictation has the other pair.
+        if !dictation {
+          keys.bindings[.toggle] = .init(3)
+          keys.bindings[.lock] = .init(3, 49)
+          keys.agentKey = .init(10)
+        }
+        _ = keys.route(.flags(10))
+        for _ in 0..<300 where b.phase == .idle { try await pause(10) }
+        b.clock = 0.4
+        if chord.mods != 10 { _ = keys.route(.flags(chord.mods)) }
+        #expect(keys.route(.down(19, chord.mods, false)) && keys.route(.up(19)))
+        _ = keys.route(.flags(0))
+        for _ in 0..<300 where !b.log.contains(said) { try await pause(10) }
+        let gave = dictation ? "hold interrupted" : "interrupted"
+        #expect(Array(b.log.filter { $0 != "dictate finish" && $0 != "agent finish" }.suffix(2)) == [gave, said], "\(b.log)")
+      }
+    }
+  }
+  @Test func aRecordChordIsIgnoredDuringADictationAndHeardInASession() async throws {
+    for (chord, said) in records {
+      let b = Bench(snap: usual), keys = b.keys
+      b.phase = .recording
+      keys.locked = { true }
+      #expect(keys.route(.down(19, chord.mods, false)) && keys.route(.up(19)))
+      try await pause(30)
+      #expect(b.log.isEmpty, "\(b.log)")
+      b.agentTake = true
+      keys.sessionOn = { true }
+      #expect(keys.route(.down(19, chord.mods, false)) && keys.route(.up(19)))
+      for _ in 0..<300 where b.log.isEmpty { try await pause(10) }
+      #expect(b.log == [said])
+    }
+    let b = Bench(snap: usual)
+    b.keys.learn = { _ in }
+    #expect(!b.keys.route(.down(19, 10, false)))
+  }
+  @Test func secureInputStillHearsTheRecordChords() {
+    let wanted = records.map(\.0)
+    let needed = SecureInputChords.needed(
+      phase: .idle, holding: true, bindings: BindingKey.defaults, record: wanted)
+    #expect(wanted.allSatisfy(needed.contains))
+  }
+  @Test func theRecordShortcutsGiveWayAndNeverMatch() throws {
+    let b = try learner()
+    defer { b.end() }
+    let s = b.s, record = BindingKey(10, 19), face = BindingKey(14, 19)
+    func press(_ which: PressShortcut, _ chord: BindingKey) {
+      s.message = ""
+      s.learnPress(which)
+      #expect(s.learningPress == which)
+      s.keys.learn?(chord)
+      #expect(s.learningPress == nil)
+    }
+    s.updateAgentKey()
+    #expect(s.keys.snapKey == usual && s.keys.recordKey == record && s.keys.recordFaceKey == face)
+    // Snap takes the usual record keys, so that one simply has none.
+    press(.snap, record)
+    #expect(s.snapShortcut == record && s.keys.recordKey == nil && s.keys.recordFaceKey == face)
+    #expect(s.message == Studio.needsKeys(.record))
+    // Keys somebody picked cannot be picked again, or taken by another shortcut.
+    press(.record, record)
+    #expect(s.message.contains("overlaps") && s.library.preferences.recordBinding == nil)
+    s.message = ""
+    s.learn(.recall)
+    s.keys.learn?(record)
+    #expect(s.message.contains("Screen Snap") && s.keys.bindings[.recall] == .init(9, 9))
+    press(.recordFace, .init(12, 21))
+    s.message = ""
+    s.learnAgent()
+    s.keys.learn?(.init(12, 21))
+    #expect(s.message.contains("Record with your face") && s.library.preferences.agentBinding == nil)
+    // Dictation, Magic Capture and lone modifiers are refused.
+    for taken in [BindingKey(9, 9), .init(10, 49), .init(3, 49), .init(10)] {
+      press(.record, taken)
+      #expect(!s.message.isEmpty && s.library.preferences.recordBinding == nil, "\(taken)")
+    }
+    // Another action on a usual record shortcut takes it over.
+    for which in PressShortcut.allCases { s.library.preferences[keysOf: which] = nil }
+    s.updateAgentKey()
+    s.message = ""
+    s.learn(.recall)
+    s.keys.learn?(face)
+    #expect(s.message == Studio.needsKeys(.recordFace) && s.keys.recordFaceKey == nil)
+    s.keys.bindings = BindingKey.defaults
+    s.setSnap(false)
+    #expect(s.pressShortcuts.isEmpty && s.keys.recordKey == nil && s.keys.recordFaceKey == nil)
+    s.setSnap(true)
+    #expect(s.keys.recordKey == record && s.keys.recordFaceKey == face)
+    s.learnPress(.record)
+    s.stopLearning()
+    #expect(s.learningPress == nil && s.keys.learn == nil)
+    #expect(SettingPlace.find(["record", "face"]).map(\.section).contains(.shortcuts))
   }
 
   // MARK: Clashes
@@ -237,6 +354,7 @@ import Testing
     old.preferences.undoSeconds = 9
     let read = try JSONDecoder().decode(Library.self, from: JSONEncoder().encode(old))
     #expect(read.preferences.undoSeconds == 9 && read.preferences.snapBinding == nil)
+    #expect(read.preferences.recordBinding == nil && read.preferences.snapVideo == nil)
     var new = Library()
     new.preferences.undoSeconds = 7
     new.preferences.magicPaste = false
@@ -245,6 +363,13 @@ import Testing
     new.preferences.snapPaste = .path
     new.preferences.snapSound = false
     new.preferences.cameraShelf = false
+    new.preferences.recordBinding = .init(12, 21)
+    new.preferences.recordFaceBinding = .init(12, 22)
+    new.preferences.snapVideo = true
+    let again = try JSONDecoder().decode(Library.self, from: JSONEncoder().encode(new))
+    #expect(
+      again.preferences.recordBinding == .init(12, 21) && again.preferences.snapVideo == true
+        && again.preferences.recordFaceBinding == .init(12, 22))
     let back = try JSONDecoder().decode(OldLibrary.self, from: JSONEncoder().encode(new))
     #expect(back.preferences.undoSeconds == 7 && back.preferences.bindings == BindingKey.defaults)
   }

@@ -199,6 +199,7 @@ struct Indicator: View {
           if shows == .session, !s.spaceFolded { CaptureSpace(s: s).padding(.bottom, SpaceBox.apart - 6) }
           if let note = s.foldedNote { FaceNotePill(note: note, icon: "info.circle") }
           if s.snapState == .filming, let note = s.faceNote { FaceNotePill(note: note) }
+          if s.snapState == .filming, let note = s.filmNote { FaceNotePill(note: note, icon: "camera") }
           if let quiet = s.quietMicrophone { QuietPill(s: s, microphone: quiet) }
           RecordingPill(s: s)
         }.padding(.bottom, 3)
@@ -341,7 +342,7 @@ struct RecordingPill: View {
     } else if !video, s.agentTake, s.circles > 0 {
       parts.append(chip(s.circles))
     }
-    let buttons: CGFloat = !full ? 1 : video ? 3 : 4
+    let buttons: CGFloat = full ? 4 : 1
     return parts.reduce(leading + trailing, +) + CGFloat(parts.count - 1) * spacing + 6
       + buttons * button
   }
@@ -390,7 +391,9 @@ struct RecordingPill: View {
       HStack(spacing: 0) {
         if full {
           button("Add a prompt", "wand.and.stars") { wand(video: video) }
-          if !video {
+          if video {
+            button("Take a picture. The video goes on.", "camera") { s.pictureWhileFilming() }
+          } else {
             let paused = s.phase == .paused
             button(paused ? "Resume" : "Pause", paused ? "play.fill" : "pause.fill") { s.act(.pause) }
           }
@@ -563,7 +566,12 @@ private struct OpenWidget: View {
       let label = s.keys.bindings[.toggle]?.label ?? ""
       return ("Speech", label.isEmpty ? "" : (s.keys.usesHold ? "hold " : "tap ") + label)
     case .magic: return ("Magic Capture", s.agentShortcut.map { "hold " + $0.label } ?? "")
-    case .snap: return ("Snap", s.snapShortcut.map { "press " + $0.label } ?? "")
+    case .snap:
+      let presses = s.pressShortcuts
+      let parts = [
+        presses[.snap].map { "press " + $0.label }, presses[.record].map { "record " + $0.label },
+      ]
+      return ("Snap", parts.compactMap { $0 }.joined(separator: " · "))
     case .settings: return ("Settings", "")
     case .feedback: return ("Feedback", "")
     }

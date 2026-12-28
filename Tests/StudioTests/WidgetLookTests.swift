@@ -163,8 +163,8 @@ import Testing
     s.recordingLocked = false
     s.snapState = .filming
     s.snapSeconds = 64
-    // No pause for a video, so it is narrower than speech by that button.
-    #expect(WidgetSize.of(s).width == speech - RecordingPill.button)
+    // A video has a camera button where speech has pause, so both are as wide.
+    #expect(WidgetSize.of(s).width == speech)
     try capture(s, "11-filming")
     s.snapState = .saving
     size(s, 56, 48)

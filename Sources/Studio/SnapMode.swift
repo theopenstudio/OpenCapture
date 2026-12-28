@@ -19,28 +19,63 @@ extension Studio {
     working = false
     changeID = nil
   }
-  /// The shortcut and the button: start, give up picking, or finish a video.
+  /// The Snap shortcut and button: start, give up picking, or take a picture during a video.
   func snap() {
     switch snapState {
     case .off: startSnap()
     case .picking: snapPicker?.cancel()
-    case .filming: finishSnap()
+    case .filming: if inSession { capture(.screen) } else { pictureWhileFilming() }
     case .taking, .saving: break
     }
   }
-  /// During a hands-free Magic Capture it becomes part of that. See Session.swift.
-  func startSnap(video: Bool = false) {
-    guard phase == .idle || inSession, !pasting, let snapPicker else { return }
-    stopLearning()
-    guard screenAllowed() else {
-      if inSession {
-        note("Pictures and videos need Screen Recording", seconds: 8)
-      } else {
-        toast("Allow Screen Recording, then snap again", "rectangle.dashed.badge.record")
-      }
-      permissions("Screen Recording")
-      return
+  /// The record keys: the display under the pointer at once, and again to finish. `face` puts you
+  /// in this one video and leaves the setting alone.
+  func record(face: Bool = false) {
+    switch snapState {
+    case .filming: return finishSnap()
+    case .taking, .saving: return
+    case .off, .picking: break
     }
+    guard phase == .idle || inSession, !pasting, !askingToRecord, !quitting else { return }
+    stopLearning()
+    if snapState == .picking {
+      closePicker()
+      followPointer()
+    }
+    guard mayCapture() else { return }
+    guard face, cameraAccess() == .notDetermined else { return recordScreen(face: face) }
+    // Ask before the video starts, or its first seconds would have no face.
+    let session = inSession, id = sessionID
+    askingToRecord = true
+    Task {
+      _ = await askCamera()
+      askingToRecord = false
+      // Without the camera it records the screen alone, and says so.
+      guard !quitting, inSession == session, !session || sessionID == id, snapState == .off
+      else { return }
+      recordScreen(face: true)
+    }
+  }
+  private func recordScreen(face: Bool) {
+    if inSession { return capture(.screen, video: true, face: face) }
+    guard phase == .idle, !pasting else { return }
+    clearForCapture()
+    guard let screen = pointerScreen() else { return toast("No display to capture", "video.slash") }
+    film(.screen(screen), face: face)
+  }
+  /// Without Screen Recording it says so and opens that permission.
+  private func mayCapture() -> Bool {
+    if screenAllowed() { return true }
+    if inSession {
+      note("Pictures and videos need Screen Recording", seconds: 8)
+    } else {
+      toast("Allow Screen Recording, then snap again", "rectangle.dashed.badge.record")
+    }
+    permissions("Screen Recording")
+    return false
+  }
+  /// The widget gets out of the way. A session keeps what it shows.
+  private func clearForCapture() {
     if !inSession {
       dismissReceipt()
       foldShelf()
@@ -48,6 +83,16 @@ extension Studio {
     }
     widgetHovered = false
     largeCapture = nil
+  }
+  /// During a hands-free Magic Capture it becomes part of that. See Session.swift.
+  /// Nil opens on picture or video as it was last used, and remembers what is picked.
+  func startSnap(video: Bool? = nil) {
+    guard phase == .idle || inSession, !pasting, let snapPicker else { return }
+    stopLearning()
+    guard mayCapture() else { return }
+    clearForCapture()
+    remembersPick = video == nil
+    let video = video ?? (library.preferences.snapVideo == true)
     pickingVideo = video
     snapState = .picking
     followPointer()
@@ -64,6 +109,10 @@ extension Studio {
       followPointer()
       onHUD(true)
       return
+    }
+    if remembersPick, choice.video != (library.preferences.snapVideo == true) {
+      library.preferences.snapVideo = choice.video ? true : nil
+      save()
     }
     if inSession {
       snapState = .off
@@ -85,11 +134,41 @@ extension Studio {
       } catch { snapFailed(error) }
     }
   }
-  func film(_ target: SnapTarget) {
+  /// A picture of the display under the pointer while a video records. The video goes on.
+  func pictureWhileFilming() {
+    guard snapState == .filming, mayCapture() else { return }
+    guard let screen = pointerScreen() else { return pictureNote("No display to capture") }
+    let take = snapPicture, hidden = ownWindows(), limit = screenLimit, id = UUID()
+    filmPictures[id] = Task {
+      defer { filmPictures[id] = nil }
+      do {
+        let image = try await screenAnswer(within: limit) { try await take(.screen(screen), hidden) }
+        let snap = try snaps.add(image)
+        log(.snapTaken, outcome: snap.kind.rawValue)
+        pictureNote(sayWhere(snap) ?? "Picture saved")
+      } catch {
+        log(.snapFailed, errorCode: (error as NSError).code)
+        message = error.localizedDescription
+        pictureNote("Couldn't save the picture")
+      }
+    }
+  }
+  /// Over the pill while the video runs. After it, only trouble is still worth saying.
+  private func pictureNote(_ text: String) {
+    if snapState == .filming {
+      filmNote = text
+      filmNoteUntil = uptime + 3
+      onHUD(true)
+    } else if text != "Picture saved", snapState == .off, phase == .idle, !showsResult {
+      toast(text, "exclamationmark.circle")
+    }
+  }
+  func film(_ target: SnapTarget, face: Bool = false) {
     guard let snapFilm else { return snapFailed(Issue("Video is not available.")) }
     let session = inSession
     if session { sessionFilmStarted(target) }
-    filmsFace = library.preferences.snapFace == true
+    faceOnce = face
+    filmsFace = face || library.preferences.snapFace == true
     faceArea = filmsFace ? faceRect(target) : nil
     faceNote = nil
     snapState = .filming
@@ -208,7 +287,9 @@ extension Studio {
     addAfterSnap = false
     snapFate = .keep
     filmsFace = false
+    faceOnce = false
     faceNote = nil
+    filmNote = nil
     faceArea = nil
     pickingVideo = false
     endQuestion()

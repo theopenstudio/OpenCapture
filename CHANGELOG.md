@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.22.0
+
+- Record your screen with one shortcut. **⌥⌘2** records the whole display under the pointer at once, and finishes it when pressed again. **⌥⇧⌘2** does the same with your face in that video only. Both can be changed in **Settings → Shortcuts**.
+- While a video records, **⇧⌘2** now takes a picture and the video goes on. It used to finish the video. The recording pill has a camera button that does the same.
+- The picker shows **Picture**, **Video** and **Video + face** side by side, and opens on the one you used last. Press **P**, **V**, or **C** or **F**.
+- During a hands-free Magic Capture, the record keys add a video of the display to it.
+
 ## 1.21.0
 
 - Capture while you talk. A hands-free Magic Capture (hold ⌃⌥ and tap Space) is now a session: it goes on listening while you circle things, take pictures and record videos. **⌃⇧A** takes an area, **⌃⇧W** the window under the pointer and **⌃⇧S** the whole screen. Add **⌘** for a video, and press the same keys again to finish it. ⇧⌘2 works too. These keys belong to OpenCapture only while a session runs.

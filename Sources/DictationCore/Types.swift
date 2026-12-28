@@ -97,7 +97,7 @@ public struct BindingKey: Codable, Equatable {
 public enum SecureInputChords {
   public static func needed(
     phase: Phase, holding: Bool, bindings: [Action: BindingKey], agent: BindingKey? = nil,
-    snap: BindingKey? = nil, session: Bool = false
+    snap: BindingKey? = nil, record: [BindingKey] = [], session: Bool = false
   ) -> [BindingKey] {
     var chords = [BindingKey]()
     func add(_ chord: BindingKey) {
@@ -118,6 +118,7 @@ public enum SecureInputChords {
     }
     // Registered during a take too, so it never reaches the app underneath.
     if let snap { add(snap) }
+    record.forEach(add)
     if session { SessionShortcut.all.forEach(add) }
     if phase != .idle {
       add(.escape)

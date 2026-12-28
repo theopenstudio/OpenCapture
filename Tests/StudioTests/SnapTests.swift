@@ -8,6 +8,11 @@ import Testing
   var done: ((SnapChoice?) -> Void)?
   func pick(done: @escaping @MainActor (SnapChoice?) -> Void) { self.done = done }
   func cancel() { choose(nil) }
+  /// What the bar was asked to open on.
+  var offered: (video: Bool, camera: Bool)?
+  func offer(video: Bool, camera: Bool, changed: @escaping @MainActor (Bool, Bool) -> Void) {
+    offered = (video, camera)
+  }
   func choose(_ choice: SnapChoice?) {
     let answer = done
     done = nil
@@ -127,7 +132,7 @@ func snapImage(_ width: Int = 60, _ height: Int = 40) -> CGImage {
       b.s.snap()
       b.picker.choose(SnapChoice(target: b.anywhere, video: true))
       if !slow { try await b.until { b.s.snapFilmRunning } }
-      b.s.snap()
+      b.s.record()
       try await b.until { b.s.shownSnap != nil }
       #expect(b.film.stopped == 1 && b.s.shownSnap?.kind == .video && b.s.snapState == .off)
     }

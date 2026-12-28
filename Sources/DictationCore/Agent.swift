@@ -24,6 +24,35 @@ public enum AgentShortcut {
   }
 }
 
+/// The shortcuts of Screen Snap that are pressed once: Snap, and the two that record at once.
+public enum PressShortcut: CaseIterable, Sendable {
+  case snap, record, recordFace
+  /// ⇧⌘2, ⌥⌘2 and ⌥⇧⌘2.
+  public var standard: BindingKey {
+    switch self {
+    case .snap: return SnapShortcut.standard
+    case .record: return BindingKey(10, 19)
+    case .recordFace: return BindingKey(14, 19)
+    }
+  }
+  /// The keys each one has now. What the person chose counts first, so a standard shortcut gives
+  /// way to it. Without a free pair of keys a shortcut has none.
+  public static func resolve(
+    chosen: [PressShortcut: BindingKey], bindings: [Action: BindingKey], agent: BindingKey?
+  ) -> [PressShortcut: BindingKey] {
+    var keys = [PressShortcut: BindingKey]()
+    func take(_ press: PressShortcut, _ chord: BindingKey?) {
+      guard keys[press] == nil, let chord, !keys.values.contains(chord),
+        SnapShortcut.isFree(chord, bindings, agent: agent)
+      else { return }
+      keys[press] = chord
+    }
+    for press in allCases { take(press, chosen[press]) }
+    for press in allCases { take(press, press.standard) }
+    return keys
+  }
+}
+
 /// The Screen Snap shortcut: modifiers and one key, pressed once.
 public enum SnapShortcut {
   /// ⇧⌘2

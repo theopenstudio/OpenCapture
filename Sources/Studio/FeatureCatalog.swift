@@ -8,7 +8,8 @@ enum FeatureTopic: String, CaseIterable {
 enum FeatureIcon: Equatable { case symbol(String), mode(CaptureMode) }
 
 /// One thing OpenCapture can do, in the words people read. Shortcuts can be changed, so texts
-/// name them as `{dictate}`, `{lock}`, `{magic}`, `{snap}`, `{paste}` and `{cancel}`.
+/// name them as `{dictate}`, `{lock}`, `{magic}`, `{snap}`, `{record}`, `{recordFace}`, `{paste}` and
+/// `{cancel}`.
 struct Feature: Identifiable {
   /// Permanent. Links, demo files and the switches below use it.
   let slug: String
@@ -236,9 +237,32 @@ enum FeatureCatalog {
       intents: ["screenshot", "screen capture", "snip", "picture of a window"],
       since: "1.10.0", icon: .mode(.snap), destination: .settings, section: "Screen Snap"),
     Feature(
+      slug: "snap-record", topic: .snap, title: "Record your screen with one shortcut",
+      summary:
+        "Press {record} and the whole display under the pointer is recorded at once. Press {record} again to finish.",
+      highlights: [
+        "Press {recordFace} to record with your face in that video. **Show my face in videos** stays as you left it.",
+        "Either of the two finishes a video that runs, however it was started.",
+        "During a hands-free Magic Capture the video becomes part of it.",
+        "Change both under **Settings → Shortcuts**.",
+      ],
+      intents: ["quick screen recording", "record shortcut", "record screen with face", "start recording"],
+      since: "1.22.0", icon: .symbol("record.circle"), destination: .settings,
+      section: "Screen Snap"),
+    Feature(
+      slug: "snap-during-video", topic: .snap, title: "Take a picture while you record",
+      summary:
+        "While a video records, press {snap} or click the camera in the pill. A picture of the display under the pointer is saved, and the video goes on.",
+      highlights: [
+        "Take as many as you like. Each one is an ordinary snap.",
+        "**Picture saved** shows over the pill.",
+      ],
+      intents: ["screenshot while recording", "photo during video", "picture in a recording"],
+      since: "1.22.0", icon: .symbol("camera"), destination: .settings, section: "Screen Snap"),
+    Feature(
       slug: "snap-video", topic: .snap, title: "Film your screen with your voice",
       summary:
-        "Press {snap}, choose **Video**, and pick an area, a window or the whole screen. Press {snap} again or click the checkmark to finish.",
+        "Press {snap}, choose **Video**, and pick an area, a window or the whole screen. Press {record} or click the checkmark to finish.",
       highlights: [
         "Turn your voice off with **Record my voice in videos** in **Settings → Screen Snap**.",
         "The wand finishes the video and lets you add a prompt to it.",
@@ -261,9 +285,10 @@ enum FeatureCatalog {
     Feature(
       slug: "snap-face", topic: .snap, title: "Show your face in a video",
       summary:
-        "Press {snap}, choose **Video**, then click **Camera off** to turn the camera on. Your face appears in a round bubble. Drag it where you want it, also while recording.",
+        "Press {snap} and choose **Video + face**. Your face appears in a round bubble. Drag it where you want it, also while recording.",
       highlights: [
-        "It starts off and is remembered. The switch is also **Show my face in videos** in **Settings → Screen Snap**.",
+        "Your choice is remembered. **Video** turns it off again, and the switch is also **Show my face in videos** in **Settings → Screen Snap**.",
+        "{recordFace} records the screen with your face for one video only.",
         "It works for an area, a window and the whole screen. In a window video the bubble sits inside the window.",
         "The camera is on only while such a video is set up or recorded, and you are mirrored, as on screen.",
         "Without a camera, or with it unplugged or not allowed, the screen is still recorded and OpenCapture says so.",
@@ -599,14 +624,17 @@ enum FeatureCatalog {
 
   // MARK: Shortcuts in the text
 
-  static let tokens = ["dictate", "lock", "magic", "snap", "paste", "cancel"]
+  static let tokens = [
+    "dictate", "lock", "magic", "snap", "record", "recordFace", "paste", "cancel",
+  ]
   /// Bold marks stay. `**` is Markdown for both the page and the file.
   static func fill(_ text: String, _ keys: [String: String]) -> String {
     keys.reduce(text) { $0.replacingOccurrences(of: "{\($1.key)}", with: $1.value) }
   }
-  static func keys(_ bindings: [Action: BindingKey], magic: BindingKey?, snap: BindingKey?)
-    -> [String: String]
-  {
+  static func keys(
+    _ bindings: [Action: BindingKey], magic: BindingKey?, snap: BindingKey?, record: BindingKey?,
+    recordFace: BindingKey?
+  ) -> [String: String] {
     func name(_ action: Action, _ otherwise: String) -> String {
       bindings[action]?.label ?? otherwise
     }
@@ -614,12 +642,15 @@ enum FeatureCatalog {
       "dictate": name(.toggle, "the dictation keys"), "lock": name(.lock, "the lock keys"),
       "paste": name(.recall, "the Paste Back keys"), "cancel": name(.cancel, "Esc"),
       "magic": magic?.label ?? "the Magic Capture keys", "snap": snap?.label ?? "the Snap keys",
+      "record": record?.label ?? "the record keys",
+      "recordFace": recordFace?.label ?? "the keys that record with your face",
     ]
   }
   static var standardKeys: [String: String] {
     keys(
       BindingKey.defaults, magic: AgentShortcut.standard(beside: BindingKey.defaults),
-      snap: SnapShortcut.standard)
+      snap: SnapShortcut.standard, record: PressShortcut.record.standard,
+      recordFace: PressShortcut.recordFace.standard)
   }
 
   // MARK: Search

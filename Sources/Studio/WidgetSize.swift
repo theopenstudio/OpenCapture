@@ -42,7 +42,9 @@ enum WidgetShows {
       size.width = max(size.width, QuietPill.width(quiet) + 8)
       size.height += QuietPill.height + 6
     }
-    for note in [s.foldedNote, s.snapState == .filming ? s.faceNote : nil].compactMap({ $0 }) {
+    let filming = s.snapState == .filming
+    let notes = [s.foldedNote, filming ? s.faceNote : nil, filming ? s.filmNote : nil]
+    for note in notes.compactMap({ $0 }) {
       size.width = max(size.width, FaceNotePill.width(note) + 8)
       size.height += FaceNotePill.height + 6
     }

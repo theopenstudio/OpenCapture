@@ -87,6 +87,10 @@ extension Studio {
     if snapState == .filming { finishSnap() }
   }
   func followSession() {
+    if filmNote != nil, uptime >= filmNoteUntil {
+      filmNote = nil
+      onHUD(true)
+    }
     if sessionNote != nil, uptime >= sessionNoteUntil { sessionNote = nil }
   }
   func note(_ text: String, seconds: Double = 4) {
@@ -98,7 +102,9 @@ extension Studio {
 
   /// A shortcut or a button. The same video key again finishes the video. A button is under the
   /// pointer itself, so there the window still has to be pointed at.
-  func capture(_ pick: SessionShortcut.Pick, video: Bool = false, byButton: Bool = false) {
+  func capture(
+    _ pick: SessionShortcut.Pick, video: Bool = false, byButton: Bool = false, face: Bool = false
+  ) {
     guard inSession, snapState != .picking, snapState != .saving else { return }
     if snapState == .filming {
       if video { return finishSnap() }
@@ -110,7 +116,7 @@ extension Studio {
     }
     guard let screen = pointerScreen() else { return note("No display to capture") }
     switch pick {
-    case .screen: got(.screen(screen), video: video)
+    case .screen: got(.screen(screen), video: video, face: face)
     case .window:
       if !byButton, let window = pointerWindow() { return got(.window(window.id, screen), video: video) }
       if snapState == .filming { return note("Finish the video to pick a window") }
@@ -118,8 +124,8 @@ extension Studio {
     case .area: startSnap(video: video)
     }
   }
-  private func got(_ target: SnapTarget, video: Bool) {
-    if video { film(target) } else { takeForSession(target) }
+  private func got(_ target: SnapTarget, video: Bool, face: Bool = false) {
+    if video { film(target, face: face) } else { takeForSession(target) }
   }
 
   /// Saved like any other snap, so it is in the Drive whatever happens to the session. Another one

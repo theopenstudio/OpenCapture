@@ -15,7 +15,7 @@ import Testing
     b.s.snap()
     b.picker.choose(SnapChoice(target: b.anywhere, video: true))
     try await b.until { b.s.snapFilmRunning }
-    b.s.snap()
+    b.s.record()
     try await b.until { b.s.shownSnap != nil }
     return try #require(b.s.shownSnap)
   }

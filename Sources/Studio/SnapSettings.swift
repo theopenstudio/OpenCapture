@@ -1,47 +1,72 @@
 import DictationCore
 import Foundation
 
-/// The Snap shortcut and what Magic Capture does when it is let go.
+/// The Snap and record shortcuts, and what Magic Capture does when it is let go.
 extension Studio {
   /// Nil when off, or when another shortcut has both the chosen keys and the usual ones.
-  var snapShortcut: BindingKey? {
-    let prefs = library.preferences
-    if prefs.snapOff == true { return nil }
-    return [prefs.snapBinding, SnapShortcut.standard].compactMap { $0 }.first {
-      SnapShortcut.isFree($0, keys.bindings, agent: agentShortcut)
+  var snapShortcut: BindingKey? { pressShortcuts[.snap] }
+  var pressShortcuts: [PressShortcut: BindingKey] {
+    guard library.preferences.snapOff != true else { return [:] }
+    var chosen = [PressShortcut: BindingKey]()
+    for press in PressShortcut.allCases { chosen[press] = library.preferences[keysOf: press] }
+    return PressShortcut.resolve(chosen: chosen, bindings: keys.bindings, agent: agentShortcut)
+  }
+  /// The keys the person picked, while they are in use. Others may not take them.
+  func chosenKeys(_ press: PressShortcut) -> BindingKey? {
+    let own = library.preferences[keysOf: press]
+    return own == pressShortcuts[press] ? own : nil
+  }
+  /// What to say when `chord` would take keys the person picked for one of these.
+  func pressClash(_ chord: BindingKey, _ bindings: [Action: BindingKey], agent: BindingKey?)
+    -> String?
+  {
+    for press in PressShortcut.allCases {
+      if let own = chosenKeys(press), !SnapShortcut.isFree(own, bindings, agent: agent) {
+        return "\(chord.label) overlaps \(press.title)'s \(own.label). Choose different keys."
+      }
     }
+    return nil
   }
-  /// The keys the person picked for Snap, while they are in use. Others may not take them.
-  var chosenSnap: BindingKey? {
-    let own = library.preferences.snapBinding
-    return own == snapShortcut ? own : nil
+  /// What to say when one of these had keys before and now has none.
+  func lostKeys(since before: [PressShortcut: BindingKey]) -> String? {
+    let now = pressShortcuts
+    return PressShortcut.allCases.first { before[$0] != nil && now[$0] == nil }.map(Self.needsKeys)
   }
-  static let snapNeedsKeys = "Screen Snap needs its own keys now. Choose them below."
-  func learnSnap() {
+  static func needsKeys(_ press: PressShortcut) -> String {
+    "\(press.title) needs its own keys now. Choose them below."
+  }
+  static var snapNeedsKeys: String { needsKeys(.snap) }
+  var learningSnap: Bool { learningPress == .snap }
+  func learnSnap() { learnPress(.snap) }
+  func learnPress(_ press: PressShortcut) {
     guard keysReady, phase == .idle else {
       message = "Enable Accessibility and keyboard access before recording a shortcut."
       return
     }
     stopLearning()
-    learningSnap = true
+    learningPress = press
     keys.learn = { [weak self] chord in
       guard let self else { return }
-      self.learningSnap = false
+      self.learningPress = nil
       guard chord != .escape else { return }
       guard chord.key != nil else {
         self.message = "Add a letter or number to the modifiers."
         return
       }
-      guard SnapShortcut.isFree(chord, self.keys.bindings, agent: self.agentShortcut) else {
+      let taken = PressShortcut.allCases.contains { $0 != press && self.chosenKeys($0) == chord }
+      guard !taken, SnapShortcut.isFree(chord, self.keys.bindings, agent: self.agentShortcut) else {
         self.message =
           chord.mods == 0
           ? "Include a modifier so ordinary typing stays available."
-          : "\(chord.label) overlaps another shortcut. Choose different keys for Screen Snap."
+          : "\(chord.label) overlaps another shortcut. Choose different keys for \(press.title)."
         return
       }
-      self.library.preferences.snapBinding = chord
+      var before = self.pressShortcuts
+      before[press] = nil
+      self.library.preferences[keysOf: press] = chord
       self.library.preferences.snapOff = nil
       self.updateAgentKey()
+      if let lost = self.lostKeys(since: before) { self.message = lost }
       self.save()
     }
   }
@@ -74,5 +99,35 @@ extension Studio {
     guard agentTake, !cancelling, phase == .recording || phase == .paused else { return }
     keepsPrompt = true
     finish()
+  }
+}
+
+extension PressShortcut {
+  /// The name people read.
+  var title: String {
+    switch self {
+    case .snap: return "Screen Snap"
+    case .record: return "Record the screen"
+    case .recordFace: return "Record with your face"
+    }
+  }
+}
+extension Preferences {
+  /// The keys the person picked. Nil uses the standard ones.
+  subscript(keysOf press: PressShortcut) -> BindingKey? {
+    get {
+      switch press {
+      case .snap: return snapBinding
+      case .record: return recordBinding
+      case .recordFace: return recordFaceBinding
+      }
+    }
+    set {
+      switch press {
+      case .snap: snapBinding = newValue
+      case .record: recordBinding = newValue
+      case .recordFace: recordFaceBinding = newValue
+      }
+    }
   }
 }

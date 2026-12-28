@@ -167,6 +167,8 @@ struct SnapFolders: Codable, Equatable {
     do {
       // Off the main thread: another drive means copying the whole file.
       try await Task.detached { try Self.move(file, to: target) }.value
+      // A picture taken while the file was moving may have said otherwise.
+      missed = nil
       return target
     } catch {
       missed = chosen
