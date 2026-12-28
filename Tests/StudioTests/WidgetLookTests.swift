@@ -143,6 +143,10 @@ import Testing
     s.recordingLocked = true
     #expect(WidgetSize.of(s).width > held.width && WidgetSize.of(s).height == 42)
     try capture(s, "08-recording-speech")
+    s.quietMicrophone = "MacBook Pro Microphone"
+    #expect(WidgetSize.of(s).height == 80)
+    try capture(s, "08-recording-quiet")
+    s.quietMicrophone = nil
     let speech = WidgetSize.of(s).width
     s.agentTake = true
     #expect(WidgetSize.of(s).width == speech)

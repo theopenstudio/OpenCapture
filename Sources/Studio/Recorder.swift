@@ -42,6 +42,8 @@ final class Recorder {
   private var sampleRate = 16000.0
   private var frames: AVAudioFramePosition = 0
   private var level = 0.0, loudest: Float = 0
+  /// Where the take was when sound last came in. Zero until the first sound.
+  private var heardUntil: AVAudioFramePosition = 0
   private var failureSent = false
 
   var fixtureInput: URL?
@@ -55,6 +57,19 @@ final class Recorder {
   var power: Double { lock.withLock { level } }
   /// The loudest moment of the take in dBFS, to tell a silent microphone from unclear speech.
   var peak: Double { lock.withLock { 20 * log10(Double(max(loudest, 0.00001))) } }
+
+  /// A dead or muted microphone gives about -97 dBFS or less. Speech and most rooms are far above this.
+  static let quietBelow = -80.0
+  /// How long nothing may be heard: at the start of a take, and after there was sound. The second
+  /// is longer, because some microphones go silent by themselves while you pause to think.
+  static let quietStart = 4.0, quietLater = 15.0
+  private static let quietRMS = Float(pow(10, quietBelow / 20))
+  /// Nothing has come from the microphone for so long that it is probably the wrong one, or muted.
+  var hearsNothing: Bool {
+    lock.withLock {
+      Double(frames - heardUntil) / sampleRate >= (heardUntil == 0 ? Self.quietStart : Self.quietLater)
+    }
+  }
 
   private static func newQueue() -> DispatchQueue {
     DispatchQueue(label: "openspeech.microphone", qos: .userInitiated)
@@ -71,6 +86,7 @@ final class Recorder {
       paused = false
       level = 0
       loudest = 0
+      heardUntil = 0
       failureSent = false
     }
     open(path) { [weak self] result in
@@ -250,6 +266,7 @@ final class Recorder {
           var rms: Float = 0
           vDSP_rmsqv(samples, 1, &rms, vDSP_Length(buffer.frameLength))
           loudest = max(loudest, rms)
+          if rms > Self.quietRMS { heardUntil = frames }
           level = max(0, min(1, (20 * log10(Double(max(rms, 0.00001))) + 55) / 55))
         }
       } catch {

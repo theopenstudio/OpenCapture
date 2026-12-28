@@ -33,9 +33,8 @@ import Testing
       let filled = FeatureCatalog.fill(words, keys)
       #expect(!filled.contains("{") && !filled.contains("}"), "\(f.slug): \(filled)")
       #expect(filled.components(separatedBy: "**").count % 2 == 1, "\(f.slug) has an open bold mark")
-      // 1.13.0 is written in the changelog when it is released.
       #expect(
-        [FeatureCatalog.first, "1.13.0"].contains(f.since)
+        f.since == FeatureCatalog.first
           || changes.contains("## \(f.since)\n"), "\(f.slug): \(f.since)")
       if case .symbol(let name) = f.icon {
         #expect(

@@ -42,7 +42,9 @@ enum WidgetShows {
         ? NSSize(width: max(width, QuickSettings.width + 6), height: QuickSettings.height + 48)
         : NSSize(width: width, height: 74)
     case .filming, .recording:
-      return NSSize(width: RecordingPill.width(s) + 8, height: 42)
+      let width = RecordingPill.width(s) + 8
+      guard let quiet = s.quietMicrophone else { return NSSize(width: width, height: 42) }
+      return NSSize(width: max(width, QuietPill.width(quiet) + 8), height: 42 + QuietPill.height + 6)
     case .snapping: return NSSize(width: 56, height: 42)
     case .pasting: return NSSize(width: 130, height: 42)
     case .shelf: return ShelfBox.size(s.shelf ?? Shelf())

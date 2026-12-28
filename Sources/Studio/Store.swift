@@ -101,6 +101,8 @@ enum Page: String, CaseIterable {
   @Published var agentTake = false
   @Published var circles = 0
   @Published var openingMicrophone = false
+  /// The microphone's name while it hears nothing, to warn before more words are lost.
+  @Published var quietMicrophone: String?
   @Published var shelf: Shelf? { didSet { keepPrompt(after: oldValue) } }
   @Published var shelfOpen = false
   @Published var pasting = false
@@ -725,6 +727,16 @@ enum Page: String, CaseIterable {
     guard let microphone, !microphone.isEmpty else { return "No speech heard" }
     return "No speech heard · " + microphone.prefix(30)
   }
+  /// The warning comes and goes by itself. The recording is not touched.
+  private func followQuiet() {
+    let quiet = recorder.hearsNothing ? recorder.microphone ?? "" : nil
+    guard quiet != quietMicrophone else { return }
+    if quietMicrophone == nil {
+      log(.microphoneQuiet, session: state.id, seconds: elapsed, decibels: recorder.peak)
+    }
+    quietMicrophone = quiet
+    onHUD(true)
+  }
   private func captureContext() {
     stopLearning()
     notice = ""
@@ -1147,6 +1159,7 @@ enum Page: String, CaseIterable {
   }
   func sync() {
     phase = state.phase
+    if phase != .recording { quietMicrophone = nil }
     followPointer()
     onMenu()
     onHUD(true)
@@ -1245,6 +1258,7 @@ enum Page: String, CaseIterable {
     if phase == .recording && !cancelling {
       elapsed = recorder.elapsed
       meter.add(recorder.power)
+      followQuiet()
     }
     if snapState == .filming, let snapStarted {
       let seconds = Int(uptime - snapStarted)
