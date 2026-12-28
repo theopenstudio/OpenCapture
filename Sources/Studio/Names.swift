@@ -237,7 +237,7 @@ extension View {
       Button("Cancel", role: .cancel) {}
     } message: { _ in
       Text("Leave it empty to use the automatic name. The file keeps its own name.")
-    }
+    }.unsaved("name", item.wrappedValue != nil, studio)
   }
 }
 

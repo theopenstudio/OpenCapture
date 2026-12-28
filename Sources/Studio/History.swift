@@ -102,6 +102,7 @@ struct History: View {
           .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
     }.onGeometryChange(for: Bool.self) { $0.size.width >= 940 } action: { wide = $0 }
+      .unsaved("correction", !writing.isEmpty, s)
       .onChange(of: place, initial: true) { old, new in
         if let gone = old.id, let next = HistoryList.after(gone, at: old.index, in: s.library.entries, found) {
           selected = next

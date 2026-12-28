@@ -146,7 +146,7 @@ struct FeedbackPage: View {
             .padding(.vertical, 8).padding(.horizontal, 5).frame(height: 110)
             .background(backdrop, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(rule).allowsHitTesting(false))
-            .accessibilityLabel("Feedback note")
+            .accessibilityLabel("Feedback note").unsaved("feedback", !draft.isEmpty, s)
           HStack(spacing: 12) {
             if draft.count > 3500 {
               Text("\(draft.count) of 4000 characters").font(.small).monospacedDigit()

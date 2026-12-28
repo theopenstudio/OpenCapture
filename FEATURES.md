@@ -68,6 +68,7 @@ This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text th
 - [Take the short tour again](#setup)
 - [Leave an idea or a problem](#feedback)
 - [See and delete what is stored](#storage)
+- [Update with one click](#update)
 - [See memory and processor use](#usage)
 - [Look up any feature](#features)
 - [Record a demo of a feature](#demos)
@@ -570,6 +571,18 @@ Open **Settings → Storage** to see how much space everything takes. Delete ret
 - Diagnostic logs hold times, models and errors, never your words. Turn them off with **Keep local diagnostic logs**.
 
 *Since 1.6 or earlier*
+
+<a id="update"></a>
+### Update with one click
+
+When a newer version is ready on this Mac, click **Update ready, restart** in the menu bar panel or at the top of the OpenSpeech window. It closes and opens again as the new version.
+
+- The button waits until you are done. It is not there while you dictate, record, film, or have words that are not saved.
+- Quitting OpenSpeech switches to the new version too. It is there the next time you open it.
+- Your settings, history, recordings and permissions stay as they are.
+- OpenSpeech never looks online. The new version is one that you, or someone who builds it for you, put on this Mac.
+
+*New in 1.19.0*
 
 <a id="usage"></a>
 ### See memory and processor use
