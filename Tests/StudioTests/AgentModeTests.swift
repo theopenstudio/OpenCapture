@@ -8,7 +8,7 @@ import Testing
 @testable import Studio
 
 func temporaryFolder() -> URL {
-  FileManager.default.temporaryDirectory.appendingPathComponent("OpenSpeech-agent-" + UUID().uuidString)
+  FileManager.default.temporaryDirectory.appendingPathComponent("OpenCapture-agent-" + UUID().uuidString)
 }
 private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
   let c = CGContext(
@@ -34,7 +34,7 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
 
 @MainActor struct AgentModeTests {
   private func board() -> NSPasteboard {
-    NSPasteboard(name: .init("OpenSpeech-agent-" + UUID().uuidString))
+    NSPasteboard(name: .init("OpenCapture-agent-" + UUID().uuidString))
   }
   private func studio(_ folder: URL) -> Studio {
     let s = Studio(root: folder)
@@ -416,9 +416,9 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
 
 extension DesktopTests {
   /// Records muted speech, circles while it plays and pastes, with the shipping
-  /// panel and real models. Needs OPENSPEECH_TEST_APP.
+  /// panel and real models. Needs OPENCAPTURE_TEST_APP.
   @MainActor struct AgentFlowTests {
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENSPEECH_TEST_APP"] != nil))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENCAPTURE_TEST_APP"] != nil))
     func talkCircleHoldAndPaste() async throws {
       _ = NSApplication.shared
       let environment = ProcessInfo.processInfo.environment
@@ -426,7 +426,7 @@ extension DesktopTests {
       defer { try? FileManager.default.removeItem(at: root) }
       let s = Studio(
         root: root,
-        resources: URL(fileURLWithPath: environment["OPENSPEECH_TEST_APP"]!)
+        resources: URL(fileURLWithPath: environment["OPENCAPTURE_TEST_APP"]!)
           .appendingPathComponent("Contents/Resources"))
       s.shelfFolder.root = root.appendingPathComponent("shelf")
       s.defaults = UserDefaults(suiteName: root.lastPathComponent)!
@@ -468,7 +468,7 @@ extension DesktopTests {
       }
       func snapshot(_ name: String, _ view: NSView? = nil) async throws {
         try await Task.sleep(nanoseconds: 150_000_000)
-        guard let path = environment["OPENSPEECH_WIDGET_CAPTURES"], let v = view ?? panel.contentView,
+        guard let path = environment["OPENCAPTURE_WIDGET_CAPTURES"], let v = view ?? panel.contentView,
           let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)
         else { return }
         v.cacheDisplay(in: v.bounds, to: rep)
@@ -628,7 +628,7 @@ extension DesktopTests {
       s.recorder.beforeOpening = {}
       s.recorder.openLimit = 4
 
-      if environment["OPENSPEECH_WIDGET_CAPTURES"] != nil {
+      if environment["OPENCAPTURE_WIDGET_CAPTURES"] != nil {
         s.mic = true
         s.access = true
         s.keysReady = true

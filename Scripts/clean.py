@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Leave one OpenSpeech on this Mac: the installed app.
+"""Leave one OpenCapture on this Mac: the installed app.
 
 Removes the app copies, build output and old install backups that building and
 installing leave behind. Keeps the downloaded models and runtime, so the next
@@ -9,7 +9,9 @@ newer version that waits for a restart stays, and so does the version before it.
 import argparse, os, pathlib, plistlib, re, shutil, subprocess, sys
 
 BUNDLE = "local.stilltype.studio"
-INSTALLED = pathlib.Path("/Applications/OpenSpeech.app")
+INSTALLED = pathlib.Path("/Applications/OpenCapture.app")
+# What the app was called before 1.20.0.
+FORMER = "OpenSpeech.app"
 # Where Scripts/install.py leaves a version for the open app. See Sources/Studio/Updates.swift.
 UPDATE = pathlib.Path.home()/"Library/Application Support/Stilltype/Update"
 LSREGISTER = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
@@ -35,9 +37,10 @@ def running(pid):
 
 def leftovers(update,installed):
     """What an install left in the update folder. Never a newer version that waits there."""
-    waiting = update/"OpenSpeech.app"
+    waiting, unusable = update/"OpenCapture.app", update/FORMER
     found = [v for v in update.glob(".arriving-*") if not running(v.name.split("-")[1])]
     if waiting.exists() and version(waiting) and not newer(version(waiting),version(installed)): found.append(waiting)
+    if unusable.exists(): found.append(unusable)
     return found
 
 def targets(repo,applications,temporary,commands):
@@ -49,8 +52,8 @@ def targets(repo,applications,temporary,commands):
             # A folder that held only the copy goes with it. Anything else stays.
             alone = app.parent!=folder and [v.name for v in app.parent.iterdir() if v.name!=".DS_Store"]==[app.name]
             found.append(app.parent if alone else app)
-    found += applications.glob("OpenSpeech before *.zip")
-    found += [v for v in temporary.glob("openspeech-*-*-*-*-*") if v.is_dir() and v.name not in commands]
+    for name in ["OpenCapture","OpenSpeech"]: found += applications.glob(f"{name} before *.zip")
+    found += [v for name in ["opencapture","openspeech"] for v in temporary.glob(f"{name}-*-*-*-*-*") if v.is_dir() and v.name not in commands]
     return sorted({v for v in found if v.exists() and not v.is_symlink()})
 
 def registered():
@@ -83,7 +86,7 @@ def main():
         if any(line.startswith(f"{path}/") for line in commands.splitlines()):
             sys.exit(f"Something is running from {path}. Quit it, then run this again.")
         shutil.rmtree(path) if path.is_dir() else path.unlink()
-    for path, why in [(UPDATE/"OpenSpeech.app","waits for a restart of OpenSpeech"),(UPDATE/"Old/OpenSpeech.app","goes when the new version has started well")]:
+    for path, why in [(UPDATE/"OpenCapture.app","waits for a restart of OpenCapture"),*[(UPDATE/"Old"/name,"goes when the new version has started well") for name in ["OpenCapture.app",FORMER]]]:
         if path.exists() and path not in found: print(f"Keeping {version(path)}, which {why}: {path}")
     others = {v for v in registered() if UPDATE not in v.parents or not v.exists()}
     for path in sorted(others):

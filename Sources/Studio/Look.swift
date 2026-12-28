@@ -240,13 +240,44 @@ extension PageHead where Trailing == EmptyView {
 
 /// The mark, in one color. The name is here too, so both change in one place.
 struct BrandMark: View {
-  static let name = "OpenSpeech"
+  static let name = "OpenCapture"
   var height: CGFloat = 14
   var body: some View {
-    HStack(spacing: height * 0.11) {
-      ForEach(Array([0.36, 0.72, 1, 0.64, 0.36].enumerated()), id: \.offset) { _, part in
-        Capsule().frame(width: height * 0.15, height: height * part)
-      }
-    }.frame(height: height).accessibilityHidden(true)
+    Mark().frame(width: height * Mark.shape, height: height).accessibilityHidden(true)
   }
+}
+/// A pill that circles a point. `Scripts/icon.swift` draws the same lines for the app icon.
+struct Mark: Shape {
+  /// Width for each point of height.
+  static let shape = box.width / box.height
+  private static let box = CGRect(x: 218, y: 312, width: 580, height: 400)
+  func path(in rect: CGRect) -> Path {
+    var line = Path()
+    line.move(to: CGPoint(x: 515, y: 368))
+    line.addLine(to: CGPoint(x: 418, y: 368))
+    line.addRelativeArc(
+      center: CGPoint(x: 418, y: 512), radius: 144, startAngle: .degrees(-90), delta: .degrees(-180))
+    line.addLine(to: CGPoint(x: 606, y: 656))
+    line.addRelativeArc(
+      center: CGPoint(x: 606, y: 512), radius: 144, startAngle: .degrees(90), delta: .degrees(-64))
+    var mark = line.strokedPath(StrokeStyle(lineWidth: 112, lineCap: .round))
+    mark.addEllipse(in: CGRect(x: 634, y: 312, width: 164, height: 164))
+    let scale = min(rect.width / Self.box.width, rect.height / Self.box.height)
+    return mark.applying(
+      CGAffineTransform(translationX: rect.midX, y: rect.midY).scaledBy(x: scale, y: scale)
+        .translatedBy(x: -Self.box.midX, y: -Self.box.midY))
+  }
+  /// For the menu bar, which colors it.
+  @MainActor static let menuIcon: NSImage = {
+    let size = NSSize(width: 18, height: 18)
+    let image = NSImage(size: size, flipped: true) { all in
+      NSGraphicsContext.current?.cgContext.addPath(Mark().path(in: all.insetBy(dx: 0.5, dy: 0)).cgPath)
+      NSColor.black.setFill()
+      NSGraphicsContext.current?.cgContext.fillPath()
+      return true
+    }
+    image.isTemplate = true
+    image.accessibilityDescription = BrandMark.name
+    return image
+  }()
 }

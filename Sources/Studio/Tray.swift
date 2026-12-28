@@ -92,7 +92,7 @@ struct TrayView: View {
       Divider()
       footer
       UsageMeterView(monitor: usage).frame(maxWidth: .infinity)
-        .tip("What OpenSpeech and its model for clean words use now")
+        .tip("What OpenCapture and its model for clean words use now")
     }
     .padding(11).frame(width: Self.width)
     .background(nightCard).foregroundStyle(.white).environment(\.colorScheme, .dark)
@@ -367,10 +367,10 @@ struct TrayView: View {
           .background(paleFill, in: RoundedRectangle(cornerRadius: 7))
       }.tip("Take a picture or video of the screen").accessibilityLabel("Snap")
       Spacer(minLength: 0)
-      Button("Open OpenSpeech") {
+      Button("Open OpenCapture") {
         close(false)
         s.onOpenStudio(s.page)
-      }.tip("Open the OpenSpeech window")
+      }.tip("Open the OpenCapture window")
       Button("Settings") {
         close(false)
         s.onOpenStudio(.settings)
@@ -384,7 +384,7 @@ struct TrayView: View {
           s.revealSnap(nil)
         }
         Divider()
-        Button("Quit OpenSpeech") { NSApp.terminate(nil) }
+        Button("Quit OpenCapture") { NSApp.terminate(nil) }
       } label: {
         Image(systemName: "ellipsis.circle")
       }.menuStyle(.button).menuIndicator(.hidden).fixedSize()

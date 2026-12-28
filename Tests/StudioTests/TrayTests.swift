@@ -166,11 +166,11 @@ import Testing
     try await b.until { size.width == 340 && size.height > 320 }
   }
 
-  /// Set OPENSPEECH_VIEW_CAPTURES to a folder to save pictures. Nothing appears on screen.
-  @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"] != nil))
+  /// Set OPENCAPTURE_VIEW_CAPTURES to a folder to save pictures. Nothing appears on screen.
+  @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"] != nil))
   func captures() async throws {
     let folder = URL(
-      fileURLWithPath: ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"]!)
+      fileURLWithPath: ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"]!)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let b = SnapBench()
     defer { b.end() }

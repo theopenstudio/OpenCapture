@@ -5,16 +5,16 @@ import Testing
 
 @testable import Studio
 
-/// Runs without a keyboard tap or microphone permission. Supply OPENSPEECH_TEST_APP
+/// Runs without a keyboard tap or microphone permission. Supply OPENCAPTURE_TEST_APP
 /// to exercise the shipping panel and two real models in an isolated library.
 extension DesktopTests {
   @MainActor struct WidgetTests {
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENSPEECH_TEST_APP"] != nil))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENCAPTURE_TEST_APP"] != nil))
     func closedStudioHoldLockPreviewAndTimeout() async throws {
       _ = NSApplication.shared
-      let bundle = URL(fileURLWithPath: ProcessInfo.processInfo.environment["OPENSPEECH_TEST_APP"]!)
+      let bundle = URL(fileURLWithPath: ProcessInfo.processInfo.environment["OPENCAPTURE_TEST_APP"]!)
       let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
-        "OpenSpeech-widget-test-" + UUID().uuidString)
+        "OpenCapture-widget-test-" + UUID().uuidString)
       defer { try? FileManager.default.removeItem(at: directory) }
       let s = Studio(
         root: directory, resources: bundle.appendingPathComponent("Contents/Resources"))
@@ -35,7 +35,7 @@ extension DesktopTests {
       delegate.window.close()
       s.onHUD = { show in delegate.presentHUD(show) }
       s.destinationProvider = { nil }
-      let board = NSPasteboard(name: .init("OpenSpeech-widget-" + UUID().uuidString))
+      let board = NSPasteboard(name: .init("OpenCapture-widget-" + UUID().uuidString))
       defer {
         board.releaseGlobally()
         delegate.hud.close()
@@ -47,7 +47,7 @@ extension DesktopTests {
         while !predicate() {
           if s.uptime > until {
             throw NSError(
-              domain: "OpenSpeech.WidgetTests", code: 1,
+              domain: "OpenCapture.WidgetTests", code: 1,
               userInfo: [
                 NSLocalizedDescriptionKey: "Widget acceptance condition timed out. " + s.message
               ])
@@ -56,7 +56,7 @@ extension DesktopTests {
         }
       }
       func snapshot(_ name: String) {
-        guard let path = ProcessInfo.processInfo.environment["OPENSPEECH_WIDGET_CAPTURES"],
+        guard let path = ProcessInfo.processInfo.environment["OPENCAPTURE_WIDGET_CAPTURES"],
           let v = delegate.hud.contentView,
           let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)
         else { return }

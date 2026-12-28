@@ -269,7 +269,7 @@ import Testing
   // MARK: Pictures
 
   /// The Drive, History and Setup with a day of work in them, in both looks and in the smallest window.
-  @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"] != nil))
+  @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"] != nil))
   func pictures() async throws {
     let b = SnapBench(), s = b.s, small = NSSize(width: 790, height: 545)
     defer { b.end() }

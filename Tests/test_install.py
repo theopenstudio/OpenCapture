@@ -10,8 +10,8 @@ class InstallTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = pathlib.Path(folder.name).resolve()
-        self.installed, self.update = self.root/"Applications/OpenSpeech.app", self.root/"Support/Update"
-        self.waiting, self.old = self.update/"OpenSpeech.app", self.update/"Old/OpenSpeech.app"
+        self.installed, self.update = self.root/"Applications/OpenCapture.app", self.root/"Support/Update"
+        self.waiting, self.old = self.update/"OpenCapture.app", self.update/"Old/OpenCapture.app"
         self.installed.parent.mkdir()
         since = mock.patch.object(install,"SINCE","1.0.0")
         since.start()
@@ -19,18 +19,18 @@ class InstallTests(unittest.TestCase):
 
     def make(self,path,version,bundle=clean.BUNDLE,signer="one"):
         (path/"Contents/MacOS").mkdir(parents=True)
-        shutil.copy("/usr/bin/true",path/"Contents/MacOS/OpenSpeech")
+        shutil.copy("/usr/bin/true",path/"Contents/MacOS"/path.stem)
         (path/"Contents/Info.plist").write_bytes(plistlib.dumps(dict(CFBundleIdentifier=bundle,
-            CFBundleShortVersionString=version,CFBundleExecutable="OpenSpeech",CFBundlePackageType="APPL")))
+            CFBundleShortVersionString=version,CFBundleExecutable=path.stem,CFBundlePackageType="APPL")))
         # Stands in for a certificate: the app is known by this name instead of by its hash.
         rule = ["-i",signer,f'-r=designated => identifier "{signer}"'] if signer else []
         subprocess.run(["codesign","--force","-s","-",*rule,str(path)],check=True,capture_output=True)
         return path
 
-    def built(self,version,**more): return self.make(self.root/f"built-{version}/OpenSpeech.app",version,**more)
+    def built(self,version,**more): return self.make(self.root/f"built-{version}/OpenCapture.app",version,**more)
 
     def run_install(self,app,*opened):
-        """`opened` is whether OpenSpeech is open, each time that is asked."""
+        """`opened` is whether OpenCapture is open, each time that is asked."""
         answers = list(opened)
         return install.install(app,self.installed,self.update,lambda _: answers.pop(0) if len(answers)>1 else answers[0])
 
@@ -64,7 +64,7 @@ class InstallTests(unittest.TestCase):
         self.run_install(self.built("1.11.0"),True)
         self.assertEqual(self.versions(),("1.9.0","1.11.0",""))
         self.assertIn("already waiting",self.refused(self.built("1.10.5"),True))
-        self.assertEqual([v.name for v in self.update.iterdir()],["OpenSpeech.app"])
+        self.assertEqual([v.name for v in self.update.iterdir()],["OpenCapture.app"])
 
     def test_open_needs_a_higher_version(self):
         self.make(self.installed,"1.9.0")
@@ -82,7 +82,7 @@ class InstallTests(unittest.TestCase):
     def test_refuses_damaged_foreign_and_differently_signed_apps(self):
         self.make(self.installed,"1.9.0")
         damaged = self.built("1.10.0")
-        (damaged/"Contents/MacOS/OpenSpeech").write_text("half")
+        (damaged/"Contents/MacOS/OpenCapture").write_text("half")
         for opened in [True,False]:
             self.assertIn("not a whole",self.refused(damaged,opened))
         self.assertIn("not a whole",self.refused(self.built("1.11.0",bundle="other.app"),False))
@@ -102,8 +102,23 @@ class InstallTests(unittest.TestCase):
         with self.assertRaises(OSError): install.swap(self.root/"nothing",self.installed)
         self.assertEqual(clean.version(self.installed),"1.9.0")
 
+    def test_takes_over_from_the_app_under_its_former_name(self):
+        former = self.make(self.installed.with_name("OpenSpeech.app"),"1.9.0")
+        self.make(self.update/"OpenSpeech.app","1.9.5")
+        self.assertIn("new name",self.refused(self.built("1.10.0"),True))
+        self.assertEqual(clean.version(former),"1.9.0")
+        self.assertIn("signed by someone else",self.refused(self.built("1.11.0",signer="two"),False))
+        self.assertIn("is installed",self.run_install(self.root/"built-1.10.0/OpenCapture.app",False))
+        self.assertFalse(former.exists() or (self.update/"OpenSpeech.app").exists())
+        self.assertEqual(clean.version(self.installed),"1.10.0")
+        self.assertEqual(clean.version(self.update/"Old/OpenSpeech.app"),"1.9.0")
+        self.assertTrue(install.verify(self.installed) and install.verify(self.update/"Old/OpenSpeech.app"))
+        # From here on it is an ordinary update again.
+        self.run_install(self.built("1.12.0"),False)
+        self.assertEqual(self.versions(),("1.12.0","","1.10.0"))
+
     def test_knows_whether_the_app_is_open(self):
-        lines = f"/bin/zsh\n{self.installed}/Contents/MacOS/OpenSpeech --setup\n"
+        lines = f"/bin/zsh\n{self.installed}/Contents/MacOS/OpenCapture --setup\n"
         with mock.patch.object(install,"output",return_value=lines):
             self.assertTrue(install.is_open(self.installed))
             self.assertFalse(install.is_open(self.waiting))

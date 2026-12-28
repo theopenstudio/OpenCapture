@@ -3,11 +3,11 @@ import Foundation
 
 enum FeatureTopic: String, CaseIterable {
   case speak = "Speak", magic = "Magic Capture", snap = "Screen Snap"
-  case after = "After you capture", find = "Find it again", app = "OpenSpeech"
+  case after = "After you capture", find = "Find it again", app = "OpenCapture"
 }
 enum FeatureIcon: Equatable { case symbol(String), mode(CaptureMode) }
 
-/// One thing OpenSpeech can do, in the words people read. Shortcuts can be changed, so texts
+/// One thing OpenCapture can do, in the words people read. Shortcuts can be changed, so texts
 /// name them as `{dictate}`, `{lock}`, `{magic}`, `{snap}`, `{paste}` and `{cancel}`.
 struct Feature: Identifiable {
   /// Permanent. Links, demo files and the switches below use it.
@@ -25,7 +25,7 @@ struct Feature: Identifiable {
   var destination: Page?
   /// The part of Settings it is in.
   var section: String?
-  /// Its demo needs the OpenSpeech window on screen.
+  /// Its demo needs the OpenCapture window on screen.
   var inWindow = false
   var id: String { slug }
 }
@@ -80,7 +80,7 @@ enum FeatureCatalog {
     Feature(
       slug: "save-this", topic: .speak, title: "Stop an accidental cancel",
       summary:
-        "Press {cancel} or click the x on a recording of 3 seconds or more, and OpenSpeech asks **Save this?** Choose **Keep going**, **Save draft** or **Discard**.",
+        "Press {cancel} or click the x on a recording of 3 seconds or more, and OpenCapture asks **Save this?** Choose **Keep going**, **Save draft** or **Discard**.",
       highlights: [
         "If you do nothing for 5 seconds, it is saved as a draft.",
         "Cancelling a screen video with its x asks the same.",
@@ -201,7 +201,7 @@ enum FeatureCatalog {
         "After a prompt is pasted, click **Bring back** on its card. Later, find it in the **Drive** or the menu bar and choose **Bring back**. It opens again, ready to edit or paste.",
       highlights: [
         "**Previous** on an open prompt shows the one you had before it.",
-        "Every prompt you made is in the **Drive**, also after OpenSpeech quits.",
+        "Every prompt you made is in the **Drive**, also after OpenCapture quits.",
       ],
       intents: ["lost prompt", "paste the prompt again", "previous prompt", "reuse prompt"],
       since: "1.9.1", icon: .symbol("arrow.uturn.backward")),
@@ -237,7 +237,7 @@ enum FeatureCatalog {
       highlights: [
         "**Reset** goes back. The standard folder is **Recordings/Snaps** in your home folder.",
         "Changing folders moves and deletes nothing, and snaps in folders you chose before stay listed.",
-        "In a folder you choose, only files OpenSpeech saved there are listed, counted or tossed.",
+        "In a folder you choose, only files OpenCapture saved there are listed, counted or tossed.",
         "If the folder is missing, such as on an unplugged drive, the snap goes to the standard folder and you are told.",
       ],
       intents: ["save location", "change folder", "screenshot folder", "external drive", "desktop"],
@@ -250,7 +250,7 @@ enum FeatureCatalog {
         "It starts off and is remembered. The switch is also **Show my face in videos** in **Settings → Screen Snap**.",
         "It works for an area, a window and the whole screen. In a window video the bubble sits inside the window.",
         "The camera is on only while such a video is set up or recorded, and you are mirrored, as on screen.",
-        "Without a camera, or with it unplugged or not allowed, the screen is still recorded and OpenSpeech says so.",
+        "Without a camera, or with it unplugged or not allowed, the screen is still recorded and OpenCapture says so.",
         "It needs **Camera** permission, asked when you first turn it on. The picture stays on this Mac.",
       ],
       intents: ["webcam", "face cam", "camera bubble", "record myself", "picture in picture"],
@@ -329,7 +329,7 @@ enum FeatureCatalog {
         "Right-click the widget or the menu bar icon and choose **Undo Last Paste**. The words are taken out and what was there before comes back.",
       highlights: [
         "It is there for 5 seconds after a paste. Change that with **Time to undo** in **Settings → General**.",
-        "It only undoes when the text box is still as OpenSpeech left it.",
+        "It only undoes when the text box is still as OpenCapture left it.",
         "Some apps cannot confirm a paste. There, use the app's own undo.",
       ],
       intents: ["undo", "remove pasted text", "pasted in the wrong place"],
@@ -339,7 +339,7 @@ enum FeatureCatalog {
     Feature(
       slug: "drive", topic: .find, title: "Find anything in your Drive",
       summary:
-        "Open **Drive** in the OpenSpeech window. Everything you said, circled, snapped and filmed is there, newest first. Search, or choose **Words**, **Magic Captures**, **Pictures**, **Videos** or **Pinned**. Click one to see it large.",
+        "Open **Drive** in the OpenCapture window. Everything you said, circled, snapped and filmed is there, newest first. Search, or choose **Words**, **Magic Captures**, **Pictures**, **Videos** or **Pinned**. Click one to see it large.",
       highlights: [
         "Search by name, by what was said, the app, the kind or the day, such as **video December 27**.",
         "Copy it, play it, show it in Finder, or drag it into another app. **Bring back** holds a Magic Capture again.",
@@ -365,7 +365,7 @@ enum FeatureCatalog {
     Feature(
       slug: "tray", topic: .find, title: "See everything you captured",
       summary:
-        "Click the OpenSpeech icon in the menu bar. Your words, pictures, videos and prompts are in one list, newest first. Click one to copy it.",
+        "Click the OpenCapture icon in the menu bar. Your words, pictures, videos and prompts are in one list, newest first. Click one to copy it.",
       highlights: [
         "Drag a snap from the list into another app.",
         "**Open the Drive…** shows the same things large, with a search.",
@@ -395,7 +395,7 @@ enum FeatureCatalog {
     Feature(
       slug: "drafts", topic: .find, title: "Rescue a lost recording",
       summary:
-        "Open **Drafts** in the menu bar tray or in the OpenSpeech window. Play the recording and see its picture or sound. Then choose **Turn into words**, **Turn into a prompt**, **Save the video** or **Delete**.",
+        "Open **Drafts** in the menu bar tray or in the OpenCapture window. Play the recording and see its picture or sound. Then choose **Turn into words**, **Turn into a prompt**, **Save the video** or **Delete**.",
       highlights: [
         "Recordings of 3 seconds or more wait here when they were cancelled, had no words heard, failed, or were cut off by a quit or crash.",
         "**Drafts** shows only when there are any.",
@@ -438,11 +438,11 @@ enum FeatureCatalog {
       since: first, icon: .symbol("waveform.circle"), destination: .settings, section: "Words",
       inWindow: true),
 
-    // MARK: OpenSpeech
+    // MARK: OpenCapture
     Feature(
       slug: "home", topic: .app, title: "See your day at a glance",
       summary:
-        "Open the OpenSpeech window. **Home** shows what needs you, what is happening now, what you just captured, and today by the hour.",
+        "Open the OpenCapture window. **Home** shows what needs you, what is happening now, what you just captured, and today by the hour.",
       highlights: [
         "**Needs you** holds permissions that are missing, drafts you can rescue, a prompt that waits to be pasted, and words worth adding to the dictionary.",
         "Click **Speak**, **Magic Capture** or **Screen Snap** to start one. The keys next to them do the same from any app.",
@@ -453,7 +453,7 @@ enum FeatureCatalog {
     Feature(
       slug: "search", topic: .app, title: "Search everything from one place",
       summary:
-        "In the OpenSpeech window, press **⌘K** or click the search bar at the top. Type a word and press Return to open the first result.",
+        "In the OpenCapture window, press **⌘K** or click the search bar at the top. Type a word and press Return to open the first result.",
       highlights: [
         "It finds captures, settings, features and pages.",
         "Use the up and down arrows to choose another result. Press Esc to close it.",
@@ -467,7 +467,7 @@ enum FeatureCatalog {
       highlights: [
         "The name and shortcut of each icon show above it.",
         "Rest the pointer on any other button to read what it does.",
-        "It stays when you close the OpenSpeech window. Right-click it to quit.",
+        "It stays when you close the OpenCapture window. Right-click it to quit.",
       ],
       intents: ["floating bar", "buttons above the Dock", "start without a shortcut", "quit"],
       since: "1.10.0", icon: .symbol("capsule")),
@@ -476,7 +476,7 @@ enum FeatureCatalog {
       summary:
         "Open **Settings → Shortcuts**. Click the keys next to an action and press the new ones.",
       highlights: [
-        "OpenSpeech tells you when two shortcuts would get in each other's way.",
+        "OpenCapture tells you when two shortcuts would get in each other's way.",
         "**Restore default shortcuts** brings back the first ones.",
       ],
       intents: ["change shortcut", "hotkey", "keyboard", "keys conflict"],
@@ -494,7 +494,7 @@ enum FeatureCatalog {
       summary:
         "Open **Settings** and pick a part on the left, or type what you are looking for in **Search settings**.",
       highlights: [
-        "**General** shows the permissions OpenSpeech needs. Click **Allow** next to one that is missing.",
+        "**General** shows the permissions OpenCapture needs. Click **Allow** next to one that is missing.",
         "The window is dark. Choose **Light** or **Match Mac** next to **Appearance** in **General**.",
         "**Words**, **Magic Capture** and **Screen Snap** each have their own part. All keys are together in **Shortcuts**.",
         "**Screen Recording** is only for Magic Capture pictures, snaps and demos.",
@@ -526,7 +526,7 @@ enum FeatureCatalog {
       summary:
         "Rest the pointer on the widget and click the light bulb next to it. Type a note, or click **Speak** and say it. Press Return to save.",
       highlights: [
-        "If you close the box, your words are kept until OpenSpeech quits.",
+        "If you close the box, your words are kept until OpenCapture quits.",
         "The **Feedback** page lists every note. They stay on this Mac.",
       ],
       intents: ["report a bug", "light bulb", "suggest a feature", "notes"],
@@ -545,19 +545,19 @@ enum FeatureCatalog {
     Feature(
       slug: "update", topic: .app, title: "Update with one click",
       summary:
-        "When a newer version is ready on this Mac, click **Update ready, restart** in the menu bar panel or at the top of the OpenSpeech window. It closes and opens again as the new version.",
+        "When a newer version is ready on this Mac, click **Update ready, restart** in the menu bar panel or at the top of the OpenCapture window. It closes and opens again as the new version.",
       highlights: [
         "The button waits until you are done. It is not there while you dictate, record, film, or have words that are not saved.",
-        "Quitting OpenSpeech switches to the new version too. It is there the next time you open it.",
+        "Quitting OpenCapture switches to the new version too. It is there the next time you open it.",
         "Your settings, history, recordings and permissions stay as they are.",
-        "OpenSpeech never looks online. The new version is one that you, or someone who builds it for you, put on this Mac.",
+        "OpenCapture never looks online. The new version is one that you, or someone who builds it for you, put on this Mac.",
       ],
-      intents: ["new version", "restart", "update OpenSpeech", "upgrade", "install"],
+      intents: ["new version", "restart", "update OpenCapture", "upgrade", "install"],
       since: "1.19.0", icon: .symbol("arrow.triangle.2.circlepath")),
     Feature(
       slug: "usage", topic: .app, title: "See memory and processor use",
       summary:
-        "Click the menu bar icon and look at **Usage** at the bottom. It shows what OpenSpeech and its cleanup model use now.",
+        "Click the menu bar icon and look at **Usage** at the bottom. It shows what OpenCapture and its cleanup model use now.",
       highlights: ["The bars turn orange, then red, when use is high."],
       intents: ["RAM", "CPU", "slow Mac", "performance"],
       since: "1.6.8", icon: .symbol("gauge.with.dots.needle.33percent")),
@@ -572,7 +572,7 @@ enum FeatureCatalog {
       summary:
         "Open a feature on the **Features** page and click **Record a demo**. Your whole screen is filmed while you show it. Click **Finish** at the top of the screen, and the clip is there.",
       highlights: [
-        "The widget is in the video, and everything in OpenSpeech still works.",
+        "The widget is in the video, and everything in OpenCapture still works.",
         "**Copy** the clip, drag it into another app, or click **Show in Finder**.",
         "**Record again** replaces the clip. The old one goes to the Trash.",
         "Clips stay on this Mac until you share them. It needs **Screen Recording** permission.",
@@ -632,9 +632,9 @@ enum FeatureCatalog {
   static func markdown() -> String {
     let keys = standardKeys
     var out = """
-      # OpenSpeech features
+      # OpenCapture features
 
-      Everything OpenSpeech can do, and how. The same list is in the app under **Features**, with your own shortcuts in it. The keys below are the ones OpenSpeech starts with.
+      Everything OpenCapture can do, and how. The same list is in the app under **Features**, with your own shortcuts in it. The keys below are the ones OpenCapture starts with.
 
       This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text there. [AGENTS.md](AGENTS.md#build-and-test) has the command that writes it again.
 

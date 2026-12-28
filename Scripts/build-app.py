@@ -9,7 +9,7 @@ p.add_argument("--identity",help="Code-signing identity. Default: a stable local
 a = p.parse_args()
 base = pathlib.Path(__file__).resolve().parents[1]
 cache, dest = a.cache.resolve(), a.output.resolve()
-if dest.name!="OpenSpeech.app": p.error("Output filename must be OpenSpeech.app")
+if dest.name!="OpenCapture.app": p.error("Output filename must be OpenCapture.app")
 cache.mkdir(parents=True,exist_ok=True)
 dest.parent.mkdir(parents=True,exist_ok=True)
 sign = ["codesign","--force",*(["--sign",a.identity] if a.identity else signing.local_identity())]
@@ -32,17 +32,17 @@ engine = runtime/("llama-"+tag)
 scratch = cache/"build"
 run("swift","build","-c","release","--scratch-path",scratch)
 bin_dir = pathlib.Path(subprocess.check_output(["swift","build","-c","release","--scratch-path",str(scratch),"--show-bin-path"],cwd=base,text=True).strip())
-with tempfile.TemporaryDirectory(dir=dest.parent,prefix=".openspeech-build-") as staging:
-    app = pathlib.Path(staging)/"OpenSpeech.app"
+with tempfile.TemporaryDirectory(dir=dest.parent,prefix=".opencapture-build-") as staging:
+    app = pathlib.Path(staging)/"OpenCapture.app"
     contents = app/"Contents"
     macos, resources, helper = contents/"MacOS",contents/"Resources",contents/"Helpers/Inference"
     for path in [macos,resources,helper,resources/"Models"]: path.mkdir(parents=True,exist_ok=True)
-    shutil.copy2(bin_dir/"OpenSpeech",macos/"OpenSpeech")
+    shutil.copy2(bin_dir/"OpenCapture",macos/"OpenCapture")
     shutil.copytree(models/"Speech",resources/"Models/Speech")
     shutil.copy2(models/model,resources/"Models"/model)
     for name in ["Models.json","DefaultModel.txt"]: shutil.copy2(base/"Resources"/name,resources/name)
     shutil.copytree(base/"Licenses",resources/"Licenses")
-    shutil.copy2(base/"LICENSE",resources/"Licenses/OpenSpeech-MIT.txt")
+    shutil.copy2(base/"LICENSE",resources/"Licenses/OpenCapture-MIT.txt")
     shutil.copy2(engine/"LICENSE",resources/"Licenses/llama.cpp.txt")
     # Install only libraries reachable from the inference executable. Preserve the
     # exact sonames referenced by Mach-O load commands; flatten release symlinks.
@@ -56,15 +56,15 @@ with tempfile.TemporaryDirectory(dir=dest.parent,prefix=".openspeech-build-") as
         for line in linked.splitlines()[1:]:
             dep=line.strip().split(" (")[0]
             if dep.startswith("@rpath/"): queue.append(dep.split("/")[-1])
-    run("clang","-O2","-arch","arm64","-mmacosx-version-min=15.0",base/"Scripts/worker.c","-o",helper/"openspeech-worker")
+    run("clang","-O2","-arch","arm64","-mmacosx-version-min=15.0",base/"Scripts/worker.c","-o",helper/"opencapture-worker")
     for binary in helper.iterdir(): run(*sign,binary)
     iconset=pathlib.Path(staging)/"Icon.iconset"
     run("swift",base/"Scripts/icon.swift",iconset)
-    run("iconutil","-c","icns",iconset,"-o",resources/"OpenSpeech.icns")
+    run("iconutil","-c","icns",iconset,"-o",resources/"OpenCapture.icns")
     with (contents/"Info.plist").open("wb") as f:
-        plistlib.dump(dict(CFBundleName="OpenSpeech",CFBundleDisplayName="OpenSpeech",CFBundleExecutable="OpenSpeech",
-            CFBundleIdentifier="local.stilltype.studio",CFBundleShortVersionString="1.19.0",CFBundleVersion="36",
-            CFBundlePackageType="APPL",CFBundleIconFile="OpenSpeech",LSMinimumSystemVersion="15.0",LSUIElement=True,
+        plistlib.dump(dict(CFBundleName="OpenCapture",CFBundleDisplayName="OpenCapture",CFBundleExecutable="OpenCapture",
+            CFBundleIdentifier="local.stilltype.studio",CFBundleShortVersionString="1.20.0",CFBundleVersion="37",
+            CFBundlePackageType="APPL",CFBundleIconFile="OpenCapture",LSMinimumSystemVersion="15.0",LSUIElement=True,
             NSHighResolutionCapable=True,NSMicrophoneUsageDescription="Record your dictation locally while the recording indicator is visible.",
             NSCameraUsageDescription="Show your face in a screen video when you turn the camera on. The picture stays on this Mac.",
             NSInputMonitoringUsageDescription="Recognize your dictation shortcuts when you are typing in another app."),f)

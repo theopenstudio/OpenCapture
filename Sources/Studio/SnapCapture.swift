@@ -164,7 +164,7 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
   SCRecordingOutputDelegate, @unchecked Sendable
 {
   let url: URL
-  let queue = DispatchQueue(label: "openspeech.snap.film")
+  let queue = DispatchQueue(label: "opencapture.snap.film")
   let started = Answer<Void>(), finished = Answer<Void>()
   var stream: SCStream?
   var recording: SCRecordingOutput?

@@ -147,8 +147,8 @@ struct SetupView: View {
   private var permissions: some View {
     Group {
       heading(
-        "Talk instead of typing",
-        "OpenSpeech turns your voice into text on this Mac. No account, and nothing you say is uploaded.")
+        "Capture it instead of typing it",
+        "OpenCapture turns what you say into text on this Mac, and keeps what you circle, snap and film. No account, and nothing is uploaded.")
       let hears = s.mic, types = s.access && s.keysReady
       VStack(spacing: 0) {
         allow("mic", "Microphone", "To hear you.", hears, true)
@@ -205,7 +205,7 @@ struct SetupView: View {
           allow(
             "rectangle.dashed", "Screen Recording",
             "For what you circle in Magic Capture and the snaps you take.", false, true)
-          Text("macOS may reopen OpenSpeech. You will come back to this step.").font(.small)
+          Text("macOS may reopen OpenCapture. You will come back to this step.").font(.small)
             .foregroundStyle(muted).padding(.leading, 66).padding(.trailing, 16).padding(.top, -6)
             .padding(.bottom, 16)
         }
