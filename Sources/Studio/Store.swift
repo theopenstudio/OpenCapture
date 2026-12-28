@@ -29,6 +29,9 @@ struct Preferences: Codable {
   /// Your face in screen videos, and where the bubble was left.
   var snapFace: Bool?
   var snapFaceSpot: FaceSpot?
+  /// Nil uses the ones the Mac uses.
+  var microphone: InputDevice?
+  var camera: InputDevice?
   var cameraShelf: Bool?
   var forgetsPrompts: Bool?
   var appearance: Appearance?
@@ -132,6 +135,12 @@ enum Page: String, CaseIterable {
     return SnapWindow.all().first { $0.rect.contains(place) }
   }
   @Published var openingMicrophone = false
+  /// The connected microphones and cameras. See Inputs.swift.
+  @Published var inputs = InputDevices()
+  var openInputMenu: (NSMenu, NSView) -> Void = {
+    $0.popUp(positioning: nil, at: NSPoint(x: 0, y: $1.bounds.minY - 4), in: $1)
+  }
+  var findInputs: @Sendable () -> InputDevices = { .now() }
   /// The microphone's name while it hears nothing, to warn before more words are lost.
   @Published var quietMicrophone: String?
   @Published var shelf: Shelf? { didSet { keepPrompt(after: oldValue) } }
@@ -281,6 +290,7 @@ enum Page: String, CaseIterable {
   var onOpenStudio: (Page) -> Void = { _ in }
   func hoverWidget(_ hover: Bool) {
     guard widgetHovered != hover else { return }
+    if hover { refreshInputs() }
     widgetHovered = hover
     if phase == .idle && receipt.isEmpty { onHUD(true) }
   }
@@ -388,6 +398,7 @@ enum Page: String, CaseIterable {
         scale: screen.backingScaleFactor)
     }
     tracksPointer = interactive
+    recorder.choose(library.preferences.microphone?.id)
     recorder.onFailure = { [weak self] reason in Task { @MainActor in self?.failRecording(reason) }
     }
     if interactive {
@@ -413,18 +424,19 @@ enum Page: String, CaseIterable {
             }
           }
         })
-      observers.append(
-        NotificationCenter.default.addObserver(
-          forName: AVCaptureDevice.wasDisconnectedNotification, object: nil, queue: .main
-        ) { [weak self] note in
-          guard let device = note.object as? AVCaptureDevice, device.hasMediaType(.audio) else {
-            return
-          }
-          Task { @MainActor in
-            // Usually an unrelated device; the recorder decides if ours is gone.
-            self?.recorder.reconnectIfStopped()
-          }
-        })
+      refreshInputs()
+      for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] {
+        observers.append(
+          NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) {
+            [weak self] note in
+            let sound = (note.object as? AVCaptureDevice)?.hasMediaType(.audio) == true
+            Task { @MainActor in
+              self?.refreshInputs()
+              // Usually an unrelated device; the recorder decides if ours came or went.
+              if sound { self?.recorder.reconnectIfStopped() }
+            }
+          })
+      }
     }
     timer = Timer.scheduledTimer(withTimeInterval: 0.09, repeats: true) { [weak self] _ in
       Task { @MainActor in self?.tick(interactive: interactive) }

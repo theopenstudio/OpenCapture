@@ -252,9 +252,11 @@ import SwiftUI
     window.delegate = self
     window.center()
     window.setFrameAutosaveName("OpenSpeechStudio")
-    hud = DockPanel(
+    let dock = DockPanel(
       contentRect: NSRect(x: 0, y: 0, width: 340, height: 60),
       styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    dock.menuForRightClick = { [weak self] in self?.studio.widgetMenu() }
+    hud = dock
     hud.isOpaque = false
     hud.backgroundColor = .clear
     hud.hasShadow = false
@@ -276,8 +278,11 @@ import SwiftUI
     studio.onDockCheck = { [weak self] in self?.followDock() }
     studio.onMenu = { [weak self] in self?.updateStatus() }
     studio.snapPicker = SnapPicker()
-    studio.snapFilm = SnapFilm()
+    let film = SnapFilm()
+    film.microphone = { [weak studio] in studio?.library.preferences.microphone?.id }
+    studio.snapFilm = film
     let faceCamera = FaceCamera()
+    faceCamera.chosen = { [weak studio] in studio?.library.preferences.camera?.id }
     studio.faceSource = faceCamera
     let bubble = FaceBubble()
     faceBubble = bubble

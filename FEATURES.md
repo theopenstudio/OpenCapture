@@ -14,6 +14,7 @@ This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text th
 - [Pause, then carry on](#pause)
 - [Stop an accidental cancel](#save-this)
 - [Know when the microphone is silent](#quiet-microphone)
+- [Choose the microphone and camera](#choose-microphone)
 - [Say punctuation and new lines](#spoken-commands)
 - [Turn speech into an email or list](#transform)
 - [Choose how much gets cleaned up](#writing-modes)
@@ -131,12 +132,25 @@ Press Esc or click the x on a recording of 3 seconds or more, and OpenCapture as
 <a id="quiet-microphone"></a>
 ### Know when the microphone is silent
 
-If the microphone hears nothing for 4 seconds after you start, the widget says **Can't hear you** with the microphone's name. Click **Sound Settings** to choose another one.
+If the microphone hears nothing for 4 seconds after you start, the widget says **Can't hear you** with the microphone's name. Click **Change** to choose another one.
 
 - Recording goes on, and the warning goes away when sound comes in.
 - If the sound stops later in a recording, it warns after 15 seconds. Pauses to think are left alone.
 
 *New in 1.14.0*
+
+<a id="choose-microphone"></a>
+### Choose the microphone and camera
+
+Right-click the widget and open **Microphone** or **Camera**. Pick one, or **Same as Mac** to use what your Mac uses.
+
+- It works while you dictate. The same recording goes on with the new microphone.
+- The choice is only for OpenCapture. Your Mac's sound input stays as it is.
+- If the one you chose is unplugged, the Mac's is used until it is back.
+- A video keeps the microphone and camera it started with.
+- Both are also in the small settings of the widget, and in **Settings → General** and **Settings → Screen Snap**.
+
+*New in 1.22.0*
 
 <a id="spoken-commands"></a>
 ### Say punctuation and new lines
@@ -528,7 +542,7 @@ Open **Settings → Shortcuts**. Click the keys next to an action and press the 
 <a id="quick-settings"></a>
 ### Change settings from the widget
 
-Rest the pointer on the widget and click **Settings**. Change the three shortcuts and what is pasted by itself. Click **All settings…** for the rest.
+Rest the pointer on the widget and click **Settings**. Change the three shortcuts, what is pasted by itself, the microphone and the camera. Click **All settings…** for the rest.
 
 - Click the keys next to a mode, then press the new ones.
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.22.0
+
+- Choose the microphone and camera on the widget. Right-click it, at any moment, and open **Microphone** or **Camera**. Both are also in the small Settings box of the widget, and in **Settings** as **Microphone to use** and **Camera to use**. **Same as Mac** is the standard choice, and your Mac's own sound input is never changed.
+- Change the microphone while you dictate, and the same recording goes on with the new one. If the one you chose is unplugged, OpenCapture uses the Mac's until it is back. A video keeps the microphone and camera it started with.
+- **Can't hear you** now has a **Change** button that lists your microphones. It used to open System Settings.
+
 ## 1.21.0
 
 - Capture while you talk. A hands-free Magic Capture (hold ⌃⌥ and tap Space) is now a session: it goes on listening while you circle things, take pictures and record videos. **⌃⇧A** takes an area, **⌃⇧W** the window under the pointer and **⌃⇧S** the whole screen. Add **⌘** for a video, and press the same keys again to finish it. ⇧⌘2 works too. These keys belong to OpenCapture only while a session runs.
