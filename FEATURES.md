@@ -25,6 +25,7 @@ This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text th
 
 - [Show an AI what you mean](#magic-capture)
 - [Circle things while you talk](#circle-things)
+- [Take pictures and videos while you talk](#capture-session)
 - [Edit a prompt before you paste](#edit-prompt)
 - [Get your last prompt back](#bring-back)
 
@@ -149,7 +150,7 @@ Right-click the widget and open **Microphone** or **Camera**. Pick one, or **Sam
 - A video keeps the microphone and camera it started with.
 - Both are also in the small settings of the widget, and in **Settings → General** and **Settings → Screen Snap**.
 
-*New in 1.21.0*
+*New in 1.22.0*
 
 <a id="spoken-commands"></a>
 ### Say punctuation and new lines
@@ -229,6 +230,19 @@ Hold ⌃⌥ and draw a circle around something with the pointer. No clicking. Ea
 - Pictures are private to you on this Mac and are kept in the **Drive** until you delete them.
 
 *New in 1.9.0*
+
+<a id="capture-session"></a>
+### Take pictures and videos while you talk
+
+Hold ⌃⌥, tap Space and let go. Keep talking. Press ⌃⇧A for an area, ⌃⇧W for the window under the pointer or ⌃⇧S for the whole screen. Add ⌘ for a video. When you finish, it is all one prompt.
+
+- Everything you capture is lined up above the recording pill. Rest the pointer on one to see it large.
+- Click to choose several, then **Paste**, **Copy** or drag them into any app. Recording goes on.
+- To finish a video, press its keys again or click the red time in the pill.
+- Pictures and videos are saved in the **Drive** at once, also if you cancel.
+- Click **captured** in the pill to fold the pictures away.
+
+*New in 1.21.0*
 
 <a id="edit-prompt"></a>
 ### Edit a prompt before you paste

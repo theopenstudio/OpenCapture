@@ -140,7 +140,7 @@ enum DataRemoval {
     switch self {
     case .audio, .allAudio: return "The audio files are permanently deleted. Transcripts, corrections and training approvals are kept."
     case .entry, .allEntries: return "This permanently deletes the selected transcripts, their recordings, corrections and approvals, and the Magic Captures they belong to. Previously exported files are yours to manage."
-    case .prompt: return "This permanently deletes its words and circled pictures, here and in History. An agent that still has a link to a picture can no longer open it."
+    case .prompt: return "This permanently deletes its words and circled pictures, here and in History. An agent that still has a link to one can no longer open it. Snaps it used stay in the Drive."
     case .allDrafts: return "This permanently deletes every recording in Drafts, with its pictures or video."
     case .logs: return "This removes all local diagnostic events."
     case .note: return "This permanently removes the saved note from this Mac."

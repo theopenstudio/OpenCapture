@@ -115,6 +115,25 @@ enum Page: String, CaseIterable {
   /// Agent mode: talk and circle things. The result waits on the shelf.
   @Published var agentTake = false
   @Published var circles = 0
+  // A hands-free Magic Capture with pictures and videos. See Session.swift.
+  @Published var captured = [Captured]()
+  @Published var picked = Set<Int>()
+  @Published var largeCapture: Int? { didSet { if largeCapture != oldValue { onHUD(true) } } }
+  @Published var spaceFolded = false { didSet { if spaceFolded != oldValue { onHUD(true) } } }
+  @Published var sessionNote: String? { didSet { if spaceFolded, sessionNote != oldValue { onHUD(true) } } }
+  @Published var sessionPasting = false
+  /// The sound that has a `TakeRecord` beside it.
+  var recorded: URL?
+  var sessionID = UUID(), dropped = Set<Int>(), sessionNoteUntil = 0.0
+  /// The video being recorded for the session, by its number.
+  var sessionFilm: SessionFilm?
+  var pointerScreen: () -> NSScreen? = {
+    NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
+  }
+  var pointerWindow: () -> SnapWindow? = {
+    let place = NSEvent.mouseLocation
+    return SnapWindow.all().first { $0.rect.contains(place) }
+  }
   @Published var openingMicrophone = false
   /// The connected microphones and cameras. See Inputs.swift.
   @Published var inputs = InputDevices()
@@ -166,7 +185,7 @@ enum Page: String, CaseIterable {
   @Published var working = false
   /// The change the card waits for, and how many still use the model.
   var changeID: UUID?, changes = 0
-  /// What to record as soon as the paste is done.
+  /// What to record as soon as the paste is done, or the video of the session before is saved.
   var afterPaste: CaptureMode?
   var quitting = false
   /// The feedback box. See NoteBox.swift.
@@ -187,7 +206,7 @@ enum Page: String, CaseIterable {
     throw Issue("Pictures are not available.")
   }
   var snapFile: URL?, snapStarted: Double?, addAfterSnap = false
-  var snapFilmRunning = false
+  var snapFilmRunning = false, filmSeconds = 0.0
   // Your face in the video. See FaceMode.swift.
   var faceSource: FaceSource?
   let faceFeed = FaceFeed()
@@ -280,7 +299,9 @@ enum Page: String, CaseIterable {
     onOpenStudio(page)
   }
   var onMenu: () -> Void = {}
-  private var state = Session(), ticket: UndoTicket?, file: URL?,
+  /// The sound of this take, while it is ours.
+  private(set) var file: URL?
+  private var state = Session(), ticket: UndoTicket?,
     inFlight: Task<Void, Never>?
   private var countdown: CancelCountdown?
   // What Keep has to do, and what the widget says if the take ends without it.
@@ -289,7 +310,8 @@ enum Page: String, CaseIterable {
   private var draftReason = Draft.Reason.cancelled, draftWork: Task<Void, Never>?
   private var discardReceipt = ("Cancelled", "xmark")
   var receiptUntil: Double = 0
-  private var capturedApp = "", capturedBundle = "", undoUntil: Double = 0,
+  private(set) var capturedApp = "", capturedBundle = ""
+  private var undoUntil: Double = 0,
     lastAccessCheck: Double = 0, lockedLibrary = false
   private var timer: Timer?, observers = [NSObjectProtocol]()
   private var activePrefs = Preferences(), activeTerms = [Term](), activeExamples = [Entry]()
@@ -365,6 +387,9 @@ enum Page: String, CaseIterable {
     keys.onAgentInterrupted = { [weak self] in self?.abandonAgentTake() }
     keys.onHoldInterrupted = { [weak self] in self?.abandonTake() }
     keys.onSnap = { [weak self] in self?.snap() }
+    keys.sessionOn = { [weak self] in self?.inSession ?? false }
+    keys.onSession = { [weak self] in self?.capture($0, video: $1) }
+    spaceFolded = defaults.bool(forKey: Self.foldedKey)
     updateAgentKey()
     trail.onCircle = { [weak self] loop, screen in
       let id = screen.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID
@@ -610,7 +635,10 @@ enum Page: String, CaseIterable {
   }
   func pasteEnded() {
     pasting = false
-    guard let mode = afterPaste else { return }
+    startWaiting()
+  }
+  func startWaiting() {
+    guard !pasting, phase == .idle, let mode = afterPaste else { return }
     afterPaste = nil
     begin(agent: mode == .magic)
   }
@@ -620,6 +648,11 @@ enum Page: String, CaseIterable {
     discardSilently()
   }
   func act(_ action: Action) {
+    // Escape gives up picking. The recording it belongs to goes on.
+    if snapState == .picking, agentTake, phase != .idle, action == .cancel {
+      snapPicker?.cancel()
+      return
+    }
     if cancelling {
       switch action {
       case .cancel: saveDraft()
@@ -739,7 +772,10 @@ enum Page: String, CaseIterable {
       return
     }
     // A video may be using the microphone, and the widget shows one thing at a time.
-    guard snapState == .off else { return }
+    guard snapState == .off else {
+      if snapState == .saving, sessionFilm != nil { afterPaste = agent ? .magic : .speech }
+      return
+    }
     guard ready, !warming else {
       log(.recordingFailed, outcome: warming ? "warming_models" : "models_unavailable")
       toast(warming ? "Warming local models" : "Open Settings to prepare models", "cpu")
@@ -758,6 +794,7 @@ enum Page: String, CaseIterable {
     let path = root.appendingPathComponent("Temporary/\(UUID().uuidString).wav")
     file = path
     agentTake = agent
+    if agent { startSession() }
     // The recording takes over the widget. An older prompt stays folded afterwards.
     shelfOpen = false
     // Speaking somewhere else puts the feedback box away. Its words are kept.
@@ -854,7 +891,13 @@ enum Page: String, CaseIterable {
       let folder = try shelfFolder.make()
       takeFolder = folder
       pictures = draft.pictures.compactMap { picture in
-        let url = folder.appendingPathComponent("\(picture.number).png")
+        var url = folder.appendingPathComponent("\(picture.number).png")
+        if picture.file != nil {
+          url = drafts.picture(picture.number, draft)
+          guard Files.fm.fileExists(atPath: url.path) else { return nil }
+          let shot = Shot(number: picture.number, url: url, start: picture.start, end: picture.end)
+          return Task { shot }
+        }
         guard (try? Files.fm.copyItem(at: drafts.picture(picture.number, draft), to: url)) != nil,
           let image = NSImage(contentsOf: url)
         else { return nil }
@@ -885,6 +928,7 @@ enum Page: String, CaseIterable {
   }
   func finish(fixture: Bool = false) {
     guard let path = file else { return }
+    settleSession()
     if !fixture, recorder.opening, recorder.elapsed == 0 {
       // Let go before the microphone was on. There is nothing to transcribe.
       discardReceipt = ("Microphone was still starting", "mic.slash")
@@ -1090,6 +1134,7 @@ enum Page: String, CaseIterable {
   /// Holds the take and asks what to do with it, so an accidental cancel loses nothing.
   private func startCancelling(_ receipt: String, _ icon: String, _ reason: Draft.Reason) {
     guard phase != .idle else { return }
+    if snapState == .picking { snapPicker?.cancel() }
     discardReceipt = (receipt, icon)
     guard !cancelling else { return }
     draftReason = reason
@@ -1152,6 +1197,7 @@ enum Page: String, CaseIterable {
   func saveDraft() {
     if snapAsks { return draftSnap() }
     guard phase != .idle else { return }
+    settleSession()
     if phase == .recording || phase == .paused {
       if !captureEnded { elapsed = recorder.elapsed }
       recorder.stop()  // Closes the file, so it can be moved.
@@ -1179,13 +1225,11 @@ enum Page: String, CaseIterable {
     let taken = pictures, folder = takeFolder, earlier = draftWork
     pictures = []
     takeFolder = nil
-    // One that is still being taken would arrive in the next take's folder.
-    taken.forEach { $0.cancel() }
     draftWork = Task {
       await earlier?.value
       var shots = [Shot]()
       for picture in taken { if let shot = await picture.value { shots.append(shot) } }
-      drafts.add(shots, to: draft.id)
+      drafts.add(shots, to: draft.id, from: folder)
       if let folder { shelfFolder.remove(folder) }
     }
     return true
@@ -1193,6 +1237,7 @@ enum Page: String, CaseIterable {
   /// Drops the active take immediately.
   func discard() {
     if snapAsks { return dropSnap() }
+    settleSession()
     let ownsFile = phase == .recording || phase == .paused || needsRetry
     let token = state.id
     guard state.apply(.cancel) else { return }
@@ -1326,6 +1371,7 @@ enum Page: String, CaseIterable {
       meter.add(recorder.power)
       followQuiet()
     }
+    followSession()
     if snapState == .filming, let snapStarted {
       let seconds = Int(uptime - snapStarted)
       if snapSeconds != seconds { snapSeconds = seconds }

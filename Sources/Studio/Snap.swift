@@ -291,8 +291,11 @@ enum SnapState { case off, picking, taking, filming, saving }
   func stop() async throws
   /// Draws you into the next recording.
   func use(_ face: FaceOverlay?)
+  /// The next recording is written so that it can be opened even if OpenCapture ends in the middle.
+  func writeSafely()
 }
 extension SnapFilming {
+  func writeSafely() {}
   func use(_ face: FaceOverlay?) {}
 }
 /// Lets the person choose what to snap. Calls `done` once, with nil when they gave up.

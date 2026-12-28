@@ -28,20 +28,29 @@ extension Studio {
     case .taking, .saving: break
     }
   }
+  /// During a hands-free Magic Capture it becomes part of that. See Session.swift.
   func startSnap(video: Bool = false) {
-    guard phase == .idle, !pasting, let snapPicker else { return }
+    guard phase == .idle || inSession, !pasting, let snapPicker else { return }
     stopLearning()
     guard screenAllowed() else {
-      toast("Allow Screen Recording, then snap again", "rectangle.dashed.badge.record")
+      if inSession {
+        note("Pictures and videos need Screen Recording", seconds: 8)
+      } else {
+        toast("Allow Screen Recording, then snap again", "rectangle.dashed.badge.record")
+      }
       permissions("Screen Recording")
       return
     }
-    dismissReceipt()
-    foldShelf()
-    closeNote()
+    if !inSession {
+      dismissReceipt()
+      foldShelf()
+      closeNote()
+    }
     widgetHovered = false
+    largeCapture = nil
     pickingVideo = video
     snapState = .picking
+    followPointer()
     onHUD(true)
     snapPicker.offer(video: video, camera: library.preferences.snapFace == true) {
       [weak self] video, camera in self?.pickerChanged(video: video, camera: camera)
@@ -52,8 +61,14 @@ extension Studio {
     guard snapState == .picking else { return }
     guard let choice else {
       snapState = .off
+      followPointer()
       onHUD(true)
       return
+    }
+    if inSession {
+      snapState = .off
+      followPointer()
+      return choice.video ? film(choice.target) : takeForSession(choice.target)
     }
     if choice.video { film(choice.target) } else { take(choice.target) }
   }
@@ -70,8 +85,10 @@ extension Studio {
       } catch { snapFailed(error) }
     }
   }
-  private func film(_ target: SnapTarget) {
+  func film(_ target: SnapTarget) {
     guard let snapFilm else { return snapFailed(Issue("Video is not available.")) }
+    let session = inSession
+    if session { sessionFilmStarted(target) }
     filmsFace = library.preferences.snapFace == true
     faceArea = filmsFace ? faceRect(target) : nil
     faceNote = nil
@@ -79,19 +96,22 @@ extension Studio {
     showFace()
     snapStarted = uptime
     snapSeconds = 0
-    meter.reset()
+    // The wave of a session shows its own microphone, which goes on.
+    if !session { meter.reset() }
     onHUD(true)
     Task {
       do {
         let url = try snaps.newFile(.video)
         snapFile = url
         snapFilm.use(await faceOverlay())
+        if session { snapFilm.writeSafely() }
         try await snapFilm.start(
-          target, to: url, sound: snapSound, hidden: ownWindows(),
-          level: { [weak self] in self?.meter.add($0) },
+          target, to: url, sound: snapSound, hidden: ownWindows() + trail.windows,
+          level: { [weak self] in if !session { self?.meter.add($0) } },
           failed: { [weak self] in self?.filmingStopped($0) })
         snapStarted = uptime
         snapFilmRunning = true
+        if session { keepRecord() }
         // Finish may have been pressed while it was starting.
         if snapState == .saving { await saveFilm() }
       } catch { snapFailed(error) }
@@ -138,12 +158,14 @@ extension Studio {
   private func saveFilm() async {
     guard let url = snapFile else { return }
     let seconds = snapStarted.map { uptime - $0 } ?? 0
+    filmSeconds = seconds
     do {
       try await snapFilm?.stop()
       if snapFate == .draft {
         let draft = Draft(kind: .video, reason: .cancelled, seconds: seconds)
         if (try? drafts.add(draft, moving: url)) != nil {
           endSnap()
+          sessionFilmEnded(nil, seconds: 0, failed: false)
           snaps.reload()
           log(.drafted, outcome: draft.reason.rawValue)
           toast(Self.drafted, "tray.and.arrow.down")
@@ -157,6 +179,7 @@ extension Studio {
       if snapFate == .toss {
         endSnap()
         tossSnap(snap)
+        sessionFilmEnded(nil, seconds: 0, failed: false)
       } else {
         land(snap)
       }
@@ -171,8 +194,10 @@ extension Studio {
   private func snapFailed(_ error: Error) {
     log(.snapFailed, errorCode: (error as NSError).code)
     message = error.localizedDescription
+    let session = sessionFilm != nil
     endSnap()
     snaps.reload()
+    if session { return sessionFilmEnded(nil, seconds: 0) }
     toast("Couldn't snap the screen", "exclamationmark.circle")
   }
   private func endSnap() {
@@ -188,13 +213,16 @@ extension Studio {
     pickingVideo = false
     endQuestion()
     snapSeconds = 0
-    meter.reset()
+    if sessionFilm == nil { meter.reset() }
     onMenu()
   }
   private func land(_ snap: Snap) {
     let add = addAfterSnap, faceless = faceNote != nil
+    let seconds = filmSeconds
     endSnap()
     log(.snapTaken, outcome: snap.kind.rawValue)
+    // Its session has it now, or the Drive when that ended without it.
+    if sessionFilm != nil { return sessionFilmEnded(snap, seconds: seconds) }
     let copied = put(snap)
     let title = copied ? "Copied to clipboard" : "Saved"
     let alone = (copied ? "Copied" : "Saved") + " · without your camera"

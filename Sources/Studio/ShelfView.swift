@@ -96,6 +96,12 @@ struct ShelfView: View {
     Image(nsImage: shot.thumbnail).resizable().aspectRatio(contentMode: .fill)
       .frame(width: 84, height: 54).clipShape(RoundedRectangle(cornerRadius: 7))
       .overlay(RoundedRectangle(cornerRadius: 7).stroke(.white.opacity(0.25)))
+      .overlay {
+        if shot.isVideo {
+          Image(systemName: "play.fill").font(.system(size: 9)).foregroundStyle(.white)
+            .frame(width: 22, height: 22).background(.black.opacity(0.55), in: Circle())
+        }
+      }
       .overlay(alignment: .bottomLeading) {
         Text("\(shot.number)").font(.system(size: 10, weight: .bold)).foregroundStyle(paleInk)
           .frame(minWidth: 16, minHeight: 15).background(paleFill, in: Capsule()).padding(4)
@@ -107,9 +113,10 @@ struct ShelfView: View {
           Image(systemName: "xmark.circle.fill").font(.system(size: 14))
             .symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.7))
             .frame(width: 22, height: 22).contentShape(Rectangle())
-        }.tip("Remove this picture").accessibilityLabel("Remove picture \(shot.number)")
+        }.tip(shot.isVideo ? "Remove this video" : "Remove this picture")
+          .accessibilityLabel("Remove " + shot.label.lowercased())
       }
-      .accessibilityElement(children: .contain).accessibilityLabel("Picture \(shot.number)")
+      .accessibilityElement(children: .contain).accessibilityLabel(shot.label)
   }
 }
 extension Studio {

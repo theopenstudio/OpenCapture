@@ -553,7 +553,7 @@ private struct DriveDetail: View {
           ForEach(shelf.shots) { shot in
             let kind = CaptureThumb.file(shot).kind
             VStack(alignment: .leading, spacing: 5) {
-              Text("Picture \(shot.number)").font(.small).foregroundStyle(muted)
+              Text(shot.label).font(.small).foregroundStyle(muted)
               if kind == .video {
                 DriveVideo(url: shot.url, stopped: s.phase != .idle).frame(height: 300)
               } else {

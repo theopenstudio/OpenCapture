@@ -71,6 +71,25 @@ struct AgentTests {
         at: start + part * seconds)
     }
   }
+  @Test func theSessionKeysAreTheirOwn() {
+    #expect(SessionShortcut.all.count == 6)
+        for key in SessionShortcut.all {
+      // Nothing of ours by default, and none of macOS's own picture keys, ⇧⌘3 to 6.
+      #expect(!BindingKey.defaults.values.contains(key) && key != SnapShortcut.standard)
+      #expect(!(18...23).contains(key.key ?? 0) && key.mods & 5 == 5)
+    }
+    let window = SessionShortcut.match(.init(13, 13), taken: [])
+    #expect(window?.pick == .window && window?.video == true)
+    #expect(SessionShortcut.match(.init(5, 0), taken: [])?.pick == .area)
+    #expect(SessionShortcut.match(.init(4, 0), taken: []) == nil)
+    // What the person chose themselves goes first.
+    #expect(SessionShortcut.match(.init(5, 1), taken: [.init(5, 1)]) == nil)
+    let locked = SecureInputChords.needed(
+      phase: .recording, holding: true, bindings: BindingKey.defaults, session: true)
+    #expect(SessionShortcut.all.allSatisfy(locked.contains))
+    let usual = SecureInputChords.needed(phase: .recording, holding: true, bindings: BindingKey.defaults)
+    #expect(!SessionShortcut.all.contains(where: usual.contains))
+  }
   @Test func circlesAreFoundAtManySizes() {
     for (rx, ry) in [(25.0, 18.0), (80, 40), (300, 60), (500, 350)] {
       var finder = LoopFinder()

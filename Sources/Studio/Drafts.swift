@@ -6,7 +6,21 @@ import DictationCore
 struct Draft: Codable, Identifiable, Equatable {
   enum Kind: String, Codable { case speech, magic, video }
   enum Reason: String, Codable { case cancelled, noWords, interrupted, failed, leftOpen }
-  struct Picture: Codable, Equatable { var number: Int, start: Double, end: Double }
+  struct Picture: Codable, Equatable {
+    var number: Int, start: Double, end: Double
+    /// Where it is, when it has a place of its own. A picture or video from Screen Snap stays there.
+    var file: String?
+  }
+  /// What it has besides words.
+  var shows: String {
+    let count = pictures.count
+    guard pictures.contains(where: { $0.file != nil }) else {
+      return count == 1 ? "1 circled picture" : "\(count) circled pictures"
+    }
+    let videos = pictures.filter { $0.file?.hasSuffix(".mp4") == true }.count
+    func some(_ n: Int, _ name: String) -> String? { n == 0 ? nil : "\(n) \(name)\(n == 1 ? "" : "s")" }
+    return [some(count - videos, "picture"), some(videos, "video")].compactMap { $0 }.joined(separator: ", ")
+  }
   var id = UUID()
   var kind: Kind, reason: Reason
   var made = Date()
@@ -36,7 +50,10 @@ struct Draft: Codable, Identifiable, Equatable {
     folder(draft.id).appendingPathComponent(draft.kind == .video ? "video.mp4" : "audio.wav")
   }
   func picture(_ number: Int, _ draft: Draft) -> URL {
-    folder(draft.id).appendingPathComponent("\(number).png")
+    if let file = draft.pictures.first(where: { $0.number == number })?.file {
+      return URL(fileURLWithPath: file)
+    }
+    return folder(draft.id).appendingPathComponent("\(number).png")
   }
   func reload() {
     let folders = (try? Files.fm.contentsOfDirectory(
@@ -69,12 +86,19 @@ struct Draft: Codable, Identifiable, Equatable {
     }
     reload()
   }
-  /// Pictures can still be on their way when the take ends, so they follow.
-  func add(_ shots: [Shot], to id: UUID) {
+  /// Pictures can still be on their way when the take ends, so they follow. The take's own
+  /// pictures move in. Anything else stays where it is.
+  func add(_ shots: [Shot], to id: UUID, from own: URL?) {
     guard var draft = drafts.first(where: { $0.id == id }) else { return }
-    for shot in shots
-    where (try? Files.fm.moveItem(at: shot.url, to: picture(shot.number, draft))) != nil {
-      draft.pictures.append(.init(number: shot.number, start: shot.start, end: shot.end))
+    for shot in shots {
+      // One that was removed on the way is not missed.
+      guard Files.fm.fileExists(atPath: shot.url.path) else { continue }
+      if !shot.isIn(own) {
+        draft.pictures.append(
+          .init(number: shot.number, start: shot.start, end: shot.end, file: shot.url.path))
+      } else if (try? Files.fm.moveItem(at: shot.url, to: picture(shot.number, draft))) != nil {
+        draft.pictures.append(.init(number: shot.number, start: shot.start, end: shot.end))
+      }
     }
     try? write(draft)
     reload()
@@ -103,7 +127,8 @@ struct Draft: Codable, Identifiable, Equatable {
     if draft.kind == .video {
       (url, kind) = (file(draft), .video)
     } else if let first = draft.pictures.first {
-      (url, kind) = (picture(first.number, draft), .picture)
+      url = picture(first.number, draft)
+      kind = Snap.Kind(rawValue: url.pathExtension.lowercased()) ?? .picture
     } else {
       return nil
     }
@@ -170,6 +195,25 @@ enum DraftSound {
   }
 }
 
+/// What a Magic Capture has besides its sound, written beside it while it records. Only read when
+/// OpenCapture ended in the middle of one.
+struct TakeRecord: Codable {
+  var app = "", bundle = "", folder: String?, pictures = [Draft.Picture]()
+  private static func place(_ sound: URL) -> URL {
+    sound.deletingPathExtension().appendingPathExtension("json")
+  }
+  static func read(beside sound: URL) -> TakeRecord? {
+    guard let data = try? Data(contentsOf: place(sound)) else { return nil }
+    return try? JSONDecoder().decode(TakeRecord.self, from: data)
+  }
+  func write(beside sound: URL) {
+    let url = Self.place(sound)
+    try? JSONEncoder().encode(self).write(to: url, options: .atomic)
+    try? Files.fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+  }
+  static func remove(beside sound: URL) { try? Files.fm.removeItem(at: place(sound)) }
+}
+
 extension Studio {
   static let drafted = "Saved in Drafts"
   /// What Keep does now, in the words of its button.
@@ -182,16 +226,37 @@ extension Studio {
     let left = (try? Files.fm.contentsOfDirectory(
       at: folder, includingPropertiesForKeys: [.creationDateKey])) ?? []
     for url in left where url.pathExtension == "wav" {
+      let record = TakeRecord.read(beside: url)
       DraftSound.repair(url)
       let seconds = DraftSound.seconds(url)
       let made = try? url.resourceValues(forKeys: [.creationDateKey]).creationDate
       if CancelCountdown.applies(to: seconds) {
-        let draft = Draft(kind: .speech, reason: .leftOpen, made: made ?? Date(), seconds: seconds)
-        // One that cannot be moved now is tried again at the next launch.
-        if (try? drafts.add(draft, moving: url)) != nil { log(.drafted, outcome: draft.reason.rawValue) }
+        let draft = Draft(
+          kind: record == nil ? .speech : .magic, reason: .leftOpen, made: made ?? Date(),
+          seconds: seconds, app: record?.app ?? "", bundle: record?.bundle ?? "")
+        // One that cannot be moved now is tried again at the next launch, with its record.
+        guard (try? drafts.add(draft, moving: url)) != nil else { continue }
+        log(.drafted, outcome: draft.reason.rawValue)
+        if let record {
+          let shots = record.pictures.compactMap { picture -> Shot? in
+            guard let file = picture.file, Files.fm.fileExists(atPath: file) else { return nil }
+            return Shot(
+              number: picture.number, url: URL(fileURLWithPath: file), start: picture.start,
+              end: picture.end)
+          }
+          let own = record.folder.map { URL(fileURLWithPath: $0, isDirectory: true) }
+          drafts.add(shots, to: draft.id, from: own)
+          if let own { shelfFolder.remove(own) }
+        }
       } else {
         try? Files.fm.removeItem(at: url)
       }
+      TakeRecord.remove(beside: url)
+    }
+    // A record whose sound is gone says nothing any more.
+    for url in left where url.pathExtension == "json" {
+      let sound = url.deletingPathExtension().appendingPathExtension("wav")
+      if !Files.fm.fileExists(atPath: sound.path) { try? Files.fm.removeItem(at: url) }
     }
     drafts.removeOld()
   }

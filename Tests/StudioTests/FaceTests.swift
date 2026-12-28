@@ -153,6 +153,40 @@ struct FaceMovieTests {
     }
     #expect(error == nil)
   }
+  /// Frames never come exactly on time. With frames out of order in the file, macOS 27.2 gave up on
+  /// about half of such videos once they were longer than two seconds.
+  @Test func unevenFramesNeverBreakTheFile() async throws {
+    let folder = try folder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let screen = screenPicture()
+    try await withThrowingTaskGroup(of: String?.self) { group in
+      for number in 0..<6 {
+        let url = folder.appendingPathComponent("\(number).mp4")
+        let queue = DispatchQueue(label: "face.uneven.\(number)")
+        let movie = try FaceMovie(
+          url: url, width: 640, height: 360, sound: false, feed: FaceFeed(), queue: queue)
+        var broken: Error?
+        movie.broke = { broken = $0 }
+        group.addTask {
+          var time = FaceFeed.now
+          let end = CMTimeAdd(time, CMTime(value: 7, timescale: 1))
+          while time < end {
+            queue.sync {
+              movie.picture(screen)
+              movie.face(at: time)
+            }
+            time = CMTimeAdd(time, CMTime(seconds: .random(in: 0.033..<0.045), preferredTimescale: 1_000_000_000))
+            try await Task.sleep(nanoseconds: 4_000_000)
+          }
+          let error: Error? = await withCheckedContinuation { next in
+            queue.async { movie.finish { next.resume(returning: $0) } }
+          }
+          return (broken ?? error).map { "\(number): \($0)" }
+        }
+      }
+      for try await problem in group { #expect(problem == nil) }
+    }
+  }
   private func folder() throws -> URL {
     let folder = FileManager.default.temporaryDirectory
       .appendingPathComponent("OpenCapture-face-" + UUID().uuidString)

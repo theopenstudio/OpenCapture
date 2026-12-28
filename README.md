@@ -74,6 +74,24 @@ Pictures need **Screen Recording** permission. Without it, Magic Capture still k
 
 If a window or the clipboard changes while pasting, OpenCapture stops and keeps the prompt.
 
+### Capture while you talk
+
+<img src="Verification/Widget/session.png" width="620" alt="The working space above the recording pill: seven captures in order, three of them chosen, and one shown large">
+
+Go hands-free and Magic Capture becomes a session. Hold ⌃⌥, tap Space and let go. It listens until you finish, while you circle things, take pictures and record videos.
+
+| Keys | Picture of | With ⌘ added |
+|---|---|---|
+| ⌃⇧A | An area you drag | A video of it |
+| ⌃⇧W | The window under the pointer | A video of it |
+| ⌃⇧S | The display the pointer is on | A video of it |
+
+Press the video keys again, or click the red time in the pill, to finish a video. You can take pictures while one runs. ⇧⌘2 opens the usual picker and adds to the session too. OpenCapture has these keys only while a session runs, and a shortcut you chose for something else keeps its meaning. A letter means the key in its place on a US keyboard.
+
+The **working space** above the pill shows everything in the order you made it, with the time. Rest the pointer on one to see it large; a video plays without sound. Click to choose several. **Paste** puts them in the text box you are in, **Copy** puts them on the clipboard, and you can drag them into any app. Recording goes on. The trash button takes one out of the prompt: a snap goes to the Trash. Click **captured** in the pill to fold the space away.
+
+Finish with the checkmark or by tapping ⌃⌥, and the words, pictures and videos become one prompt. Pictures and videos are ordinary [snaps](#screen-snap), saved in the Drive the moment they are made, so nothing depends on how the session ends. Your voice is recorded by OpenCapture for the prompt, and by macOS in a video if **Record my voice in videos** is on.
+
 ## Screen Snap
 
 <img src="Verification/Widget/snap.png" width="374" alt="A finished snap with buttons for Add a prompt, Path, Pin, Toss and Copy">
@@ -142,6 +160,7 @@ The top of the page shows how much space it all takes, and **Show in Finder** sh
 | Cancel | Esc | Recording, paused, transcribing, or cleaning |
 | Magic Capture | Hold ⌃ ⌥, or ⌥ ⌘ if dictation uses ⌃ ⌥ | [Talk and circle](#magic-capture-show-an-ai-what-you-mean). Add Space for hands-free. |
 | Screen Snap | ⇧ ⌘ 2 | Press to [snap](#screen-snap), and again to finish a video. Ignored during a dictation. |
+| Capture in a session | ⌃ ⇧ A, W or S, with ⌘ for video | Only during a [hands-free Magic Capture](#capture-while-you-talk) |
 | Paste Back | ⌃ ⌘ V | Idle. Pastes a waiting Magic Capture prompt first, if there is one. |
 
 **Settings → Shortcuts** records replacement chords and also offers tap-to-toggle. The default hold has a 65 ms arming interval to filter ordinary Option–Command shortcuts. Another key, an extra modifier or a pointer gesture disarms a pending hold. Once recording starts, ordinary typing passes through, including Space, Return, Backspace and Tab. Escape cancels the active dictation, and asks first if there is something to lose. Pause and resume can be assigned a shortcut with a modifier; by default, use the widget buttons.
@@ -168,7 +187,7 @@ If you do nothing for five seconds, it is saved as a draft. Starting a new recor
 
 **Drafts** also keeps recordings of three seconds or more in which no words were heard, that could not be transcribed, or that were cut off because OpenCapture quit or crashed. It appears in the menu bar tray and in the OpenCapture window only when there is something in it. Play a draft to hear or see what it was, then choose **Turn into words**, **Turn into a prompt** or **Save the video**, or delete it. The words are copied and added to History. You cannot go on recording a draft.
 
-Drafts stay in OpenCapture’s data folder on your Mac and are deleted after seven days. After a crash, a Magic Capture comes back as sound without its pictures, and a screen video cannot be rescued.
+Drafts stay in OpenCapture’s data folder on your Mac and are deleted after seven days. After a crash, a Magic Capture comes back with its sound and pictures. A video that was being recorded in a [session](#capture-while-you-talk) comes back up to its last seconds. Any other screen video cannot be rescued.
 
 ## Spoken commands
 

@@ -67,12 +67,13 @@ import ScreenCaptureKit
 /// Records with macOS's own recorder.
 @MainActor final class SnapFilm: SnapFilming {
   private var take: FilmTake?
-  private var face: FaceOverlay?
+  private var face: FaceOverlay?, safely = false
   /// The chosen microphone. Nil, or one that is not connected, leaves it to the Mac.
   var microphone: () -> String? = { nil }
 
   /// The next recording has you in it.
   func use(_ face: FaceOverlay?) { self.face = face }
+  func writeSafely() { safely = true }
 
   func start(
     _ target: SnapTarget, to url: URL, sound: Bool, hidden: [CGWindowID],
@@ -81,8 +82,9 @@ import ScreenCaptureKit
     take?.end()
     take?.detach()
     take = nil
-    let face = self.face
+    let face = self.face, safely = self.safely
     self.face = nil
+    self.safely = false
     if let face {
       do {
         return try await record(
@@ -92,13 +94,22 @@ import ScreenCaptureKit
         face.lost()
       }
     }
+    if safely {
+      do {
+        return try await record(
+          target, to: url, sound: sound, hidden: hidden, face: nil, own: true, level: level,
+          failed: failed)
+      } catch {
+        // macOS's own recorder may still manage it.
+      }
+    }
     try await record(
       target, to: url, sound: sound, hidden: hidden, face: nil, level: level, failed: failed)
   }
 
   private func record(
     _ target: SnapTarget, to url: URL, sound: Bool, hidden: [CGWindowID], face: FaceOverlay?,
-    level: @escaping @MainActor (Double) -> Void, failed: @escaping @MainActor (Error) -> Void
+    own: Bool = false, level: @escaping @MainActor (Double) -> Void, failed: @escaping @MainActor (Error) -> Void
   ) async throws {
     let (filter, options) = try await screenAnswer {
       try await SnapCapture.source(target, hidden: hidden, video: true, leftOut: face?.window)
@@ -109,12 +120,14 @@ import ScreenCaptureKit
       options.microphoneCaptureDeviceID = id
     }
     let take = FilmTake(url: url, level: level, failed: failed)
-    if let face {
-      // The frames come to us, to draw you in before they are written.
+    if own || face != nil {
+      // The frames come to us: to draw you in, or to write a file that is always complete.
       options.pixelFormat = kCVPixelFormatType_32BGRA
       options.colorSpaceName = CGColorSpace.sRGB
       options.queueDepth = 6
-      try take.draw(face.feed, width: options.width, height: options.height, sound: sound)
+      try take.draw(
+        face?.feed ?? FaceFeed(), alone: face == nil, width: options.width, height: options.height,
+        sound: sound)
     }
     let stream = SCStream(filter: filter, configuration: options, delegate: take)
     take.stream = stream
@@ -125,7 +138,7 @@ import ScreenCaptureKit
       if sound {
         try stream.addStreamOutput(take, type: .microphone, sampleHandlerQueue: take.queue)
       }
-      if face == nil {
+      if face == nil, !own {
         let output = SCRecordingOutputConfiguration()
         output.outputURL = url
         output.videoCodecType = .h264
@@ -140,7 +153,7 @@ import ScreenCaptureKit
       take.detach()
       if self.take === take { self.take = nil }
       // Our own writer is let go first, or it could delete the recording that follows.
-      if face != nil { try? await take.finished.wait(seconds: 3, late: error) }
+      if own || face != nil { try? await take.finished.wait(seconds: 3, late: error) }
       try? FileManager.default.removeItem(at: url)
       throw error
     }
@@ -193,9 +206,10 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
 
   private var isStopping: Bool { lock.withLock { stopping } }
 
-  func draw(_ feed: FaceFeed, width: Int, height: Int, sound: Bool) throws {
+  func draw(_ feed: FaceFeed, alone: Bool, width: Int, height: Int, sound: Bool) throws {
     let movie = try FaceMovie(
       url: url, width: width, height: height, sound: sound, feed: feed, queue: queue)
+    movie.followsScreen = alone
     movie.began = { [weak self] in
       guard let self else { return }
       self.lock.withLock { self.running = true }

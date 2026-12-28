@@ -1,10 +1,18 @@
 # Changelog
 
-## 1.21.0
+## 1.22.0
 
 - Choose the microphone and camera on the widget. Right-click it, at any moment, and open **Microphone** or **Camera**. Both are also in the small Settings box of the widget, and in **Settings** as **Microphone to use** and **Camera to use**. **Same as Mac** is the standard choice, and your Mac's own sound input is never changed.
 - Change the microphone while you dictate, and the same recording goes on with the new one. If the one you chose is unplugged, OpenCapture uses the Mac's until it is back. A video keeps the microphone and camera it started with.
 - **Can't hear you** now has a **Change** button that lists your microphones. It used to open System Settings.
+
+## 1.21.0
+
+- Capture while you talk. A hands-free Magic Capture (hold ⌃⌥ and tap Space) is now a session: it goes on listening while you circle things, take pictures and record videos. **⌃⇧A** takes an area, **⌃⇧W** the window under the pointer and **⌃⇧S** the whole screen. Add **⌘** for a video, and press the same keys again to finish it. ⇧⌘2 works too. These keys belong to OpenCapture only while a session runs.
+- See what you captured, in order, in a working space above the recording pill. Rest the pointer on one to see it large. Click to choose several, then paste them, copy them or drag them into any app, while the recording goes on. Click **captured** in the pill to fold the space away.
+- Pictures and videos are saved in the Drive the moment they are made, and are part of the prompt when you finish. Cancelling, quitting or a crash keeps them. After a crash, a Magic Capture in Drafts now has its pictures too.
+- Fix videos with your face in them, which could fail once they were longer than two seconds. macOS 27.2 gave up on writing the file (error -16341), and in a test on an Apple M3 Ultra that happened to about half of them.
+- Fix a circle that was lost when a Magic Capture was cancelled while macOS was still taking its picture.
 
 ## 1.20.0
 
