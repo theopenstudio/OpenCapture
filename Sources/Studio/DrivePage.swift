@@ -29,11 +29,12 @@ enum DriveList {
     format.dateStyle = .full
     return format
   }()
-  /// Every word has to be somewhere: in what was said, the app, the file name, the kind or the day.
-  static func fits(_ item: Capture, _ search: String) -> Bool {
+  /// Every word has to be somewhere: in the name, what was said, the app, the file name, the kind or
+  /// the day.
+  static func fits(_ item: Capture, _ search: String, names: [String] = []) -> Bool {
     let wanted = search.split(whereSeparator: \.isWhitespace)
     guard !wanted.isEmpty else { return true }
-    var places = [kind(item)]
+    var places = [kind(item)] + names
     switch item {
     case .words(let entry): places += [entry.text, entry.application]
     case .prompt(let shelf, _): places.append(shelf.words)
@@ -93,34 +94,50 @@ struct DrivePage: View {
   @ObservedObject var s: Studio
   @ObservedObject var snaps: SnapStore
   @ObservedObject var prompts: PromptStore
+  @ObservedObject var names: CaptureNames
   /// Opens a dictation in History, where it can be corrected.
   let edit: (UUID) -> Void
   @ViewState private var search = ""
   @ViewState private var filter: CaptureFilter?
   @ViewState private var usage: DriveUsage?
   @ViewState private var removal: DataRemoval?
+  @ViewState private var renaming: Capture?
+  @ViewState private var newName = ""
   init(s: Studio, edit: @escaping (UUID) -> Void) {
     (self.s, snaps, prompts, self.edit) = (s, s.snaps, s.prompts, edit)
+    names = s.names
   }
   var body: some View {
     let all = CaptureList.make(
       entries: s.library.entries, snaps: snaps.snaps, held: s.shelf, last: s.pastedShelf,
       kept: prompts.prompts, limit: .max)
-    let list = all.filter { item in (filter.map(item.fits) ?? true) && DriveList.fits(item, search) }
+    let list = all.filter { item in
+      (filter.map(item.fits) ?? true)
+        && (search.isEmpty || DriveList.fits(item, search, names: names.searchable(item)))
+    }
     Group {
       if let index = list.firstIndex(where: { $0.id == s.driveItem }) {
         DriveDetail(
           s: s, item: list[index], newer: index > 0 ? list[index - 1].id : nil,
-          older: index + 1 < list.count ? list[index + 1].id : nil, edit: edit, remove: remove
+          older: index + 1 < list.count ? list[index + 1].id : nil, edit: edit, remove: remove,
+          rename: rename, names: names
         ).id(list[index].id)
       } else {
         overview(all, list)
       }
     }
     .dataRemovalAlert($removal, studio: s)
+    .renameAlert($renaming, text: $newName, studio: s)
     .onAppear {
       snaps.reload()
       prompts.reload()
+    }
+    // Pictures are read for their names, newest first, while the list is already on show.
+    .task(id: [snaps.snaps.map(\.id), prompts.prompts.map(\.id.uuidString)]) {
+      names.read(
+        CaptureList.make(
+          entries: [], snaps: snaps.snaps, held: s.shelf, last: s.pastedShelf, kept: prompts.prompts,
+          limit: .max))
     }
     .task(id: [s.dataRevision, s.library.entries.count, snaps.snaps.count, prompts.prompts.count]) {
       let root = s.root, place = s.shelfFolder.root, files = snaps.snaps
@@ -132,7 +149,7 @@ struct DrivePage: View {
   }
   private func overview(_ all: [Capture], _ list: [Capture]) -> some View {
     VStack(alignment: .leading, spacing: 12) {
-      TextField("Search words, apps, kinds and days", text: $search).textFieldStyle(.roundedBorder)
+      TextField("Search names, words, apps, kinds and days", text: $search).textFieldStyle(.roundedBorder)
       HStack(spacing: 6) {
         chip(nil, all.count)
         ForEach(DriveList.filters, id: \.self) { kind in
@@ -151,7 +168,7 @@ struct DrivePage: View {
           ForEach(DriveList.days(list)) { day in
             Section {
               ForEach(day.items) { item in
-                DriveCard(s: s, item: item, remove: remove).id(item.id)
+                DriveCard(s: s, names: names, item: item, remove: remove, rename: rename).id(item.id)
               }
             } header: {
               Text(day.title).font(.system(size: 15, design: .serif))
@@ -187,6 +204,10 @@ struct DrivePage: View {
         .background(on ? fern : .white.opacity(0.6), in: Capsule())
         .overlay(Capsule().stroke(rule)).contentShape(Capsule())
     }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+  }
+  private func rename(_ item: Capture) {
+    newName = names.givenName(item) ?? names.automaticName(item) ?? ""
+    renaming = item
   }
   /// A snap goes to the Trash and can come back, so only what is deleted for good asks first.
   private func remove(_ item: Capture) {
@@ -235,8 +256,10 @@ private struct DriveImage: View {
 
 private struct DriveCard: View {
   @ObservedObject var s: Studio
+  @ObservedObject var names: CaptureNames
   let item: Capture
   let remove: (Capture) -> Void
+  let rename: (Capture) -> Void
   @ViewState private var hovering = false
   var body: some View {
     let card = Button {
@@ -245,6 +268,10 @@ private struct DriveCard: View {
       VStack(alignment: .leading, spacing: 0) {
         front.frame(maxWidth: .infinity, minHeight: 104, maxHeight: 104, alignment: .topLeading)
           .clipped()
+        Text(names.name(item)).font(.system(size: 12, weight: .semibold)).lineLimit(2, reservesSpace: true)
+          .multilineTextAlignment(.leading)
+          .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 9)
+          .padding(.top, 7).background(.white.opacity(0.7))
         HStack(spacing: 5) {
           Image(systemName: DriveList.icon(item)).foregroundStyle(fern).frame(width: 15)
           // The full name does not fit next to the time.
@@ -252,7 +279,7 @@ private struct DriveCard: View {
           Spacer(minLength: 2)
           if item.fits(.pinned) { Image(systemName: "pin.fill").foregroundStyle(fern) }
           Text(item.made.formatted(date: .omitted, time: .shortened)).foregroundStyle(muted)
-        }.font(.system(size: 11)).lineLimit(1).padding(.horizontal, 9).frame(height: 28)
+        }.font(.system(size: 11)).lineLimit(1).padding(.horizontal, 9).frame(height: 24)
           .background(.white.opacity(0.7))
       }.background(.white.opacity(0.5)).clipShape(RoundedRectangle(cornerRadius: 10))
         .overlay(
@@ -262,10 +289,11 @@ private struct DriveCard: View {
     }.buttonStyle(.plain).onHover { hovering = $0 }
       .contextMenu {
         Button("Copy") { DriveActions.copy(item, s) }
+        Button("Rename…") { rename(item) }
         Button(item.fits(.pictures) || item.fits(.videos) ? "Move to Trash" : "Delete…") { remove(item) }
       }
       .accessibilityLabel(
-        "\(DriveList.kind(item)), \(DriveActions.words(item)), \(SnapList.caption(item.made))")
+        "\(names.name(item)), \(DriveList.kind(item)), \(DriveActions.words(item)), \(SnapList.caption(item.made))")
     if case .snap(let snap) = item { card.dragsSnap(snap) } else { card }
   }
   @ViewBuilder private var front: some View {
@@ -328,6 +356,8 @@ private struct DriveDetail: View {
   let newer: String?, older: String?
   let edit: (UUID) -> Void
   let remove: (Capture) -> Void
+  let rename: (Capture) -> Void
+  @ObservedObject var names: CaptureNames
   @StateObject private var player = DraftPlayer()
   @ViewState private var copied = false
   var body: some View {
@@ -345,6 +375,14 @@ private struct DriveDetail: View {
         step("chevron.left", "Newer", newer, .leftArrow)
         step("chevron.right", "Older", older, .rightArrow)
       }
+      HStack(alignment: .firstTextBaseline, spacing: 8) {
+        Text(names.name(item)).font(.system(size: 19, design: .serif)).lineLimit(2)
+        Button {
+          rename(item)
+        } label: {
+          Image(systemName: "pencil")
+        }.buttonStyle(.plain).foregroundStyle(fern).help("Rename…").accessibilityLabel("Rename…")
+      }.contentShape(Rectangle()).contextMenu { Button("Rename…") { rename(item) } }
       content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       actions
     }.padding(24)

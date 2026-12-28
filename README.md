@@ -95,14 +95,17 @@ Not there yet: pausing a video, recording sound from other apps, and recording s
 
 ## Drive: everything you captured
 
-> New in 1.13.0. Build from source to use it.
+> New in 1.13.0, names in 1.17.0. Build from source to use it.
 
 Open **Drive** in the OpenSpeech window for everything you said, circled, snapped and filmed, newest first. It is a library on your Mac, not a cloud service.
 
-- **Find.** Search by what was said, the app, the kind or the day, or show only **Words**, **Magic Captures**, **Pictures**, **Videos** or **Pinned**. Text inside pictures and speech in videos are not searched.
+- **Names.** Every capture has a short name, on its card, on the large view and in the menu bar list. Words and Magic Captures are named from what was said. Pictures and videos are named from the largest text in them, or one early frame, read on your Mac by macOS. One with no text is called **Picture** or **Video** with the time. To choose your own, right-click a card and choose **Rename…**. Your name always wins, and leaving it empty brings the automatic one back. Files are never renamed or moved.
+- **Find.** Search by name, by what was said, the app, the kind or the day, or show only **Words**, **Magic Captures**, **Pictures**, **Videos** or **Pinned**. Text inside pictures is read only to name them, so search finds a picture by its name, not by the rest of its text. Speech in videos is not searched.
 - **Look.** Click anything to see it large. Videos play, and so does the sound of your words if you keep it. The arrow keys go to the next one and Esc goes back.
 - **Use.** Copy it, drag it into another app or show it in Finder. **Bring back** holds a Magic Capture above the Dock again, to edit or paste.
 - **Delete.** Snaps go to the Trash. Words and Magic Captures are deleted for good, after a question, and from History too.
+
+Names are read from pictures one at a time, at low priority, once for each file, and never while you are recording. The name read from a picture or video, and the one you give it, are notes on the file itself. They go wherever the file goes, also when you send a copy to someone, and are gone when the file is. Names you give to words and Magic Captures are in `Names.json`, next to the history.
 
 | What | Where it is | How long |
 |---|---|---|

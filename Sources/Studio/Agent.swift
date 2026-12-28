@@ -501,6 +501,7 @@ extension Studio {
     if let shelf, !shelf.shared {
       if let folder = shelf.folder { shelfFolder.remove(folder) }
       prompts.delete(shelf.id)
+      names.forget([shelf.id.uuidString])
     }
     shelf = nil
     shelfOpen = false

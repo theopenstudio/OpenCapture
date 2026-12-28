@@ -38,6 +38,7 @@ struct TrayView: View {
   @ObservedObject var store: SnapStore
   @ObservedObject var drafts: DraftStore
   @ObservedObject var prompts: PromptStore
+  @ObservedObject var names: CaptureNames
   let usage: UsageMonitor
   /// Closes the tray. `true` gives the keyboard back to the app that had it.
   let close: (Bool) -> Void
@@ -58,6 +59,7 @@ struct TrayView: View {
     (self.s, store, self.usage, self.scrolls, self.close) = (s, s.snaps, usage, scrolls, close)
     drafts = s.drafts
     prompts = s.prompts
+    names = s.names
     _showsDrafts = ViewState(initialValue: showsDrafts)
     _filter = ViewState(initialValue: filter)
     _picked = ViewState(initialValue: picked)
@@ -93,6 +95,7 @@ struct TrayView: View {
     }
     .padding(11).frame(width: Self.width)
     .background(night).foregroundStyle(.white).environment(\.colorScheme, .dark)
+    .task(id: list.map(\.id)) { names.read(list) }
   }
 
   // MARK: Drafts
@@ -198,7 +201,13 @@ struct TrayView: View {
       case .snap(let snap):
         SnapThumb(snap: snap, size: CGSize(width: Self.inner - 16, height: 150), fit: true)
           .id(snap.id)
+        if let name = names.addedName(item) {
+          Text(name).font(.system(size: 13, weight: .medium)).lineLimit(1)
+        }
       case .words, .prompt:
+        if let name = names.givenName(item) {
+          Text(name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+        }
         if case .prompt(let shelf, _) = item, !shelf.shots.isEmpty {
           HStack(spacing: 6) {
             ForEach(shelf.shots.prefix(4)) { shot in
@@ -225,7 +234,13 @@ struct TrayView: View {
     HStack(spacing: 9) {
       tile(item)
       VStack(alignment: .leading, spacing: 2) {
-        Text(text(item)).font(.system(size: 12)).lineLimit(2)
+        // A name of its own goes above the words. A snap has no words, so the name stands alone.
+        if let name = names.addedName(item), !item.isSnap {
+          Text(name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+          Text(text(item)).font(.system(size: 12)).lineLimit(1)
+        } else {
+          Text(names.addedName(item) ?? text(item)).font(.system(size: 12)).lineLimit(2)
+        }
         Text(caption(item)).font(.system(size: 11)).lineLimit(1)
           .foregroundStyle(copied?.id == item.id ? jade : .white.opacity(0.62))
       }.frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
@@ -282,8 +297,9 @@ struct TrayView: View {
     }
   }
   private func spoken(_ item: Capture) -> String {
-    if case .snap(let snap) = item { return SnapList.label(snap) }
-    return "\(text(item)), \(caption(item))"
+    let name = names.addedName(item).map { $0 + ", " } ?? ""
+    if case .snap(let snap) = item { return name + SnapList.label(snap) }
+    return "\(name)\(text(item)), \(caption(item))"
   }
   private func copy(_ item: Capture) {
     let done: Bool

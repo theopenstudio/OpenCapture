@@ -18,6 +18,8 @@ struct KeptPrompt: Codable {
   var folder: ShelfFolder {
     didSet { if folder.root != oldValue.root { reload() } }
   }
+  /// Told when one is deleted.
+  var forgot: (UUID) -> Void = { _ in }
   init(folder: ShelfFolder) {
     self.folder = folder
     reload()
@@ -68,6 +70,7 @@ struct KeptPrompt: Codable {
     guard let place = prompts.first(where: { $0.id == id })?.folder else { return }
     folder.remove(place)
     prompts.removeAll { $0.id == id }
+    forgot(id)
   }
 }
 

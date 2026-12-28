@@ -246,9 +246,18 @@ import Testing
     s.endAgentTake(keepingPictures: true)
     let prompt = try #require(s.shelf)
     s.shelf = nil
+    // Text to name a picture from, and a name the person chose.
+    let titled = try s.snaps.newFile(.picture)
+    try ScreenPicture.save(titledPage("Quarterly revenue"), to: titled)
+    _ = try s.snaps.added(titled)
+    s.rename(.words(s.library.entries[1]), to: "The three o’clock call")
+    s.names.read(s.snaps.snaps.map(Capture.snap))
+    await s.names.worker?.value
     s.page = .drive
-    func save(_ name: String, _ size: NSSize = NSSize(width: 930, height: 720)) async throws {
-      let host = NSHostingView(rootView: StudioView(s: s))
+    func save(
+      _ name: String, _ size: NSSize = NSSize(width: 930, height: 720), view: AnyView? = nil
+    ) async throws {
+      let host = NSHostingView(rootView: view ?? AnyView(StudioView(s: s)))
       host.frame = NSRect(origin: .zero, size: size)
       let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
       window.isReleasedWhenClosed = false
@@ -270,5 +279,8 @@ import Testing
     try await save("53-drive-picture")
     s.driveItem = s.library.entries[0].id.uuidString
     try await save("54-drive-words")
+    s.driveItem = nil
+    let tray = TrayView(s: s, usage: UsageMonitor(), scrolls: false, close: { _ in })
+    try await save("55-tray", NSSize(width: 340, height: 720), view: AnyView(tray))
   }
 }

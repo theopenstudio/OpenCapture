@@ -23,6 +23,10 @@ enum Capture: Identifiable {
     case .prompt(let shelf, _): return shelf.made
     }
   }
+  var isSnap: Bool {
+    if case .snap = self { return true }
+    return false
+  }
   func fits(_ filter: CaptureFilter) -> Bool {
     switch (self, filter) {
     case (.words, .words), (.prompt, .prompts): return true
