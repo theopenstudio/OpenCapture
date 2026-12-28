@@ -214,7 +214,7 @@ enum FeatureCatalog {
       highlights: [
         "Press Esc to give up.",
         "The widget and the picker are never in the picture.",
-        "Snaps are ordinary files in **Recordings/Snaps** in your home folder. Nothing is deleted by itself.",
+        "Snaps are ordinary files in **Recordings/Snaps** in your home folder, or in a folder you choose. Nothing is deleted by itself.",
         "It needs **Screen Recording** permission.",
       ],
       intents: ["screenshot", "screen capture", "snip", "picture of a window"],
@@ -230,6 +230,18 @@ enum FeatureCatalog {
       ],
       intents: ["screen recording", "record screen", "video with microphone", "screencast"],
       since: "1.10.0", icon: .symbol("video"), destination: .settings, section: "Shortcuts"),
+    Feature(
+      slug: "snap-folder", topic: .snap, title: "Choose where snaps are saved",
+      summary:
+        "Under **Settings → Shortcuts**, press **Change…** to pick a folder for pictures, and another for videos if you want them apart.",
+      highlights: [
+        "**Reset** goes back. The standard folder is **Recordings/Snaps** in your home folder.",
+        "Changing folders moves and deletes nothing, and snaps in folders you chose before stay listed.",
+        "In a folder you choose, only files OpenSpeech saved there are listed, counted or tossed.",
+        "If the folder is missing, such as on an unplugged drive, the snap goes to the standard folder and you are told.",
+      ],
+      intents: ["save location", "change folder", "screenshot folder", "external drive", "desktop"],
+      since: "1.15.0", icon: .symbol("folder"), destination: .settings, section: "Shortcuts"),
     Feature(
       slug: "snap-paste", topic: .snap, title: "Paste every snap by itself",
       summary:

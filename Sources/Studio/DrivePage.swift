@@ -37,7 +37,7 @@ enum DriveList {
     switch item {
     case .words(let entry): places += [entry.text, entry.application]
     case .prompt(let shelf, _): places.append(shelf.words)
-    case .snap(let snap): places.append(snap.id)
+    case .snap(let snap): places.append(snap.name)
     }
     let left = wanted.filter { word in !places.contains { $0.localizedCaseInsensitiveContains(word) } }
     guard !left.isEmpty else { return true }
@@ -309,7 +309,7 @@ private struct DriveCard: View {
     switch item {
     case .words(let entry): return entry.text
     case .prompt(let shelf, _): return shelf.words.isEmpty ? "No words" : shelf.words
-    case .snap(let snap): return snap.id
+    case .snap(let snap): return snap.name
     }
   }
   @discardableResult static func copy(_ item: Capture, _ s: Studio) -> Bool {
@@ -354,7 +354,7 @@ private struct DriveDetail: View {
   private var when: String {
     var parts = [item.made.formatted(date: .abbreviated, time: .shortened)]
     if case .words(let entry) = item, !entry.application.isEmpty { parts.append(entry.application) }
-    if case .snap(let snap) = item { parts.append(snap.id) }
+    if case .snap(let snap) = item { parts.append(snap.name) }
     return parts.joined(separator: " · ")
   }
   private func step(_ icon: String, _ name: String, _ id: String?, _ key: KeyEquivalent) -> some View {

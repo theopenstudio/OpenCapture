@@ -9,18 +9,35 @@ struct Snap: Identifiable, Equatable {
   enum Kind: String { case picture = "png", video = "mp4" }
   let url: URL, kind: Kind, made: Date
   var pinned = false
-  var id: String { url.lastPathComponent }
+  /// The whole path, because two folders can hold the same name.
+  var id: String { url.path }
+  var name: String { url.lastPathComponent }
 }
 
-/// Keeps every snap in one folder of ordinary files, instead of on the desktop.
+/// Where the person wants new snaps, and where they wanted them before. See SnapFolders.swift.
+struct SnapFolders: Codable, Equatable {
+  /// Nil is the standard folder.
+  var pictures: String?
+  /// Nil is wherever pictures go.
+  var videos: String?
+  /// Folders chosen before. Their snaps stay listed.
+  var earlier: [String]?
+}
+
+/// Keeps snaps as ordinary files. In the standard folder every picture and video is a snap. A folder
+/// the person chose may hold anything, so there only files that carry this app's mark are.
 @MainActor final class SnapStore: ObservableObject {
   /// Newest first.
   @Published private(set) var snaps = [Snap]()
   /// The last snap that was tossed, and where it is in the Trash.
   @Published private(set) var tossed: (snap: Snap, trash: URL)?
   var pinned: [Snap] { snaps.filter(\.pinned) }
+  /// The standard folder.
   let root: URL
-  private let pinsFile: URL
+  private(set) var folders = SnapFolders()
+  /// The chosen folder the last new snap could not go into.
+  private(set) var missed: URL?
+  private let pinsFile: URL, foldersFile: URL
   private var pins = Set<String>()
   private let thumbnails = NSCache<NSString, NSImage>()
   /// Moves a file to the Trash and says where it went.
@@ -36,55 +53,172 @@ struct Snap: Identifiable, Equatable {
   init(root: URL, pins: URL) {
     self.root = root
     pinsFile = pins
+    foldersFile = pins.deletingLastPathComponent().appendingPathComponent("SnapFolders.json")
+    if let data = try? Data(contentsOf: foldersFile),
+      let chosen = try? JSONDecoder().decode(SnapFolders.self, from: data)
+    { folders = chosen }
     if let data = try? Data(contentsOf: pins),
       let names = try? JSONDecoder().decode(Set<String>.self, from: data)
     { self.pins = names }
     reload()
   }
-  /// The folder is the truth: files added, renamed or deleted in Finder show up here.
+  /// Where new snaps of a kind are meant to go.
+  func folder(_ kind: Snap.Kind) -> URL {
+    guard let path = (kind == .video ? folders.videos : nil) ?? folders.pictures else { return root }
+    let chosen = URL(fileURLWithPath: path, isDirectory: true)
+    return Self.same(chosen, root) ? root : chosen
+  }
+  /// Nil goes back: pictures to the standard folder, videos to wherever pictures go.
+  /// No file is moved, copied or deleted.
+  func choose(_ url: URL?, for kind: Snap.Kind) throws {
+    var next = folders
+    let before = [next.pictures, next.videos].compactMap { $0 }
+    if kind == .video {
+      next.videos = url?.path
+    } else {
+      next.pictures = url.flatMap { Self.same($0, root) ? nil : $0.path }
+    }
+    if next.videos == next.pictures { next.videos = nil }
+    var earlier = next.earlier ?? []
+    for path in before where !earlier.contains(path) { earlier.append(path) }
+    next.earlier = earlier.isEmpty ? nil : earlier
+    try Files.dir(foldersFile.deletingLastPathComponent())
+    try JSONEncoder().encode(next).write(to: foldersFile, options: .atomic)
+    folders = next
+    reload()
+  }
+  /// The folders are the truth: files added, renamed or deleted in Finder show up here.
   func reload() {
     let keys: Set<URLResourceKey> = [.creationDateKey, .isRegularFileKey]
-    let files = (try? Files.fm.contentsOfDirectory(
-      at: root, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles)) ?? []
-    let found = files.compactMap { url -> Snap? in
-      guard let kind = Snap.Kind(rawValue: url.pathExtension.lowercased()),
-        let facts = try? url.resourceValues(forKeys: keys), facts.isRegularFile == true
-      else { return nil }
-      return Snap(
-        url: url, kind: kind, made: facts.creationDate ?? .distantPast,
-        pinned: pins.contains(url.lastPathComponent))
-    }.sorted { ($0.made, $0.id) > ($1.made, $1.id) }
+    var seen = Set<String>()
+    let chosen = [folders.pictures, folders.videos].compactMap { $0 } + (folders.earlier ?? [])
+    let found = ([root] + chosen.map { URL(fileURLWithPath: $0, isDirectory: true) })
+      .filter { seen.insert($0.resolvingSymlinksInPath().path).inserted }
+      .flatMap { folder -> [Snap] in
+        let files = (try? Files.fm.contentsOfDirectory(
+          at: folder, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles)) ?? []
+        return files.compactMap { file -> Snap? in
+          let url = folder.appendingPathComponent(file.lastPathComponent, isDirectory: false)
+          guard let kind = Snap.Kind(rawValue: url.pathExtension.lowercased()),
+            folder == root || Self.isMarked(url),
+            let facts = try? url.resourceValues(forKeys: keys), facts.isRegularFile == true
+          else { return nil }
+          return Snap(
+            url: url, kind: kind, made: facts.creationDate ?? .distantPast,
+            pinned: pins.contains(pinKey(url)))
+        }
+      }.sorted { ($0.made, $0.name, $0.id) > ($1.made, $1.name, $1.id) }
     if found != snaps { snaps = found }
   }
-  /// A free name without spaces, which agents and terminals open reliably.
-  func newFile(_ kind: Snap.Kind, now: Date = Date()) throws -> URL {
-    try Files.fm.createDirectory(at: root, withIntermediateDirectories: true)
+  /// Snaps in the standard folder are pinned by name, as they always were.
+  private func pinKey(_ url: URL) -> String {
+    url.deletingLastPathComponent().path == root.path ? url.lastPathComponent : url.path
+  }
+  /// A free name without spaces, which agents and terminals open reliably. Only the standard
+  /// folder is ever made: making a missing one could write where an unplugged drive used to be.
+  func newFile(_ kind: Snap.Kind, in folder: URL? = nil, now: Date = Date()) throws -> URL {
+    let folder = folder ?? root
+    if folder == root {
+      try Files.fm.createDirectory(at: root, withIntermediateDirectories: true)
+    } else if !Self.isFolder(folder) {
+      throw Issue("That folder is not there.")
+    }
     let format = DateFormatter()
     format.locale = Locale(identifier: "en_US_POSIX")
     format.dateFormat = "yyyyMMdd-HHmmss"
-    let name = "snap-" + format.string(from: now)
-    var url = root.appendingPathComponent(name + "." + kind.rawValue), copy = 2
+    return Self.free("snap-" + format.string(from: now), kind.rawValue, in: folder)
+  }
+  private static func free(_ name: String, _ type: String, in folder: URL) -> URL {
+    var url = folder.appendingPathComponent(name + "." + type), copy = 2
     while Files.fm.fileExists(atPath: url.path) {
-      url = root.appendingPathComponent("\(name)-\(copy).\(kind.rawValue)")
+      url = folder.appendingPathComponent("\(name)-\(copy).\(type)")
       copy += 1
     }
     return url
   }
   func add(_ image: CGImage) throws -> Snap {
+    missed = nil
+    let chosen = folder(.picture)
+    if chosen != root {
+      do {
+        let url = try newFile(.picture, in: chosen)
+        do {
+          try ScreenPicture.save(image, to: url)
+          try Self.mark(url)
+        } catch {
+          // The name was free, so anything there now is this half made picture.
+          try? Files.fm.removeItem(at: url)
+          throw error
+        }
+        return try added(url)
+      } catch { missed = chosen }
+    }
     let url = try newFile(.picture)
     try ScreenPicture.save(image, to: url)
     return try added(url)
   }
-  /// Lists a file that was just written into the folder.
+  /// Moves a finished file from the standard folder to the chosen one, and says where it is now.
+  /// Videos are recorded in the standard folder first, so a drive that goes away cannot take one.
+  func place(_ file: URL, _ kind: Snap.Kind) async -> URL {
+    missed = nil
+    let chosen = folder(kind)
+    guard chosen != root else { return file }
+    let target = Self.free(file.deletingPathExtension().lastPathComponent, file.pathExtension, in: chosen)
+    do {
+      // Off the main thread: another drive means copying the whole file.
+      try await Task.detached { try Self.move(file, to: target) }.value
+      return target
+    } catch {
+      missed = chosen
+      return file
+    }
+  }
+  /// The original goes only once the copy is whole, marked and on the disk.
+  private nonisolated static func move(_ file: URL, to target: URL) throws {
+    guard isFolder(target.deletingLastPathComponent()) else { throw Issue("That folder is not there.") }
+    let part = target.deletingLastPathComponent()
+      .appendingPathComponent("." + target.lastPathComponent + ".openspeech-part")
+    let fm = FileManager.default
+    do {
+      try fm.copyItem(at: file, to: part)
+      try mark(part)
+      let handle = try FileHandle(forUpdating: part)
+      defer { try? handle.close() }
+      try handle.synchronize()
+      try fm.moveItem(at: part, to: target)
+    } catch {
+      try? fm.removeItem(at: part)
+      throw error
+    }
+    try? fm.removeItem(at: file)
+  }
+  nonisolated static let markName = "app.openspeech.snap"
+  /// A note on the file itself, so it survives a rename. A disk that cannot keep it is not used.
+  nonisolated static func mark(_ url: URL) throws {
+    guard setxattr(url.path, markName, "1", 1, 0, 0) == 0, isMarked(url) else {
+      throw Issue("That folder cannot keep track of snaps.")
+    }
+  }
+  nonisolated static func isMarked(_ url: URL) -> Bool {
+    getxattr(url.path, markName, nil, 0, 0, XATTR_NOFOLLOW) > 0
+  }
+  nonisolated static func isFolder(_ url: URL) -> Bool {
+    var folder: ObjCBool = false
+    return FileManager.default.fileExists(atPath: url.path, isDirectory: &folder) && folder.boolValue
+  }
+  private static func same(_ a: URL, _ b: URL) -> Bool {
+    a.resolvingSymlinksInPath().path == b.resolvingSymlinksInPath().path
+  }
+  /// Lists a file that was just written.
   func added(_ url: URL) throws -> Snap {
     reload()
-    guard let snap = snaps.first(where: { $0.id == url.lastPathComponent }) else {
+    guard let snap = snaps.first(where: { $0.id == url.path }) else {
       throw Issue("The snap could not be saved.")
     }
     return snap
   }
   func pin(_ snap: Snap, _ on: Bool) {
-    if on { pins.insert(snap.id) } else { pins.remove(snap.id) }
+    if on { pins.insert(pinKey(snap.url)) } else { pins.remove(pinKey(snap.url)) }
     savePins()
     reload()
   }

@@ -83,10 +83,12 @@ If a window or the clipboard changes while pasting, OpenSpeech stops and keeps t
 
 The picker, the widget and the camera shelf are never in the picture. The OpenSpeech window is, when it is open where you snap. Screen Snap needs **Screen Recording** permission.
 
-- **Where snaps go.** Ordinary PNG and MP4 files in `~/Recordings/Snaps`, named without spaces. The folder is the record, so changes you make in Finder show up. Nothing is deleted on a timer. **Toss** moves a file to the Trash and can be undone.
+- **Where snaps go.** Ordinary PNG and MP4 files, named without spaces, in `~/Recordings/Snaps` unless you choose another folder. The folders are the record, so changes you make in Finder show up. Nothing is deleted on a timer. **Toss** moves a file to the Trash and can be undone.
+- **Your own folders.** Under **Settings → Shortcuts**, **Change…** picks a folder for pictures, and another for videos if you want them apart. **Reset** goes back. Changing folders moves, copies and deletes no file, and snaps in folders you chose before stay listed. A chosen folder may hold other things: only files OpenSpeech saved there are listed, counted or tossed. It knows them by a mark on the file (the `app.openspeech.snap` extended attribute), so a renamed file stays listed, while one moved by a tool or service that drops the mark does not. In `~/Recordings/Snaps` every PNG and MP4 is listed, as before.
+- **When a folder is not there.** If a chosen folder is missing or cannot be written, such as an unplugged drive, the snap is saved in `~/Recordings/Snaps` and the card says so. A video is always recorded there first and moved when it is complete.
 - **Under the camera.** Rest the pointer on the camera housing to drop down pinned and recent snaps. A display without one gets a thin tab at the top center, shown only while there are snaps.
 - **Menu bar.** Click the icon for everything you captured, newest first. Click a snap to copy it, or drag it out. **Pinned** shows only the snaps you pinned.
-- **Settings.** Under **Settings → Shortcuts**, turn Screen Snap off, change its shortcut, choose whether a snap is pasted by itself (**Off**, **Snap** or **Path**; terminals always get the path), record your voice or not, hide the shelf under the camera, and open the folder.
+- **Settings.** Under **Settings → Shortcuts**, turn Screen Snap off, change its shortcut, choose whether a snap is pasted by itself (**Off**, **Snap** or **Path**; terminals always get the path), record your voice or not, hide the shelf under the camera, choose where pictures and videos are saved, and open the folder.
 
 Not there yet: pausing a video, recording sound from other apps, and recording several screens at once.
 
@@ -105,7 +107,7 @@ Open **Drive** in the OpenSpeech window for everything you said, circled, snappe
 |---|---|---|
 | Words, and their sound if you keep it | `~/Library/Application Support/Stilltype` | Until you delete them |
 | Magic Captures | `~/.openspeech/shelf` | Until you delete them. 24 hours if you turn keeping off. |
-| Pictures and videos | `~/Recordings/Snaps` | Until you delete them |
+| Pictures and videos | `~/Recordings/Snaps`, or the folders you choose | Until you delete them |
 | [Drafts](#cancelled-and-lost-recordings) | `~/Library/Application Support/Stilltype` | 7 days |
 | Demos from the Features page | `~/Library/Application Support/Stilltype` | Until you delete them |
 

@@ -214,7 +214,17 @@ extension Studio {
       try Files.fm.moveItem(at: drafts.file(draft), to: url)
       drafts.delete(draft)
       log(.salvaged, outcome: draft.kind.rawValue)
-      show(try snaps.added(url), "Saved")
+      if snaps.folder(.video) == snaps.root { return show(try snaps.added(url), "Saved") }
+      snapState = .saving
+      onHUD(true)
+      Task {
+        let file = await snaps.place(url, .video)
+        snapState = .off
+        do {
+          let snap = try snaps.added(file)
+          show(snap, sayWhere(snap) ?? "Saved")
+        } catch { message = error.localizedDescription }
+      }
     } catch {
       message = error.localizedDescription
       drafts.reload()
