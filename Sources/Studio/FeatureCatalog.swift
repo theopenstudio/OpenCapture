@@ -341,7 +341,7 @@ enum FeatureCatalog {
       summary:
         "Open **Drive** in the OpenSpeech window. Everything you said, circled, snapped and filmed is there, newest first. Search, or choose **Words**, **Magic Captures**, **Pictures**, **Videos** or **Pinned**. Click one to see it large.",
       highlights: [
-        "Search by what was said, the app, the kind or the day, such as **video December 27**.",
+        "Search by name, by what was said, the app, the kind or the day, such as **video December 27**.",
         "Copy it, play it, show it in Finder, or drag it into another app. **Bring back** holds a Magic Capture again.",
         "The bottom line shows how much space each kind takes.",
         "Everything stays on this Mac and is kept until you delete it.",
@@ -349,6 +349,19 @@ enum FeatureCatalog {
       ],
       intents: ["storage", "library", "gallery", "all my recordings", "old screenshots", "find a prompt"],
       since: "1.13.0", icon: .symbol("externaldrive"), destination: .drive, inWindow: true),
+    Feature(
+      slug: "capture-names", topic: .find, title: "Every capture has a name",
+      summary:
+        "Open **Drive**. Each card has a short name. Words and Magic Captures are named from what you said, pictures and videos from the largest text in them. To choose your own, right-click a card and choose **Rename…**, or open it and click the pencil.",
+      highlights: [
+        "Your name always wins. Leave it empty to get the automatic one back.",
+        "Text in pictures is read on this Mac, one at a time, and never while you are recording.",
+        "A picture or video with no text to read is called **Picture** or **Video** with the time.",
+        "Files are never renamed or moved, so links you gave an agent go on working.",
+        "Search finds names.",
+      ],
+      intents: ["rename", "title", "name my screenshots", "find by name"],
+      since: "1.17.0", icon: .symbol("pencil"), destination: .drive, inWindow: true),
     Feature(
       slug: "tray", topic: .find, title: "See everything you captured",
       summary:

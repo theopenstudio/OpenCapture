@@ -114,6 +114,8 @@ enum Page: String, CaseIterable {
   let snaps: SnapStore
   /// Every Magic Capture. See Prompts.swift.
   let prompts: PromptStore
+  /// What each capture is called. See Names.swift.
+  let names: CaptureNames
   /// What is open on the Drive page.
   @Published var driveItem: String?
   /// Recordings that were cancelled or lost. See Drafts.swift.
@@ -278,6 +280,9 @@ enum Page: String, CaseIterable {
     self.prompts = PromptStore(
       folder: root == Files.root
         ? ShelfFolder() : ShelfFolder(root: root.appendingPathComponent("shelf", isDirectory: true)))
+    let names = CaptureNames(root: root)
+    self.names = names
+    prompts.forgot = { names.forget([$0.uuidString]) }
     self.drafts = DraftStore(root: root.appendingPathComponent("Drafts", isDirectory: true))
     self.demos = DemoStore(root: root.appendingPathComponent("Demos"))
     self.diagnostics = LocalDiagnostics(root: root)
@@ -286,6 +291,10 @@ enum Page: String, CaseIterable {
     self.runtime =
       runtime
       ?? resources.appendingPathComponent("../Helpers/Inference/llama-server").standardizedFileURL
+    names.busy = { [weak self] in
+      guard let self else { return true }
+      return self.phase != .idle || self.snapState != .off || self.demo != nil || self.openingMicrophone
+    }
   }
   func launch(interactive: Bool = true) {
     do {

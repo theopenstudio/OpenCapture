@@ -225,7 +225,10 @@ extension Studio {
         else { for i in next.entries.indices { next.entries[i].audioFile = nil } }
       }
       for url in files where Files.fm.fileExists(atPath: url.path) { try Files.fm.removeItem(at: url) }
+      let before = library.entries.map(\.id)
       guard commit(next) else { return }
+      let left = Set(library.entries.map(\.id))
+      names.forget(before.filter { !left.contains($0) }.map(\.uuidString))
       if case .entry(let id) = choice {
         dismissReceipt()
         prompts.prompts.filter { $0.take == id }.forEach(drop)

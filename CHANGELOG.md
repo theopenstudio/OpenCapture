@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.0
+
+- Every capture in the Drive has a short name. Words and Magic Captures are named from what you said. Pictures and videos are named from the largest text in them, read on your Mac, and are called **Picture** or **Video** with the time when there is none. Names show on the card, on the large view and in the menu bar list, and search finds them.
+- Rename any capture with **Rename…**. Your name always wins, and leaving it empty brings the automatic name back. Files are never renamed or moved, so links you gave an agent go on working.
+
 ## 1.16.0
 
 - Show your face in screen videos. Choose **Video** in the Snap picker and turn the camera on, or use **Show my face in videos** in Settings. You appear in a round bubble that you can drag, in area, window and whole screen videos. It is off until you turn it on, and the camera runs only while such a video is set up or recorded. If the camera is missing, refused, busy or unplugged, the screen is still recorded and OpenSpeech says so.

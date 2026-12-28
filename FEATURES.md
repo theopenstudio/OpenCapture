@@ -47,6 +47,7 @@ This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text th
 **Find it again**
 
 - [Find anything in your Drive](#drive)
+- [Every capture has a name](#capture-names)
 - [See everything you captured](#tray)
 - [Show only one kind of capture](#tray-filters)
 - [Find snaps under the camera](#camera-shelf)
@@ -367,13 +368,26 @@ Right-click the widget or the menu bar icon and choose **Undo Last Paste**. The 
 
 Open **Drive** in the OpenSpeech window. Everything you said, circled, snapped and filmed is there, newest first. Search, or choose **Words**, **Magic Captures**, **Pictures**, **Videos** or **Pinned**. Click one to see it large.
 
-- Search by what was said, the app, the kind or the day, such as **video December 27**.
+- Search by name, by what was said, the app, the kind or the day, such as **video December 27**.
 - Copy it, play it, show it in Finder, or drag it into another app. **Bring back** holds a Magic Capture again.
 - The bottom line shows how much space each kind takes.
 - Everything stays on this Mac and is kept until you delete it.
 - Turn off **Keep Magic Captures in the Drive** in **Settings → General** to delete their pictures after 24 hours.
 
 *New in 1.13.0*
+
+<a id="capture-names"></a>
+### Every capture has a name
+
+Open **Drive**. Each card has a short name. Words and Magic Captures are named from what you said, pictures and videos from the largest text in them. To choose your own, right-click a card and choose **Rename…**, or open it and click the pencil.
+
+- Your name always wins. Leave it empty to get the automatic one back.
+- Text in pictures is read on this Mac, one at a time, and never while you are recording.
+- A picture or video with no text to read is called **Picture** or **Video** with the time.
+- Files are never renamed or moved, so links you gave an agent go on working.
+- Search finds names.
+
+*New in 1.17.0*
 
 <a id="tray"></a>
 ### See everything you captured
