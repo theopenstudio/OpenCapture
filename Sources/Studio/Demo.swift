@@ -176,8 +176,9 @@ extension Studio {
   }
 
   /// Opens a page, and the right part of Settings.
-  func goTo(_ page: Page, section: String? = nil) {
+  func goTo(_ page: Page, section: String? = nil, setting: String? = nil) {
     stopLearning()
+    openSetting = setting
     openSection = section
     self.page = page
   }
@@ -212,8 +213,8 @@ struct DemoBarView: View {
           Button {
             s.finishDemo()
           } label: {
-            Text("Finish").font(.system(size: 12, weight: .semibold)).foregroundStyle(night)
-              .frame(width: 72, height: 28).background(jade, in: Capsule()).contentShape(Capsule())
+            Text("Finish").font(.system(size: 12, weight: .semibold)).foregroundStyle(paleInk)
+              .frame(width: 72, height: 28).background(paleFill, in: Capsule()).contentShape(Capsule())
           }.buttonStyle(.plain).tip("Stop filming and save the demo")
         }
       }.frame(width: 72, height: 28)

@@ -302,9 +302,8 @@ import Testing
     s.cancelFraction = 0.45
     try await widget("30-save-this")
     // The picture in the README: twice the size, on nothing.
-    let readme = ImageRenderer(content: SavePill(s: s).environment(\.colorScheme, .dark).foregroundStyle(.white))
-    readme.scale = 2
-    try readme.cgImage.map { try ScreenPicture.save($0, to: folder.appendingPathComponent("save-this.png")) }
+    try await WindowScene.save(
+      SavePill(s: s).environment(\.colorScheme, .dark).foregroundStyle(.white), "save-this", WidgetSize.of(s))
     s.snapAsks = false
     s.toast(Studio.drafted, "tray.and.arrow.down")
     s.offerDrafts()

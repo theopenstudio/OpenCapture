@@ -22,55 +22,95 @@ struct StoragePanel: View {
     bytes == 0 ? "0 bytes" : ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
   }
   private func line(_ name: String, _ bytes: Int) -> some View {
-    HStack { Text(name); Spacer(); Text(size(bytes)).monospacedDigit() }
+    HStack {
+      Text(name).foregroundStyle(muted)
+      Spacer(minLength: 12)
+      Text(size(bytes)).monospacedDigit()
+    }.font(.words).accessibilityElement(children: .combine)
+  }
+  private func removes(_ name: String, _ detail: String, _ choice: DataRemoval, off: Bool) -> some View {
+    SettingRow(name, detail, listed: false) {
+      Button("Delete all…") { removal = choice }.buttonStyle(.danger).disabled(off)
+        .accessibilityLabel("Delete all: \(name)")
+    }
   }
   var body: some View {
-    VStack(alignment: .leading, spacing: 13) {
-      HStack {
-        Text("Local storage").font(.title2)
-        Spacer()
-        Button { refresh += 1 } label: { Image(systemName: "arrow.clockwise") }.help("Refresh storage and logs")
+    let entries = s.library.entries, learned = entries.filter(\.approved).count
+    VStack(alignment: .leading, spacing: 24) {
+      VStack(alignment: .leading, spacing: 10) {
+        HStack {
+          Text("Local storage").font(.heading).accessibilityAddTraits(.isHeader).id("Local storage")
+            .background { Color.clear.preference(key: SettingTitles.self, value: ["Local storage"]) }
+          Spacer()
+          Button { refresh += 1 } label: { Image(systemName: "arrow.clockwise") }
+            .buttonStyle(.look(.plain, small: true)).help("Refresh storage and logs")
+            .accessibilityLabel("Refresh storage and logs")
+        }
+        Card {
+          HStack {
+            Text("Total file size").font(.system(size: 13, weight: .semibold))
+            Spacer(minLength: 12)
+            Text(size(usage.total)).font(.system(size: 13, weight: .semibold)).monospacedDigit()
+          }.accessibilityElement(children: .combine)
+          Hairline()
+          line("Retained audio", usage.recordings)
+          line("History, dictionary, settings and feedback", usage.library)
+          line("Diagnostic logs", usage.logs)
+          line("Temporary audio", usage.temporary)
+          line("Magic Captures", usage.prompts)
+          line("Snaps", usage.snaps)
+          line("Drafts", usage.drafts)
+          line("Feature demos", usage.demos)
+          line("Installed and bundled models", usage.models)
+        }
       }
-      line("Retained audio", usage.recordings)
-      line("History, dictionary, settings and feedback", usage.library)
-      line("Diagnostic logs", usage.logs)
-      line("Temporary audio", usage.temporary)
-      line("Magic Captures", usage.prompts)
-      line("Snaps", usage.snaps)
-      line("Drafts", usage.drafts)
-      line("Feature demos", usage.demos)
-      line("Installed and bundled models", usage.models)
-      Divider()
-      line("Total file size", usage.total).fontWeight(.semibold)
-      Text("\(s.library.entries.count) dictations · \(s.library.entries.filter(\.approved).count) approved training examples")
-        .font(.caption).foregroundStyle(.secondary)
-      HStack {
-        Button("Delete all retained audio…") { removal = .allAudio }.disabled(usage.recordings == 0 || !s.canChangeData)
-        Button("Delete all dictations…", role: .destructive) { removal = .allEntries }
-          .disabled((s.library.entries.isEmpty && usage.recordings == 0) || !s.canChangeData)
-        Button("Delete all drafts…", role: .destructive) { removal = .allDrafts }
-          .disabled(s.drafts.drafts.isEmpty || !s.canChangeData)
+      SettingGroup("Delete") {
+        removes(
+          "Retained audio", "The sound you kept. The words stay", .allAudio,
+          off: usage.recordings == 0 || !s.canChangeData)
+        removes(
+          "Dictations",
+          "\(entries.count) saved, \(learned) approved as training examples", .allEntries,
+          off: (entries.isEmpty && usage.recordings == 0) || !s.canChangeData)
+        removes(
+          "Drafts", "Recordings that wait to be turned into something", .allDrafts,
+          off: s.drafts.drafts.isEmpty || !s.canChangeData)
       }
-      Divider().padding(.vertical, 5)
-      Text("Diagnostics").font(.title2)
-      Toggle("Keep local diagnostic logs", isOn: Binding(
-        get: { s.library.preferences.diagnosticLogging ?? true },
-        set: { s.library.preferences.diagnosticLogging = $0; s.save() }))
-      Text("Records timing, model, permissions, errors and paste outcomes. Dictated words, clipboard contents and audio are excluded. Logs rotate at 512 KiB, with one previous file.")
-        .font(.callout).foregroundStyle(.secondary)
-      HStack {
-        Button("Show log files") { NSWorkspace.shared.open(s.diagnostics.directory) }.disabled(usage.logs == 0)
-        Button("Clear logs…") { removal = .logs }.disabled(usage.logs == 0)
-      }
-      if !events.isEmpty {
-        DisclosureGroup("Recent events") {
-          ForEach(Array(events.enumerated()), id: \.offset) { _, event in
-            HStack(alignment: .top) {
-              Text(event.time.formatted(date: .omitted, time: .standard)).foregroundStyle(.secondary)
-              Text(event.event.rawValue)
-              Spacer()
-              Text([event.outcome, event.milliseconds.map { "\($0) ms" }].compactMap { $0 }.joined(separator: " · "))
-            }.font(.caption.monospaced())
+      SettingGroup(
+        "Diagnostics",
+        note:
+          "Logs hold timing, model, permissions, errors and paste outcomes. Never your words, the clipboard or audio. A log starts over at 512 KiB, and one older file is kept."
+      ) {
+        SettingSwitch(
+          "Keep local diagnostic logs", "They help to find out what went wrong",
+          isOn: Binding(
+            get: { s.library.preferences.diagnosticLogging ?? true },
+            set: {
+              s.library.preferences.diagnosticLogging = $0
+              s.save()
+            }))
+        SettingRow("Log files", "Only on this Mac", listed: false) {
+          Button("Show log files") { NSWorkspace.shared.open(s.diagnostics.directory) }
+            .buttonStyle(.quiet).disabled(usage.logs == 0)
+          Button("Clear logs…") { removal = .logs }.buttonStyle(.danger).disabled(usage.logs == 0)
+        }
+        if !events.isEmpty {
+          DisclosureGroup {
+            VStack(alignment: .leading, spacing: 5) {
+              ForEach(Array(events.enumerated()), id: \.offset) { _, event in
+                HStack(alignment: .top) {
+                  Text(event.time.formatted(date: .omitted, time: .standard)).foregroundStyle(muted)
+                  Text(event.event.rawValue)
+                  Spacer()
+                  Text(
+                    [event.outcome, event.milliseconds.map { "\($0) ms" }].compactMap { $0 }
+                      .joined(separator: ", ")
+                  ).foregroundStyle(muted)
+                }.font(.system(size: 11.5, design: .monospaced))
+              }
+            }.padding(.top, 8)
+          } label: {
+            Text("Recent events").font(.system(size: 13, weight: .medium))
           }
         }
       }
@@ -94,33 +134,52 @@ struct FeedbackPage: View {
   @ViewState private var category = "Idea"
   @ViewState private var removal: DataRemoval?
   var body: some View {
+    let notes = s.library.feedback ?? []
     ScrollView {
-      VStack(alignment: .leading, spacing: 14) {
-        Text("Leave a note about OpenSpeech, here or with the light bulb next to the widget. Feedback is saved on this Mac.")
-          .fixedSize(horizontal: false, vertical: true)
-        Picker("Category", selection: $category) {
-          ForEach(["Idea", "Problem", "Other"], id: \.self) { Text($0) }
-        }.pickerStyle(.segmented).frame(maxWidth: 340)
-        TextEditor(text: $draft).font(.body).padding(7).frame(minHeight: 90)
-          .background(.background, in: RoundedRectangle(cornerRadius: 7))
-          .overlay(RoundedRectangle(cornerRadius: 7).stroke(.secondary.opacity(0.25)))
-          .accessibilityLabel("Feedback note")
-        HStack {
-          Button("Save feedback") { if s.note(draft, category: category) { draft = "" } }
-            .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.count > 4000)
-          if draft.count > 3500 { Text("\(draft.count) / 4000").font(.caption).foregroundStyle(.secondary) }
-        }
-        ForEach(s.library.feedback ?? []) { note in
-          Divider()
-          HStack {
-            Text(note.category).fontWeight(.medium)
-            Text(note.date.formatted()).font(.caption).foregroundStyle(.secondary)
+      VStack(alignment: .leading, spacing: 22) {
+        PageHead(s: s)
+        Card {
+          Text("Leave a note about OpenSpeech, here or with the light bulb next to the widget. Notes are saved on this Mac.")
+            .font(.words).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
+          Choices("Category", selection: $category, ["Idea", "Problem", "Other"].map { ($0, $0) })
+          TextEditor(text: $draft).font(.words).scrollContentBackground(.hidden)
+            .padding(.vertical, 8).padding(.horizontal, 5).frame(height: 110)
+            .background(backdrop, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(rule).allowsHitTesting(false))
+            .accessibilityLabel("Feedback note")
+          HStack(spacing: 12) {
+            if draft.count > 3500 {
+              Text("\(draft.count) of 4000 characters").font(.small).monospacedDigit()
+                .foregroundStyle(draft.count > 4000 ? alarm : muted)
+            }
             Spacer()
-            Button { removal = .note(note.id) } label: { Image(systemName: "trash") }.help("Delete feedback")
+            Button("Save feedback") { if s.note(draft, category: category) { draft = "" } }
+              .buttonStyle(.main)
+              .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.count > 4000)
           }
-          Text(note.text).textSelection(.enabled)
         }
-      }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
-    }.dataRemovalAlert($removal, studio: s)
+        if !notes.isEmpty {
+          SettingGroup("Your notes") {
+            ForEach(notes) { note in
+              HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                  HStack(spacing: 8) {
+                    Text(note.category).font(.system(size: 13, weight: .medium))
+                    Text(note.date.formatted(date: .abbreviated, time: .shortened)).font(.small)
+                      .foregroundStyle(dim)
+                  }
+                  Text(note.text).font(.words).foregroundStyle(muted).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                Button { removal = .note(note.id) } label: { Image(systemName: "trash") }
+                  .buttonStyle(.look(.plain, small: true)).help("Delete feedback")
+                  .accessibilityLabel("Delete this note")
+              }
+            }
+          }
+        }
+      }.frame(maxWidth: 760, alignment: .leading).padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }.foregroundStyle(ink).dataRemovalAlert($removal, studio: s)
   }
 }

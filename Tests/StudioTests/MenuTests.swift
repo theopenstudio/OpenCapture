@@ -74,20 +74,58 @@ struct MenuTests {
     #expect(!studio.copy(UUID()))
   }
 
-  /// Hovering has to reveal more of the dictation, and See more all of it.
-  @MainActor @Test func rowsExpand() {
-    let e = entry(String(repeating: "A dictation long enough to wrap many times. ", count: 60))
-    func height(open: Bool, full: Bool) -> CGFloat {
+  /// The list keeps every dictation short. The whole text is next to it.
+  @MainActor @Test func historyRowsStayShort() {
+    func height(_ text: String) -> CGFloat {
       NSHostingView(
-        rootView: DictationRow(
-          entry: e, detail: "Today", open: open, full: full, copy: { true }, onRest: {},
-          more: "See more", onMore: {}
-        ).frame(width: 560)
+        rootView: HistoryRow(entry: entry(text), chosen: false, copy: { true }, choose: {}).frame(width: 340)
       ).fittingSize.height
     }
-    let closed = height(open: false, full: false), open = height(open: true, full: false)
-    #expect(open > closed * 2)
-    #expect(height(open: false, full: true) > open)
+    let one = height("Short."), two = height("A dictation that is long enough to need a second line in the list.")
+    #expect(two > one)
+    #expect(height(String(repeating: "A dictation long enough to wrap many times. ", count: 60)) == two)
+  }
+  @MainActor @Test func historyFindsShowsAndCorrects() {
+    var mail = entry("Send the numbers"), note = entry("Buy stamps")
+    (mail.application, note.application) = ("Mail", "Notes")
+    let all = [note, mail]
+    #expect(HistoryList.find(all, "").count == 2 && HistoryList.find(all, "nothing").isEmpty)
+    #expect(HistoryList.find(all, "NUMBERS").map(\.id) == [mail.id] && HistoryList.find(all, "mail").map(\.id) == [mail.id])
+    // The newest until one is chosen, and again when the chosen one is gone or not found.
+    #expect(HistoryList.shown(all, nil)?.id == note.id && HistoryList.shown(all, mail.id)?.id == mail.id)
+    #expect(HistoryList.shown([note], mail.id)?.id == note.id && HistoryList.shown([], mail.id) == nil)
+    // After a delete the next one takes its place, or the last when there is no next one.
+    #expect(HistoryList.after(mail.id, at: 0, in: [note], [note]) == note.id)
+    #expect(HistoryList.after(mail.id, at: 5, in: [note], [note]) == note.id)
+    #expect(HistoryList.after(note.id, at: 0, in: [note], [note]) == nil)
+    #expect(HistoryList.after(mail.id, at: 0, in: [], []) == nil)
+    // A correction has to say something new, and is approved again.
+    mail.approved = true
+    #expect(!HistoryList.canSave(mail, "Send the numbers") && !HistoryList.canSave(mail, " \n"))
+    #expect(HistoryList.canSave(mail, "Send the new numbers"))
+    HistoryList.correct(&mail, "Send the new numbers")
+    #expect(mail.text == "Send the new numbers" && mail.clean == "Send the numbers" && !mail.approved)
+  }
+  @MainActor @Test func historySaysWhereWhenAndHowLong() {
+    var e = entry("Hello")
+    let now = Calendar.current.date(bySettingHour: 14, minute: 0, second: 0, of: Date())!
+    e.date = now.addingTimeInterval(-600)
+    (e.application, e.seconds) = ("Mail", 14)
+    let time = e.date.formatted(date: .omitted, time: .shortened)
+    #expect(HistoryList.story(e, now: now) == "Mail, today at \(time), 14 seconds")
+    (e.application, e.seconds) = ("", 134)
+    #expect(HistoryList.story(e, now: now) == "Today at \(time), 2 min 14 s")
+    e.mode = .light
+    e.model = "Qwen · Cleanup unavailable · light rules used"
+    #expect(HistoryList.cleaner(e) == "Qwen, Cleanup unavailable, light rules used, Light")
+    (e.model, e.mode) = ("Qwen", .verbatim)
+    #expect(HistoryList.cleaner(e) == "No model, Verbatim")
+  }
+
+  /// Setup draws the held keys one by one, and the other key without them.
+  @MainActor @Test func setupDrawsEachKeyOnce() {
+    #expect(SetupView.plainKey(BindingKey(3, 49)) == "Space" && SetupView.plainKey(BindingKey(16, 53)) == "Esc")
+    #expect(SetupView.plainKey(BindingKey(10)) == nil)
   }
 
   /// Set OPENSPEECH_VIEW_CAPTURES to a folder to save pictures. Nothing appears on screen.
@@ -118,7 +156,7 @@ struct MenuTests {
       studio.page = page
       try save(StudioView(s: studio), NSSize(width: 930, height: 720), page.rawValue)
     }
-    for section in ["General", "Shortcuts", "Storage"] {
+    for section in SettingsSection.allCases.map(\.rawValue) {
       try save(
         Options(s: studio, section: section).background(paper), NSSize(width: 750, height: 1250),
         "settings-" + section.lowercased())
@@ -128,11 +166,13 @@ struct MenuTests {
       try save(SetupView(s: studio), NSSize(width: 930, height: 650), "setup-" + step.rawValue)
     }
     studio.setup = nil
-    let long = studio.library.entries[1]
+    let rows = VStack(spacing: 2) {
+      ForEach(Array(studio.library.entries.enumerated()), id: \.element.id) { index, entry in
+        HistoryRow(entry: entry, chosen: index == 0, copy: { true }, choose: {}, hovering: index == 1)
+      }
+    }
     try save(
-      DictationRow(
-        entry: long, detail: "Today", open: true, copy: { true }, onRest: {}, more: "See more",
-        onMore: {}
-      ).padding(20).background(.white), NSSize(width: 700, height: 170), "open")
+      rows.padding(12).foregroundStyle(ink).font(.words).background(paper).environment(\.colorScheme, .dark),
+      NSSize(width: 372, height: 330), "history-rows")
   }
 }

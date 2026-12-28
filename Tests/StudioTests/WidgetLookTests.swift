@@ -70,7 +70,7 @@ import Testing
     let b = SnapBench()
     defer { b.end() }
     let s = b.s
-    size(s, 54, 20)
+    size(s, 50, 24)
     try capture(s, "01-resting")
     s.widgetHovered = true
     size(s, 260, 74)
@@ -122,12 +122,12 @@ import Testing
     let b = SnapBench()
     defer { b.end() }
     b.s.openNote()
-    size(b.s, 340, 105)
+    size(b.s, 340, 113)
     try capture(b.s, "27-feedback")
     b.s.noteDraft = String(repeating: "Let me drag the pill to another side of the screen. ", count: 4)
     try capture(b.s, "28-feedback-long")
     b.s.noteDraft = String(repeating: "Let me drag the pill to another side of the screen. ", count: 20)
-    size(b.s, 340, 190)
+    size(b.s, 340, 198)
     try capture(b.s, "29-feedback-longest")
   }
 
@@ -141,17 +141,17 @@ import Testing
     let held = WidgetSize.of(s)
     try capture(s, "07-recording-speech-held")
     s.recordingLocked = true
-    #expect(WidgetSize.of(s).width > held.width && WidgetSize.of(s).height == 42)
+    #expect(WidgetSize.of(s).width > held.width && WidgetSize.of(s).height == 48)
     try capture(s, "08-recording-speech")
     s.quietMicrophone = "MacBook Pro Microphone"
-    #expect(WidgetSize.of(s).height == 80)
+    #expect(WidgetSize.of(s).height == 86)
     try capture(s, "08-recording-quiet")
     s.quietMicrophone = nil
     let speech = WidgetSize.of(s).width
     s.agentTake = true
     #expect(WidgetSize.of(s).width == speech)
     s.circles = 2
-    #expect(WidgetSize.of(s).width == speech + 36)
+    #expect(WidgetSize.of(s).width == speech + RecordingPill.chip(2) + RecordingPill.spacing)
     try capture(s, "09-recording-magic")
     s.phase = .paused
     try capture(s, "10-paused")
@@ -161,13 +161,13 @@ import Testing
     s.snapState = .filming
     s.snapSeconds = 64
     // No pause for a video, so it is narrower than speech by that button.
-    #expect(WidgetSize.of(s).width == speech - 28)
+    #expect(WidgetSize.of(s).width == speech - RecordingPill.button)
     try capture(s, "11-filming")
     s.snapState = .saving
-    size(s, 56, 42)
+    size(s, 56, 48)
     try capture(s, "12-saving")
     s.snapState = .picking
-    size(s, 54, 20)
+    size(s, 50, 24)
     s.snapState = .off
   }
 
@@ -177,18 +177,24 @@ import Testing
     let s = b.s
     s.receipt = "Copied to clipboard"
     s.previewText = "Can you send me the numbers for Thursday?"
-    size(s, 332, 90)
+    size(s, 374, 62)
     try capture(s, "13-result-words")
+    s.openResult()
+    size(s, 374, 120)
+    try capture(s, "13-result-words-full")
     s.previewText = String(repeating: "Let's move the call to three and check the slow day. ", count: 5)
-    size(s, 332, 144)
+    size(s, 374, 174)
+    try capture(s, "13-result-words-long-full")
+    s.foldResult()
+    size(s, 374, 62)
     try capture(s, "13-result-words-long")
     s.previewText = "Can you send me the numbers for Thursday?"
     s.adding = true
-    size(s, 332, 131)
+    size(s, 374, 161)
     try capture(s, "17-adding-words")
     s.adding = false
     s.working = true
-    size(s, 332, 121)
+    size(s, 374, 151)
     try capture(s, "18-working")
     s.working = false
     s.previewText = ""
@@ -201,8 +207,11 @@ import Testing
       })
     // People see their own words. The markers are only for pasting.
     #expect(ResultBox.words(s) == "Why is this bar so much lower than?")
-    size(s, 332, 153)
+    size(s, 374, 62)
     try capture(s, "16-result-prompt")
+    s.openResult()
+    size(s, 374, 183)
+    try capture(s, "16-result-prompt-full")
   }
 
   @Test func snapsAndTheTrash() async throws {
@@ -213,14 +222,17 @@ import Testing
     s.snapPicture = { _, _ in image }
     let snap = try await b.snapPicture()
     _ = await SnapPictures.load(snap)
-    size(s, 332, 185)
+    size(s, 374, 62)
     try capture(s, "14-result-snap")
+    s.openResult()
+    size(s, 374, 308)
+    try capture(s, "14-result-snap-full")
     s.largeSnap = true
-    size(s, 488, 399)
+    size(s, 466, 390)
     try capture(s, "15-result-snap-large")
     s.largeSnap = false
     s.addWords()
-    size(s, 332, 226)
+    size(s, 374, 349)
     try capture(s, "17-adding-to-snap")
     s.closeWords()
     s.pinSnap(snap, true)
@@ -233,11 +245,14 @@ import Testing
     try await b.until { s.shownSnap?.kind == .video }
     let video = try #require(s.shownSnap)
     SnapPictures.keep(picture(960, 600), for: video)
-    size(s, 332, 185)
+    size(s, 374, 62)
     try capture(s, "19-result-video")
+    s.openResult()
+    size(s, 374, 308)
+    try capture(s, "19-result-video-full")
 
     s.tossSnap(video)
-    size(s, 220, 42)
+    size(s, 374, 62)
     try capture(s, "23-tossed")
   }
 
@@ -250,7 +265,7 @@ import Testing
     try capture(s, "24-pasted")
     s.receipt = ""
     s.pasting = true
-    size(s, 130, 42)
+    size(s, 130, 48)
     try capture(s, "25-pasting")
   }
 
@@ -295,10 +310,137 @@ import Testing
     #expect(s.snapState == .picking && b.picker.done != nil)
     b.picker.choose(SnapChoice(target: b.anywhere))
     try await b.until { s.shownSnap != nil }
+    // The light button is at the same place in the slim card and in the full one.
+    for full in [false, true] {
+      if full { s.openResult() }
+      s.receipt = "Saved"
+      try await click(fromMiddle: panel.frame.width / 2 - 38, up: 31)
+      #expect(s.receipt == "Copied" && s.showsFullResult == full)
+    }
     // Close is at the top right of the result card.
     try await click(
       fromMiddle: panel.frame.width / 2 - 26, up: panel.frame.height - 26)
     #expect(!s.showsResult)
+  }
+
+  /// A real click where the pill puts Cancel, held, hands-free and paused.
+  @Test func cancelIsWhereThePillPutsIt() async throws {
+    for (locked, paused) in [(false, false), (true, false), (true, true)] {
+      let b = SnapBench()
+      defer { b.end() }
+      let s = b.s
+      try Files.dir(b.folder.appendingPathComponent("Temporary"))
+      s.recorder.fixtureInput = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Verification/Audio/dictation-1.wav")
+      s.ready = true
+      s.gesture(.start)
+      if locked { s.gesture(.lock) }
+      if paused { s.act(.pause) }
+      #expect(s.phase == (paused ? .paused : .recording) && s.recordingLocked == locked)
+      let size = WidgetSize.of(s)
+      let panel = DockPanel(
+        contentRect: NSRect(origin: NSPoint(x: -4000, y: -4000), size: size),
+        styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+      panel.isReleasedWhenClosed = false
+      panel.alphaValue = 0
+      panel.contentView = WidgetHost(rootView: Indicator(s: s))
+      panel.orderFrontRegardless()
+      defer { panel.close() }
+      panel.contentView?.layoutSubtreeIfNeeded()
+      try await Task.sleep(nanoseconds: 80_000_000)
+      for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        let event = try #require(NSEvent.mouseEvent(
+          with: type,
+          location: NSPoint(
+            x: (size.width - RecordingPill.width(s)) / 2 + RecordingPill.cancelCenter(s),
+            y: size.height / 2), modifierFlags: [], timestamp: s.uptime,
+          windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        panel.sendEvent(event)
+      }
+      // On a busy Mac the take can be long enough to be asked about first.
+      try await b.until { s.cancelling || s.receipt == "Cancelled" }
+      s.discard()
+    }
+  }
+  /// Slim, full and back. The foot stays where it was, so nothing moves under the pointer.
+  @Test func theCardOpensAndFolds() async throws {
+    let b = SnapBench()
+    defer { b.end() }
+    let s = b.s
+    var sizes = [NSSize]()
+    let snap = try await b.snapPicture()
+    _ = await SnapPictures.load(snap)
+    s.onHUD = { _ in sizes.append(WidgetSize.of(s)) }
+    s.openResult()
+    let full = WidgetSize.of(s)
+    #expect(s.showsFullResult && full.width == SlimBox.panel.width && full.height > 200)
+    #expect(ResultBox.foot == SlimBox.height)
+    // The large picture folds with the card.
+    s.largeSnap = true
+    s.foldResult()
+    #expect(!s.showsFullResult && !s.largeSnap && WidgetSize.of(s) == SlimBox.panel)
+    #expect(sizes.first == full && sizes.last == SlimBox.panel)
+    // It stays open for typing, wherever the pointer is.
+    s.addWords()
+    s.foldResult()
+    #expect(s.showsFullResult)
+    s.closeWords()
+    #expect(!s.showsFullResult)
+    // The time stands still under the pointer, slim or full.
+    for open in [false, true] {
+      if open { s.openResult() }
+      s.widgetHovered = true
+      (s.previewFraction, s.receiptUntil) = (0.5, s.uptime - 1)
+      s.tick(interactive: false)
+      #expect(s.showsResult && abs(s.previewFraction - 0.5) < 0.01)
+      s.widgetHovered = false
+    }
+    s.receiptUntil = s.uptime - 1
+    s.tick(interactive: false)
+    #expect(!s.showsResult && !s.fullResult)
+    // The next one starts slim again.
+    s.show(snap, "Copied")
+    #expect(WidgetSize.of(s) == SlimBox.panel)
+    // A press, as VoiceOver does it, has no pointer to wait for and leaves more time.
+    s.openResult(byHand: true)
+    #expect(s.showsFullResult && s.receiptUntil - s.uptime > 15)
+    // The card with Undo waits for the pointer too.
+    s.tossSnap(snap)
+    s.widgetHovered = true
+    s.receiptUntil = s.uptime - 1
+    s.tick(interactive: false)
+    #expect(s.receipt == Studio.tossed && WidgetSize.shows(s) == .tossed)
+    s.widgetHovered = false
+    s.undoToss()
+    #expect(s.shownSnap != nil && !s.showsFullResult)
+  }
+  /// The widget is dark in a light window too.
+  @Test func theWidgetStaysDark() throws {
+    let b = SnapBench()
+    defer { b.end() }
+    b.s.receipt = "Copied to clipboard"
+    b.s.previewText = "Can you send me the numbers for Thursday?"
+    let host = NSHostingView(rootView: Indicator(s: b.s)), size = WidgetSize.of(b.s)
+    let window = NSWindow(
+      contentRect: NSRect(origin: NSPoint(x: -4000, y: -4000), size: size),
+      styleMask: [.borderless], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.appearance = NSAppearance(named: .aqua)
+    window.contentView = host
+    defer { window.close() }
+    host.layoutSubtreeIfNeeded()
+    RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+    let image = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+    host.cacheDisplay(in: host.bounds, to: image)
+    let scale = CGFloat(image.pixelsWide) / size.width
+    func light(_ x: CGFloat, _ y: CGFloat) -> CGFloat {
+      image.colorAt(x: Int(x * scale), y: Int(y * scale))?.usingColorSpace(.sRGB)?.brightnessComponent ?? 0.5
+    }
+    #expect(light(8, 31) < 0.15)
+    // The edge of the light button.
+    #expect(light(size.width - 17, 31) > 0.85)
   }
 
   @Test func theIconsReadAtEighteenPoints() throws {

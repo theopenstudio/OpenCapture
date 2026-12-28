@@ -29,12 +29,14 @@ enum WidgetShows {
     if s.showsQuickSettings || s.widgetHovered { return .open }
     return s.shelf == nil ? .rest : .held
   }
+  /// How high a pill is while something is being captured. The panel leaves 3 points around it.
+  nonisolated static let pill: CGFloat = 42
   /// The open widget leaves room above for the name of the icon under the pointer. With a held
   /// prompt it is wider, so the tray stays where it was and a click still lands on it.
   static func openWidth(held: Bool) -> CGFloat { held ? 380 : 260 }
   static func of(_ s: Studio) -> NSSize {
     switch shows(s) {
-    case .picking, .rest: return NSSize(width: 54, height: 20)
+    case .picking, .rest: return NSSize(width: 50, height: 24)
     case .held: return NSSize(width: 44, height: 30)
     case .open:
       let width = openWidth(held: s.shelf != nil)
@@ -42,7 +44,7 @@ enum WidgetShows {
         ? NSSize(width: max(width, QuickSettings.width + 6), height: QuickSettings.height + 48)
         : NSSize(width: width, height: 74)
     case .filming, .recording:
-      var size = NSSize(width: RecordingPill.width(s) + 8, height: 42)
+      var size = NSSize(width: RecordingPill.width(s) + 8, height: pill + 6)
       if let quiet = s.quietMicrophone {
         size.width = max(size.width, QuietPill.width(quiet) + 8)
         size.height += QuietPill.height + 6
@@ -52,17 +54,15 @@ enum WidgetShows {
         size.height += FaceNotePill.height + 6
       }
       return size
-    case .snapping: return NSSize(width: 56, height: 42)
-    case .pasting: return NSSize(width: 130, height: 42)
+    case .snapping: return NSSize(width: 56, height: pill + 6)
+    case .pasting: return NSSize(width: 130, height: pill + 6)
     case .shelf: return ShelfBox.size(s.shelf ?? Shelf())
     case .note: return NoteBox.size(s.noteDraft)
     case .result: return ResultBox.size(s)
-    case .tossed: return NSSize(width: 220, height: 42)
-    case .drafted:
-      return NSSize(width: CGFloat(s.receipt.count) * 7 + 150, height: 42)
-    case .cancelling: return NSSize(width: SavePill.width(s) + 8, height: 42)
+    case .tossed, .drafted: return SlimBox.panel
+    case .cancelling: return NSSize(width: SavePill.width(s) + 8, height: pill + 6)
     case .asking: return TransformBox.size(s.ask)
-    case .busy: return NSSize(width: 178, height: 42)
+    case .busy: return NSSize(width: 178, height: pill + 6)
     case .receipt:
       if s.receipt == "Pasted" { return NSSize(width: 96, height: 40) }
       // Long receipts, such as what to do next, need more room.

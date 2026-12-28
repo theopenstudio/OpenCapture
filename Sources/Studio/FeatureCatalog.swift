@@ -80,10 +80,10 @@ enum FeatureCatalog {
     Feature(
       slug: "save-this", topic: .speak, title: "Stop an accidental cancel",
       summary:
-        "Press {cancel} or click the red x on a recording of 3 seconds or more, and OpenSpeech asks **Save this?** Choose **Keep going**, **Save draft** or **Discard**.",
+        "Press {cancel} or click the x on a recording of 3 seconds or more, and OpenSpeech asks **Save this?** Choose **Keep going**, **Save draft** or **Discard**.",
       highlights: [
         "If you do nothing for 5 seconds, it is saved as a draft.",
-        "Cancelling a screen video with its red x asks the same.",
+        "Cancelling a screen video with its x asks the same.",
         "Shorter recordings are dropped at once.",
         "Starting a new recording also saves the old one as a draft.",
       ],
@@ -127,7 +127,7 @@ enum FeatureCatalog {
     Feature(
       slug: "writing-modes", topic: .speak, title: "Choose how much gets cleaned up",
       summary:
-        "Open **Settings → General** and choose **Verbatim**, **Light** or **Polished** next to **Cleanup**.",
+        "Open **Settings → Words** and choose **Verbatim**, **Light** or **Polished** next to **Cleanup**.",
       highlights: [
         "**Verbatim** keeps your words and only applies spoken commands and your dictionary.",
         "**Light** removes filler words and stutters and makes small corrections. It is the usual setting.",
@@ -135,7 +135,7 @@ enum FeatureCatalog {
       ],
       intents: ["remove um and uh", "exact words", "fix grammar", "cleanup", "filler words"],
       since: first, icon: .symbol("text.badge.checkmark"), destination: .settings,
-      section: "General", inWindow: true),
+      section: "Words", inWindow: true),
     Feature(
       slug: "app-profiles", topic: .speak, title: "Write differently in each app",
       summary:
@@ -168,10 +168,10 @@ enum FeatureCatalog {
       highlights: [
         "It works in the Claude and ChatGPT apps, and in coding agents in a terminal.",
         "Add Space to go hands-free, or click **Magic Capture** in the widget.",
-        "Turn off **Paste when I let go** in **Settings → Shortcuts** to check each prompt first.",
+        "Turn off **Paste when I let go** in **Settings → Magic Capture** to check each prompt first.",
       ],
       intents: ["prompt with pictures", "AI agent", "agent mode", "send a screenshot to an AI", "point at things"],
-      since: "1.9.0", icon: .mode(.magic), destination: .settings, section: "Shortcuts"),
+      since: "1.9.0", icon: .mode(.magic), destination: .settings, section: "Magic Capture"),
     Feature(
       slug: "circle-things", topic: .magic, title: "Circle things while you talk",
       summary:
@@ -194,7 +194,7 @@ enum FeatureCatalog {
       ],
       intents: ["change prompt", "remove a picture", "prompt waiting", "ready to paste", "held prompt"],
       since: "1.9.0", icon: .symbol("square.and.pencil"), destination: .settings,
-      section: "Shortcuts"),
+      section: "Magic Capture"),
     Feature(
       slug: "bring-back", topic: .magic, title: "Get your last prompt back",
       summary:
@@ -218,22 +218,22 @@ enum FeatureCatalog {
         "It needs **Screen Recording** permission.",
       ],
       intents: ["screenshot", "screen capture", "snip", "picture of a window"],
-      since: "1.10.0", icon: .mode(.snap), destination: .settings, section: "Shortcuts"),
+      since: "1.10.0", icon: .mode(.snap), destination: .settings, section: "Screen Snap"),
     Feature(
       slug: "snap-video", topic: .snap, title: "Film your screen with your voice",
       summary:
         "Press {snap}, choose **Video**, and pick an area, a window or the whole screen. Press {snap} again or click the checkmark to finish.",
       highlights: [
-        "Turn your voice off with **Record my voice in videos** in **Settings → Shortcuts**.",
+        "Turn your voice off with **Record my voice in videos** in **Settings → Screen Snap**.",
         "The wand finishes the video and lets you add a prompt to it.",
         "The menu bar icon finishes the video too.",
       ],
       intents: ["screen recording", "record screen", "video with microphone", "screencast"],
-      since: "1.10.0", icon: .symbol("video"), destination: .settings, section: "Shortcuts"),
+      since: "1.10.0", icon: .symbol("video"), destination: .settings, section: "Screen Snap"),
     Feature(
       slug: "snap-folder", topic: .snap, title: "Choose where snaps are saved",
       summary:
-        "Under **Settings → Shortcuts**, press **Change…** to pick a folder for pictures, and another for videos if you want them apart.",
+        "Under **Settings → Screen Snap**, press **Change…** to pick a folder for pictures, and another for videos if you want them apart.",
       highlights: [
         "**Reset** goes back. The standard folder is **Recordings/Snaps** in your home folder.",
         "Changing folders moves and deletes nothing, and snaps in folders you chose before stay listed.",
@@ -241,13 +241,13 @@ enum FeatureCatalog {
         "If the folder is missing, such as on an unplugged drive, the snap goes to the standard folder and you are told.",
       ],
       intents: ["save location", "change folder", "screenshot folder", "external drive", "desktop"],
-      since: "1.15.0", icon: .symbol("folder"), destination: .settings, section: "Shortcuts"),
+      since: "1.15.0", icon: .symbol("folder"), destination: .settings, section: "Screen Snap"),
     Feature(
       slug: "snap-face", topic: .snap, title: "Show your face in a video",
       summary:
         "Press {snap}, choose **Video**, then click **Camera off** to turn the camera on. Your face appears in a round bubble. Drag it where you want it, also while recording.",
       highlights: [
-        "It starts off and is remembered. The switch is also **Show my face in videos** in **Settings → Shortcuts**.",
+        "It starts off and is remembered. The switch is also **Show my face in videos** in **Settings → Screen Snap**.",
         "It works for an area, a window and the whole screen. In a window video the bubble sits inside the window.",
         "The camera is on only while such a video is set up or recorded, and you are mirrored, as on screen.",
         "Without a camera, or with it unplugged or not allowed, the screen is still recorded and OpenSpeech says so.",
@@ -255,11 +255,11 @@ enum FeatureCatalog {
       ],
       intents: ["webcam", "face cam", "camera bubble", "record myself", "picture in picture"],
       since: "1.16.0", icon: .symbol("person.crop.circle"), destination: .settings,
-      section: "Shortcuts"),
+      section: "Screen Snap"),
     Feature(
       slug: "snap-paste", topic: .snap, title: "Paste every snap by itself",
       summary:
-        "Open **Settings → Shortcuts** and set **Paste a snap by itself** to **Snap** or **Path**. The next snap goes straight to your cursor.",
+        "Open **Settings → Screen Snap** and set **Paste a snap by itself** to **Snap** or **Path**. The next snap goes straight to your cursor.",
       highlights: [
         "**Snap** pastes the picture or video. **Path** pastes where the file is.",
         "Terminals always get the path.",
@@ -267,7 +267,7 @@ enum FeatureCatalog {
       ],
       intents: ["auto paste screenshot", "file path", "paste into terminal"],
       since: "1.10.0", icon: .symbol("arrow.down.doc"), destination: .settings,
-      section: "Shortcuts"),
+      section: "Screen Snap"),
 
     // MARK: After you capture
     Feature(
@@ -275,7 +275,7 @@ enum FeatureCatalog {
       summary:
         "When there is nowhere to paste, your words are copied and shown on a card above the Dock. Paste them yourself, or click a text box and press {paste}.",
       highlights: [
-        "The card closes after a few seconds. Rest the pointer on it to keep it open.",
+        "The card is small and closes after a few seconds. Rest the pointer on it to read everything and keep it open.",
         "**Copy** copies the words again. They are also in **History**.",
       ],
       intents: ["where did my words go", "nothing was pasted", "copied to clipboard", "preview card"],
@@ -283,7 +283,7 @@ enum FeatureCatalog {
     Feature(
       slug: "add-words", topic: .after, title: "Change your words after speaking",
       summary:
-        "Click the wand on the card that shows your words. Type what to change, such as **shorter**, and press Return. The new words are copied.",
+        "Rest the pointer on the card that shows your words and click **Add a prompt**. Type what to change, such as **shorter**, and press Return. The new words are copied.",
       highlights: [
         "It needs a Gemma or Qwen model from **Settings → Models**.",
         "If the change does not work, your words stay as they were.",
@@ -293,7 +293,7 @@ enum FeatureCatalog {
     Feature(
       slug: "snap-prompt", topic: .after, title: "Ask something about a snap",
       summary:
-        "Click the wand on the card of a new snap, **Add a prompt**. Type your question and press Return. Your words and the snap are pasted together.",
+        "Rest the pointer on the card of a new snap and click **Add a prompt**. Type your question and press Return. Your words and the snap are pasted together.",
       highlights: [
         "With no text box, it waits above the Dock. Click one and press {paste}.",
         "Clearing the prompt never deletes the snap.",
@@ -303,12 +303,12 @@ enum FeatureCatalog {
     Feature(
       slug: "snap-actions", topic: .after, title: "Copy, pin or toss a snap",
       summary:
-        "Every snap has the same four buttons, on its card, under the camera and in the menu bar. Click **Copy**, **Path**, **Pin** or **Toss**.",
+        "Rest the pointer on the card of a new snap. It opens with **Copy** and icons for **Path**, **Pin** and **Toss**. Snaps under the camera and in the menu bar have the same four.",
       highlights: [
         "**Copy** copies the picture or video. **Path** copies where the file is.",
         "**Pin** keeps a snap easy to find.",
         "**Toss** moves it to the Trash. Click **Undo** to bring it back.",
-        "Rest the pointer on the card for a large picture, or drag it into another app.",
+        "Rest the pointer on the picture in the card to see it large, or drag it into another app.",
       ],
       intents: ["delete a screenshot", "undo delete", "drag a picture", "copy file path", "pin"],
       since: "1.10.0", icon: .symbol("pin")),
@@ -328,7 +328,7 @@ enum FeatureCatalog {
       summary:
         "Right-click the widget or the menu bar icon and choose **Undo Last Paste**. The words are taken out and what was there before comes back.",
       highlights: [
-        "It is there for 5 seconds after a paste. Change that with **Undo window** in **Settings → General**.",
+        "It is there for 5 seconds after a paste. Change that with **Time to undo** in **Settings → General**.",
         "It only undoes when the text box is still as OpenSpeech left it.",
         "Some apps cannot confirm a paste. There, use the app's own undo.",
       ],
@@ -343,9 +343,9 @@ enum FeatureCatalog {
       highlights: [
         "Search by name, by what was said, the app, the kind or the day, such as **video December 27**.",
         "Copy it, play it, show it in Finder, or drag it into another app. **Bring back** holds a Magic Capture again.",
-        "The bottom line shows how much space each kind takes.",
+        "Rest the pointer on a card for **Copy**, **Pin** and more. The size at the top is everything together, and **Show in Finder** has it for each kind.",
         "Everything stays on this Mac and is kept until you delete it.",
-        "Turn off **Keep Magic Captures in the Drive** in **Settings → General** to delete their pictures after 24 hours.",
+        "Turn off **Keep Magic Captures in the Drive** in **Settings → Magic Capture** to delete their pictures after 24 hours.",
       ],
       intents: ["storage", "library", "gallery", "all my recordings", "old screenshots", "find a prompt"],
       since: "1.13.0", icon: .symbol("externaldrive"), destination: .drive, inWindow: true),
@@ -388,10 +388,10 @@ enum FeatureCatalog {
         "Rest the pointer on the camera at the top of your screen. Pinned and recent snaps drop down. Drag one into any app.",
       highlights: [
         "A display without a camera housing has a thin tab at the top, shown when there are snaps.",
-        "Turn it off with **Show snaps under the camera** in **Settings → Shortcuts**.",
+        "Turn it off with **Show snaps under the camera** in **Settings → Screen Snap**.",
       ],
       intents: ["notch", "recent screenshots", "shelf", "top of the screen"],
-      since: "1.10.0", icon: .symbol("camera"), destination: .settings, section: "Shortcuts"),
+      since: "1.10.0", icon: .symbol("camera"), destination: .settings, section: "Screen Snap"),
     Feature(
       slug: "drafts", topic: .find, title: "Rescue a lost recording",
       summary:
@@ -408,9 +408,9 @@ enum FeatureCatalog {
     Feature(
       slug: "history", topic: .find, title: "Search everything you said",
       summary:
-        "Open **History** and type in **Search transcriptions**. Click a dictation to copy it. Rest the pointer on it to read more, or click **See more** for its details.",
+        "Open **History** and type in **Search everything you said**. Click a dictation to read all of it and see what was heard. Click **Copy** to use it again.",
       highlights: [
-        "The search looks at the words, the app they went to and the model.",
+        "The search looks at the words, the name, the app they went to and the model.",
         "Delete one dictation from its details, or all of them in **Settings → Storage**.",
       ],
       intents: ["find old dictation", "search", "transcripts", "delete history"],
@@ -418,7 +418,7 @@ enum FeatureCatalog {
     Feature(
       slug: "corrections", topic: .find, title: "Correct, approve and export dictations",
       summary:
-        "In **History**, click **See more** on a dictation. Fix the text and click **Save correction**. Turn on **Approve for export**, then click **Export approved…** at the top.",
+        "In **History**, choose a dictation and click **Correct it**. Fix the text and click **Save correction**. Turn on **Good example**, then click **Export approved…** at the top.",
       highlights: [
         "Approved examples show the cleanup model how you like to write.",
         "The export is a JSONL file for training a model of your own.",
@@ -429,16 +429,37 @@ enum FeatureCatalog {
     Feature(
       slug: "retained-audio", topic: .find, title: "Keep the sound of your dictations",
       summary:
-        "Open **Settings → General** and turn on **Retain audio with completed dictations**. In **History**, click **See more**, then **Reveal audio** to find the file.",
+        "Open **Settings → Words** and turn on **Keep the sound of dictations**. In **History**, click **Play** to hear a dictation, or **Show audio in Finder** to find the file.",
       highlights: [
         "It starts off, so the sound is deleted when the words are ready.",
         "**Delete audio…** removes the sound and keeps the words.",
       ],
       intents: ["save audio", "wav file", "listen again", "delete audio"],
-      since: first, icon: .symbol("waveform.circle"), destination: .settings, section: "General",
+      since: first, icon: .symbol("waveform.circle"), destination: .settings, section: "Words",
       inWindow: true),
 
     // MARK: OpenSpeech
+    Feature(
+      slug: "home", topic: .app, title: "See your day at a glance",
+      summary:
+        "Open the OpenSpeech window. **Home** shows what needs you, what is happening now, what you just captured, and today by the hour.",
+      highlights: [
+        "**Needs you** holds permissions that are missing, drafts you can rescue, a prompt that waits to be pasted, and words worth adding to the dictionary.",
+        "Click **Speak**, **Magic Capture** or **Screen Snap** to start one. The keys next to them do the same from any app.",
+        "Click a capture under **Just captured** or **Today** to see it large.",
+      ],
+      intents: ["dashboard", "overview", "today", "what did I do today", "start page", "timeline"],
+      since: "1.18.0", icon: .symbol("house"), destination: .desk, inWindow: true),
+    Feature(
+      slug: "search", topic: .app, title: "Search everything from one place",
+      summary:
+        "In the OpenSpeech window, press **⌘K** or click the search bar at the top. Type a word and press Return to open the first result.",
+      highlights: [
+        "It finds captures, settings, features and pages.",
+        "Use the up and down arrows to choose another result. Press Esc to close it.",
+      ],
+      intents: ["command k", "find a setting", "go to", "quick open", "where is"],
+      since: "1.18.0", icon: .symbol("magnifyingglass"), destination: .desk, inWindow: true),
     Feature(
       slug: "widget", topic: .app, title: "Start anything from the widget",
       summary:
@@ -471,12 +492,14 @@ enum FeatureCatalog {
     Feature(
       slug: "settings", topic: .app, title: "Find every setting",
       summary:
-        "Open **Settings** and choose **General**, **Models**, **Shortcuts**, **Profiles** or **Storage** at the top.",
+        "Open **Settings** and pick a part on the left, or type what you are looking for in **Search settings**.",
       highlights: [
-        "**General** shows the permissions OpenSpeech needs. Click **Enable** next to one that is missing.",
+        "**General** shows the permissions OpenSpeech needs. Click **Allow** next to one that is missing.",
+        "The window is dark. Choose **Light** or **Match Mac** next to **Appearance** in **General**.",
+        "**Words**, **Magic Capture** and **Screen Snap** each have their own part. All keys are together in **Shortcuts**.",
         "**Screen Recording** is only for Magic Capture pictures, snaps and demos.",
       ],
-      intents: ["permissions", "preferences", "allow microphone", "accessibility", "shortcuts do not work"],
+      intents: ["permissions", "preferences", "allow microphone", "accessibility", "shortcuts do not work", "dark mode"],
       since: first, icon: .symbol("slider.horizontal.3"), destination: .settings,
       section: "General", inWindow: true),
     Feature(
@@ -653,7 +676,7 @@ extension WidgetTip {
 extension Page {
   var feature: String {
     switch self {
-    case .desk: return "dictate"
+    case .desk: return "home"
     case .drive: return "drive"
     case .drafts: return "drafts"
     case .history: return "history"

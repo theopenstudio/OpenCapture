@@ -73,9 +73,9 @@ enum UsageProbe {
 extension UsageLevel {
   var color: Color {
     switch self {
-    case .normal: .green
-    case .elevated: .orange
-    case .high: .red
+    case .normal: muted
+    case .elevated: amber
+    case .high: alarm
     }
   }
   var label: String {

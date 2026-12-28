@@ -67,24 +67,10 @@ extension DesktopTests {
       func clickCancel() throws {
         let view = try #require(delegate.hud.contentView)
         view.layoutSubtreeIfNeeded()
-        let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: bitmap)
-        // Find the red button in the rendered widget so the simulated mouse
-        // click exercises its actual hit target in every expanded layout.
-        var columns = Set<Int>()
-        for y in 0..<bitmap.pixelsHigh {
-          for x in 0..<bitmap.pixelsWide {
-            guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
-              color.redComponent > 0.8, color.greenComponent < 0.65,
-              color.blueComponent < 0.65, color.alphaComponent > 0.8
-            else { continue }
-            columns.insert(x)
-          }
-        }
-        let first = try #require(columns.min()), last = try #require(columns.max())
-        let point = view.convert(NSPoint(
-          x: CGFloat(first + last) / 2 / CGFloat(bitmap.pixelsWide) * view.bounds.width,
-          y: view.bounds.midY), to: nil)
+        // A real click where the pill puts Cancel, in every expanded layout.
+        let pill = RecordingPill.width(s)
+        let point = NSPoint(
+          x: view.bounds.midX - pill / 2 + RecordingPill.cancelCenter(s), y: view.bounds.midY)
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
           let event = try #require(NSEvent.mouseEvent(
             with: type, location: point, modifierFlags: [], timestamp: s.uptime,
@@ -97,7 +83,7 @@ extension DesktopTests {
       delegate.presentHUD(true)
       #expect(!delegate.window.isVisible && delegate.hud.isVisible)
       #expect(!delegate.hud.canBecomeKey && !delegate.hud.canBecomeMain)
-      #expect(delegate.hud.frame.height == 20)
+      #expect(delegate.hud.frame.height == 24)
       snapshot("dormant")
       s.hoverWidget(true)
       #expect(s.widgetHovered && delegate.hud.frame.width == WidgetSize.openWidth(held: false))
@@ -108,7 +94,7 @@ extension DesktopTests {
       #expect(opened == .settings && !s.widgetHovered)
       s.hoverWidget(true)
       s.hoverWidget(false)
-      #expect(delegate.hud.frame.height == 20)
+      #expect(delegate.hud.frame.height == 24)
 
       let project = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
@@ -148,13 +134,13 @@ extension DesktopTests {
       s.destinationProvider = { Destination(editor) }
       s.act(.recall)
       #expect(editor.inserted == "Hello, John.")
-      #expect(s.receipt.isEmpty && s.previewText.isEmpty && delegate.hud.frame.height == 20)
+      #expect(s.receipt.isEmpty && s.previewText.isEmpty && delegate.hud.frame.height == 24)
       s.show(.clipboard, reason: .targetChanged, text: "Example")
       #expect(s.previewText.isEmpty && delegate.hud.frame.height <= 42)
       s.show(.inserted(nil), reason: .confirmed, text: "Example")
       #expect(s.receipt == "Pasted" && s.previewText.isEmpty && delegate.hud.frame.width == 96)
       s.dismissReceipt()
-      #expect(s.receipt.isEmpty && delegate.hud.isVisible && delegate.hud.frame.height == 20)
+      #expect(s.receipt.isEmpty && delegate.hud.isVisible && delegate.hud.frame.height == 24)
       let entryCount = s.library.entries.count
       for (locked, paused) in [(false, false), (true, false), (true, true)] {
         s.gesture(.start)
@@ -172,7 +158,7 @@ extension DesktopTests {
       }
       s.show(.retained, reason: .missingField, text: "Example")
       try await waitFor({ s.previewText.isEmpty }, 8)
-      #expect(delegate.hud.isVisible && delegate.hud.frame.height == 20)
+      #expect(delegate.hud.isVisible && delegate.hud.frame.height == 24)
       s.onHUD = { _ in }
       await s.shutdown()
     }

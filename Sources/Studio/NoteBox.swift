@@ -9,7 +9,7 @@ enum NoteBox {
       options: [.usesLineFragmentOrigin, .usesFontLeading],
       attributes: [.font: NSFont.systemFont(ofSize: 13)])
     let lines = min(maxLines, max(1, Int((box.height / 16).rounded())))
-    return NSSize(width: width, height: 88 + CGFloat(lines) * 17)
+    return NSSize(width: width, height: 96 + CGFloat(lines) * 17)
   }
 }
 /// Leave an idea or a problem about OpenSpeech without opening its window.
@@ -25,9 +25,9 @@ struct NoteView: View {
             s.noteCategory = name
           } label: {
             Text(name).font(.system(size: 11, weight: .semibold))
-              .foregroundStyle(chosen ? night : .white.opacity(0.75))
+              .foregroundStyle(.white.opacity(chosen ? 1 : 0.65))
               .padding(.horizontal, 9).frame(height: 20)
-              .background(chosen ? jade : .white.opacity(0.1), in: Capsule())
+              .background(.white.opacity(chosen ? 0.22 : 0.08), in: Capsule())
               .contentShape(Capsule())
           }.tip(name == "Idea" ? "Something you would like" : "Something that is wrong")
             .accessibilityAddTraits(chosen ? .isSelected : [])
@@ -51,18 +51,16 @@ struct NoteView: View {
           HStack(spacing: 5) {
             ModeIcon(mode: .speech, size: 15)
             Text("Speak")
-          }.foregroundStyle(jade).contentShape(Rectangle())
+          }.foregroundStyle(.white.opacity(0.88)).contentShape(Rectangle())
         }.tip("Say it instead of typing")
         Spacer()
         Text("↩ save · esc close").font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.5))
-        Button("Save") { s.saveNote() }.foregroundStyle(jade).tip("Save it on the Feedback page")
+        Button("Save") { s.saveNote() }.buttonStyle(.pale).tip("Save it on the Feedback page")
           .disabled(s.noteDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-      }.font(.system(size: 11.5, weight: .semibold)).frame(height: 18)
+      }.font(.system(size: 11.5, weight: .semibold)).frame(height: 26)
     }.buttonStyle(.plain).padding(.horizontal, 14).padding(.vertical, 11)
       .frame(width: NoteBox.width - 6, alignment: .leading)
-      .background(night, in: RoundedRectangle(cornerRadius: 16))
-      .overlay(
-        RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.18)).allowsHitTesting(false))
+      .onNight()
       .onAppear { DispatchQueue.main.async { focused = true } }
   }
 }

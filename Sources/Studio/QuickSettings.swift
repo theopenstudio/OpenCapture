@@ -37,13 +37,11 @@ struct QuickSettings: View {
       Button("All settings…") {
         close()
         s.openFromWidget(.settings)
-      }.font(.system(size: 12, weight: .semibold)).foregroundStyle(jade).frame(height: 22)
+      }.font(.system(size: 12, weight: .semibold)).foregroundStyle(paleFill).frame(height: 22)
         .tip("Open the settings window")
     }.font(.system(size: 12)).buttonStyle(.plain).padding(.horizontal, 14).padding(.top, 10)
       .frame(width: Self.width, height: Self.height, alignment: .top)
-      .background(night, in: RoundedRectangle(cornerRadius: 16))
-      .overlay(
-        RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.18)).allowsHitTesting(false))
+      .onNight()
       .onExitCommand { close() }
   }
   /// Drawn here because a system switch looks off in a window that is not in front.
@@ -53,10 +51,10 @@ struct QuickSettings: View {
       s.library.preferences.magicPaste = !on
       s.save()
     } label: {
-      Capsule().fill(on ? Color(red: 0.31, green: 0.68, blue: 0.47) : .white.opacity(0.22))
+      Capsule().fill(on ? paleFill : .white.opacity(0.18))
         .frame(width: 32, height: 19)
         .overlay(alignment: on ? .trailing : .leading) {
-          Circle().fill(.white).frame(width: 15, height: 15).padding(2)
+          Circle().fill(on ? paleInk : .white.opacity(0.8)).frame(width: 15, height: 15).padding(2)
         }.contentShape(Capsule())
     }.tip("Paste the prompt as soon as you let go")
       .accessibilityLabel("Paste Magic Capture when I let go")
@@ -73,7 +71,7 @@ struct QuickSettings: View {
     _ mode: CaptureMode, label: String?, learning: Bool, _ learn: @escaping () -> Void
   ) -> some View {
     HStack(spacing: 9) {
-      ModeIcon(mode: mode, size: 17).foregroundStyle(jade)
+      ModeIcon(mode: mode, size: 17).foregroundStyle(.white.opacity(0.85))
       Text(mode.rawValue)
       Spacer()
       Button(action: learn) {
@@ -95,9 +93,9 @@ struct QuickSettings: View {
           s.save()
         } label: {
           Text(name).font(.system(size: 11.5, weight: .semibold))
-            .foregroundStyle(choice == chosen ? night : .white.opacity(0.75))
+            .foregroundStyle(.white.opacity(choice == chosen ? 1 : 0.65))
             .padding(.horizontal, 9).frame(height: 20)
-            .background(choice == chosen ? jade : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .background(choice == chosen ? .white.opacity(0.2) : .clear, in: RoundedRectangle(cornerRadius: 6))
             .contentShape(Rectangle())
         }.tip(
           choice == .off
@@ -105,6 +103,6 @@ struct QuickSettings: View {
         ).accessibilityLabel("Paste a snap: \(name)")
           .accessibilityAddTraits(choice == chosen ? .isSelected : [])
       }
-    }.padding(2).background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+    }.padding(2).background(night, in: RoundedRectangle(cornerRadius: 8))
   }
 }
