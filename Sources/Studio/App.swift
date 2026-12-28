@@ -17,6 +17,7 @@ import SwiftUI
   var statusMenu: NSMenu?
   private var cameraShelf: CameraShelf?
   private var demoBar: DemoBar?
+  private var faceBubble: FaceBubble?
   private var tray: NSPopover?
   /// Who had the keyboard when the tray opened.
   private var previousApp: NSRunningApplication?
@@ -276,12 +277,18 @@ import SwiftUI
     studio.onMenu = { [weak self] in self?.updateStatus() }
     studio.snapPicker = SnapPicker()
     studio.snapFilm = SnapFilm()
+    let faceCamera = FaceCamera()
+    studio.faceSource = faceCamera
+    let bubble = FaceBubble()
+    faceBubble = bubble
+    studio.onFace = { bubble.show($0) }
     studio.snapPicture = SnapCapture.picture
     setUpDemos()
     studio.ownWindows = { [weak self] in
       guard let self else { return [] }
       var windows = [CGWindowID(self.hud.windowNumber)] + (self.cameraShelf?.windows ?? [])
       windows += self.demoBar?.windows ?? []
+      windows += self.faceBubble?.windows ?? []
       if let tip = Tips.shared.window { windows.append(tip) }
       if let number = self.tray?.contentViewController?.view.window?.windowNumber, number > 0 {
         windows.append(CGWindowID(number))

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.0
+
+- Show your face in screen videos. Choose **Video** in the Snap picker and turn the camera on, or use **Show my face in videos** in Settings. You appear in a round bubble that you can drag, in area, window and whole screen videos. It is off until you turn it on, and the camera runs only while such a video is set up or recorded. If the camera is missing, refused, busy or unplugged, the screen is still recorded and OpenSpeech says so.
+
 ## 1.15.0
 
 - Choose where screen pictures and videos are saved, under **Settings → Shortcuts**. Videos can have a folder of their own. The standard folder is still `~/Recordings/Snaps`. Changing it moves, copies and deletes nothing, and snaps in folders you chose before stay listed.

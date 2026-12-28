@@ -26,6 +26,9 @@ struct Preferences: Codable {
   var snapOff: Bool?
   var snapPaste: SnapPaste?
   var snapSound: Bool?
+  /// Your face in screen videos, and where the bubble was left.
+  var snapFace: Bool?
+  var snapFaceSpot: FaceSpot?
   var cameraShelf: Bool?
   var forgetsPrompts: Bool?
 }
@@ -122,7 +125,13 @@ enum Page: String, CaseIterable {
   /// The same question for a video, which goes on recording until it is answered.
   @Published var snapAsks = false
   var snapCountdown: CancelCountdown?, snapFate = SnapFate.keep
-  @Published var snapState = SnapState.off { didSet { if snapState != oldValue { onMenu() } } }
+  @Published var snapState = SnapState.off {
+    didSet {
+      guard snapState != oldValue else { return }
+      onMenu()
+      syncFace()
+    }
+  }
   @Published var snapSeconds = 0
   /// The finished snap or pasted prompt on show in the widget. Words use `previewText`.
   @Published var shownSnap: Snap?
@@ -157,6 +166,20 @@ enum Page: String, CaseIterable {
   }
   var snapFile: URL?, snapStarted: Double?, addAfterSnap = false
   var snapFilmRunning = false
+  // Your face in the video. See FaceMode.swift.
+  var faceSource: FaceSource?
+  let faceFeed = FaceFeed()
+  var cameraAccess: () -> AVAuthorizationStatus = { AVCaptureDevice.authorizationStatus(for: .video) }
+  var askCamera: () async -> Bool = { await AVCaptureDevice.requestAccess(for: .video) }
+  /// Shows the bubble, or hides it with nil. Says which window it is.
+  var onFace: (FaceBubbleShows?) -> CGWindowID? = { _ in nil }
+  var faceRun: (id: UUID, started: Task<Bool, Never>)?
+  var faceWindow: CGWindowID?, faceArea: CGRect?
+  var pickingVideo = false
+  /// This video is being made with your face in it.
+  @Published var filmsFace = false
+  /// Why this video has no face, although one was asked for.
+  @Published var faceNote: String?
   var snapSound: Bool { (library.preferences.snapSound ?? true) && mic }
   // Feature demos. See Demo.swift.
   let demos: DemoStore
@@ -434,6 +457,11 @@ enum Page: String, CaseIterable {
         AVCaptureDevice.requestAccess(for: .audio) { [weak self] _ in
           DispatchQueue.main.async { self?.refreshPermissions() }
         }
+        return
+      }
+    case "Camera":
+      if cameraAccess() == .notDetermined {
+        Task { _ = await askCamera() }
         return
       }
     default: break
@@ -1263,6 +1291,7 @@ enum Page: String, CaseIterable {
     if snapState == .filming, let snapStarted {
       let seconds = Int(uptime - snapStarted)
       if snapSeconds != seconds { snapSeconds = seconds }
+      followFace()
     }
     tickDemo()
     if phase == .idle && !receipt.isEmpty {
@@ -1312,6 +1341,7 @@ enum Page: String, CaseIterable {
   func shutdown() async {
     await settleSnap()
     await settleDemo()
+    faceSource?.stop()
     timer?.invalidate()
     keys.stop()
     trail.stop()

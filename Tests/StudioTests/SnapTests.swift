@@ -25,6 +25,8 @@ import Testing
     self.failed = failed
     self.sound = sound
   }
+  var face: FaceOverlay?
+  func use(_ face: FaceOverlay?) { self.face = face }
   func stop() async throws {
     stopped += 1
     try Data("video".utf8).write(to: url!)

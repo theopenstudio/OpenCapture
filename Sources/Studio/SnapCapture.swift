@@ -11,7 +11,10 @@ import ScreenCaptureKit
       contentFilter: filter, configuration: options)
   }
 
-  static func source(_ target: SnapTarget, hidden: [CGWindowID], video: Bool) async throws -> (
+  /// `leftOut` is a window that must not be in the picture, such as the bubble with your face.
+  static func source(
+    _ target: SnapTarget, hidden: [CGWindowID], video: Bool, leftOut: CGWindowID? = nil
+  ) async throws -> (
     SCContentFilter, SCStreamConfiguration
   ) {
     let content = try await SCShareableContent.excludingDesktopWindows(
@@ -33,6 +36,9 @@ import ScreenCaptureKit
       let number = screen.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID
       guard let display = content.displays.first(where: { $0.displayID == number }) else {
         throw Issue("That display is not available.")
+      }
+      if let leftOut, !content.windows.contains(where: { $0.windowID == leftOut }) {
+        throw Issue("The camera bubble could not be left out of the video.")
       }
       filter = SCContentFilter(
         display: display,
@@ -61,6 +67,10 @@ import ScreenCaptureKit
 /// Records with macOS's own recorder.
 @MainActor final class SnapFilm: SnapFilming {
   private var take: FilmTake?
+  private var face: FaceOverlay?
+
+  /// The next recording has you in it.
+  func use(_ face: FaceOverlay?) { self.face = face }
 
   func start(
     _ target: SnapTarget, to url: URL, sound: Bool, hidden: [CGWindowID],
@@ -69,33 +79,63 @@ import ScreenCaptureKit
     take?.end()
     take?.detach()
     take = nil
+    let face = self.face
+    self.face = nil
+    if let face {
+      do {
+        return try await record(
+          target, to: url, sound: sound, hidden: hidden, face: face, level: level, failed: failed)
+      } catch {
+        // Never lose a recording: the screen alone, the way it is recorded without a camera.
+        face.lost()
+      }
+    }
+    try await record(
+      target, to: url, sound: sound, hidden: hidden, face: nil, level: level, failed: failed)
+  }
+
+  private func record(
+    _ target: SnapTarget, to url: URL, sound: Bool, hidden: [CGWindowID], face: FaceOverlay?,
+    level: @escaping @MainActor (Double) -> Void, failed: @escaping @MainActor (Error) -> Void
+  ) async throws {
     let (filter, options) = try await screenAnswer {
-      try await SnapCapture.source(target, hidden: hidden, video: true)
+      try await SnapCapture.source(target, hidden: hidden, video: true, leftOut: face?.window)
     }
     options.minimumFrameInterval = CMTime(value: 1, timescale: 30)
     options.captureMicrophone = sound
     let take = FilmTake(url: url, level: level, failed: failed)
-    let stream = SCStream(filter: filter, configuration: options, delegate: take)
-    // Without a listener for the frames macOS logs every one as dropped.
-    try stream.addStreamOutput(take, type: .screen, sampleHandlerQueue: take.queue)
-    if sound {
-      try stream.addStreamOutput(take, type: .microphone, sampleHandlerQueue: take.queue)
+    if let face {
+      // The frames come to us, to draw you in before they are written.
+      options.pixelFormat = kCVPixelFormatType_32BGRA
+      options.colorSpaceName = CGColorSpace.sRGB
+      options.queueDepth = 6
+      try take.draw(face.feed, width: options.width, height: options.height, sound: sound)
     }
-    let output = SCRecordingOutputConfiguration()
-    output.outputURL = url
-    output.videoCodecType = .h264
-    output.outputFileType = .mp4
-    let recording = SCRecordingOutput(configuration: output, delegate: take)
-    try stream.addRecordingOutput(recording)
+    let stream = SCStream(filter: filter, configuration: options, delegate: take)
     take.stream = stream
-    take.recording = recording
     self.take = take
     do {
+      // Without a listener for the frames macOS logs every one as dropped.
+      try stream.addStreamOutput(take, type: .screen, sampleHandlerQueue: take.queue)
+      if sound {
+        try stream.addStreamOutput(take, type: .microphone, sampleHandlerQueue: take.queue)
+      }
+      if face == nil {
+        let output = SCRecordingOutputConfiguration()
+        output.outputURL = url
+        output.videoCodecType = .h264
+        output.outputFileType = .mp4
+        let recording = SCRecordingOutput(configuration: output, delegate: take)
+        try stream.addRecordingOutput(recording)
+        take.recording = recording
+      }
       try await take.begin()
     } catch {
       take.end()
       take.detach()
       if self.take === take { self.take = nil }
+      // Our own writer is let go first, or it could delete the recording that follows.
+      if face != nil { try? await take.finished.wait(seconds: 3, late: error) }
       try? FileManager.default.removeItem(at: url)
       throw error
     }
@@ -128,6 +168,10 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
   let started = Answer<Void>(), finished = Answer<Void>()
   var stream: SCStream?
   var recording: SCRecordingOutput?
+  /// Set when you are in the video. It writes the file in place of macOS's recorder.
+  private var movie: FaceMovie?
+  private var feed: FaceFeed?
+  private var pace: DispatchSourceTimer?
   private let level: @MainActor (Double) -> Void
   private let failed: @MainActor (Error) -> Void
   private let lock = NSLock()
@@ -143,6 +187,28 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
   }
 
   private var isStopping: Bool { lock.withLock { stopping } }
+
+  func draw(_ feed: FaceFeed, width: Int, height: Int, sound: Bool) throws {
+    let movie = try FaceMovie(
+      url: url, width: width, height: height, sound: sound, feed: feed, queue: queue)
+    movie.began = { [weak self] in
+      guard let self else { return }
+      self.lock.withLock { self.running = true }
+      started.fire(.success(()))
+    }
+    movie.broke = { [weak self] error in
+      self?.finished.fire(.failure(error))
+      self?.stopped(error)
+    }
+    self.movie = movie
+    self.feed = feed
+    feed.listen { [weak movie, queue] time in queue.async { movie?.face(at: time) } }
+    let pace = DispatchSource.makeTimerSource(queue: queue)
+    pace.schedule(deadline: .now(), repeating: 1.0 / 30)
+    pace.setEventHandler { [weak movie] in movie?.tick(at: FaceFeed.now) }
+    pace.resume()
+    self.pace = pace
+  }
 
   /// Returns when frames are going into the file.
   func begin() async throws {
@@ -170,7 +236,19 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
       defer { stopping = true }
       return (!stopping, stoppedItself)
     }
-    if first { stream?.stopCapture { _ in } }
+    if first {
+      stream?.stopCapture { _ in }
+      if let movie {
+        feed?.listen(nil)
+        pace?.cancel()
+        // After the frames that are already waiting.
+        queue.async { [finished] in
+          movie.finish { error in
+            finished.fire(error.map { .failure($0) } ?? .success(()))
+          }
+        }
+      }
+    }
     return already
   }
 
@@ -211,7 +289,13 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
   func stream(
     _ stream: SCStream, didOutputSampleBuffer buffer: CMSampleBuffer, of type: SCStreamOutputType
   ) {
-    guard type == .microphone, !isStopping, let loudness = Self.loudness(buffer) else { return }
+    guard !isStopping else { return }
+    if type == .screen {
+      if let picture = buffer.imageBuffer { movie?.picture(picture) }
+      return
+    }
+    movie?.sound(buffer)
+    guard type == .microphone, let loudness = Self.loudness(buffer) else { return }
     Task { @MainActor in
       if !isStopping { level(loudness) }
     }

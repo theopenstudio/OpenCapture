@@ -27,7 +27,7 @@ extension Studio {
     case .taking, .saving: break
     }
   }
-  private func startSnap() {
+  func startSnap(video: Bool = false) {
     guard phase == .idle, !pasting, let snapPicker else { return }
     stopLearning()
     guard screenAllowed() else {
@@ -39,8 +39,12 @@ extension Studio {
     foldShelf()
     closeNote()
     widgetHovered = false
+    pickingVideo = video
     snapState = .picking
     onHUD(true)
+    snapPicker.offer(video: video, camera: library.preferences.snapFace == true) {
+      [weak self] video, camera in self?.pickerChanged(video: video, camera: camera)
+    }
     snapPicker.pick { [weak self] choice in self?.picked(choice) }
   }
   private func picked(_ choice: SnapChoice?) {
@@ -67,7 +71,11 @@ extension Studio {
   }
   private func film(_ target: SnapTarget) {
     guard let snapFilm else { return snapFailed(Issue("Video is not available.")) }
+    filmsFace = library.preferences.snapFace == true
+    faceArea = filmsFace ? faceRect(target) : nil
+    faceNote = nil
     snapState = .filming
+    showFace()
     snapStarted = uptime
     snapSeconds = 0
     meter.reset()
@@ -76,6 +84,7 @@ extension Studio {
       do {
         let url = try snaps.newFile(.video)
         snapFile = url
+        snapFilm.use(await faceOverlay())
         try await snapFilm.start(
           target, to: url, sound: snapSound, hidden: ownWindows(),
           level: { [weak self] in self?.meter.add($0) },
@@ -172,17 +181,23 @@ extension Studio {
     snapFilmRunning = false
     addAfterSnap = false
     snapFate = .keep
+    filmsFace = false
+    faceNote = nil
+    faceArea = nil
+    pickingVideo = false
     endQuestion()
     snapSeconds = 0
     meter.reset()
     onMenu()
   }
   private func land(_ snap: Snap) {
-    let add = addAfterSnap
+    let add = addAfterSnap, faceless = faceNote != nil
     endSnap()
     log(.snapTaken, outcome: snap.kind.rawValue)
     let copied = put(snap)
-    show(snap, sayWhere(snap) ?? (copied ? "Copied to clipboard" : "Saved"))
+    let title = copied ? "Copied to clipboard" : "Saved"
+    let alone = (copied ? "Copied" : "Saved") + " · without your camera"
+    show(snap, sayWhere(snap) ?? (faceless ? alone : title))
     if add { return addWords() }
     let paste = library.preferences.snapPaste ?? .off
     guard paste != .off, !quitting else { return }
