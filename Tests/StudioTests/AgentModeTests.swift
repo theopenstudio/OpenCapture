@@ -104,9 +104,11 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
       screen.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID)
     let started = ProcessInfo.processInfo.systemUptime
     let scale = Int(screen.backingScaleFactor)
-    var pixels = NSBitmapImageRep()
+    var pixels: NSBitmapImageRep?
     func red(_ x: Int, _ y: Int) -> Bool {
-      let c = pixels.colorAt(x: x * scale, y: y * scale)!.usingColorSpace(.sRGB)!
+      guard let c = pixels?.colorAt(x: x * scale, y: y * scale)?.usingColorSpace(.sRGB) else {
+        return false
+      }
       return c.redComponent > 0.8 && c.greenComponent < 0.4 && c.blueComponent < 0.4
     }
     // A busy Mac can take a moment to put the panels on screen.
@@ -121,7 +123,7 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
       if red(30, 180) { break }
     }
     print("PICTURE", ProcessInfo.processInfo.systemUptime - started, "s")
-    #expect(red(30, 180))  // Bottom left, counted from the top.
+    #expect(pixels != nil && red(30, 180))  // Bottom left, counted from the top.
     #expect(!red(290, 20))  // Our own window is left out.
   }
   @Test func onlyOurOldFoldersAreDeleted() throws {
