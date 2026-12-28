@@ -578,6 +578,8 @@ extension Studio {
     clearResult()
     onHUD(true)  // Hands the keyboard back when the words were being edited.
     Task {
+      // Pictures from the working space go first. Two pastes at once would mix.
+      while sessionPasting { try? await Task.sleep(nanoseconds: 30_000_000) }
       await keysReleased()
       guard let target = await waitForTarget() else {
         pasteEnded()

@@ -24,7 +24,6 @@ This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text th
 
 - [Show an AI what you mean](#magic-capture)
 - [Circle things while you talk](#circle-things)
-- [Take pictures and videos while you talk](#capture-session)
 - [Edit a prompt before you paste](#edit-prompt)
 - [Get your last prompt back](#bring-back)
 
@@ -69,7 +68,6 @@ This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text th
 - [Take the short tour again](#setup)
 - [Leave an idea or a problem](#feedback)
 - [See and delete what is stored](#storage)
-- [Update with one click](#update)
 - [See memory and processor use](#usage)
 - [Look up any feature](#features)
 - [Record a demo of a feature](#demos)
@@ -216,19 +214,6 @@ Hold ⌃⌥ and draw a circle around something with the pointer. No clicking. Ea
 - Pictures are private to you on this Mac and are kept in the **Drive** until you delete them.
 
 *New in 1.9.0*
-
-<a id="capture-session"></a>
-### Take pictures and videos while you talk
-
-Hold ⌃⌥, tap Space and let go. Keep talking. Press ⌃⇧A for an area, ⌃⇧W for the window under the pointer or ⌃⇧S for the whole screen. Add ⌘ for a video. When you finish, it is all one prompt.
-
-- Everything you capture is lined up above the recording pill. Rest the pointer on one to see it large.
-- Click to choose several, then **Paste**, **Copy** or drag them into any app. Recording goes on.
-- To finish a video, press its keys again or click the red time in the pill.
-- Pictures and videos are saved in the **Drive** at once, also if you cancel.
-- Click **captured** in the pill to fold the pictures away.
-
-*New in 1.20.0*
 
 <a id="edit-prompt"></a>
 ### Edit a prompt before you paste
@@ -585,18 +570,6 @@ Open **Settings → Storage** to see how much space everything takes. Delete ret
 - Diagnostic logs hold times, models and errors, never your words. Turn them off with **Keep local diagnostic logs**.
 
 *Since 1.6 or earlier*
-
-<a id="update"></a>
-### Update with one click
-
-When a newer version is ready on this Mac, click **Update ready, restart** in the menu bar panel or at the top of the OpenSpeech window. It closes and opens again as the new version.
-
-- The button waits until you are done. It is not there while you dictate, record, film, or have words that are not saved.
-- Quitting OpenSpeech switches to the new version too. It is there the next time you open it.
-- Your settings, history, recordings and permissions stay as they are.
-- OpenSpeech never looks online. The new version is one that you, or someone who builds it for you, put on this Mac.
-
-*New in 1.19.0*
 
 <a id="usage"></a>
 ### See memory and processor use

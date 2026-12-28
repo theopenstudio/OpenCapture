@@ -267,6 +267,45 @@ import Testing
     #expect(s.captured.isEmpty && s.snaps.snaps.count == 1)
     s.discard()
   }
+  /// Home has buttons for the video too. The session must never wait for one that will not come.
+  @Test func cancellingOnlyTheVideoLeavesTheSessionRunning() async throws {
+    for draft in [false, true] {
+      let b = try bench(), s = b.s
+      defer { b.end() }
+      try await start(b)
+      s.capture(.screen)
+      try await film(b)
+      if draft {
+        s.snapStarted = s.uptime - 9
+        s.cancelSnap()
+        #expect(s.snapAsks)
+        s.saveDraft()
+      } else {
+        s.cancelSnap()
+      }
+      try await run(b) { s.snapState == .off && s.captured.count == 1 }
+      #expect(s.sessionFilm == nil && s.inSession && s.sessionNote == nil)
+      #expect(s.drafts.drafts.map(\.kind) == (draft ? [.video] : []))
+      // It ends as usual, with what is left.
+      #expect(await s.collectPictures().map(\.number) == [1])
+      try await run(b) { s.elapsed > 3.2 }
+      await s.shutdown()
+      #expect(s.drafts.drafts.first { $0.kind == .magic }?.pictures.map(\.number) == [1])
+    }
+  }
+  @Test func aNewTakeStartsOnceTheVideoIsSaved() async throws {
+    let b = try bench(), s = b.s
+    defer { b.end() }
+    try await start(b, 3.2)
+    try await film(b)
+    s.act(.cancel)
+    s.act(.toggle)
+    #expect(s.snapState == .saving && s.phase == .idle)
+    try await run(b) { s.phase == .recording }
+    #expect(!s.agentTake && s.snaps.snaps.count == 1 && s.snapState == .off)
+    try await b.until { s.drafts.drafts.first?.pictures.count == 1 }
+    s.discard()
+  }
   @Test func quittingInTheMiddleOfAVideoKeepsEverything() async throws {
     let b = try bench(), s = b.s
     defer { b.end() }

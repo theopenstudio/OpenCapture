@@ -165,6 +165,7 @@ extension Studio {
         let draft = Draft(kind: .video, reason: .cancelled, seconds: seconds)
         if (try? drafts.add(draft, moving: url)) != nil {
           endSnap()
+          sessionFilmEnded(nil, seconds: 0, failed: false)
           snaps.reload()
           log(.drafted, outcome: draft.reason.rawValue)
           toast(Self.drafted, "tray.and.arrow.down")
@@ -178,6 +179,7 @@ extension Studio {
       if snapFate == .toss {
         endSnap()
         tossSnap(snap)
+        sessionFilmEnded(nil, seconds: 0, failed: false)
       } else {
         land(snap)
       }

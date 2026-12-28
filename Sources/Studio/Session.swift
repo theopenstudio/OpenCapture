@@ -37,6 +37,25 @@ struct Captured: Identifiable, Equatable {
   }
 }
 
+/// The video a session is recording. It outlives the session, so whoever waits for it always gets it.
+@MainActor final class SessionFilm {
+  let number: Int, session: UUID, start: Double
+  private var shot: Shot?, ended = false
+  init(number: Int, session: UUID, start: Double) {
+    (self.number, self.session, self.start) = (number, session, start)
+  }
+  func end(_ shot: Shot?) { (self.shot, ended) = (shot, true) }
+  /// Goes on waiting when its task is cancelled: the video still has to arrive.
+  func result() async -> Shot? {
+    while !ended {
+      await withCheckedContinuation { done in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { done.resume() }
+      }
+    }
+    return shot
+  }
+}
+
 /// A hands-free Magic Capture is a session: it keeps listening while you circle things, take
 /// pictures and record videos. Everything is saved the moment it is made, and becomes part of the
 /// prompt when the session ends.
@@ -51,7 +70,6 @@ extension Studio {
     captured = []
     picked = []
     dropped = []
-    filmed = [:]
     largeCapture = nil
     sessionNote = nil
   }
@@ -136,33 +154,30 @@ extension Studio {
     let number = lastNumber + 1, start = recorder.elapsed, session = sessionID
     lastNumber = number
     captured.append(Captured(number: number, kind: .init(target), video: true, start: start))
-    sessionFilm = (number, session, start)
-    pictures.append(
-      Task {
-        // Not a sleep that ends early when the task is cancelled: the video still has to arrive.
-        while self.sessionFilm?.number == number, self.sessionFilm?.session == session {
-          await withCheckedContinuation { done in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { done.resume() }
-          }
-        }
-        return self.filmed[number]
-      })
+    let film = SessionFilm(number: number, session: session, start: start)
+    sessionFilm = film
+    pictures.append(Task { await film.result() })
   }
-  func sessionFilmEnded(_ snap: Snap?, seconds: Double) {
+  /// Without a snap it failed, or the person cancelled it. Always called, because the session waits
+  /// for it.
+  func sessionFilmEnded(_ snap: Snap?, seconds: Double, failed: Bool = true) {
     guard let film = sessionFilm else { return }
     if let snap {
       let shot = Shot(number: film.number, url: snap.url, start: film.start, end: film.start)
-      filmed[film.number] = shot
+      film.end(shot)
       if film.session == sessionID, let at = captured.firstIndex(where: { $0.number == film.number }) {
         captured[at].length = seconds
       }
       arrived(shot, in: film.session)
       if film.session == sessionID, let missed = sayWhere(snap) { note(missed) }
     } else {
-      missing(film.number, in: film.session)
+      film.end(nil)
+      missing(film.number, in: film.session, failed: failed)
     }
     sessionFilm = nil
+    if film.session == sessionID { keepRecord() }
     onHUD(true)
+    startWaiting()
   }
   func arrived(_ shot: Shot, in session: UUID) {
     guard session == sessionID, let at = captured.firstIndex(where: { $0.number == shot.number })
@@ -171,10 +186,10 @@ extension Studio {
     keepRecord()
     onHUD(true)
   }
-  func missing(_ number: Int, in session: UUID) {
+  func missing(_ number: Int, in session: UUID, failed: Bool = true) {
     guard session == sessionID, captured.contains(where: { $0.number == number }) else { return }
     captured.removeAll { $0.number == number }
-    if inSession { note("macOS did not give this one. Try again.") }
+    if inSession, failed { note("macOS did not give this one. Try again.") }
     onHUD(true)
   }
   /// What a crash would need to put the session back together.
@@ -258,8 +273,14 @@ extension Studio {
   /// Out of the session and its prompt. A snap goes to the Trash, where it can be taken back.
   func dropCaptured(_ number: Int) {
     guard let item = captured.first(where: { $0.number == number }), let url = item.url else { return }
-    if let snap = snaps.snaps.first(where: { $0.id == url.path }) {
-      do { try snaps.toss(snap) } catch {
+    if item.kind != .circle {
+      do {
+        if let snap = snaps.snaps.first(where: { $0.id == url.path }) {
+          try snaps.toss(snap)
+        } else {
+          _ = try snaps.trash(url)
+        }
+      } catch {
         message = error.localizedDescription
         return note("Could not move it to the Trash")
       }

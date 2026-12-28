@@ -123,7 +123,7 @@ enum Page: String, CaseIterable {
   var recorded: URL?
   var sessionID = UUID(), dropped = Set<Int>(), sessionNoteUntil = 0.0
   /// The video being recorded for the session, by its number.
-  var sessionFilm: (number: Int, session: UUID, start: Double)?, filmed = [Int: Shot]()
+  var sessionFilm: SessionFilm?
   var pointerScreen: () -> NSScreen? = {
     NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
   }
@@ -176,7 +176,7 @@ enum Page: String, CaseIterable {
   @Published var working = false
   /// The change the card waits for, and how many still use the model.
   var changeID: UUID?, changes = 0
-  /// What to record as soon as the paste is done.
+  /// What to record as soon as the paste is done, or the video of the session before is saved.
   var afterPaste: CaptureMode?
   var quitting = false
   /// The feedback box. See NoteBox.swift.
@@ -623,7 +623,10 @@ enum Page: String, CaseIterable {
   }
   func pasteEnded() {
     pasting = false
-    guard let mode = afterPaste else { return }
+    startWaiting()
+  }
+  func startWaiting() {
+    guard !pasting, phase == .idle, let mode = afterPaste else { return }
     afterPaste = nil
     begin(agent: mode == .magic)
   }
@@ -757,7 +760,10 @@ enum Page: String, CaseIterable {
       return
     }
     // A video may be using the microphone, and the widget shows one thing at a time.
-    guard snapState == .off else { return }
+    guard snapState == .off else {
+      if snapState == .saving, sessionFilm != nil { afterPaste = agent ? .magic : .speech }
+      return
+    }
     guard ready, !warming else {
       log(.recordingFailed, outcome: warming ? "warming_models" : "models_unavailable")
       toast(warming ? "Warming local models" : "Open Settings to prepare models", "cpu")
