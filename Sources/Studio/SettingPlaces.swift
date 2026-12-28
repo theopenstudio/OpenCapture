@@ -24,7 +24,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
   }
   var detail: String {
     switch self {
-    case .general: return "Permissions, the look of the app and the tour."
+    case .general: return "How OpenSpeech looks, and what it may use on your Mac."
     case .shortcuts: return "Click the keys next to an action, then press the new ones."
     case .words: return "How your dictation is cleaned up and what is kept."
     case .magic: return "Talk and circle things on screen for an AI agent."
@@ -49,6 +49,7 @@ struct SettingPlace: Identifiable {
     .init(title: "Screen Recording", section: .general, words: "permission pictures snaps"),
     .init(title: "Appearance", section: .general, words: "dark light mode theme look color"),
     .init(title: "Show menu bar icon", section: .general, words: "tray hide"),
+    .init(title: "Time to undo", section: .general, words: "undo window seconds take back"),
     .init(title: "Show me how it works", section: .general, words: "tour tutorial setup practice"),
     .init(title: "Activation", section: .shortcuts, words: "hold to talk tap to toggle"),
     .init(title: "Record / finish", section: .shortcuts, words: "keys dictate speak hotkey"),
@@ -56,14 +57,17 @@ struct SettingPlace: Identifiable {
     .init(title: "Pause / resume", section: .shortcuts, words: "keys hotkey"),
     .init(title: "Cancel", section: .shortcuts, words: "keys escape hotkey"),
     .init(title: "Paste Back", section: .shortcuts, words: "keys hotkey last transcript prompt"),
+    .init(title: "Magic Capture", section: .shortcuts, words: "keys hotkey agent"),
+    .init(title: "Screen Snap", section: .shortcuts, words: "keys hotkey screenshot"),
     .init(title: "Restore default shortcuts", section: .shortcuts, words: "reset keys"),
     .init(title: "Cleanup", section: .words, words: "verbatim light polished grammar filler"),
-    .init(title: "Undo window", section: .words, words: "seconds undo paste"),
     .init(title: "Keep the sound of dictations", section: .words, words: "retain audio recording wav"),
     .init(title: "Magic Capture", section: .magic, words: "talk and circle agent on off"),
+    .init(title: "Hold to talk and circle", section: .magic, words: "keys shortcut hotkey"),
     .init(title: "Paste when I let go", section: .magic, words: "prompt automatic"),
     .init(title: "Keep Magic Captures in the Drive", section: .magic, words: "delete 24 hours forget"),
     .init(title: "Screen Snap", section: .snap, words: "screenshot picture video on off"),
+    .init(title: "Snap the screen", section: .snap, words: "keys shortcut hotkey"),
     .init(title: "Paste a snap by itself", section: .snap, words: "path automatic"),
     .init(title: "Record my voice in videos", section: .snap, words: "sound microphone"),
     .init(title: "Show my face in videos", section: .snap, words: "camera webcam bubble"),

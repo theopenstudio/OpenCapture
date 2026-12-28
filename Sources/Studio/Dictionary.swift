@@ -11,67 +11,76 @@ struct Vocabulary: View {
   let kinds = [
     "Name", "Company", "Technical term", "Abbreviation", "Spelling", "Phrase", "Expansion",
   ]
+  private var complete: Bool {
+    ![spoken, written].contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+  }
   var body: some View {
+    let terms = s.library.terms
+    let suggestions = Training.suggestions(s.library.entries).filter { t in
+      !terms.contains { $0.spoken.caseInsensitiveCompare(t.spoken) == .orderedSame }
+    }
     ScrollView {
-      VStack(alignment: .leading, spacing: 18) {
+      VStack(alignment: .leading, spacing: 22) {
+        PageHead(s: s)
         Card {
           Text(editID == nil ? "Add an entry" : "Edit entry").font(.heading)
-          HStack {
-            TextField("Spoken form", text: $spoken)
-            Image(systemName: "arrow.right")
-            TextField("Written form or expansion", text: $written)
-          }.textFieldStyle(.roundedBorder)
-          HStack {
+          HStack(spacing: 12) {
+            field("You say", "Spoken form", $spoken)
+            field("It writes", "Written form or expansion", $written)
+          }
+          HStack(spacing: 8) {
             Picker("Type", selection: $category) { ForEach(kinds, id: \.self) { Text($0) } }
-              .fixedSize()
+              .font(.words).fixedSize()
             Spacer()
-            if editID != nil { Button("Cancel") { reset() } }
-            Button(editID == nil ? "Add entry" : "Save") { save() }.buttonStyle(.borderedProminent)
-              .disabled(
-                spoken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                  || written.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            if editID != nil { Button("Cancel") { reset() }.buttonStyle(.plainText) }
+            Button(editID == nil ? "Add entry" : "Save") { save() }.buttonStyle(.main).disabled(!complete)
           }
         }
-        let suggestions = Training.suggestions(s.library.entries).filter { t in
-          !s.library.terms.contains { $0.spoken.caseInsensitiveCompare(t.spoken) == .orderedSame }
-        }
         if !suggestions.isEmpty {
-          Text("From recurring corrections")
-          ForEach(suggestions) { t in
-            HStack {
-              Text(t.spoken + " → " + t.written)
-              Spacer()
-              Button("Accept") {
-                s.library.terms.append(t)
-                s.save()
+          SettingGroup("Suggested", note: "You made these corrections more than once in History.") {
+            ForEach(suggestions) { t in
+              SettingRow(t.written, "When you say “\(t.spoken)”", listed: false) {
+                Button("Accept") {
+                  s.library.terms.append(t)
+                  s.save()
+                }.buttonStyle(.quiet).accessibilityLabel("Accept \(t.written)")
               }
             }
           }
         }
-        Text("Personal dictionary · \(s.library.terms.count)")
-        ForEach(s.library.terms) { t in
-          HStack {
-            VStack(alignment: .leading) {
-              Text(t.written).fontWeight(.medium)
-              Text(t.spoken + "   ·   " + t.category).font(.caption).foregroundStyle(muted)
+        if terms.isEmpty {
+          Text("Names and terms you add are listed here.").font(.words).foregroundStyle(muted)
+        } else {
+          SettingGroup(terms.count == 1 ? "1 entry" : "\(terms.count) entries") {
+            ForEach(terms) { t in
+              SettingRow(t.written, "When you say “\(t.spoken)”", listed: false) {
+                Text(t.category).font(.small).foregroundStyle(dim).lineLimit(1)
+                Button("Edit") {
+                  spoken = t.spoken
+                  written = t.written
+                  category = t.category
+                  editID = t.id
+                }.buttonStyle(.look(.quiet, small: true)).accessibilityLabel("Edit \(t.written)")
+                Button {
+                  s.library.terms.removeAll { $0.id == t.id }
+                  s.save()
+                } label: {
+                  Image(systemName: "trash")
+                }.buttonStyle(.look(.plain, small: true)).help("Remove dictionary entry")
+                  .accessibilityLabel("Remove \(t.written)")
+              }
             }
-            Spacer()
-            Button("Edit") {
-              spoken = t.spoken
-              written = t.written
-              category = t.category
-              editID = t.id
-            }
-            Button {
-              s.library.terms.removeAll { $0.id == t.id }
-              s.save()
-            } label: {
-              Image(systemName: "trash")
-            }.help("Remove dictionary entry")
           }
-          Divider()
         }
-      }.padding(24)
+      }.frame(maxWidth: 760, alignment: .leading).padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }.foregroundStyle(ink)
+  }
+  private func field(_ name: String, _ prompt: String, _ text: Binding<String>) -> some View {
+    VStack(alignment: .leading, spacing: 5) {
+      Text(name).font(.small).foregroundStyle(muted)
+      TextField(prompt, text: text, prompt: Text(prompt).foregroundStyle(dim)).fieldBox().accessibilityLabel(prompt)
+        .onSubmit { if complete { save() } }
     }
   }
   func reset() {

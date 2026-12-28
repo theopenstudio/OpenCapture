@@ -118,7 +118,7 @@ struct MenuTests {
       studio.page = page
       try save(StudioView(s: studio), NSSize(width: 930, height: 720), page.rawValue)
     }
-    for section in ["General", "Shortcuts", "Storage"] {
+    for section in SettingsSection.allCases.map(\.rawValue) {
       try save(
         Options(s: studio, section: section).background(paper), NSSize(width: 750, height: 1250),
         "settings-" + section.lowercased())
