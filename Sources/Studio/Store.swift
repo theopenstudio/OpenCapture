@@ -221,6 +221,8 @@ enum Page: String, CaseIterable {
   var ownWindows: () -> [CGWindowID] = { [] }
   var promptTarget: () -> PromptTarget? = { FrontApp() }
   var promptBoard = NSPasteboard.general
+  /// The one macOS uses now.
+  var microphoneName = { AVCaptureDevice.default(for: .audio)?.localizedName ?? "" }
   var keysReleased: () async -> Void = { await FrontApp.keysReleased() }
   var defaults = UserDefaults.standard
   private var lastShelfSweep: Double = 0

@@ -365,7 +365,7 @@ private struct NowCard: View {
       }
       Spacer(minLength: 0)
     }.task(id: s.phase) {
-      microphone = s.recorder.microphone ?? AVCaptureDevice.default(for: .audio)?.localizedName ?? ""
+      microphone = s.recorder.microphone ?? s.microphoneName()
     }
   }
   private func line(_ title: String, _ detail: String) -> some View {

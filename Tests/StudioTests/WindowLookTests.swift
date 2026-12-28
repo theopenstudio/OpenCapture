@@ -78,6 +78,7 @@ import Testing
   /// A day of work, with something waiting.
   static func fill(_ s: Studio) throws {
     (s.ready, s.mic, s.access, s.keysReady, s.screen) = (true, true, true, true, true)
+    s.microphoneName = { "MacBook Pro Microphone" }
     s.library.entries = [
       entry("Can you send me the numbers for Thursday? I want to look at them before the call.", "Mail", 14, at(13, 38)),
       entry("Let’s move the call to three.", "Messages", 5, at(12, 21)),
@@ -128,6 +129,41 @@ import Testing
 @MainActor struct WindowLookTests {
   private static let small = NSSize(width: 790, height: 545)
   private func home(_ s: Studio) -> some View { StudioView(s: s, homeNow: WindowScene.now) }
+
+  /// The page reaches under the title bar, so a click there has to arrive at the search bar.
+  @Test func searchInTheTitleBarCanBeClickedAndTheLightsAreNextToTheName() async throws {
+    let b = SnapBench(), s = b.s
+    defer { b.end() }
+    (s.ready, s.mic, s.access, s.keysReady) = (true, true, true, true)
+    let window = StudioWindow(studio: s)
+    defer { window.close() }
+    window.layoutIfNeeded()
+    try await Task.sleep(nanoseconds: 200_000_000)
+    let frame = try #require(window.contentView?.superview), page = try #require(window.contentView)
+    let high = frame.bounds.height
+    #expect(page.frame.height == high)
+    for x in [frame.bounds.midX - 150, frame.bounds.midX, frame.bounds.midX + 150] {
+      let hit = try #require(frame.hitTest(NSPoint(x: x, y: high - StudioView.bar / 2)))
+      #expect(hit.isDescendant(of: page), "\(hit)")
+    }
+    for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+      let light = try #require(window.standardWindowButton(kind))
+      let place = light.convert(light.bounds, to: frame)
+      #expect(abs(high - place.midY - StudioView.bar / 2) <= 4, "\(high - place.midY)")
+      #expect(place.maxX < 86)
+    }
+  }
+  @Test func theWindowTakesTheChosenLook() {
+    let b = SnapBench(), s = b.s
+    defer { b.end() }
+    let window = StudioWindow(studio: s)
+    defer { window.close() }
+    #expect(window.appearance?.name == .darkAqua)
+    s.library.preferences.appearance = .light
+    #expect(window.appearance?.name == .aqua)
+    s.library.preferences.appearance = .mac
+    #expect(window.appearance == nil)
+  }
 
   @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"] != nil))
   func homePictures() async throws {

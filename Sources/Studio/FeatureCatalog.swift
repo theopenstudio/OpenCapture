@@ -80,10 +80,10 @@ enum FeatureCatalog {
     Feature(
       slug: "save-this", topic: .speak, title: "Stop an accidental cancel",
       summary:
-        "Press {cancel} or click the red x on a recording of 3 seconds or more, and OpenSpeech asks **Save this?** Choose **Keep going**, **Save draft** or **Discard**.",
+        "Press {cancel} or click the x on a recording of 3 seconds or more, and OpenSpeech asks **Save this?** Choose **Keep going**, **Save draft** or **Discard**.",
       highlights: [
         "If you do nothing for 5 seconds, it is saved as a draft.",
-        "Cancelling a screen video with its red x asks the same.",
+        "Cancelling a screen video with its x asks the same.",
         "Shorter recordings are dropped at once.",
         "Starting a new recording also saves the old one as a draft.",
       ],
@@ -275,7 +275,7 @@ enum FeatureCatalog {
       summary:
         "When there is nowhere to paste, your words are copied and shown on a card above the Dock. Paste them yourself, or click a text box and press {paste}.",
       highlights: [
-        "The card closes after a few seconds. Rest the pointer on it to keep it open.",
+        "The card is small and closes after a few seconds. Rest the pointer on it to read everything and keep it open.",
         "**Copy** copies the words again. They are also in **History**.",
       ],
       intents: ["where did my words go", "nothing was pasted", "copied to clipboard", "preview card"],
@@ -283,7 +283,7 @@ enum FeatureCatalog {
     Feature(
       slug: "add-words", topic: .after, title: "Change your words after speaking",
       summary:
-        "Click the wand on the card that shows your words. Type what to change, such as **shorter**, and press Return. The new words are copied.",
+        "Rest the pointer on the card that shows your words and click **Add a prompt**. Type what to change, such as **shorter**, and press Return. The new words are copied.",
       highlights: [
         "It needs a Gemma or Qwen model from **Settings → Models**.",
         "If the change does not work, your words stay as they were.",
@@ -293,7 +293,7 @@ enum FeatureCatalog {
     Feature(
       slug: "snap-prompt", topic: .after, title: "Ask something about a snap",
       summary:
-        "Click the wand on the card of a new snap, **Add a prompt**. Type your question and press Return. Your words and the snap are pasted together.",
+        "Rest the pointer on the card of a new snap and click **Add a prompt**. Type your question and press Return. Your words and the snap are pasted together.",
       highlights: [
         "With no text box, it waits above the Dock. Click one and press {paste}.",
         "Clearing the prompt never deletes the snap.",
@@ -303,12 +303,12 @@ enum FeatureCatalog {
     Feature(
       slug: "snap-actions", topic: .after, title: "Copy, pin or toss a snap",
       summary:
-        "Every snap has the same four buttons, on its card, under the camera and in the menu bar. Click **Copy**, **Path**, **Pin** or **Toss**.",
+        "Rest the pointer on the card of a new snap. It opens with **Copy** and icons for **Path**, **Pin** and **Toss**. Snaps under the camera and in the menu bar have the same four.",
       highlights: [
         "**Copy** copies the picture or video. **Path** copies where the file is.",
         "**Pin** keeps a snap easy to find.",
         "**Toss** moves it to the Trash. Click **Undo** to bring it back.",
-        "Rest the pointer on the card for a large picture, or drag it into another app.",
+        "Rest the pointer on the picture in the card to see it large, or drag it into another app.",
       ],
       intents: ["delete a screenshot", "undo delete", "drag a picture", "copy file path", "pin"],
       since: "1.10.0", icon: .symbol("pin")),
@@ -343,7 +343,7 @@ enum FeatureCatalog {
       highlights: [
         "Search by name, by what was said, the app, the kind or the day, such as **video December 27**.",
         "Copy it, play it, show it in Finder, or drag it into another app. **Bring back** holds a Magic Capture again.",
-        "The bottom line shows how much space each kind takes.",
+        "Rest the pointer on a card for **Copy**, **Pin** and more. The size at the top is everything together, and **Show in Finder** has it for each kind.",
         "Everything stays on this Mac and is kept until you delete it.",
         "Turn off **Keep Magic Captures in the Drive** in **Settings → Magic Capture** to delete their pictures after 24 hours.",
       ],
@@ -408,9 +408,9 @@ enum FeatureCatalog {
     Feature(
       slug: "history", topic: .find, title: "Search everything you said",
       summary:
-        "Open **History** and type in **Search transcriptions**. Click a dictation to copy it. Rest the pointer on it to read more, or click **See more** for its details.",
+        "Open **History** and type in **Search everything you said**. Click a dictation to read all of it and see what was heard. Click **Copy** to use it again.",
       highlights: [
-        "The search looks at the words, the app they went to and the model.",
+        "The search looks at the words, the name, the app they went to and the model.",
         "Delete one dictation from its details, or all of them in **Settings → Storage**.",
       ],
       intents: ["find old dictation", "search", "transcripts", "delete history"],
@@ -418,7 +418,7 @@ enum FeatureCatalog {
     Feature(
       slug: "corrections", topic: .find, title: "Correct, approve and export dictations",
       summary:
-        "In **History**, click **See more** on a dictation. Fix the text and click **Save correction**. Turn on **Approve for export**, then click **Export approved…** at the top.",
+        "In **History**, choose a dictation and click **Correct it**. Fix the text and click **Save correction**. Turn on **Good example**, then click **Export approved…** at the top.",
       highlights: [
         "Approved examples show the cleanup model how you like to write.",
         "The export is a JSONL file for training a model of your own.",
@@ -429,7 +429,7 @@ enum FeatureCatalog {
     Feature(
       slug: "retained-audio", topic: .find, title: "Keep the sound of your dictations",
       summary:
-        "Open **Settings → Words** and turn on **Keep the sound of dictations**. In **History**, click **See more**, then **Reveal audio** to find the file.",
+        "Open **Settings → Words** and turn on **Keep the sound of dictations**. In **History**, click **Play** to hear a dictation, or **Show audio in Finder** to find the file.",
       highlights: [
         "It starts off, so the sound is deleted when the words are ready.",
         "**Delete audio…** removes the sound and keeps the words.",
@@ -439,6 +439,27 @@ enum FeatureCatalog {
       inWindow: true),
 
     // MARK: OpenSpeech
+    Feature(
+      slug: "home", topic: .app, title: "See your day at a glance",
+      summary:
+        "Open the OpenSpeech window. **Home** shows what needs you, what is happening now, what you just captured, and today by the hour.",
+      highlights: [
+        "**Needs you** holds permissions that are missing, drafts you can rescue, a prompt that waits to be pasted, and words worth adding to the dictionary.",
+        "Click **Speak**, **Magic Capture** or **Screen Snap** to start one. The keys next to them do the same from any app.",
+        "Click a capture under **Just captured** or **Today** to see it large.",
+      ],
+      intents: ["dashboard", "overview", "today", "what did I do today", "start page", "timeline"],
+      since: "1.18.0", icon: .symbol("house"), destination: .desk, inWindow: true),
+    Feature(
+      slug: "search", topic: .app, title: "Search everything from one place",
+      summary:
+        "In the OpenSpeech window, press **⌘K** or click the search bar at the top. Type a word and press Return to open the first result.",
+      highlights: [
+        "It finds captures, settings, features and pages.",
+        "Use the up and down arrows to choose another result. Press Esc to close it.",
+      ],
+      intents: ["command k", "find a setting", "go to", "quick open", "where is"],
+      since: "1.18.0", icon: .symbol("magnifyingglass"), destination: .desk, inWindow: true),
     Feature(
       slug: "widget", topic: .app, title: "Start anything from the widget",
       summary:

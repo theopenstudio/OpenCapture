@@ -31,7 +31,7 @@ let paper = tone(0x151817, 0xF6F8F6)
 let cardFill = tone(0x1C201F, 0xFFFFFF)
 /// Quiet buttons, keycaps and what is chosen.
 let raised = tone(0x262B29, 0xE8EDE9)
-/// The page that is open, on the rail.
+/// The page that is open on the rail, and the one chosen of a few.
 let railChosen = tone(0x262B29, 0xFFFFFF)
 let rule = tone(0xECF4EF, 0x14201A, 0.085, 0.11)
 let strongRule = tone(0xECF4EF, 0x14201A, 0.16, 0.2)
@@ -152,11 +152,11 @@ struct LookSwitch: ToggleStyle {
     } label: {
       HStack(spacing: 14) {
         configuration.label.frame(maxWidth: .infinity, alignment: .leading)
-        Capsule().fill(on ? pale : raised).frame(width: 36, height: 21)
+        Capsule(style: .circular).fill(on ? pale : raised).frame(width: 36, height: 21)
           .overlay(alignment: on ? .trailing : .leading) {
             Circle().fill(on ? paper : muted).frame(width: 17, height: 17).padding(2)
           }
-          .overlay(Capsule().strokeBorder(rule))
+          .overlay(Capsule(style: .circular).strokeBorder(rule))
       }.contentShape(Rectangle())
     }.buttonStyle(.plain).opacity(enabled ? 1 : 0.45)
       .accessibilityAddTraits(.isToggle).accessibilityValue(on ? "On" : "Off")
@@ -181,7 +181,7 @@ struct Choices<Value: Hashable>: View {
           Text(title).font(.system(size: 12.5, weight: on ? .medium : .regular))
             .foregroundStyle(on ? ink : muted).lineLimit(1).fixedSize()
             .padding(.horizontal, 11).frame(height: 25)
-            .background(on ? raised : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .background(on ? railChosen : .clear, in: RoundedRectangle(cornerRadius: 6))
             .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel("\(name): \(title)")
           .accessibilityAddTraits(on ? .isSelected : [])
@@ -208,7 +208,7 @@ struct SearchField: View {
   var body: some View {
     HStack(spacing: 8) {
       Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(dim)
-      TextField(prompt, text: $text)
+      TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(dim))
       if !text.isEmpty {
         Button {
           text = ""

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.18.0
+
+- A new look for the whole app. The window is dark, with a slim row of icons on the left and quiet cards. Color shows only where something is live or waits for you. Choose **Light** or **Match Mac** next to **Appearance** in **Settings → General**.
+- Add **Home**, the first page. It shows what needs you, what is happening now, what you just captured, and today by the hour. Rescue a draft, allow a missing permission or add a word you keep correcting to the dictionary from there.
+- Search everything with **⌘K** or the bar at the top of the window: captures, settings, features and pages.
+- The card above the Dock is small, with one button. Rest the pointer on it to open it with the picture, all the words and every action. The time stands still while the pointer is on it, also on **Moved to Trash** and **Saved in Drafts**.
+- In the recording pill, the checkmark is now the last button. The x is before it, and is no longer red.
+- Settings have eight parts and a search. Cleanup and keeping sound moved from General to **Words**. **Magic Capture** and **Screen Snap** have a part of their own, and all keys are together in **Shortcuts**. Every setting is still there and keeps its value.
+- History shows the list and the whole dictation side by side. A click opens a dictation, and **Copy** is on the row and next to the text. A click used to copy. Play the sound of a dictation there if you keep it.
+- Drive cards are larger, with **Copy**, **Pin** and more under the pointer.
+
 ## 1.17.0
 
 - Every capture in the Drive has a short name. Words and Magic Captures are named from what you said. Pictures and videos are named from the largest text in them, read on your Mac, and are called **Picture** or **Video** with the time when there is none. Names show on the card, on the large view and in the menu bar list, and search finds them.
