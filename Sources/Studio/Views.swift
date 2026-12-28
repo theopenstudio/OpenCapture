@@ -42,6 +42,7 @@ struct StudioView: View {
         VStack(alignment: .leading, spacing: 0) {
           if !s.message.isEmpty { banner }
           page.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .environment(\.searching, searching)
         }.background(paper).clipShape(UnevenRoundedRectangle(topLeadingRadius: 14))
           .overlay {
             UnevenRoundedRectangle(topLeadingRadius: 14).strokeBorder(rule)
@@ -117,6 +118,10 @@ struct StudioView: View {
     selectedEntry = id
     s.page = .history
   }
+}
+extension EnvironmentValues {
+  /// The search is open over the page, so Esc and the arrows are for the search.
+  @Entry var searching = false
 }
 extension Page {
   static let main: [Page] = [.desk, .drive, .history, .drafts, .dictionary, .features]

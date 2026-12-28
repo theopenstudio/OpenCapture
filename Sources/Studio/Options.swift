@@ -40,8 +40,9 @@ struct Options: View {
   /// Search and "Take me there" can ask for a part, also while Settings is open.
   private func follow() {
     guard let asked = s.openSection else { return }
-    if sections.contains(asked) { (section, search) = (asked, "") }
+    if sections.contains(asked) { (section, search, wanted) = (asked, "", s.openSetting) }
     s.openSection = nil
+    s.openSetting = nil
   }
 
   // MARK: The list at the left
@@ -417,6 +418,13 @@ struct Options: View {
         }
       }
     }
+    if s.warming {
+      SettingGroup("Loading") {
+        SettingRow("Loading the models", "You can dictate when this is gone", listed: false) {
+          ProgressView().controlSize(.small)
+        }
+      }
+    }
     SettingGroup("Speech recognition", listed: true) {
       SettingRow("Parakeet TDT 0.6B v3", "25 languages, on the Neural Engine with Core ML", listed: false) {
         SettingState("In use")
@@ -430,7 +438,7 @@ struct Options: View {
         let name = m.name.replacingOccurrences(of: " · ", with: " ")
         SettingRow(name, "\(m.size), \(Self.note(m))", listed: false) {
           if s.selected == m {
-            SettingState("Selected")
+            if s.ready { SettingState("Ready") } else { Text("Selected").foregroundStyle(muted) }
           } else if Files.model(m, resources: s.resources) != nil {
             Button("Select") {
               s.library.preferences.model = m.id

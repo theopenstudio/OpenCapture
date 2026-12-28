@@ -15,6 +15,11 @@ import SwiftUI
   static func shown(_ found: [Entry], _ selected: UUID?) -> Entry? {
     found.first { $0.id == selected } ?? found.first
   }
+  /// The one to show when the one on show was deleted: what took its place, or the last.
+  static func after(_ gone: UUID, at index: Int, in all: [Entry], _ found: [Entry]) -> UUID? {
+    guard !all.contains(where: { $0.id == gone }), !found.isEmpty else { return nil }
+    return found[min(index, found.count - 1)].id
+  }
   /// A new correction has to be approved again.
   static func correct(_ entry: inout Entry, _ text: String) {
     entry.correction = text
@@ -56,16 +61,28 @@ struct History: View {
   /// Corrections that are being written. They wait here while another dictation is on show.
   @ViewState var writing = [UUID: String]()
   @ViewState private var wide = true
+  /// The newest one when the page opened. It stays when a new one arrives, so nobody loses their place.
+  @ViewState private var reading: UUID?
+  @ViewState private var finds = Memo<Finds, (found: [Entry], days: [DriveList.Day])>()
+  private struct Finds: Equatable { let library: Int, names: Int, search: String, day: Date }
+  private struct Place: Equatable { let id: UUID?, index: Int }
   init(s: Studio, selected: Binding<UUID?>, search: String = "", writing: [UUID: String] = [:]) {
     (self.s, names, _selected) = (s, s.names, selected)
     _search = ViewState(initialValue: search)
     _writing = ViewState(initialValue: writing)
   }
   var body: some View {
-    let found = HistoryList.find(s.library.entries, search, names: names)
-    let shown = HistoryList.shown(found, selected)
+    let key = Finds(
+      library: s.libraryVersion, names: names.version, search: search,
+      day: Calendar.current.startOfDay(for: Date()))
+    let (found, days) = finds(key) {
+      let found = HistoryList.find(s.library.entries, search, names: names)
+      return (found, DriveList.days(found.map(Capture.words)))
+    }
+    let shown = HistoryList.shown(found, selected ?? reading)
+    let place = Place(id: shown?.id, index: found.firstIndex { $0.id == shown?.id } ?? 0)
     HStack(spacing: 0) {
-      list(found, shown?.id).frame(width: wide ? 372 : 286)
+      list(days, shown?.id).frame(width: wide ? 372 : 286)
       Rectangle().fill(rule).frame(width: 1).accessibilityHidden(true)
       if let shown {
         EntryDetail(
@@ -85,8 +102,15 @@ struct History: View {
           .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
     }.onGeometryChange(for: Bool.self) { $0.size.width >= 940 } action: { wide = $0 }
+      .onChange(of: place, initial: true) { old, new in
+        if let gone = old.id, let next = HistoryList.after(gone, at: old.index, in: s.library.entries, found) {
+          selected = next
+        } else if selected == nil, reading == nil {
+          reading = new.id
+        }
+      }
   }
-  private func list(_ found: [Entry], _ shown: UUID?) -> some View {
+  private func list(_ days: [DriveList.Day], _ shown: UUID?) -> some View {
     VStack(alignment: .leading, spacing: 0) {
       VStack(alignment: .leading, spacing: 14) {
         PageHead(s: s) { export }
@@ -95,7 +119,7 @@ struct History: View {
       ScrollViewReader { scroll in
         ScrollView {
           LazyVStack(alignment: .leading, spacing: 2) {
-            ForEach(DriveList.days(found.map(Capture.words))) { day in
+            ForEach(days) { day in
               Text(day.title).font(.system(size: 12, weight: .medium)).foregroundStyle(muted)
                 .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 4)
                 .accessibilityAddTraits(.isHeader)
@@ -221,7 +245,6 @@ private struct EntryDetail: View {
     HStack(spacing: 8) {
       Button("Correct it") {
         writing = entry.text
-        typing = true
       }
       if let sound {
         Button {
@@ -258,6 +281,8 @@ private struct EntryDetail: View {
         .background(backdrop, in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(strongRule).allowsHitTesting(false))
         .accessibilityLabel("Correction")
+        // It can only take the keyboard once it is there.
+        .onAppear { DispatchQueue.main.async { typing = true } }
       HStack(spacing: 8) {
         Button("Save correction") {
           guard let writing else { return }

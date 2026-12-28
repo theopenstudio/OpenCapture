@@ -472,6 +472,7 @@ private struct DriveDetail: View {
   let remove: (Capture) -> Void
   let rename: (Capture) -> Void
   @ObservedObject var names: CaptureNames
+  @Environment(\.searching) private var searching
   @StateObject private var player = DraftPlayer()
   @ViewState private var copied = false
   var body: some View {
@@ -481,7 +482,7 @@ private struct DriveDetail: View {
           s.driveItem = nil
         } label: {
           Label("Drive", systemImage: "chevron.left")
-        }.buttonStyle(.plainText).keyboardShortcut(.escape, modifiers: []).help("Back to everything (Esc)")
+        }.buttonStyle(.plainText).keyboardShortcut(searching ? nil : KeyboardShortcut(.escape, modifiers: [])).help("Back to everything (Esc)")
           .padding(.leading, -6)
         Spacer(minLength: 0)
         step("chevron.left", "Newer", newer, .leftArrow)
@@ -528,7 +529,8 @@ private struct DriveDetail: View {
       s.driveItem = id
     } label: {
       Image(systemName: icon)
-    }.buttonStyle(.look(.quiet, small: true)).disabled(id == nil).keyboardShortcut(key, modifiers: [])
+    }.buttonStyle(.look(.quiet, small: true)).disabled(id == nil)
+      .keyboardShortcut(searching ? nil : KeyboardShortcut(key, modifiers: []))
       .help(name).accessibilityLabel(name)
   }
   @ViewBuilder private var content: some View {

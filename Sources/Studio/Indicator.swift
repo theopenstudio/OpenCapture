@@ -264,8 +264,9 @@ struct Indicator: View {
     }
   }
   private var drafted: some View {
-    SlimCard(
-      title: s.receipt, detail: s.drafts.drafts.first.map(SlimBox.length) ?? "",
+    let said = SlimBox.drafted(s.receipt, s.drafts.drafts.first)
+    return SlimCard(
+      title: said.title, detail: said.detail,
       button: "See drafts", help: "Play it, save it or delete it"
     ) {
       s.dismissReceipt()

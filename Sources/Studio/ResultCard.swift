@@ -111,6 +111,14 @@ extension View {
   /// With 3 points around the card.
   nonisolated static let panel = NSSize(width: width + 6, height: height + 6)
   static let picture = CGSize(width: 44, height: 30)
+  /// What is said about a recording kept in Drafts: the microphone when nothing was heard, or its length.
+  static func drafted(_ receipt: String, _ newest: Draft?, now: Date = Date()) -> (title: String, detail: String) {
+    let parts = receipt.components(separatedBy: " · ")
+    if parts.count > 1 { return (parts[0], parts.dropFirst().joined(separator: ", ")) }
+    // An older draft that was tried again is not the newest one.
+    guard let newest, abs(now.timeIntervalSince(newest.made)) < 30 else { return (receipt, "") }
+    return (receipt, length(newest))
+  }
   /// "2 min 14 s of speech"
   static func length(_ draft: Draft) -> String {
     let seconds = Int(draft.seconds.rounded())
@@ -137,7 +145,7 @@ struct SlimWords: View {
   let title: String, detail: String
   var body: some View {
     VStack(alignment: .leading, spacing: 2) {
-      Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+      Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.85)
       if !detail.isEmpty {
         Text(detail).font(.system(size: 12)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
           .truncationMode(.tail)
@@ -237,11 +245,14 @@ extension Studio {
 /// What just finished: words, a pasted prompt or a snap. It starts slim, and opens upward to
 /// everything that can be done with it when the pointer rests on it.
 struct ResultCard: View {
-  static let rest = 0.18, linger = 0.25
+  static let rest = 0.18, linger = 0.25, settle = 0.35
   @ObservedObject var s: Studio
   @ObservedObject var store: SnapStore
   @ObservedObject var names: CaptureNames
   @ViewState private var waiting: Task<Void, Never>?
+  @ViewState private var inside = false
+  /// The buttons appear where the name was. A click that was meant for the name must not press one.
+  @ViewState private var settled = false
   init(s: Studio) {
     self.s = s
     store = s.snaps
@@ -257,7 +268,7 @@ struct ResultCard: View {
       }
       HStack(spacing: 11) {
         if full {
-          actions
+          actions.allowsHitTesting(settled)
           Spacer(minLength: 0)
         } else {
           summary
@@ -270,8 +281,15 @@ struct ResultCard: View {
       .pointerWatched(moved)
       .padding(3)
       .onDisappear { waiting?.cancel() }
+      .task(id: full) {
+        settled = false
+        guard full else { return }
+        try? await Task.sleep(nanoseconds: UInt64(Self.settle * 1e9))
+        if !Task.isCancelled { settled = true }
+      }
   }
   private func moved(_ inside: Bool) {
+    self.inside = inside
     waiting?.cancel()
     waiting = Task {
       try? await Task.sleep(nanoseconds: UInt64((inside ? Self.rest : Self.linger) * 1e9))
@@ -296,7 +314,7 @@ struct ResultCard: View {
   /// A press opens the card too, for those without a pointer.
   private var summary: some View {
     Button {
-      s.openResult(byHand: true)
+      s.openResult(byHand: !inside)
     } label: {
       HStack(spacing: 11) {
         if let snap = s.shownSnap {

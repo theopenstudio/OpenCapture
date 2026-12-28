@@ -22,6 +22,12 @@ import Vision
   var reader: @Sendable (URL, Snap.Kind) async throws -> String? = { try await PictureText.name($0, $1) }
   private var queue = [(url: URL, kind: Snap.Kind)](), current: URL?, failed = Set<URL>()
   private(set) var worker: Task<Void, Never>?
+  /// Goes up with every new name.
+  private(set) var version = 0
+  private func changed() {
+    version &+= 1
+    objectWillChange.send()
+  }
 
   init(root: URL) {
     file = root.appendingPathComponent("Names.json")
@@ -84,7 +90,7 @@ import Vision
       next[item.id] = name.isEmpty ? nil : name
       try write(next)
     }
-    objectWillChange.send()
+    changed()
   }
   /// What is deleted takes its name with it. A file takes its own notes.
   func forget(_ ids: [String]) {
@@ -137,7 +143,7 @@ import Vision
         let name = try await reader(job.url, job.kind)
         // An empty note says it was read and had nothing, so it is not read again.
         try Self.setNote(Self.readNote, name ?? "", job.url)
-        if name != nil { objectWillChange.send() }
+        if name != nil { changed() }
       } catch {
         // Not there, or it cannot be read or noted. Tried again after the next launch.
         failed.insert(job.url)

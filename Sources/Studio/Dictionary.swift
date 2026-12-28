@@ -8,6 +8,7 @@ struct Vocabulary: View {
   @ViewState var written = ""
   @ViewState var category = "Name"
   @ViewState var editID: UUID?
+  @ViewState private var suggested = Memo<Int, [Term]>()
   let kinds = [
     "Name", "Company", "Technical term", "Abbreviation", "Spelling", "Phrase", "Expansion",
   ]
@@ -16,9 +17,7 @@ struct Vocabulary: View {
   }
   var body: some View {
     let terms = s.library.terms
-    let suggestions = Training.suggestions(s.library.entries).filter { t in
-      !terms.contains { $0.spoken.caseInsensitiveCompare(t.spoken) == .orderedSame }
-    }
+    let suggestions = suggested(s.libraryVersion) { HomeFacts.suggestions(s.library) }
     ScrollView {
       VStack(alignment: .leading, spacing: 22) {
         PageHead(s: s)

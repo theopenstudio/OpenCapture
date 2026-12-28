@@ -82,8 +82,10 @@ enum DayPlan {
     var id: String { items[0].id }
   }
   /// Captures that would lie on each other become one group. `items` are oldest first.
+  /// What just happened ends at `to`, the line of now, and not in the time to come.
   static func groups(
-    _ items: [Capture], x: (Capture) -> CGFloat, width: ([Capture]) -> CGFloat, gap: CGFloat = 5
+    _ items: [Capture], x: (Capture) -> CGFloat, width: ([Capture]) -> CGFloat, gap: CGFloat = 5,
+    from: CGFloat = 0, to: CGFloat = .infinity
   ) -> [Group] {
     var groups = [Group]()
     for item in items {
@@ -92,6 +94,16 @@ enum DayPlan {
         groups[groups.count - 1].items.append(item)
       } else {
         groups.append(Group(items: [item], x: place))
+      }
+    }
+    while let last = groups.last {
+      let place = max(from, min(last.x, to - width(last.items)))
+      if groups.count > 1, place < groups[groups.count - 2].x + width(groups[groups.count - 2].items) + gap {
+        groups.removeLast()
+        groups[groups.count - 1].items += last.items
+      } else {
+        groups[groups.count - 1].x = place
+        break
       }
     }
     return groups

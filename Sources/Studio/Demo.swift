@@ -176,8 +176,9 @@ extension Studio {
   }
 
   /// Opens a page, and the right part of Settings.
-  func goTo(_ page: Page, section: String? = nil) {
+  func goTo(_ page: Page, section: String? = nil, setting: String? = nil) {
     stopLearning()
+    openSetting = setting
     openSection = section
     self.page = page
   }

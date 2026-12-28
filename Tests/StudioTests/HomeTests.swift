@@ -77,6 +77,15 @@ struct HomeTests {
       items, x: { CGFloat(DayPlan.hour($0.made, calendar: utc)) * 100 }, width: { CGFloat($0.count) * 30 })
     #expect(wide.map(\.items.count) == [2, 1])
     #expect(wide.map(\.x) == [900, 1200])
+    // The newest ends at now. When that pushes it onto the one before, they share a place.
+    let late = DayPlan.groups(
+      items, x: { CGFloat(DayPlan.hour($0.made, calendar: utc)) * 100 }, width: { CGFloat($0.count) * 30 },
+      from: 74, to: 1205)
+    #expect(late.map(\.x) == [900, 1175])
+    let tight = DayPlan.groups(
+      items, x: { CGFloat(DayPlan.hour($0.made, calendar: utc)) * 10 }, width: { CGFloat($0.count) * 30 },
+      from: 74, to: 125)
+    #expect(tight.map(\.items.count) == [3] && tight.map(\.x) == [74])
   }
   /// Settings saved by an older version have no look in them. They have to load, and the window is dark.
   @Test func olderSettingsStillLoad() throws {
@@ -93,6 +102,28 @@ struct HomeTests {
 }
 
 @MainActor struct WindowSearchTests {
+  @Test func workOverTheLibraryIsDoneOncePerChange() {
+    let b = SnapBench(), s = b.s, memo = Memo<Int, Int>()
+    defer { b.end() }
+    var made = 0
+    func count() -> Int {
+      memo(s.libraryVersion) {
+        made += 1
+        return s.library.entries.count
+      }
+    }
+    #expect(count() == 0 && count() == 0 && made == 1)
+    s.library.entries.append(WindowScene.entry("Hello", "Mail", 1, Date()))
+    #expect(count() == 1 && count() == 1 && made == 2)
+  }
+  @Test func theDraftCardSaysWhichMicrophoneOrHowLong() {
+    let now = Date(), new = Draft(kind: .speech, reason: .noWords, made: now, seconds: 12)
+    let silent = SlimBox.drafted(Studio.unheard("MacBook Pro Microphone"), new, now: now)
+    #expect(silent.title == "No speech heard" && silent.detail == "MacBook Pro Microphone")
+    #expect(SlimBox.drafted(Studio.drafted, new, now: now).detail == "12 s of speech")
+    let old = Draft(kind: .speech, reason: .cancelled, made: now.addingTimeInterval(-900), seconds: 99)
+    #expect(SlimBox.drafted("Couldn't transcribe this recording", old, now: now).detail.isEmpty)
+  }
   @Test func findsCapturesSettingsFeaturesAndPages() throws {
     let b = SnapBench(), s = b.s
     defer { b.end() }
@@ -102,7 +133,7 @@ struct HomeTests {
     let map = WindowSearch.find("printer", in: s)
     #expect(map.first { $0.name == "Captures" }?.findings.count == 1)
     let look = WindowSearch.find("appearance", in: s).first { $0.name == "Settings" }
-    #expect(look?.findings.first?.target == .setting(.general))
+    #expect(look?.findings.first?.target == .setting(.general, "Appearance"))
     #expect(WindowSearch.find("rename", in: s).contains { $0.name == "Features" })
     #expect(WindowSearch.find("hist", in: s).first?.findings.first?.target == .page(.history))
     #expect(WindowSearch.find("zzqqy", in: s).isEmpty)
@@ -112,8 +143,8 @@ struct HomeTests {
     let b = SnapBench(), s = b.s
     defer { b.end() }
     try WindowScene.fill(s)
-    s.open(.setting(.snap))
-    #expect(s.page == .settings && s.openSection == "Screen Snap")
+    s.open(.setting(.snap, "Save pictures in"))
+    #expect(s.page == .settings && s.openSection == "Screen Snap" && s.openSetting == "Save pictures in")
     s.open(.capture("x"))
     #expect(s.page == .drive && s.driveItem == "x")
     s.open(.page(.dictionary))

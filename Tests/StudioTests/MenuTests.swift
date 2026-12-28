@@ -94,6 +94,11 @@ struct MenuTests {
     // The newest until one is chosen, and again when the chosen one is gone or not found.
     #expect(HistoryList.shown(all, nil)?.id == note.id && HistoryList.shown(all, mail.id)?.id == mail.id)
     #expect(HistoryList.shown([note], mail.id)?.id == note.id && HistoryList.shown([], mail.id) == nil)
+    // After a delete the next one takes its place, or the last when there is no next one.
+    #expect(HistoryList.after(mail.id, at: 0, in: [note], [note]) == note.id)
+    #expect(HistoryList.after(mail.id, at: 5, in: [note], [note]) == note.id)
+    #expect(HistoryList.after(note.id, at: 0, in: [note], [note]) == nil)
+    #expect(HistoryList.after(mail.id, at: 0, in: [], []) == nil)
     // A correction has to say something new, and is approved again.
     mail.approved = true
     #expect(!HistoryList.canSave(mail, "Send the numbers") && !HistoryList.canSave(mail, " \n"))

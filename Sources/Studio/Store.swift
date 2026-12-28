@@ -72,7 +72,9 @@ enum Page: String, CaseIterable {
 }
 
 @MainActor final class Studio: ObservableObject {
-  @Published var library = Library()
+  @Published var library = Library() { didSet { libraryVersion &+= 1 } }
+  /// Goes up with every change, so a page can tell whether what it worked out still holds.
+  private(set) var libraryVersion = 0
   @Published var dataRevision = 0
   let diagnostics: LocalDiagnostics
   var canChangeData: Bool { phase == .idle && !lockedLibrary }
@@ -194,6 +196,8 @@ enum Page: String, CaseIterable {
   /// The feature that is open on the Features page, and the part of Settings to open.
   @Published var openFeature: String?
   @Published var openSection: String?
+  /// The setting in that part to scroll to.
+  var openSetting: String?
   /// A film of its own, so snaps can be shown in a demo.
   var demoFilm: SnapFilming?, demoFile: URL?, demoRuns = false
   var demoDisplay: () -> NSScreen? = { NSScreen.main }

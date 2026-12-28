@@ -8,7 +8,7 @@
 - The card above the Dock is small, with one button. Rest the pointer on it to open it with the picture, all the words and every action. The time stands still while the pointer is on it, also on **Moved to Trash** and **Saved in Drafts**.
 - In the recording pill, the checkmark is now the last button. The x is before it, and is no longer red.
 - Settings have eight parts and a search. Cleanup and keeping sound moved from General to **Words**. **Magic Capture** and **Screen Snap** have a part of their own, and all keys are together in **Shortcuts**. Every setting is still there and keeps its value.
-- History shows the list and the whole dictation side by side. A click opens a dictation, and **Copy** is on the row and next to the text. A click used to copy. Play the sound of a dictation there if you keep it.
+- History shows the list and the whole dictation side by side. A click opens a dictation, and **Copy** is on the row and next to the text. A click used to copy, on the first page too. Play the sound of a dictation there if you keep it.
 - Drive cards are larger, with **Copy**, **Pin** and more under the pointer.
 
 ## 1.17.0

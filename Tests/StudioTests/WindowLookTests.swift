@@ -153,16 +153,24 @@ import Testing
       #expect(place.maxX < 86)
     }
   }
-  @Test func theWindowTakesTheChosenLook() {
+  @Test func theWindowTakesTheChosenLook() async throws {
     let b = SnapBench(), s = b.s
     defer { b.end() }
     let window = StudioWindow(studio: s)
     defer { window.close() }
-    #expect(window.appearance?.name == .darkAqua)
+    // SwiftUI has a say in it too, a moment later.
+    func settled() async throws -> NSAppearance.Name? {
+      window.layoutIfNeeded()
+      try await Task.sleep(nanoseconds: 150_000_000)
+      return window.appearance?.name
+    }
+    #expect(try await settled() == .darkAqua)
     s.library.preferences.appearance = .light
-    #expect(window.appearance?.name == .aqua)
+    #expect(try await settled() == .aqua)
     s.library.preferences.appearance = .mac
-    #expect(window.appearance == nil)
+    #expect(try await settled() == nil)
+    s.library.preferences.appearance = .dark
+    #expect(try await settled() == .darkAqua)
   }
 
   @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"] != nil))

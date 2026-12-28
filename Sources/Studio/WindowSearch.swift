@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Something the search in the title bar can open.
 struct Finding: Identifiable {
-  enum Target: Equatable { case page(Page), capture(String), setting(SettingsSection), feature(String) }
+  enum Target: Equatable { case page(Page), capture(String), setting(SettingsSection, String), feature(String) }
   let target: Target, icon: String, title: String
   var detail = ""
   var id: String { "\(target)\(title)" }
@@ -33,7 +33,7 @@ struct FindingGroup: Identifiable {
     }
     let settings = SettingPlace.find(words).prefix(most).map {
       Finding(
-        target: .setting($0.section), icon: $0.section.icon, title: $0.title,
+        target: .setting($0.section, $0.title), icon: $0.section.icon, title: $0.title,
         detail: $0.section.rawValue)
     }
     let features = FeatureCatalog.find(query, keys: s.featureKeys).prefix(most).map {
@@ -53,7 +53,7 @@ extension Studio {
     case .capture(let id):
       driveItem = id
       goTo(.drive)
-    case .setting(let section): goTo(.settings, section: section.rawValue)
+    case .setting(let section, let title): goTo(.settings, section: section.rawValue, setting: title)
     case .feature(let slug): explain(slug)
     }
   }
@@ -85,9 +85,13 @@ struct SearchPanel: View {
   @Binding var open: Bool
   @ViewState var query = ""
   @ViewState private var chosen = 0
+  /// Looking through everything is only needed for new words, or when something was captured.
+  @ViewState private var found = Memo<String, [FindingGroup]>()
   @FocusState private var focused: Bool
   var body: some View {
-    let groups = WindowSearch.find(query, in: s)
+    let groups = found("\(s.libraryVersion) \(s.names.version) \(s.snaps.snaps.count) \(query)") {
+      WindowSearch.find(query, in: s)
+    }
     let all = groups.flatMap(\.findings)
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 9) {

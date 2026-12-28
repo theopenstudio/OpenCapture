@@ -676,7 +676,7 @@ extension WidgetTip {
 extension Page {
   var feature: String {
     switch self {
-    case .desk: return "dictate"
+    case .desk: return "home"
     case .drive: return "drive"
     case .drafts: return "drafts"
     case .history: return "history"

@@ -13,6 +13,7 @@ struct HomePage: View {
   let select: (UUID) -> Void
   /// Only for tests. The real one follows the clock.
   var fixedNow: Date?
+  @ViewState private var suggested = Memo<Int, [Term]>()
   @ViewState private var wide = true
   init(s: Studio, now: Date? = nil, select: @escaping (UUID) -> Void) {
     (self.s, snaps, prompts, drafts, names) = (s, s.snaps, s.prompts, s.drafts, s.names)
@@ -34,7 +35,7 @@ struct HomePage: View {
     let needs = HomeFacts.needs(
       mic: s.mic, access: s.access, keys: s.keysReady, model: !s.ready && !s.warming,
       drafts: drafts.drafts.filter { $0.id != s.salvaging?.id }, held: s.shelf,
-      suggestions: HomeFacts.suggestions(s.library))
+      suggestions: suggested(s.libraryVersion) { HomeFacts.suggestions(s.library) })
     let running = NowCard.running(s)
     return ScrollView {
       VStack(alignment: .leading, spacing: 14) {
@@ -514,7 +515,7 @@ struct CaptureLine: View {
           Text(names.name(item)).lineLimit(1)
           Spacer(minLength: 0)
         }.contentShape(Rectangle())
-      }.buttonStyle(.plain)
+      }.buttonStyle(.plain).accessibilityAction(named: "Copy") { _ = DriveActions.copy(item, s) }
       if hovering || copied {
         Button(copied ? "Copied" : "Copy") {
           copied = DriveActions.copy(item, s)
@@ -602,7 +603,7 @@ private struct DayStrip: View {
         ForEach(Array(Lane.allCases.enumerated()), id: \.element) { index, lane in
           let y = Self.top + CGFloat(index) * Self.row + 4
           Text(lane.rawValue).foregroundStyle(muted).frame(height: 30).offset(y: y)
-          ForEach(groups(lane, at)) { group in
+          ForEach(groups(lane, at, end: nowX - 4)) { group in
             Button {
               if group.items.count == 1 { s.open(.capture(group.id)) } else { open = group.id }
             } label: {
@@ -616,8 +617,7 @@ private struct DayStrip: View {
                 }.frame(width: 320, height: min(300, CGFloat(group.items.count) * 43 + 12))
                   .foregroundStyle(ink).font(.words)
               }
-              // What just happened ends at the line, not in the time to come.
-              .offset(x: min(group.x, nowX - Self.size(lane, group.items) - 4), y: y)
+              .offset(x: group.x, y: y)
           }
         }
         Text(now.formatted(date: .omitted, time: .shortened)).font(.system(size: 11.5, weight: .semibold))
@@ -633,7 +633,7 @@ private struct DayStrip: View {
     let date = Calendar.current.date(bySettingHour: hour % 24, minute: 0, second: 0, of: Date()) ?? Date()
     return date.formatted(date: .omitted, time: .shortened)
   }
-  private func groups(_ lane: Lane, _ at: (Double) -> CGFloat) -> [DayPlan.Group] {
+  private func groups(_ lane: Lane, _ at: (Double) -> CGFloat, end: CGFloat) -> [DayPlan.Group] {
     let mine = items.filter { item in
       switch item {
       case .words: return lane == .words
@@ -643,7 +643,7 @@ private struct DayStrip: View {
     }.reversed()
     return DayPlan.groups(
       Array(mine), x: { at(DayPlan.hour($0.made)) },
-      width: { Self.size(lane, $0) })
+      width: { Self.size(lane, $0) }, from: Self.left, to: end)
   }
   private func title(_ group: DayPlan.Group) -> String {
     group.items.count == 1

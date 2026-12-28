@@ -41,7 +41,7 @@ The tested machine was an M3 Ultra Mac Studio with 96 GB of unified memory. The 
 3. **Follow the short setup.** It asks for the two permissions below, then lets you try the shortcuts.
 4. **Allow the microphone.** Click **Allow** when asked. In OpenSpeech, open **Settings → General** to check all three permission rows. If you missed a prompt, click **Allow** beside the relevant row.
 5. **Enable Accessibility** for OpenSpeech under **System Settings → Privacy & Security**. On macOS 27, the pane may be called **Device Control and Data Access**. This lets OpenSpeech listen for shortcuts, identify the selected text and insert the result. If **Keyboard** still shows **Allow**, click it and allow **Input Monitoring** if prompted. Reopen OpenSpeech if macOS asks. [Apple’s permission guide](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac)
-6. **Wait for “On-device models ready.”** Parakeet and Utter load automatically. You can skip the Models tab. The packaged app needs no account, API key, Terminal commands, Xcode, Python or separate model server.
+6. **Wait until Home says “Ready to dictate.”** Parakeet and Utter load automatically. You can skip the Models tab. The packaged app needs no account, API key, Terminal commands, Xcode, Python or separate model server.
 7. **Try it in TextEdit.** Create a blank document and click inside it. Hold **Option + Command** together until the waveform appears. Say **“Hello comma John period”** and release either key. Keep the cursor in place while OpenSpeech finishes. You should see **Hello, John.** in the document and a brief **Pasted** confirmation above the Dock.
 
 To try **Paste Back**, click a different text field and press **Control + Command + V**. The latest transcript goes at the new caret or replaces the selection. A saved correction takes precedence.
@@ -220,7 +220,7 @@ Gemma was picked on seven short rewrite requests run on an M3 Ultra (email, bull
 
 ### Optional cleanup models
 
-For a different model, finish the current recording, open **Settings → Models**, click **Download** beside one model, then **Select** when the download finishes. Wait for **On-device models ready**. Use Light or Polished to see the effect of changing models. To switch back, select **Utter 1.7B**. Parakeet stays in place throughout.
+For a different model, finish the current recording, open **Settings → Models**, click **Download** beside one model, then **Select** when the download finishes. Wait until it says **Ready**. Use Light or Polished to see the effect of changing models. To switch back, select **Utter 1.7B**. Parakeet stays in place throughout.
 
 | Cleanup model | Additional download | Observed peak RAM with Parakeet | When to try it |
 |---|---:|---:|---|
