@@ -21,6 +21,18 @@ import SwiftUI
   private var previousApp: NSRunningApplication?
   private var outsideClicks: Any?
   static let snapTag = 72
+  static let iconTip = "OpenSpeech: everything you captured, newest first"
+  static let menuTips = [
+    "Open OpenSpeech": "Open the OpenSpeech window",
+    "Start / finish dictation": "Dictate hands-free, or finish and insert the words",
+    "Snap": "Take a picture or video of the screen",
+    "Paste Back": "Paste the waiting prompt, or the last thing you said",
+    "Bring Back Last Prompt": "Hold the last prompt again, to edit or paste it",
+    "Show Snaps in Finder": "Open the folder your snaps are in",
+    "Settings…": "Shortcuts, permissions and everything else",
+    "Undo Last Paste": "Take the last pasted words out again",
+    "Quit OpenSpeech": "Shortcuts stop working until you open it again",
+  ]
   func makeStatusMenu() -> NSMenu {
     let menu = NSMenu()
     menu.autoenablesItems = false
@@ -37,6 +49,7 @@ import SwiftUI
     ] {
       let entry = NSMenuItem(title: name, action: action, keyEquivalent: key)
       entry.target = self
+      entry.toolTip = Self.menuTips[name]
       menu.addItem(entry)
     }
     menu.item(withTitle: "Snap")?.tag = Self.snapTag
@@ -61,6 +74,7 @@ import SwiftUI
       return row
     }
     let more = NSMenuItem(title: "See History…", action: #selector(history), keyEquivalent: "")
+    more.toolTip = "Open every dictation"
     let section =
       [.separator(), .sectionHeader(title: "Click to Copy")] + rows + [more, .separator()]
     for (offset, row) in section.enumerated() {
@@ -93,7 +107,7 @@ import SwiftUI
           ? "stop.circle.fill"
           : studio.phase == .recording && !studio.cancelling ? "waveform.circle.fill" : "waveform",
         accessibilityDescription: filming ? "Finish video" : "OpenSpeech")
-      item.button?.toolTip = filming ? "Finish the video" : "OpenSpeech"
+      item.button?.toolTip = filming ? "Finish the video" : Self.iconTip
     }
     statusMenu?.item(withTag: Self.snapTag)?.title = filming ? "Finish Video" : "Snap"
     statusMenu?.item(withTitle: "Paste Back")?.isEnabled =
@@ -199,6 +213,7 @@ import SwiftUI
     item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     item.button?.image = NSImage(
       systemSymbolName: "waveform", accessibilityDescription: "OpenSpeech")
+    item.button?.toolTip = Self.iconTip
     let menu = makeStatusMenu()
     statusMenu = menu
     item.button?.target = self
@@ -264,6 +279,7 @@ import SwiftUI
     studio.ownWindows = { [weak self] in
       guard let self else { return [] }
       var windows = [CGWindowID(self.hud.windowNumber)] + (self.cameraShelf?.windows ?? [])
+      if let tip = Tips.shared.window { windows.append(tip) }
       if let number = self.tray?.contentViewController?.view.window?.windowNumber, number > 0 {
         windows.append(CGWindowID(number))
       }

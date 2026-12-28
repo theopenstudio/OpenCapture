@@ -9,6 +9,9 @@ struct Shot: Identifiable {
 }
 /// The words and pictures waiting to be pasted. Kept in memory only.
 struct Shelf {
+  var id = UUID(), made = Date()
+  /// The dictation its words came from, which the history keeps as well.
+  var take: UUID?
   /// The words with `[image 1]` markers, as pasted. People see and edit `words`.
   var text = "", shots = [Shot]()
   var words: String { PromptText.words(text, pictures: shots.map(\.number)) }
@@ -457,7 +460,7 @@ extension Studio {
   }
   /// Every take is a new prompt. One that was never pasted can still be brought back.
   func putOnShelf(
-    _ text: String, words: [SpokenWord], shots: [Shot], unheard: String? = nil
+    _ text: String, words: [SpokenWord], shots: [Shot], unheard: String? = nil, take: UUID? = nil
   ) {
     let marked = PromptText.place(
       text, words: words, circles: shots.map { ($0.number, $0.start, $0.end) })
@@ -468,7 +471,7 @@ extension Studio {
       pastedShelf = shelf
     }
     shelf = Shelf(
-      text: marked, shots: shots, folder: takeFolder, missed: missedCircles,
+      take: take, text: marked, shots: shots, folder: takeFolder, missed: missedCircles,
       lost: lostCircles, unheard: unheard)
     shelfOpen = true
   }

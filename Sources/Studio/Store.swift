@@ -850,7 +850,8 @@ enum Page: String, CaseIterable {
         var result: DeliveryResult?
         if agent {
           putOnShelf(
-            final, words: words, shots: shots, unheard: raw.isEmpty ? microphone ?? "" : nil)
+            final, words: words, shots: shots, unheard: raw.isEmpty ? microphone ?? "" : nil,
+            take: token)
           endAgentTake(keepingPictures: true)
         } else {
           result = delivery.send(

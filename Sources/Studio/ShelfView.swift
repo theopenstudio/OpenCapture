@@ -33,14 +33,14 @@ struct ShelfView: View {
         Spacer()
         if s.pastedShelf?.shared == false {
           Button("Previous") { s.bringBack() }.font(.system(size: 11, weight: .medium))
-            .foregroundStyle(.white.opacity(0.7)).help("Show the prompt you had before this one")
+            .foregroundStyle(.white.opacity(0.7)).tip("Show the prompt you had before this one")
         }
         Button {
           s.foldShelf()
         } label: {
           Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
             .frame(width: 22, height: 20).contentShape(Rectangle())
-        }.help("Fold").accessibilityLabel("Fold the prompt")
+        }.tip("Fold it away. \(s.pasteLabel) still pastes it.").accessibilityLabel("Fold the prompt")
       }.frame(height: 18)
       if !shelf.shots.isEmpty {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -59,7 +59,7 @@ struct ShelfView: View {
             .foregroundStyle(.orange).lineLimit(1).truncationMode(.middle)
           Spacer()
           Button("Sound Settings") { s.openSoundSettings() }.fontWeight(.semibold)
-            .foregroundStyle(jade).fixedSize()
+            .foregroundStyle(jade).fixedSize().tip("Choose another microphone")
         }.font(.system(size: 11.5)).frame(height: 24)
       }
       if shelf.lost {
@@ -71,7 +71,7 @@ struct ShelfView: View {
           Text("Circles need Screen Recording.").foregroundStyle(.orange)
           Spacer()
           Button("Allow") { s.permissions("Screen Recording") }.fontWeight(.semibold)
-            .foregroundStyle(jade)
+            .foregroundStyle(jade).tip("Open the Screen Recording permission")
         }.font(.system(size: 11.5)).frame(height: 24)
       }
       HStack(spacing: 12) {
@@ -81,12 +81,12 @@ struct ShelfView: View {
         Button(copied ? "Copied" : "Copy") {
           copied = s.copyShelf()
           DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { copied = false }
-        }.help("Copy the words with a link to each picture")
+        }.tip("Copy the words with a link to each picture")
         if let folder = shelf.folder, !shelf.shots.isEmpty {
           Button("Files") { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
-            .help("Show the pictures in Finder")
+            .tip("Show the pictures in Finder")
         }
-        Button("Clear") { s.clearShelf() }
+        Button("Clear") { s.clearShelf() }.tip("Throw this prompt away")
       }.font(.system(size: 11.5, weight: .medium)).frame(height: 18)
     }.buttonStyle(.plain).padding(.horizontal, 14).padding(.vertical, 12)
       .frame(width: ShelfBox.width - 6, alignment: .leading)
@@ -109,7 +109,7 @@ struct ShelfView: View {
           Image(systemName: "xmark.circle.fill").font(.system(size: 14))
             .symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.7))
             .frame(width: 22, height: 22).contentShape(Rectangle())
-        }.accessibilityLabel("Remove picture \(shot.number)")
+        }.tip("Remove this picture").accessibilityLabel("Remove picture \(shot.number)")
       }
       .accessibilityElement(children: .contain).accessibilityLabel("Picture \(shot.number)")
   }

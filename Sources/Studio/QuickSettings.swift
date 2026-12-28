@@ -15,7 +15,7 @@ struct QuickSettings: View {
         } label: {
           Image(systemName: "xmark").font(.system(size: 9, weight: .semibold))
             .frame(width: 20, height: 20).contentShape(Rectangle())
-        }.help("Close settings").accessibilityLabel("Close settings")
+        }.tip("Close settings").accessibilityLabel("Close settings")
       }.frame(height: 20).padding(.bottom, 4)
       shortcut(
         .speech, label: s.keys.bindings[.toggle]?.label, learning: s.learning == .toggle
@@ -38,7 +38,7 @@ struct QuickSettings: View {
         close()
         s.openFromWidget(.settings)
       }.font(.system(size: 12, weight: .semibold)).foregroundStyle(jade).frame(height: 22)
-        .help("Open the settings window")
+        .tip("Open the settings window")
     }.font(.system(size: 12)).buttonStyle(.plain).padding(.horizontal, 14).padding(.top, 10)
       .frame(width: Self.width, height: Self.height, alignment: .top)
       .background(night, in: RoundedRectangle(cornerRadius: 16))
@@ -58,7 +58,7 @@ struct QuickSettings: View {
         .overlay(alignment: on ? .trailing : .leading) {
           Circle().fill(.white).frame(width: 15, height: 15).padding(2)
         }.contentShape(Capsule())
-    }.help("Paste the prompt as soon as you let go")
+    }.tip("Paste the prompt as soon as you let go")
       .accessibilityLabel("Paste Magic Capture when I let go")
       .accessibilityValue(on ? "On" : "Off").accessibilityAddTraits(.isToggle)
   }
@@ -81,7 +81,7 @@ struct QuickSettings: View {
           .lineLimit(1).padding(.horizontal, 9).frame(minWidth: 68, minHeight: 22)
           .background(.white.opacity(learning ? 0.22 : 0.1), in: RoundedRectangle(cornerRadius: 7))
           .contentShape(Rectangle())
-      }.help("Change the \(mode.rawValue) shortcut")
+      }.tip("Change the \(mode.rawValue) shortcut")
         .accessibilityLabel("\(mode.rawValue) shortcut, \(label ?? "off"). Change")
     }.frame(height: 30)
   }
@@ -99,7 +99,7 @@ struct QuickSettings: View {
             .padding(.horizontal, 9).frame(height: 20)
             .background(choice == chosen ? jade : .clear, in: RoundedRectangle(cornerRadius: 6))
             .contentShape(Rectangle())
-        }.help(
+        }.tip(
           choice == .off
             ? "Only copy it" : choice == .snap ? "Paste the snap itself" : "Paste where the file is"
         ).accessibilityLabel("Paste a snap: \(name)")

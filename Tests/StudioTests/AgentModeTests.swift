@@ -513,6 +513,8 @@ extension DesktopTests {
       s.agentGesture(.finish)
       try await waitFor { s.phase == .idle }
       let shelf = try #require(s.shelf)
+      // The menu bar lists a prompt once, not also as the words it came from.
+      #expect(shelf.take != nil && shelf.take == s.library.entries.first?.id)
       print("AGENT", shelf.text)
       #expect(PromptText.markers(in: shelf.text).map(\.number) == [1, 2])
       #expect(shelf.text.count > 30 && pictures().count == 2)

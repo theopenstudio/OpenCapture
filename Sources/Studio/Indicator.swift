@@ -187,7 +187,7 @@ struct Indicator: View {
           Image(systemName: "trash").foregroundStyle(jade)
           Text(s.receipt).font(.system(size: 12, weight: .medium))
           Button("Undo") { s.undoToss() }.font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(jade).help("Bring the snap back")
+            .foregroundStyle(jade).tip("Bring the snap back")
         }.padding(.bottom, 3)
       case .shelf: ShelfView(s: s)
       case .note: NoteView(s: s)
@@ -239,7 +239,7 @@ struct Indicator: View {
         }
       }.frame(width: 48, height: 12).background(night.opacity(0.9), in: Capsule()).overlay(
         Capsule().stroke(.white.opacity(0.17), lineWidth: 0.75))
-    }.buttonStyle(.plain).help("Start hands-free dictation").accessibilityLabel(
+    }.buttonStyle(.plain).tip("Start hands-free dictation").accessibilityLabel(
       "Start OpenSpeech dictation")
   }
   /// The folded shelf: only an icon with a dot until the pointer is on it.
@@ -250,7 +250,7 @@ struct Indicator: View {
       TrayIcon(size: 16).heldDot().frame(width: 36, height: 24).background(night, in: Capsule())
         .overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 0.8))
         .contentShape(Capsule())
-    }.buttonStyle(.plain).help("Open the held prompt. \(s.pasteLabel) pastes it.")
+    }.buttonStyle(.plain).tip("Open the held prompt. \(s.pasteLabel) pastes it.")
       .accessibilityLabel("Prompt held. \(s.pasteLabel) pastes it.")
   }
   /// The pill fills from the left; the take is discarded when it is full.
@@ -264,7 +264,7 @@ struct Indicator: View {
         Text("Keep this recording").font(.system(size: 12, weight: .semibold))
           .foregroundStyle(night).padding(.horizontal, 10).frame(height: 24)
           .background(jade, in: Capsule()).contentShape(Capsule())
-      }.help("Stop cancelling and keep what you said")
+      }.tip("Stop cancelling and keep what you said")
     }.buttonStyle(.plain).lineLimit(1).fixedSize()
       .padding(.leading, 14).padding(.trailing, 5).frame(height: 36)
       .background {
@@ -293,7 +293,7 @@ private struct CancelButton: View {
         .foregroundStyle(cancelRed)
         .frame(width: 24, height: 28)
         .contentShape(Rectangle())
-    }.buttonStyle(.plain).accessibilityLabel("Cancel dictation").help("Cancel · Esc")
+    }.buttonStyle(.plain).accessibilityLabel("Cancel dictation").tip("Cancel · Esc")
   }
 }
 
@@ -317,12 +317,14 @@ struct RecordingPill: View {
     HStack(spacing: Self.spacing) {
       wave(video: video).frame(width: full ? 56 : 70, height: 24)
       ModeIcon(mode: mode, size: 18).foregroundStyle(jade)
+        .tip(video ? "Recording a video" : "Recording \(mode.rawValue)")
         .accessibilityElement().accessibilityLabel(mode.rawValue)
       if !video, s.agentTake, s.circles > 0 {
         HStack(spacing: 3) {
           Image(systemName: "photo").font(.system(size: 10, weight: .semibold))
           Text("\(s.circles)").font(.system(size: 11, weight: .bold)).monospacedDigit()
         }.foregroundStyle(jade).frame(width: 28)
+          .tip(s.circles == 1 ? "1 circled picture so far" : "\(s.circles) circled pictures so far")
           .accessibilityElement().accessibilityLabel("\(s.circles) pictures")
       }
       Text(String(format: "%d:%02d", seconds / 60, seconds % 60))
@@ -385,7 +387,7 @@ struct RecordingPill: View {
     _ name: String, width: CGFloat, _ run: @escaping () -> Void, @ViewBuilder label: () -> L
   ) -> some View {
     Button(action: run) { label().frame(width: width, height: 28).contentShape(Rectangle()) }
-      .help(name).accessibilityLabel(name)
+      .tip(name).accessibilityLabel(name)
   }
 }
 
@@ -480,7 +482,8 @@ private struct OpenWidget: View {
         .contentShape(Circle())
     }.buttonStyle(.plain).pointerWatched { inside in
       if inside { hovered = .feedback } else if hovered == .feedback { hovered = nil }
-    }.help("Leave an idea or a problem about OpenSpeech").accessibilityLabel("Feedback")
+    }.accessibilityLabel("Feedback")
+      .accessibilityHint("Leave an idea or a problem about OpenSpeech")
   }
   private func icon(_ item: WidgetTip) -> some View {
     let (name, keys) = words(item)
@@ -512,7 +515,7 @@ private struct OpenWidget: View {
         ).contentShape(Rectangle())
     }.pointerWatched { inside in
       if inside { hovered = item } else if hovered == item { hovered = nil }
-    }.help(spoken).accessibilityLabel(spoken)
+    }.accessibilityLabel(spoken)
   }
 }
 
@@ -532,7 +535,7 @@ private struct PointerArea: NSViewRepresentable {
   func makeNSView(context: Context) -> PointerView { PointerView() }
   func updateNSView(_ view: PointerView, context: Context) { view.changed = changed }
 }
-private final class PointerView: NSView {
+final class PointerView: NSView {
   var changed: (Bool) -> Void = { _ in }
   private var area: NSTrackingArea?
   private var inside = false
@@ -551,7 +554,7 @@ private final class PointerView: NSView {
   private func look() {
     guard let window else { return report(false) }
     let point = convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
-    report(bounds.contains(point))
+    report(visibleRect.contains(point))
   }
   private func report(_ now: Bool) {
     guard now != inside else { return }

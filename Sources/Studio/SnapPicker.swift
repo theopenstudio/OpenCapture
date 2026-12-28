@@ -224,7 +224,7 @@ private struct SnapBar: View {
     .buttonStyle(.plain)
     .accessibilityLabel(name)
     .accessibilityAddTraits(on ? .isSelected : [])
-    .help(help)
+    .tip(help)
   }
 }
 
