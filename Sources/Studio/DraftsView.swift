@@ -36,18 +36,6 @@ import SwiftUI
     fraction = 0
   }
 }
-private struct VideoPeek: NSViewRepresentable {
-  let player: AVPlayer
-  func makeNSView(context: Context) -> NSView {
-    let view = NSView(), layer = AVPlayerLayer(player: player)
-    layer.videoGravity = .resizeAspect
-    view.layer = layer
-    view.wantsLayer = true
-    return view
-  }
-  func updateNSView(_ view: NSView, context: Context) {}
-}
-
 /// The drafts, for the tray and for the window. Colors come from where it is shown.
 struct DraftList: View {
   @ObservedObject var s: Studio
@@ -111,7 +99,7 @@ private struct DraftCard: View {
       if draft.kind == .video {
         ZStack {
           if on {
-            VideoPeek(player: player.player)
+            PlayerSurface(player: player.player)
           } else if let image {
             Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
           }

@@ -38,6 +38,7 @@ struct StoragePanel: View {
       line("Magic Captures", usage.prompts)
       line("Snaps", usage.snaps)
       line("Drafts", usage.drafts)
+      line("Feature demos", usage.demos)
       line("Installed and bundled models", usage.models)
       Divider()
       line("Total file size", usage.total).fontWeight(.semibold)

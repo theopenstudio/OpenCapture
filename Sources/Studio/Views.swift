@@ -106,6 +106,7 @@ struct StudioView: View {
       VStack(alignment: .leading, spacing: 0) {
         HStack {
           title(s.page.rawValue)
+          PageHelp(s: s)
           Spacer()
           if s.page == .history {
             Button("Export approved…") { export() }.disabled(
@@ -144,6 +145,7 @@ struct StudioView: View {
         case .drafts: DraftsPage(s: s)
         case .dictionary: Vocabulary(s: s)
         case .settings: Options(s: s)
+        case .features: FeaturesPage(s: s)
         case .feedback: FeedbackPage(s: s)
         }
       }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(paper)

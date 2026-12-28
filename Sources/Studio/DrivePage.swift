@@ -77,12 +77,14 @@ struct DriveUsage: Sendable {
       words: all.recordings + all.library, prompts: all.prompts, pictures: size(.picture),
       videos: size(.video))
   }
-  private static func text(_ bytes: Int) -> String {
-    bytes == 0 ? "nothing" : ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
-  }
+  /// Only the kinds that take room.
   var line: String {
-    "Words with their sound \(Self.text(words)) · Magic Captures \(Self.text(prompts)) · "
-      + "Pictures \(Self.text(pictures)) · Videos \(Self.text(videos))"
+    let parts = [
+      ("Words and their sound", words), ("Magic Captures", prompts), ("Pictures", pictures), ("Videos", videos),
+    ].filter { $0.1 > 0 }.map {
+      "\($0.0) \(ByteCountFormatter.string(fromByteCount: Int64($0.1), countStyle: .file))"
+    }
+    return parts.isEmpty ? "Kept on this Mac" : "On this Mac: " + parts.joined(separator: " · ")
   }
 }
 
@@ -204,17 +206,21 @@ private struct DriveImage: View {
   @ViewState private var image: NSImage?
   init(_ url: URL, _ kind: Snap.Kind, large: Bool = false) {
     (self.url, self.kind, self.large) = (url, kind, large)
-    _image = ViewState(initialValue: large ? NSImage(contentsOf: url) : SnapPictures.ready(snap))
+    if !large { _image = ViewState(initialValue: SnapPictures.ready(snap)) }
   }
   private var snap: Snap { Snap(url: url, kind: kind, made: .distantPast) }
   var body: some View {
     if large {
-      if let image {
-        Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
-          .frame(maxWidth: image.size.width, maxHeight: image.size.height)
-          .clipShape(RoundedRectangle(cornerRadius: 8))
-          .overlay(RoundedRectangle(cornerRadius: 8).stroke(rule))
-      }
+      Group {
+        if let image {
+          Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
+            .frame(maxWidth: image.size.width, maxHeight: image.size.height)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(rule))
+        } else {
+          Color.clear.frame(height: 1)
+        }
+      }.onAppear { image = NSImage(contentsOf: url) }
     } else {
       ink.opacity(0.07).overlay {
         if let image {
@@ -237,10 +243,12 @@ private struct DriveCard: View {
       s.driveItem = item.id
     } label: {
       VStack(alignment: .leading, spacing: 0) {
-        front.frame(maxWidth: .infinity, alignment: .topLeading).frame(height: 104).clipped()
+        front.frame(maxWidth: .infinity, minHeight: 104, maxHeight: 104, alignment: .topLeading)
+          .clipped()
         HStack(spacing: 5) {
           Image(systemName: DriveList.icon(item)).foregroundStyle(fern).frame(width: 15)
-          Text(DriveList.kind(item)).fontWeight(.medium)
+          // The full name does not fit next to the time.
+          Text(item.fits(.prompts) ? "Magic" : DriveList.kind(item)).fontWeight(.medium)
           Spacer(minLength: 2)
           if item.fits(.pinned) { Image(systemName: "pin.fill").foregroundStyle(fern) }
           Text(item.made.formatted(date: .omitted, time: .shortened)).foregroundStyle(muted)

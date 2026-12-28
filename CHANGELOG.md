@@ -4,6 +4,11 @@
 
 - Ask **Save this?** when a recording of three seconds or more is cancelled, with **Keep going**, **Save draft** and **Discard**. Without an answer it is saved as a draft after five seconds. It used to be deleted. Cancelling a screen video asks the same.
 - Add **Drafts**, for recordings that were cancelled, had no words, could not be transcribed, or were cut off by a quit or a crash. Play one to see what it was, then turn it into words or a prompt, or save the video. Drafts appear in the menu bar tray and the window only when there are any, stay on this Mac, and are deleted after seven days.
+- Add the **Drive**, a page with everything you said, circled, snapped and filmed. Search it, show one kind, see anything large, play it, copy it, drag it out or delete it. It shows how much space each kind takes, and it all stays on this Mac.
+- Keep every Magic Capture, with its words and pictures, until you delete it. The pictures used to be deleted after 24 hours and the prompt was gone when OpenSpeech quit. **Keep Magic Captures in the Drive** in Settings turns this off.
+- Deleting a dictation also deletes the Magic Capture it belongs to.
+- Add a **Features** page that explains everything OpenSpeech can do, with search. The question mark next to a page title opens the right entry. `FEATURES.md` is made from the same text.
+- Record a demo of any feature with one click. It films the whole screen with the widget in it, and the clip stays on this Mac until you share it.
 - Recordings of two to three seconds are now dropped at once when cancelled. They used to have the countdown too.
 
 ## 1.12.0

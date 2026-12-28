@@ -16,6 +16,8 @@ OpenSpeech has three modes, each with its own shortcut and icon. Everything stay
 | [Magic Capture](#magic-capture-show-an-ai-what-you-mean) | Hold ⌃⌥ | Your words and what you circled, pasted when you let go |
 | [Screen Snap](#screen-snap) | Press ⇧⌘2 | A picture or video of the screen, saved, copied and ready to use |
 
+[FEATURES.md](FEATURES.md) lists everything OpenSpeech can do. The **Features** page in the app has the same list with your own shortcuts, and can record a demo of any of them.
+
 <img src="Verification/Widget/hover.png" width="237" alt="A light bulb for feedback, next to the widget with icons for Speech, Magic Capture, Snap and Settings"> <img src="Verification/Widget/waveform.png" width="266" alt="A live waveform, the recording time, and buttons to pause, add a prompt, finish or cancel">
 
 ## Will it run on my Mac?
@@ -44,7 +46,7 @@ The tested machine was an M3 Ultra Mac Studio with 96 GB of unified memory. The 
 
 To try **Paste Back**, click a different text field and press **Control + Command + V**. The latest transcript goes at the new caret or replaces the selection. A saved correction takes precedence.
 
-To copy something you said earlier, click the menu bar icon. It opens on the last thing you captured, with everything before it below: words, pictures, videos and prompts, newest first. Click one to copy it. Click **Words**, **Pictures**, **Videos**, **Prompts** or **Pinned** to see only those, and **Clear filter** to see everything again. Right-click the icon for a plain menu.
+To copy something you said earlier, click the menu bar icon. It opens on the last thing you captured, with everything before it below: words, pictures, videos and prompts, newest first. Click one to copy it. Click **Words**, **Pictures**, **Videos**, **Prompts** or **Pinned** to see only those, and **Clear filter** to see everything again. **Open the Drive…** shows [all of it](#drive-everything-you-captured), large and with a search. Right-click the icon for a plain menu.
 
 ## Magic Capture: show an AI what you mean
 
@@ -54,7 +56,7 @@ Magic Capture prepares a prompt for an AI agent from what you say and what you p
 
 1. **Hold ⌃⌥ and talk.** If you already dictate with ⌃⌥, Magic Capture uses ⌥⌘ instead. Change it under **Settings → Shortcuts**.
 2. **Circle things with the pointer.** No clicking. A green line follows the pointer, and each circle gets a number: *“make **this** bigger and move **this** to the left”*.
-3. **Let go.** Your words and pictures are pasted where your cursor is, so click the agent’s text box first. To get the prompt back afterwards, click **Bring back**, or use the menu bar.
+3. **Let go.** Your words and pictures are pasted where your cursor is, so click the agent’s text box first. To get the prompt back afterwards, click **Bring back**, or use the menu bar or the Drive.
 
 Sometimes the prompt opens above the Dock and waits instead: when there is no text box, when no words were heard, when circles could not be pictured, during setup, or when **Paste when I let go** is off under **Settings → Shortcuts**. The wand in the recording pill also finishes and opens it, so you can add to it. Edit the words or remove a picture. OpenSpeech remembers which word each picture belongs to and adds that when you paste. Then click a text box and press **⌃⌘V**. Every hold starts a new prompt at picture 1. If you had not pasted the one before, **Previous** shows it again. A waiting prompt folds away when you switch apps or start another recording.
 
@@ -68,7 +70,7 @@ How the pictures arrive depends on the app:
 
 These paste orders were checked by hand on 27 December 2026 with the Claude and ChatGPT apps, Claude Code 2.1.358 and Codex CLI 0.180.0. **Copy** puts the words and links on the clipboard for any other case.
 
-Pictures need **Screen Recording** permission. Without it, Magic Capture still keeps your words. If no words were heard, the prompt says so and names the microphone macOS is using. OpenSpeech takes a picture of the screen only when you close a circle in Magic Capture or take a [snap](#screen-snap). Pictures are saved in `~/.openspeech/shelf`, readable only by you, and deleted after 24 hours, unless they belong to a [draft](#cancelled-and-lost-recordings), or when you clear a prompt you have not copied or pasted. Snaps are separate and stay until you toss them. OpenSpeech uploads nothing. The app you paste into may.
+Pictures need **Screen Recording** permission. Without it, Magic Capture still keeps your words. If no words were heard, the prompt says so and names the microphone macOS is using. OpenSpeech takes a picture of the screen only when you close a circle in Magic Capture or take a [snap](#screen-snap). Pictures are saved in `~/.openspeech/shelf`, readable only by you. Since 1.13.0 every Magic Capture is kept in the [Drive](#drive-everything-you-captured) with its words and pictures until you delete it, so a link you gave an agent goes on working. **Clear** throws away a prompt you have not copied or pasted. Turn off **Keep Magic Captures in the Drive** under **Settings → General** to have pictures deleted after 24 hours instead, as before. OpenSpeech uploads nothing. The app you paste into may.
 
 If a window or the clipboard changes while pasting, OpenSpeech stops and keeps the prompt.
 
@@ -91,6 +93,27 @@ The picker, the widget and the camera shelf are never in the picture. The OpenSp
 - **Settings.** Under **Settings → Shortcuts**, turn Screen Snap off, change its shortcut, choose whether a snap is pasted by itself (**Off**, **Snap** or **Path**; terminals always get the path), record your voice or not, hide the shelf under the camera, and open the folder.
 
 Not there yet: pausing a video, recording sound from other apps, and recording several screens at once.
+
+## Drive: everything you captured
+
+> New in 1.13.0. Build from source to use it.
+
+Open **Drive** in the OpenSpeech window for everything you said, circled, snapped and filmed, newest first. It is a library on your Mac, not a cloud service.
+
+- **Find.** Search by what was said, the app, the kind or the day, or show only **Words**, **Magic Captures**, **Pictures**, **Videos** or **Pinned**. Text inside pictures and speech in videos are not searched.
+- **Look.** Click anything to see it large. Videos play, and so does the sound of your words if you keep it. The arrow keys go to the next one and Esc goes back.
+- **Use.** Copy it, drag it into another app or show it in Finder. **Bring back** holds a Magic Capture above the Dock again, to edit or paste.
+- **Delete.** Snaps go to the Trash. Words and Magic Captures are deleted for good, after a question, and from History too.
+
+| What | Where it is | How long |
+|---|---|---|
+| Words, and their sound if you keep it | `~/Library/Application Support/Stilltype` | Until you delete them |
+| Magic Captures | `~/.openspeech/shelf` | Until you delete them. 24 hours if you turn keeping off. |
+| Pictures and videos | `~/Recordings/Snaps` | Until you delete them |
+| [Drafts](#cancelled-and-lost-recordings) | `~/Library/Application Support/Stilltype` | 7 days |
+| Demos from the Features page | `~/Library/Application Support/Stilltype` | Until you delete them |
+
+The bottom of the page shows how much space each kind takes. **Settings → Storage** shows the rest.
 
 ## Shortcuts and widget
 
@@ -257,7 +280,7 @@ The **Feedback** page lists every note, and you can write one there too. Each no
 
 Transcription-specific ratings, corrections and approval for training live in **History**.
 
-**Settings → Storage** shows file sizes for recordings, the local library, diagnostics, temporary audio, drafts and models, with a combined total. Choose **See more** on an entry in History to delete its audio while keeping the text and approval, or delete the dictation and its recording together. Storage also provides bulk deletion. Every deletion asks for confirmation. Files you exported elsewhere remain under your control.
+**Settings → Storage** shows file sizes for recordings, the local library, diagnostics, temporary audio, Magic Captures, snaps, drafts, feature demos and models, with a combined total. Choose **See more** on an entry in History to delete its audio while keeping the text and approval, or delete the dictation and its recording together. Storage also provides bulk deletion. Every deletion asks for confirmation. Files you exported elsewhere remain under your control.
 
 The optional local diagnostics contain event times, matched actions, model identity, processing durations, permission state and delivery outcomes such as a missing field or changed target. They exclude transcript text, audio and clipboard contents. View recent events, reveal the JSONL files, switch logging off or clear the logs in Storage. The current and previous log files together are capped at approximately 1 MiB.
 

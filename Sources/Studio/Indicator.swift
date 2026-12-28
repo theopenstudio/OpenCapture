@@ -374,7 +374,7 @@ struct RecordingPill: View {
   }
 }
 
-enum WidgetTip { case held, speech, magic, snap, settings, feedback }
+enum WidgetTip: CaseIterable { case held, speech, magic, snap, settings, feedback }
 
 /// Icons only. The name and shortcut of the one under the pointer show above it.
 private struct OpenWidget: View {

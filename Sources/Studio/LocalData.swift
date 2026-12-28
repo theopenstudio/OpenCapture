@@ -16,6 +16,7 @@ enum DiagnosticEvent: String, Codable {
   case processingFailed, libraryChanged, transformRequested, transformed, transformFailed
   case pictureFailed, promptPasted, microphoneOpened, snapTaken, snapFailed
   case drafted, salvaged
+  case demoSaved, demoFailed
 }
 
 /// Only operational fields are accepted here. Transcript, clipboard and field content
@@ -94,8 +95,8 @@ final class LocalDiagnostics: @unchecked Sendable {
 
 struct StorageUsage: Sendable {
   var recordings = 0, library = 0, logs = 0, temporary = 0, drafts = 0, models = 0
-  var prompts = 0, snaps = 0
-  var total: Int { recordings + library + logs + temporary + drafts + models + prompts + snaps }
+  var prompts = 0, snaps = 0, demos = 0
+  var total: Int { recordings + library + logs + temporary + drafts + models + prompts + snaps + demos }
   static func measure(root: URL, resources: URL, prompts: URL? = nil, snaps: URL? = nil) -> Self {
     let fm = FileManager.default
     let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
@@ -115,7 +116,8 @@ struct StorageUsage: Sendable {
       logs: bytes(root.appendingPathComponent("Diagnostics")), temporary: bytes(root.appendingPathComponent("Temporary")),
       drafts: bytes(root.appendingPathComponent("Drafts")),
       models: bytes(root.appendingPathComponent("Models")) + bytes(resources.appendingPathComponent("Models")),
-      prompts: prompts.map(bytes) ?? 0, snaps: snaps.map(bytes) ?? 0)
+      prompts: prompts.map(bytes) ?? 0, snaps: snaps.map(bytes) ?? 0,
+      demos: bytes(root.appendingPathComponent("Demos")))
   }
 }
 
