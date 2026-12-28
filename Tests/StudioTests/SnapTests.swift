@@ -25,6 +25,8 @@ import Testing
     self.failed = failed
     self.sound = sound
   }
+  var face: FaceOverlay?
+  func use(_ face: FaceOverlay?) { self.face = face }
   func stop() async throws {
     stopped += 1
     try Data("video".utf8).write(to: url!)
@@ -306,7 +308,7 @@ func snapImage(_ width: Int = 60, _ height: Int = 40) -> CGImage {
       if wants == nil { try await Task.sleep(nanoseconds: 50_000_000) } else {
         try await b.until { b.s.receipt == "Pasted" }
       }
-      #expect(target.got == (wants == nil ? [] : wants == "file" ? ["file " + snap.id] : [snap.url.path]))
+      #expect(target.got == (wants == nil ? [] : wants == "file" ? ["file " + snap.name] : [snap.url.path]))
       #expect(b.board.string(forType: .fileURL) == snap.url.absoluteString)
     }
   }

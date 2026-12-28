@@ -97,7 +97,8 @@ struct StorageUsage: Sendable {
   var recordings = 0, library = 0, logs = 0, temporary = 0, drafts = 0, models = 0
   var prompts = 0, snaps = 0, demos = 0
   var total: Int { recordings + library + logs + temporary + drafts + models + prompts + snaps + demos }
-  static func measure(root: URL, resources: URL, prompts: URL? = nil, snaps: URL? = nil) -> Self {
+  /// `snaps` are the files themselves: a chosen folder may hold much that is not ours.
+  static func measure(root: URL, resources: URL, prompts: URL? = nil, snaps: [URL] = []) -> Self {
     let fm = FileManager.default
     let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
     func bytes(_ url: URL) -> Int {
@@ -116,7 +117,7 @@ struct StorageUsage: Sendable {
       logs: bytes(root.appendingPathComponent("Diagnostics")), temporary: bytes(root.appendingPathComponent("Temporary")),
       drafts: bytes(root.appendingPathComponent("Drafts")),
       models: bytes(root.appendingPathComponent("Models")) + bytes(resources.appendingPathComponent("Models")),
-      prompts: prompts.map(bytes) ?? 0, snaps: snaps.map(bytes) ?? 0,
+      prompts: prompts.map(bytes) ?? 0, snaps: snaps.reduce(0) { $0 + bytes($1) },
       demos: bytes(root.appendingPathComponent("Demos")))
   }
 }

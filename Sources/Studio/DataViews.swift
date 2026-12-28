@@ -77,7 +77,7 @@ struct StoragePanel: View {
     }.dataRemovalAlert($removal, studio: s)
       .task(id: [refresh, s.dataRevision]) {
         let root = s.root, resources = s.resources, diagnostics = s.diagnostics
-        let prompts = s.shelfFolder.root, snaps = s.snaps.root
+        let prompts = s.shelfFolder.root, snaps = s.snaps.snaps.map(\.url)
         let result = await Task.detached(priority: .utility) {
           (StorageUsage.measure(root: root, resources: resources, prompts: prompts, snaps: snaps), diagnostics.recent())
         }.value

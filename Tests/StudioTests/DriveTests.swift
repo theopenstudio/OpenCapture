@@ -173,7 +173,7 @@ import Testing
     #expect(usage.words == 5000 && usage.videos == 7000 && usage.prompts > 100)
     #expect(usage.pictures == (try picture.url.resourceValues(forKeys: [.fileSizeKey]).fileSize))
     let all = StorageUsage.measure(
-      root: b.folder, resources: b.folder, prompts: b.s.shelfFolder.root, snaps: b.s.snaps.root)
+      root: b.folder, resources: b.folder, prompts: b.s.shelfFolder.root, snaps: b.s.snaps.snaps.map(\.url))
     #expect(all.prompts == usage.prompts && all.snaps == usage.pictures + usage.videos)
   }
   /// A month of heavy use has to stay quick, because the list is made again on every key.

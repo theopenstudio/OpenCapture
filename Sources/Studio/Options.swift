@@ -269,6 +269,10 @@ struct Options: View {
           s.save()
         }))
     Toggle(
+      "Show my face in videos",
+      isOn: Binding(
+        get: { s.library.preferences.snapFace == true }, set: { s.setFace($0) }))
+    Toggle(
       "Show snaps under the camera",
       isOn: Binding(
         get: { s.library.preferences.cameraShelf ?? true },
@@ -276,8 +280,27 @@ struct Options: View {
           s.library.preferences.cameraShelf = $0
           s.save()
         }))
-    row("Snaps are saved in", (s.snaps.root.path as NSString).abbreviatingWithTildeInPath) {
-      Button("Show in Finder") { s.revealSnap(nil) }
+    snapFolderRow("Pictures are saved in", .picture)
+    snapFolderRow("Videos are saved in", .video)
+    Button("Show in Finder") { s.revealSnap(nil) }
+  }
+  private func snapFolderRow(_ title: String, _ kind: Snap.Kind) -> some View {
+    let folder = s.snaps.folder(kind)
+    let path = (folder.path as NSString).abbreviatingWithTildeInPath
+    let there = folder == s.snaps.root || SnapStore.isFolder(folder)
+    let chosen = kind == .video ? s.snaps.folders.videos : s.snaps.folders.pictures
+    return row(title, there ? path : "\(path) is not there now. Snaps go to the standard folder.") {
+      Button("Change…") {
+        let p = NSOpenPanel()
+        p.canChooseFiles = false
+        p.canChooseDirectories = true
+        p.canCreateDirectories = true
+        p.prompt = "Choose"
+        if there { p.directoryURL = folder }
+        if p.runModal() == .OK, let url = p.url { s.setSnapFolder(url, for: kind) }
+      }
+      Button("Reset") { s.setSnapFolder(nil, for: kind) }.disabled(chosen == nil)
+        .help(kind == .video ? "Save videos with pictures" : "Save in Recordings/Snaps")
     }
   }
   func heading(_ text: String) -> some View { Text(text).font(.system(size: 22, design: .serif)) }

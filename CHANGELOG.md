@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.16.0
+
+- Show your face in screen videos. Choose **Video** in the Snap picker and turn the camera on, or use **Show my face in videos** in Settings. You appear in a round bubble that you can drag, in area, window and whole screen videos. It is off until you turn it on, and the camera runs only while such a video is set up or recorded. If the camera is missing, refused, busy or unplugged, the screen is still recorded and OpenSpeech says so.
+
+## 1.15.0
+
+- Choose where screen pictures and videos are saved, under **Settings → Shortcuts**. Videos can have a folder of their own. The standard folder is still `~/Recordings/Snaps`. Changing it moves, copies and deletes nothing, and snaps in folders you chose before stay listed.
+- In a folder you choose, OpenSpeech lists, counts and tosses only the files it saved there.
+- When a chosen folder is missing or cannot be written, save to `~/Recordings/Snaps` and say so. Videos are recorded there first and then moved, so a drive that goes away cannot take one.
+
 ## 1.14.0
 
 - Warn while you are recording when the microphone hears nothing. The widget says **Can't hear you** with the microphone's name and a **Sound Settings** button, 4 seconds after you start or 15 seconds after the sound stops. Recording goes on, and the warning goes away when sound comes in. You used to find out only after you had finished.

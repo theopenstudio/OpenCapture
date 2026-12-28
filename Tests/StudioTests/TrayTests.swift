@@ -60,7 +60,7 @@ import Testing
     snaps.append(snap("yesterday", ago: 86_400, now: now))
     snaps.append(snap("kept", ago: 900_000, pinned: true, now: now))
     let shelf = SnapList.shelf(snaps)
-    #expect(shelf.count == 12 && shelf.first?.id == "kept.png" && shelf[1].id == "new0.png")
+    #expect(shelf.count == 12 && shelf.first?.name == "kept.png" && shelf[1].name == "new0.png")
 
     #expect(SnapList.caption(snaps[40].made, now: now, calendar: calendar) == "Yesterday")
     #expect(SnapList.heading(pinned: 2, snaps: 5) == "2 pinned, then newest")
@@ -78,7 +78,7 @@ import Testing
     (held.made, held.take) = (now.addingTimeInterval(-20), words[1].id)
     let list = { (filter: CaptureFilter?) in
       CaptureList.make(entries: words, snaps: snaps, held: held, last: Shelf(), filter: filter)
-        .map(\.id)
+        .map { ($0.id as NSString).lastPathComponent }
     }
     // The prompt's words are not listed a second time, and an empty prompt not at all.
     let all = ["film.png", words[0].id.uuidString, "shot.png", held.id.uuidString,
@@ -95,8 +95,8 @@ import Testing
     let snaps = (0..<150).map { snap("new\($0)", ago: Double($0), now: now) }
       + [snap("kept", ago: 9_000, pinned: true, now: now)]
     let list = { CaptureList.make(entries: [], snaps: snaps, held: nil, last: nil, filter: $0) }
-    #expect(list(nil).count == 100 && list(nil).first?.id == "new0.png")
-    #expect(list(.pinned).map(\.id) == ["kept.png"])
+    #expect(list(nil).count == 100 && list(nil).first?.id == "/tmp/new0.png")
+    #expect(list(.pinned).map(\.id) == ["/tmp/kept.png"])
   }
   private func entry(_ text: String) -> Entry {
     Entry(

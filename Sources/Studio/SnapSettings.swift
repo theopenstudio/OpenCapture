@@ -1,4 +1,5 @@
 import DictationCore
+import Foundation
 
 /// The Snap shortcut and what Magic Capture does when it is let go.
 extension Studio {
@@ -49,6 +50,13 @@ extension Studio {
     library.preferences.snapOff = on ? nil : true
     updateAgentKey()
     save()
+  }
+  /// Nil goes back to the usual place.
+  func setSnapFolder(_ url: URL?, for kind: Snap.Kind) {
+    do {
+      try snaps.choose(url, for: kind)
+      dataRevision += 1
+    } catch { message = "Couldn't keep that folder. " + error.localizedDescription }
   }
   var magicPastes: Bool { library.preferences.magicPaste ?? true }
   /// Letting go of Magic Capture pastes, unless the prompt needs a look first.

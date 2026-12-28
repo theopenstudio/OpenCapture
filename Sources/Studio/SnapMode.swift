@@ -27,7 +27,7 @@ extension Studio {
     case .taking, .saving: break
     }
   }
-  private func startSnap() {
+  func startSnap(video: Bool = false) {
     guard phase == .idle, !pasting, let snapPicker else { return }
     stopLearning()
     guard screenAllowed() else {
@@ -39,8 +39,12 @@ extension Studio {
     foldShelf()
     closeNote()
     widgetHovered = false
+    pickingVideo = video
     snapState = .picking
     onHUD(true)
+    snapPicker.offer(video: video, camera: library.preferences.snapFace == true) {
+      [weak self] video, camera in self?.pickerChanged(video: video, camera: camera)
+    }
     snapPicker.pick { [weak self] choice in self?.picked(choice) }
   }
   private func picked(_ choice: SnapChoice?) {
@@ -67,7 +71,11 @@ extension Studio {
   }
   private func film(_ target: SnapTarget) {
     guard let snapFilm else { return snapFailed(Issue("Video is not available.")) }
+    filmsFace = library.preferences.snapFace == true
+    faceArea = filmsFace ? faceRect(target) : nil
+    faceNote = nil
     snapState = .filming
+    showFace()
     snapStarted = uptime
     snapSeconds = 0
     meter.reset()
@@ -76,6 +84,7 @@ extension Studio {
       do {
         let url = try snaps.newFile(.video)
         snapFile = url
+        snapFilm.use(await faceOverlay())
         try await snapFilm.start(
           target, to: url, sound: snapSound, hidden: ownWindows(),
           level: { [weak self] in self?.meter.add($0) },
@@ -141,7 +150,9 @@ extension Studio {
         }
         // Better an unwanted snap than no video.
       }
-      let snap = try snaps.added(url)
+      // One that is being tossed stays where it was recorded.
+      let file = snapFate == .toss ? url : await snaps.place(url, .video)
+      let snap = try snaps.added(file)
       if snapFate == .toss {
         endSnap()
         tossSnap(snap)
@@ -170,17 +181,23 @@ extension Studio {
     snapFilmRunning = false
     addAfterSnap = false
     snapFate = .keep
+    filmsFace = false
+    faceNote = nil
+    faceArea = nil
+    pickingVideo = false
     endQuestion()
     snapSeconds = 0
     meter.reset()
     onMenu()
   }
   private func land(_ snap: Snap) {
-    let add = addAfterSnap
+    let add = addAfterSnap, faceless = faceNote != nil
     endSnap()
     log(.snapTaken, outcome: snap.kind.rawValue)
     let copied = put(snap)
-    show(snap, copied ? "Copied to clipboard" : "Saved")
+    let title = copied ? "Copied to clipboard" : "Saved"
+    let alone = (copied ? "Copied" : "Saved") + " · without your camera"
+    show(snap, sayWhere(snap) ?? (faceless ? alone : title))
     if add { return addWords() }
     let paste = library.preferences.snapPaste ?? .off
     guard paste != .off, !quitting else { return }
@@ -199,6 +216,14 @@ extension Studio {
       }
       if shownSnap?.id == snap.id { receipt = "Pasted" }
     }
+  }
+  /// Nil when it went where it was meant to. Otherwise the words for the card.
+  func sayWhere(_ snap: Snap) -> String? {
+    guard let missed = snaps.missed else { return nil }
+    let wanted = (missed.path as NSString).abbreviatingWithTildeInPath
+    let saved = (snap.url.path as NSString).abbreviatingWithTildeInPath
+    message = "Couldn't save to \(wanted). The snap is at \(saved)."
+    return "Folder unavailable · saved in Snaps"
   }
   func waitForTarget() async -> PromptTarget? {
     for attempt in 0..<4 {
@@ -279,8 +304,12 @@ extension Studio {
   static let tossed = "Moved to Trash"
   func revealSnap(_ snap: Snap?) {
     if let snap { return NSWorkspace.shared.activateFileViewerSelecting([snap.url]) }
-    try? Files.fm.createDirectory(at: snaps.root, withIntermediateDirectories: true)
-    NSWorkspace.shared.open(snaps.root)
+    var folder = snaps.folder(.picture)
+    if !SnapStore.isFolder(folder) { folder = snaps.root }
+    if folder == snaps.root {
+      try? Files.fm.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+    NSWorkspace.shared.open(folder)
   }
 
   // MARK: Add a prompt
