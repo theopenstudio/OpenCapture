@@ -36,6 +36,7 @@ extension Studio {
     }
     dismissReceipt()
     foldShelf()
+    closeNote()
     widgetHovered = false
     snapState = .picking
     onHUD(true)

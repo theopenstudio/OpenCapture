@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.11.0
+
+- Add a **feedback** circle next to the widget. Rest the pointer on the widget, choose the light bulb, and type or say an idea or a problem. Notes go to the Feedback page and stay on this Mac.
+- Add `Scripts/feedback.py`, which prints only your feedback notes, so a coding agent can work from them.
+
 ## 1.10.0
 
 - Add **Screen Snap**. Press **⇧⌘2**, then drag an area, click a window or press Return for the whole screen, as a picture or a video. Snaps are saved as ordinary files in `~/Recordings/Snaps`, copied, and shown in the widget with Copy, Path, Pin and Toss. Toss moves a file to the Trash and can be undone.

@@ -3,7 +3,7 @@ import DictationCore
 
 /// What the widget shows. The views and the panel's size both follow this.
 enum WidgetShows {
-  case cancelling, asking, picking, filming, snapping, pasting, result, tossed, shelf, open, held,
+  case cancelling, asking, picking, filming, snapping, pasting, result, tossed, shelf, note, open, held,
     rest, receipt, recording, busy
 }
 
@@ -24,6 +24,7 @@ enum WidgetShows {
     if s.showsResult { return .result }
     if s.receipt == Studio.tossed { return .tossed }
     guard s.receipt.isEmpty else { return .receipt }
+    if s.noting { return .note }
     if s.showsShelf { return .shelf }
     if s.showsQuickSettings || s.widgetHovered { return .open }
     return s.shelf == nil ? .rest : .held
@@ -45,6 +46,7 @@ enum WidgetShows {
     case .snapping: return NSSize(width: 56, height: 42)
     case .pasting: return NSSize(width: 130, height: 42)
     case .shelf: return ShelfBox.size(s.shelf ?? Shelf())
+    case .note: return NoteBox.size(s.noteDraft)
     case .result: return ResultBox.size(s)
     case .tossed: return NSSize(width: 220, height: 42)
     case .cancelling: return NSSize(width: 252, height: 42)

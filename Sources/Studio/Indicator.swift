@@ -190,6 +190,7 @@ struct Indicator: View {
             .foregroundStyle(jade).help("Bring the snap back")
         }.padding(.bottom, 3)
       case .shelf: ShelfView(s: s)
+      case .note: NoteView(s: s)
       case .open:
         VStack(spacing: 6) {
           // Over the icons, which sit to the right while a prompt is held.
@@ -214,12 +215,13 @@ struct Indicator: View {
     }.contextMenu {
       if s.remaining > 0 { Button("Undo Last Paste") { s.undo() } }
       if s.pastedShelf != nil { Button("Bring Back Last Prompt") { s.bringBack() } }
+      Button("Give Feedback…") { s.openNote() }
       Button("Settings…") { s.openFromWidget(.settings) }
       Button("Quit OpenSpeech") { NSApp.terminate(nil) }
     }.foregroundStyle(.white).preferredColorScheme(.dark).frame(
       maxWidth: .infinity, maxHeight: .infinity,
       // The panel grows upward, so the widget stays at its foot.
-      alignment: shows == .shelf || shows == .asking ? .center : .bottom)
+      alignment: shows == .shelf || shows == .asking || shows == .note ? .center : .bottom)
   }
   private func pill<T: View>(@ViewBuilder _ content: () -> T) -> some View {
     HStack(spacing: 9) { content() }.buttonStyle(.plain).lineLimit(1).fixedSize()
@@ -387,14 +389,14 @@ struct RecordingPill: View {
   }
 }
 
-enum WidgetTip { case held, speech, magic, snap, settings }
+enum WidgetTip { case held, speech, magic, snap, settings, feedback }
 
 /// Icons only. The name and shortcut of the one under the pointer show above it.
 private struct OpenWidget: View {
   @ObservedObject var s: Studio
   var preset: WidgetTip?
   @ViewState private var hovered: WidgetTip?
-  private static let button: CGFloat = 40
+  private static let button: CGFloat = 40, circle: CGFloat = 36, gap: CGFloat = 6
   private var items: [WidgetTip] {
     var items: [WidgetTip] = s.shelf == nil ? [.speech] : [.held, .speech]
     if s.agentShortcut != nil { items.append(.magic) }
@@ -404,6 +406,7 @@ private struct OpenWidget: View {
   private var width: CGFloat { CGFloat(items.count) * Self.button + 11 }
   /// From the middle of the pill to the middle of an icon.
   private func center(_ item: WidgetTip) -> CGFloat {
+    if item == .feedback { return -width / 2 - Self.gap - Self.circle / 2 }
     let index = CGFloat(items.firstIndex(of: item) ?? 0)
     return -width / 2 + 5 + index * Self.button + Self.button / 2 + (item == .settings ? 1 : 0)
   }
@@ -428,6 +431,7 @@ private struct OpenWidget: View {
         .background(night, in: Capsule())
         .overlay(
           Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 0.8).allowsHitTesting(false))
+        .overlay(alignment: .leading) { feedback.offset(x: -Self.gap - Self.circle) }
         .offset(x: shift)
     }.frame(width: WidgetSize.openWidth(held: s.shelf != nil))
   }
@@ -440,6 +444,7 @@ private struct OpenWidget: View {
     case .magic: return ("Magic Capture", s.agentShortcut.map { "hold " + $0.label } ?? "")
     case .snap: return ("Snap", s.snapShortcut.map { "press " + $0.label } ?? "")
     case .settings: return ("Settings", "")
+    case .feedback: return ("Feedback", "")
     }
   }
   private func name(_ item: WidgetTip, at x: CGFloat) -> some View {
@@ -461,6 +466,22 @@ private struct OpenWidget: View {
       .overlay(RoundedRectangle(cornerRadius: 9).stroke(.white.opacity(0.18)))
       .offset(x: min(room, max(-room, x))).allowsHitTesting(false).accessibilityHidden(true)
   }
+  /// Its own circle, because it is about OpenSpeech and not a way to capture.
+  private var feedback: some View {
+    Button {
+      s.openNote()
+    } label: {
+      Image(systemName: "lightbulb").font(.system(size: 14, weight: .medium))
+        .foregroundStyle(.white.opacity(0.85))
+        .frame(width: Self.circle, height: Self.circle)
+        .background(.white.opacity((preset ?? hovered) == .feedback ? 0.12 : 0), in: Circle())
+        .background(night, in: Circle())
+        .overlay(Circle().strokeBorder(.white.opacity(0.18), lineWidth: 0.8))
+        .contentShape(Circle())
+    }.buttonStyle(.plain).pointerWatched { inside in
+      if inside { hovered = .feedback } else if hovered == .feedback { hovered = nil }
+    }.help("Leave an idea or a problem about OpenSpeech").accessibilityLabel("Feedback")
+  }
   private func icon(_ item: WidgetTip) -> some View {
     let (name, keys) = words(item)
     let spoken = keys.isEmpty ? name : "\(name), \(keys)"
@@ -473,6 +494,7 @@ private struct OpenWidget: View {
       case .settings:
         if s.showsQuickSettings { s.stopLearning() }
         s.showsQuickSettings.toggle()
+      case .feedback: s.openNote()
       }
     } label: {
       Group {
@@ -482,6 +504,7 @@ private struct OpenWidget: View {
         case .magic: ModeIcon(mode: .magic)
         case .snap: ModeIcon(mode: .snap)
         case .settings: SettingsIcon().foregroundStyle(.white.opacity(0.85))
+        case .feedback: EmptyView()
         }
       }.frame(width: Self.button, height: 30)
         .background(

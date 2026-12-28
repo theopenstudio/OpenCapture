@@ -255,6 +255,7 @@ import SwiftUI
       self?.openStudio()
     }
     studio.onHUD = { [weak self] show in self?.presentHUD(show) }
+    studio.noteHasKeyboard = { [weak self] in self?.hud.isKeyWindow ?? false }
     studio.onDockCheck = { [weak self] in self?.followDock() }
     studio.onMenu = { [weak self] in self?.updateStatus() }
     studio.snapPicker = SnapPicker()
@@ -346,6 +347,7 @@ import SwiftUI
           size, screen: screen.frame, visible: screen.visibleFrame, dock: dockFrame), display: true)
     }
     let typing = studio.asking && !studio.cancelling || studio.adding
+      || WidgetSize.shows(studio) == .note
     // The shelf takes the keyboard only when its words are clicked.
     let editable = typing || studio.showsShelf
     if let panel = hud as? DockPanel, panel.takesTyping != editable {
