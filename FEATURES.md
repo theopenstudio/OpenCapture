@@ -31,6 +31,7 @@ This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text th
 
 - [Take a picture of your screen](#snap-picture)
 - [Film your screen with your voice](#snap-video)
+- [Show your face in a video](#snap-face)
 - [Paste every snap by itself](#snap-paste)
 
 **After you capture**
@@ -255,6 +256,19 @@ Press ⇧⌘2, choose **Video**, and pick an area, a window or the whole screen.
 - The menu bar icon finishes the video too.
 
 *New in 1.10.0*
+
+<a id="snap-face"></a>
+### Show your face in a video
+
+Press ⇧⌘2, choose **Video**, then click **Camera off** to turn the camera on. Your face appears in a round bubble. Drag it where you want it, also while recording.
+
+- It starts off and is remembered. The switch is also **Show my face in videos** in **Settings → Shortcuts**.
+- It works for an area, a window and the whole screen. In a window video the bubble sits inside the window.
+- The camera is on only while such a video is set up or recorded, and you are mirrored, as on screen.
+- Without a camera, or with it unplugged or not allowed, the screen is still recorded and OpenSpeech says so.
+- It needs **Camera** permission, asked when you first turn it on. The picture stays on this Mac.
+
+*New in 1.16.0*
 
 <a id="snap-paste"></a>
 ### Paste every snap by itself

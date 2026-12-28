@@ -155,9 +155,19 @@ enum SnapState { case off, picking, taking, filming, saving }
   ) async throws
   /// Returns when the file is complete.
   func stop() async throws
+  /// Draws you into the next recording.
+  func use(_ face: FaceOverlay?)
+}
+extension SnapFilming {
+  func use(_ face: FaceOverlay?) {}
 }
 /// Lets the person choose what to snap. Calls `done` once, with nil when they gave up.
 @MainActor protocol SnapPicking: AnyObject {
   func pick(done: @escaping @MainActor (SnapChoice?) -> Void)
   func cancel()
+  /// Puts the camera switch in the bar of the next pick. `changed` says what is chosen in it.
+  func offer(video: Bool, camera: Bool, changed: @escaping @MainActor (Bool, Bool) -> Void)
+}
+extension SnapPicking {
+  func offer(video: Bool, camera: Bool, changed: @escaping @MainActor (Bool, Bool) -> Void) {}
 }

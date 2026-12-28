@@ -74,6 +74,9 @@ struct SnapWindow: Equatable {
   private var bar = SnapBarModel()
   private var listed: (windows: [SnapWindow], at: Date) = ([], .distantPast)
   var video: Bool { bar.video }
+  var camera: Bool { bar.camera }
+  private var offered: (video: Bool, camera: Bool, changed: (@MainActor (Bool, Bool) -> Void)?) =
+    (false, false, nil)
 
   init(unseen: Bool = false) { self.unseen = unseen }
 
@@ -83,6 +86,10 @@ struct SnapWindow: Equatable {
     guard !screens.isEmpty else { return done(nil) }
     self.done = done
     bar = SnapBarModel()
+    bar.video = offered.video
+    bar.camera = offered.camera
+    bar.changed = offered.changed
+    offered = (false, false, nil)
     listed = ([], .distantPast)
     panels = screens.map { panel(for: $0) }
     let frames = screens.map(\.frame)
@@ -106,13 +113,20 @@ struct SnapWindow: Equatable {
         }
       }
     }
+    if bar.video { bar.changed?(true, bar.camera) }
+  }
+
+  func offer(video: Bool, camera: Bool, changed: @escaping @MainActor (Bool, Bool) -> Void) {
+    offered = (video, camera, changed)
   }
 
   func cancel() { finish(nil) }
 
   func choose(_ target: SnapTarget) { finish(SnapChoice(target: target, video: bar.video)) }
 
-  func setVideo(_ on: Bool) { bar.video = on }
+  func setVideo(_ on: Bool) { bar.set(video: on) }
+
+  func setCamera(_ on: Bool) { bar.set(camera: on) }
 
   /// The pointer's display is taken whole, whichever panel has the keyboard.
   func chooseScreen(else fallback: NSScreen) {
@@ -177,8 +191,20 @@ private final class SnapPanel: NSPanel {
   override var canBecomeMain: Bool { false }
 }
 
-final class SnapBarModel: ObservableObject {
+@MainActor final class SnapBarModel: ObservableObject {
   @Published var video = false
+  @Published var camera = false
+  var changed: (@MainActor (Bool, Bool) -> Void)?
+  func set(video on: Bool) {
+    guard video != on else { return }
+    video = on
+    changed?(video, camera)
+  }
+  func set(camera on: Bool) {
+    guard camera != on else { return }
+    camera = on
+    changed?(video, camera)
+  }
 }
 
 private let snapGreen = (red: 0.75, green: 0.94, blue: 0.78)
@@ -195,6 +221,7 @@ private struct SnapBar: View {
       }
       .padding(2)
       .background(Capsule().fill(.white.opacity(0.1)))
+      if model.video { cameraSwitch }
       Text("Drag an area, click a window, or press Return for the whole screen")
         .font(.system(size: 12))
         .foregroundStyle(.white)
@@ -205,10 +232,35 @@ private struct SnapBar: View {
     .fixedSize()
   }
 
+  private var cameraSwitch: some View {
+    let on = model.camera
+    return Button {
+      model.set(camera: !on)
+    } label: {
+      HStack(spacing: 5) {
+        Image(systemName: on ? "video.fill" : "video.slash")
+        Text(on ? "Camera on" : "Camera off")
+      }
+      .font(.system(size: 12, weight: .semibold))
+      .foregroundStyle(on ? snapDark : .white)
+      .padding(.horizontal, 12).padding(.vertical, 5)
+      .background(
+        Capsule().fill(
+          on
+            ? Color(.sRGB, red: snapGreen.red, green: snapGreen.green, blue: snapGreen.blue)
+            : .white.opacity(0.1)))
+      .contentShape(Capsule())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("Show my face")
+    .accessibilityValue(on ? "On" : "Off")
+    .tip("Your face in a bubble in the video (C)")
+  }
+
   private func part(_ name: String, video: Bool, help: String) -> some View {
     let on = model.video == video
     return Button {
-      model.video = video
+      model.set(video: video)
     } label: {
       Text(name)
         .font(.system(size: 12, weight: .semibold))
@@ -370,6 +422,7 @@ final class SnapPickerView: NSView {
       switch event.charactersIgnoringModifiers?.lowercased() {
       case "v": picker.map { $0.setVideo(!$0.video) }
       case "p": picker?.setVideo(false)
+      case "c": picker.map { if $0.video { $0.setCamera(!$0.camera) } }
       default: break  // No beep.
       }
     }

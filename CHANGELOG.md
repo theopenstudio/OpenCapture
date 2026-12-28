@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.0
+
+- Show your face in screen videos. Choose **Video** in the Snap picker and turn the camera on, or use **Show my face in videos** in Settings. You appear in a round bubble that you can drag, in area, window and whole screen videos. It is off until you turn it on, and the camera runs only while such a video is set up or recorded. If the camera is missing, refused, busy or unplugged, the screen is still recorded and OpenSpeech says so.
+
 ## 1.14.0
 
 - Warn while you are recording when the microphone hears nothing. The widget says **Can't hear you** with the microphone's name and a **Sound Settings** button, 4 seconds after you start or 15 seconds after the sound stops. Recording goes on, and the warning goes away when sound comes in. You used to find out only after you had finished.

@@ -231,6 +231,20 @@ enum FeatureCatalog {
       intents: ["screen recording", "record screen", "video with microphone", "screencast"],
       since: "1.10.0", icon: .symbol("video"), destination: .settings, section: "Shortcuts"),
     Feature(
+      slug: "snap-face", topic: .snap, title: "Show your face in a video",
+      summary:
+        "Press {snap}, choose **Video**, then click **Camera off** to turn the camera on. Your face appears in a round bubble. Drag it where you want it, also while recording.",
+      highlights: [
+        "It starts off and is remembered. The switch is also **Show my face in videos** in **Settings → Shortcuts**.",
+        "It works for an area, a window and the whole screen. In a window video the bubble sits inside the window.",
+        "The camera is on only while such a video is set up or recorded, and you are mirrored, as on screen.",
+        "Without a camera, or with it unplugged or not allowed, the screen is still recorded and OpenSpeech says so.",
+        "It needs **Camera** permission, asked when you first turn it on. The picture stays on this Mac.",
+      ],
+      intents: ["webcam", "face cam", "camera bubble", "record myself", "picture in picture"],
+      since: "1.16.0", icon: .symbol("person.crop.circle"), destination: .settings,
+      section: "Shortcuts"),
+    Feature(
       slug: "snap-paste", topic: .snap, title: "Paste every snap by itself",
       summary:
         "Open **Settings → Shortcuts** and set **Paste a snap by itself** to **Snap** or **Path**. The next snap goes straight to your cursor.",

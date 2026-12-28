@@ -172,6 +172,7 @@ struct Indicator: View {
       case .picking: Color.clear.accessibilityHidden(true)
       case .filming, .recording:
         VStack(spacing: 6) {
+          if shows == .filming, let note = s.faceNote { FaceNotePill(note: note) }
           if let quiet = s.quietMicrophone { QuietPill(s: s, microphone: quiet) }
           RecordingPill(s: s)
         }.padding(.bottom, 3)
@@ -293,6 +294,7 @@ struct RecordingPill: View {
     let video = s.snapState == .filming, full = video || s.recordingLocked
     var parts: [CGFloat] = [full ? 56 : 70, 18, 36]
     if !video, s.agentTake, s.circles > 0 { parts.append(28) }
+    if video, s.filmsFace { parts.append(16) }
     if full { parts += video ? [22, 22] : [20, 22, 22] }
     parts.append(24)
     return parts.reduce(leading + trailing, +) + CGFloat(parts.count - 1) * spacing
@@ -306,6 +308,11 @@ struct RecordingPill: View {
       ModeIcon(mode: mode, size: 18).foregroundStyle(jade)
         .tip(video ? "Recording a video" : "Recording \(mode.rawValue)")
         .accessibilityElement().accessibilityLabel(mode.rawValue)
+      if video, s.filmsFace {
+        Image(systemName: "video.fill").font(.system(size: 10, weight: .semibold))
+          .foregroundStyle(jade).frame(width: 16).tip("Your camera is on")
+          .accessibilityElement().accessibilityLabel("Your camera is on")
+      }
       if !video, s.agentTake, s.circles > 0 {
         HStack(spacing: 3) {
           Image(systemName: "photo").font(.system(size: 10, weight: .semibold))
@@ -375,6 +382,29 @@ struct RecordingPill: View {
   ) -> some View {
     Button(action: run) { label().frame(width: width, height: 28).contentShape(Rectangle()) }
       .tip(name).accessibilityLabel(name)
+  }
+}
+
+/// Over the recording pill when a video goes on without the face that was asked for.
+struct FaceNotePill: View {
+  let note: String
+  static let height: CGFloat = 32
+  private static let side: CGFloat = 13, icon: CGFloat = 18, spacing: CGFloat = 8
+  /// Measured, so the panel can be sized before it is drawn.
+  static func width(_ note: String) -> CGFloat {
+    let text = (note as NSString).size(
+      withAttributes: [.font: NSFont.systemFont(ofSize: 11.5, weight: .medium)]
+    ).width.rounded(.up) + 1
+    return side * 2 + icon + spacing + text
+  }
+  var body: some View {
+    HStack(spacing: Self.spacing) {
+      Image(systemName: "video.slash").foregroundStyle(.orange).frame(width: Self.icon)
+        .accessibilityHidden(true)
+      Text(note).fontWeight(.medium).lineLimit(1).fixedSize()
+    }.font(.system(size: 11.5)).frame(width: Self.width(note), height: Self.height)
+      .background(night, in: Capsule())
+      .overlay(Capsule().stroke(.orange.opacity(0.55), lineWidth: 0.8).allowsHitTesting(false))
   }
 }
 

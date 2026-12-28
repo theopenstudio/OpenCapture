@@ -78,15 +78,16 @@ If a window or the clipboard changes while pasting, OpenSpeech stops and keeps t
 
 1. **Press ⇧⌘2.** The screen darkens slightly. If another shortcut already uses those keys, choose others under **Settings → Shortcuts**.
 2. **Pick.** Drag an area, click a window, or press Return for the whole screen. A bar switches between **Picture** and **Video**. Esc gives up.
-3. **Picture** is taken when you let go. **Video** records until you press ⇧⌘2 again or click the checkmark, with your voice if **Record my voice in videos** is on. The red × asks whether to [save it](#cancelled-and-lost-recordings). Esc is left to the app you are filming.
+3. **Picture** is taken when you let go. **Video** records until you press ⇧⌘2 again or click the checkmark, with your voice if **Record my voice in videos** is on, and [your face](#your-face-in-a-video) if the camera is. The red × asks whether to [save it](#cancelled-and-lost-recordings). Esc is left to the app you are filming.
 4. **Use it.** The snap is copied, and a result card appears in the widget with **Copy**, **Path**, **Pin** and **Toss**. Rest on it for a large picture, or drag it into any app. The wand takes your words and pastes them with the snap as a prompt.
 
 The picker, the widget and the camera shelf are never in the picture. The OpenSpeech window is, when it is open where you snap. Screen Snap needs **Screen Recording** permission.
 
+- <a id="your-face-in-a-video"></a>**Your face in a video.** Off by default. Choose **Video** in the picker and click **Camera off** (or press C) to turn it on, or use **Show my face in videos** in Settings. You appear, mirrored, in a round bubble you can drag while recording. The video draws you itself from your camera, so it works for areas, windows and the whole screen, and the bubble on screen is left out of it. The camera runs only while such a video is set up or recorded. Without a camera, or with it refused, busy or unplugged, the screen is still recorded and OpenSpeech says so. It needs **Camera** permission, asked when you first turn it on, and nothing leaves your Mac.
 - **Where snaps go.** Ordinary PNG and MP4 files in `~/Recordings/Snaps`, named without spaces. The folder is the record, so changes you make in Finder show up. Nothing is deleted on a timer. **Toss** moves a file to the Trash and can be undone.
 - **Under the camera.** Rest the pointer on the camera housing to drop down pinned and recent snaps. A display without one gets a thin tab at the top center, shown only while there are snaps.
 - **Menu bar.** Click the icon for everything you captured, newest first. Click a snap to copy it, or drag it out. **Pinned** shows only the snaps you pinned.
-- **Settings.** Under **Settings → Shortcuts**, turn Screen Snap off, change its shortcut, choose whether a snap is pasted by itself (**Off**, **Snap** or **Path**; terminals always get the path), record your voice or not, hide the shelf under the camera, and open the folder.
+- **Settings.** Under **Settings → Shortcuts**, turn Screen Snap off, change its shortcut, choose whether a snap is pasted by itself (**Off**, **Snap** or **Path**; terminals always get the path), record your voice or not, show your face or not, hide the shelf under the camera, and open the folder.
 
 Not there yet: pausing a video, recording sound from other apps, and recording several screens at once.
 

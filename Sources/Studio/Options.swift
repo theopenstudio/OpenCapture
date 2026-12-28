@@ -269,6 +269,10 @@ struct Options: View {
           s.save()
         }))
     Toggle(
+      "Show my face in videos",
+      isOn: Binding(
+        get: { s.library.preferences.snapFace == true }, set: { s.setFace($0) }))
+    Toggle(
       "Show snaps under the camera",
       isOn: Binding(
         get: { s.library.preferences.cameraShelf ?? true },
