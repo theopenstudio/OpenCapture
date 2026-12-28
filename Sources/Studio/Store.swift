@@ -27,6 +27,7 @@ struct Preferences: Codable {
   var snapPaste: SnapPaste?
   var snapSound: Bool?
   var cameraShelf: Bool?
+  var forgetsPrompts: Bool?
 }
 struct Library: Codable {
   var feedback: [FeedbackNote]?
@@ -36,6 +37,7 @@ struct Library: Codable {
 }
 enum Page: String, CaseIterable {
   case desk = "Dictation"
+  case drive = "Drive"
   case history = "History"
   case drafts = "Drafts"
   case dictionary = "Dictionary"
@@ -45,6 +47,7 @@ enum Page: String, CaseIterable {
     switch self {
     case .feedback: return "bubble.left"
     case .desk: return "waveform"
+    case .drive: return "square.grid.2x2"
     case .history: return "clock.arrow.circlepath"
     case .drafts: return "tray.and.arrow.down"
     case .dictionary: return "character.book.closed"
@@ -96,12 +99,16 @@ enum Page: String, CaseIterable {
   @Published var agentTake = false
   @Published var circles = 0
   @Published var openingMicrophone = false
-  @Published var shelf: Shelf?
+  @Published var shelf: Shelf? { didSet { keepPrompt(after: oldValue) } }
   @Published var shelfOpen = false
   @Published var pasting = false
   @Published var pastedShelf: Shelf?
   // Screen Snap. See SnapMode.swift.
   let snaps: SnapStore
+  /// Every Magic Capture. See Prompts.swift.
+  let prompts: PromptStore
+  /// What is open on the Drive page.
+  @Published var driveItem: String?
   /// Recordings that were cancelled or lost. See Drafts.swift.
   let drafts: DraftStore
   /// The draft this take is made from. It is deleted once its words are safe.
@@ -157,7 +164,6 @@ enum Page: String, CaseIterable {
     phase == .idle && !pasting && receipt.isEmpty && previewText.isEmpty && shelf != nil && shelfOpen
   }
   let trail = PointerTrail()
-  var shelfFolder = ShelfFolder()
   var pictures = [Task<Shot?, Never>](), takeFolder: URL?, lastNumber = 0, missedCircles = false
   /// macOS did not give a picture that was asked for.
   var lostCircles = false
@@ -230,6 +236,9 @@ enum Page: String, CaseIterable {
     let folder = snaps
       ?? (root == Files.root ? SnapStore.standardRoot : root.appendingPathComponent("Snaps"))
     self.snaps = SnapStore(root: folder, pins: root.appendingPathComponent("SnapPins.json"))
+    self.prompts = PromptStore(
+      folder: root == Files.root
+        ? ShelfFolder() : ShelfFolder(root: root.appendingPathComponent("shelf", isDirectory: true)))
     self.drafts = DraftStore(root: root.appendingPathComponent("Drafts", isDirectory: true))
     self.diagnostics = LocalDiagnostics(root: root)
     self.root = root

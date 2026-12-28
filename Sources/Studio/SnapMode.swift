@@ -309,7 +309,7 @@ extension Studio {
     if let snap = shownSnap {
       // A snap with words is a prompt, so it takes the same road as Magic Capture.
       let shot = Shot(
-        number: 1, url: snap.url, start: 0, end: 0, thumbnail: snaps.thumbnail(snap) ?? NSImage())
+        number: 1, url: snap.url, start: 0, end: 0, thumbnail: snaps.thumbnail(snap))
       if let shelf, !shelf.isEmpty { pastedShelf = shelf }
       // Shared, so clearing the prompt never deletes the snap itself.
       shelf = Shelf(text: words + " " + PromptText.marker(1), shots: [shot], shared: true)

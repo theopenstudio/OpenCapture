@@ -66,6 +66,15 @@ extension View {
   static func keep(_ image: CGImage, for snap: Snap) {
     cache.setObject(NSImage(cgImage: image, size: .zero), forKey: snap.url as NSURL)
   }
+  /// Read on the spot, for the few small pictures of a prompt.
+  static func now(_ url: URL) -> NSImage? {
+    let snap = Snap(
+      url: url, kind: Snap.Kind(rawValue: url.pathExtension.lowercased()) ?? .picture, made: .distantPast)
+    if let ready = ready(snap) { return ready }
+    guard let image = SnapStore.read(snap) else { return nil }
+    keep(image, for: snap)
+    return ready(snap)
+  }
   static func load(_ snap: Snap) async -> NSImage? {
     if let ready = ready(snap) { return ready }
     let url = snap.url, side = 1000

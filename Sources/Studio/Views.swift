@@ -133,6 +133,13 @@ struct StudioView: View {
               selectedEntry = id
               s.page = .history
             })
+        case .drive:
+          DrivePage(
+            s: s,
+            edit: { id in
+              selectedEntry = id
+              s.page = .history
+            })
         case .history: History(s: s, selected: $selectedEntry)
         case .drafts: DraftsPage(s: s)
         case .dictionary: Vocabulary(s: s)

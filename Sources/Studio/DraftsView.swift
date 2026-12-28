@@ -8,13 +8,14 @@ import SwiftUI
   @Published private(set) var fraction = 0.0
   let player = AVPlayer()
   private var ticks: Any?, ended: NSObjectProtocol?
-  func toggle(_ draft: Draft, _ url: URL) {
-    guard playing != draft.id else { return stop() }
+  func toggle(_ draft: Draft, _ url: URL) { toggle(draft.id, draft.seconds, url) }
+  func toggle(_ id: UUID, _ length: Double, _ url: URL) {
+    guard playing != id else { return stop() }
     stop()
     let item = AVPlayerItem(url: url)
     player.replaceCurrentItem(with: item)
-    playing = draft.id
-    let seconds = max(0.1, draft.seconds)
+    playing = id
+    let seconds = max(0.1, length)
     ticks = player.addPeriodicTimeObserver(
       forInterval: CMTime(value: 1, timescale: 15), queue: .main
     ) { [weak self] time in

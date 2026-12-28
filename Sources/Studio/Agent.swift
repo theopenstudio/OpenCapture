@@ -4,10 +4,16 @@ import ScreenCaptureKit
 
 /// One circled picture, saved as a file so agents can open it.
 struct Shot: Identifiable {
-  let number: Int, url: URL, start: Double, end: Double, thumbnail: NSImage
+  let number: Int, url: URL, start: Double, end: Double
+  private let ready: NSImage?
   var id: Int { number }
+  init(number: Int, url: URL, start: Double, end: Double, thumbnail: NSImage? = nil) {
+    (self.number, self.url, self.start, self.end, ready) = (number, url, start, end, thumbnail)
+  }
+  /// Without one it was given, it is read from the file when it is first shown.
+  @MainActor var thumbnail: NSImage { ready ?? SnapPictures.now(url) ?? NSImage() }
 }
-/// The words and pictures waiting to be pasted. Kept in memory only.
+/// The words and pictures waiting to be pasted. `PromptStore` keeps a copy on disk.
 struct Shelf {
   var id = UUID(), made = Date()
   /// The dictation its words came from, which the history keeps as well.
@@ -26,6 +32,8 @@ struct Shelf {
   var pasted = false
   /// Nothing was heard. Holds the microphone's name, or "" when it is unknown.
   var unheard: String?
+  /// It came from the Drive, not from the last recording.
+  var kept = false
   var isEmpty: Bool {
     shots.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
   }
@@ -34,7 +42,7 @@ struct Shelf {
 
 /// Pictures live at a short path without spaces, which agents open reliably.
 struct ShelfFolder {
-  static let lifetime = 24.0 * 3600
+  static let lifetime = 24.0 * 3600, record = "prompt.json"
   var root = FileManager.default.homeDirectoryForCurrentUser
     .appendingPathComponent(".openspeech/shelf", isDirectory: true)
   private static func isOurs(_ url: URL) -> Bool {
@@ -65,11 +73,17 @@ struct ShelfFolder {
     else { return }
     try? Files.fm.removeItem(at: folder)
   }
+  func all() -> [URL] {
+    let folders = try? Files.fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+    return (folders ?? []).filter(Self.isOurs)
+  }
+  /// Pictures that belong to no kept prompt.
   func removeOld(now: Date = Date(), keeping: [URL] = []) {
     let kept = Set(keeping.map(\.lastPathComponent))
-    let folders = try? Files.fm.contentsOfDirectory(
-      at: root, includingPropertiesForKeys: [.contentModificationDateKey])
-    for folder in folders ?? [] where Self.isOurs(folder) && !kept.contains(folder.lastPathComponent) {
+    for folder in all()
+    where !kept.contains(folder.lastPathComponent)
+      && !Files.fm.fileExists(atPath: folder.appendingPathComponent(Self.record).path)
+    {
       let changed = try? folder.resourceValues(forKeys: [.contentModificationDateKey])
         .contentModificationDate
       if let changed, now.timeIntervalSince(changed) > Self.lifetime { remove(folder) }
@@ -484,7 +498,10 @@ extension Studio {
     if next.isEmpty { clearShelf() } else { onHUD(true) }
   }
   func clearShelf() {
-    if let shelf, !shelf.shared, let folder = shelf.folder { shelfFolder.remove(folder) }
+    if let shelf, !shelf.shared {
+      if let folder = shelf.folder { shelfFolder.remove(folder) }
+      prompts.delete(shelf.id)
+    }
     shelf = nil
     shelfOpen = false
     onHUD(true)
@@ -508,9 +525,11 @@ extension Studio {
     self.shelf?.shared = true
     return true
   }
-  func bringBack() {
-    guard phase == .idle, !pasting, let last = pastedShelf else { return }
-    pastedShelf = nil
+  /// The last prompt, or one from the Drive.
+  func bringBack(_ wanted: Shelf? = nil) {
+    guard phase == .idle, !pasting, let last = wanted ?? pastedShelf else { return }
+    if last.id == shelf?.id { return openShelf() }
+    if last.id == pastedShelf?.id { pastedShelf = nil }
     // Something new may be waiting already. Keep both.
     if let current = shelf, !current.isEmpty { pastedShelf = current }
     shelf = last

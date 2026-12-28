@@ -37,6 +37,7 @@ struct TrayView: View {
   @ObservedObject var s: Studio
   @ObservedObject var store: SnapStore
   @ObservedObject var drafts: DraftStore
+  @ObservedObject var prompts: PromptStore
   let usage: UsageMonitor
   /// Closes the tray. `true` gives the keyboard back to the app that had it.
   let close: (Bool) -> Void
@@ -56,6 +57,7 @@ struct TrayView: View {
   ) {
     (self.s, store, self.usage, self.scrolls, self.close) = (s, s.snaps, usage, scrolls, close)
     drafts = s.drafts
+    prompts = s.prompts
     _showsDrafts = ViewState(initialValue: showsDrafts)
     _filter = ViewState(initialValue: filter)
     _picked = ViewState(initialValue: picked)
@@ -66,7 +68,7 @@ struct TrayView: View {
   var body: some View {
     let list = CaptureList.make(
       entries: s.library.entries, snaps: store.snaps, held: s.shelf, last: s.pastedShelf,
-      filter: filter)
+      kept: prompts.prompts, filter: filter)
     VStack(alignment: .leading, spacing: 8) {
       if !drafts.drafts.isEmpty || showsDrafts { draftsRow }
       if !showsDrafts {
@@ -176,11 +178,10 @@ struct TrayView: View {
   /// Where to find what is older or longer than this list.
   @ViewBuilder private var more: some View {
     HStack(spacing: 16) {
-      if filter == nil || filter == .words || filter == .prompts {
-        link("See History…", "Open every dictation") {
-          close(false)
-          s.onOpenStudio(.history)
-        }
+      link("Open the Drive…", "Everything you captured, large and with a search") {
+        close(false)
+        s.driveItem = nil
+        s.onOpenStudio(.drive)
       }
       if filter != .words && filter != .prompts {
         link("Show Snaps in Finder", "Open the folder your snaps are in") {
@@ -275,6 +276,7 @@ struct TrayView: View {
     switch item {
     case .words, .snap: return time
     case .prompt(let shelf, let held):
+      if shelf.kept, !held { return "Prompt · \(time)" }
       let state = held ? "Prompt, waiting" : shelf.pasted ? "Prompt, pasted" : "Prompt, not pasted"
       return "\(state) · \(time)"
     }
@@ -289,8 +291,7 @@ struct TrayView: View {
     case .words(let entry): done = s.copy(entry.id)
     case .snap(let snap): done = s.copySnap(snap)
     case .prompt(let shelf, let held):
-      done =
-        held ? s.copyShelf() : s.clipboard.put(PromptText.withLinks(shelf.text, files: shelf.files))
+      done = held ? s.copyShelf() : s.copyPrompt(shelf)
     }
     copied = (item.id, done ? "Copied" : "Could not copy")
   }
@@ -299,14 +300,14 @@ struct TrayView: View {
     case .snap(let snap):
       SnapActions(s: s, snap: snap, compact: true) { copied = (item.id, $0) }
     case .words: link("Copy", "Copy these words") { copy(item) }
-    case .prompt(_, let held):
+    case .prompt(let shelf, let held):
       HStack(spacing: 12) {
         if held {
           link("Paste", "Paste it where you were typing") { leave { s.pasteShelf() } }
         } else {
           link("Bring back", "Hold it again, to edit or paste it") {
             // Coming back to the other app would fold it again.
-            leave { s.bringBack() }
+            leave { s.bringBack(shelf) }
           }
         }
         link("Copy", "Copy the words with a link to each picture") { copy(item) }

@@ -65,6 +65,14 @@ struct Options: View {
                   s.library.preferences.keepAudio = $0
                   s.save()
                 }))
+            Toggle(
+              "Keep Magic Captures in the Drive",
+              isOn: Binding(
+                get: { s.keepsPrompts },
+                set: {
+                  s.library.preferences.forgetsPrompts = $0 ? nil : true
+                  s.save()
+                }))
           case "Models":
             heading("Speech recognition")
             row("Parakeet TDT 0.6B v3", "Core ML · Neural Engine · 25 languages") {
