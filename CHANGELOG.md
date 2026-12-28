@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.25.1
+
+- A simpler icon: one plain shape, round with a point at its top left, without the waves of 1.24.0. It is in the Dock, the menu bar, the window and the widget.
+
 ## 1.25.0
 
 - Old captures now clear themselves. Pictures, videos and Magic Captures that are not pinned stay for at most 7 days, the newest 50 of them. Older ones go to your Mac's Trash. Words and dictations are not touched.
