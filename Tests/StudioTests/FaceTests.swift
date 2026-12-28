@@ -200,7 +200,8 @@ struct FaceMovieTests {
     return try await maker.image(at: CMTime(seconds: seconds, preferredTimescale: 600)).image
   }
 
-  @Test func theFrameHasYouInsideTheCircleAndTheScreenOutside() async throws {
+  @Test(.disabled(if: onGitHub, "Needs video rendered in real time, which GitHub's virtual Mac cannot do"))
+  func theFrameHasYouInsideTheCircleAndTheScreenOutside() async throws {
     let folder = try folder()
     defer { try? FileManager.default.removeItem(at: folder) }
     for spot in [FaceSpot.standard, FaceSpot(x: 0, y: 1)] {
@@ -242,7 +243,8 @@ struct FaceMovieTests {
     #expect(before.g > 200 && after.b > 200 && after.g < 70, "\(before) \(after)")
     #expect(try await AVURLAsset(url: url).load(.duration).seconds > 1.8)
   }
-  @Test func aSilentMicrophoneDoesNotHoldTheVideoBack() async throws {
+  @Test(.disabled(if: onGitHub, "Needs video rendered in real time, which GitHub's virtual Mac cannot do"))
+  func aSilentMicrophoneDoesNotHoldTheVideoBack() async throws {
     let folder = try folder()
     defer { try? FileManager.default.removeItem(at: folder) }
     let url = folder.appendingPathComponent("quiet.mp4")

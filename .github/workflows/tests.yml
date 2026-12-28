@@ -31,25 +31,6 @@ jobs:
       - run: sw_vers && xcodebuild -version && swift --version
       # The spoken test samples are not in git. say writes them to files and plays nothing.
       - run: python3 Scripts/fixtures.py "$PWD/Verification"
-      # Temporary: what text recognition says on this machine.
-      - run: |
-          cat > /tmp/ocr.swift <<'SWIFT'
-          import AppKit
-          import Vision
-          let c = CGContext(data: nil, width: 900, height: 500, bitsPerComponent: 8, bytesPerRow: 0,
-            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-          c.setFillColor(.white); c.fill(CGRect(x: 0, y: 0, width: 900, height: 500))
-          NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: false)
-          ("Sales dashboard" as NSString).draw(at: CGPoint(x: 60, y: 320),
-            withAttributes: [.font: NSFont.systemFont(ofSize: 56, weight: .bold), .foregroundColor: NSColor.black])
-          for level in [VNRequestTextRecognitionLevel.accurate, .fast] {
-            let r = VNRecognizeTextRequest(); r.recognitionLevel = level
-            do { try VNImageRequestHandler(cgImage: c.makeImage()!).perform([r])
-              print(level.rawValue, (r.results ?? []).compactMap { $0.topCandidates(1).first?.string })
-            } catch { print(level.rawValue, error) }
-          }
-          SWIFT
-          swift /tmp/ocr.swift; sysctl -n hw.ncpu hw.memsize kern.hv_vmm_present
       # One test at a time: several measure real time, which a small runner cannot give them all at once.
       - run: swift test --no-parallel -c release --scratch-path "$PWD/.cache/build"
       - run: python3 -m unittest discover Tests

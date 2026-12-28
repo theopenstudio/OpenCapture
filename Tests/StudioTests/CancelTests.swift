@@ -66,7 +66,8 @@ extension DesktopTests {
       recorder.stop()
     }
     /// Core Audio can take forever while a device changes. The app must keep working.
-    @Test func aStuckMicrophoneNeverFreezesTheApp() async throws {
+    @Test(.disabled(if: onGitHub, "Measures real time too closely for GitHub's virtual Mac"))
+    func aStuckMicrophoneNeverFreezesTheApp() async throws {
       let folder = FileManager.default.temporaryDirectory.appendingPathComponent(
         "OpenCapture-stuck-" + UUID().uuidString)
       try Files.dir(folder)
