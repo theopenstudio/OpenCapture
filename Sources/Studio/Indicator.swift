@@ -7,6 +7,19 @@ final class DockPanel: NSPanel {
   var takesTyping = false
   override var canBecomeKey: Bool { takesTyping }
   override var canBecomeMain: Bool { false }
+  /// What a right-click or Control-click opens, wherever it lands.
+  var menuForRightClick: (() -> NSMenu?)?
+  override func sendEvent(_ event: NSEvent) {
+    let right = event.type == .rightMouseDown
+      || event.type == .leftMouseDown && event.modifierFlags.contains(.control)
+    // Text that is being edited keeps its own menu, with Paste.
+    if right, let view = contentView, !(view.hitTest(event.locationInWindow) is NSText),
+      let menu = menuForRightClick?()
+    {
+      return NSMenu.popUpContextMenu(menu, with: event, for: view)
+    }
+    super.sendEvent(event)
+  }
   /// Without an active app there is no Edit menu to route these.
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
     let actions = ["v": "paste:", "c": "copy:", "x": "cut:", "a": "selectAll:", "z": "undo:"]
@@ -236,12 +249,6 @@ struct Indicator: View {
           Text(s.receipt).font(.system(size: 12, weight: .medium))
         }.padding(.bottom, 3)
       }
-    }.contextMenu {
-      if s.remaining > 0 { Button("Undo Last Paste") { s.undo() } }
-      if s.pastedShelf != nil { Button("Bring Back Last Prompt") { s.bringBack() } }
-      Button("Give Feedback…") { s.openNote() }
-      Button("Settings…") { s.openFromWidget(.settings) }
-      Button("Quit OpenSpeech") { NSApp.terminate(nil) }
     }.foregroundStyle(.white).environment(\.colorScheme, .dark).preferredColorScheme(.dark).frame(
       maxWidth: .infinity, maxHeight: .infinity,
       // The panel grows upward, so the widget stays at its foot.
@@ -440,7 +447,8 @@ struct FaceNotePill: View {
 struct QuietPill: View {
   let s: Studio, microphone: String
   static let height: CGFloat = 32
-  private static let button = "Sound Settings", spacing: CGFloat = 8, side: CGFloat = 13, icon: CGFloat = 15
+  static let button = "Change"
+  private static let spacing: CGFloat = 8, side: CGFloat = 13, icon: CGFloat = 15
   static func words(_ microphone: String) -> String {
     microphone.isEmpty ? "Can't hear you" : "Can't hear you · " + microphone.prefix(30)
   }
@@ -458,7 +466,7 @@ struct QuietPill: View {
         .accessibilityHidden(true)
       Text(Self.words(microphone)).fontWeight(.medium).lineLimit(1).fixedSize()
         .accessibilityLabel("The microphone hears nothing. \(microphone)")
-      Button(Self.button) { s.openSoundSettings() }.buttonStyle(.plain).fontWeight(.semibold)
+      InputButton(s: s, kind: .microphone) { Text(Self.button) }.buttonStyle(.plain).fontWeight(.semibold)
         .foregroundStyle(paleFill).fixedSize().tip("Choose another microphone. Recording goes on.")
     }.font(.system(size: 11.5)).frame(width: Self.width(microphone), height: Self.height)
       .onNightPill(waitAmber.opacity(0.5))

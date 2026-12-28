@@ -92,7 +92,7 @@ enum FeatureCatalog {
     Feature(
       slug: "quiet-microphone", topic: .speak, title: "Know when the microphone is silent",
       summary:
-        "If the microphone hears nothing for 4 seconds after you start, the widget says **Can't hear you** with the microphone's name. Click **Sound Settings** to choose another one.",
+        "If the microphone hears nothing for 4 seconds after you start, the widget says **Can't hear you** with the microphone's name. Click **Change** to choose another one.",
       highlights: [
         "Recording goes on, and the warning goes away when sound comes in.",
         "If the sound stops later in a recording, it warns after 15 seconds. Pauses to think are left alone.",
@@ -101,6 +101,21 @@ enum FeatureCatalog {
         "microphone not working", "wrong microphone", "muted", "no speech heard", "it does not hear me",
       ],
       since: "1.14.0", icon: .symbol("mic.slash")),
+    Feature(
+      slug: "choose-microphone", topic: .speak, title: "Choose the microphone and camera",
+      summary:
+        "Right-click the widget and open **Microphone** or **Camera**. Pick one, or **Same as Mac** to use what your Mac uses.",
+      highlights: [
+        "It works while you dictate. The same recording goes on with the new microphone.",
+        "The choice is only for OpenSpeech. Your Mac's sound input stays as it is.",
+        "If the one you chose is unplugged, the Mac's is used until it is back.",
+        "A video keeps the microphone and camera it started with.",
+        "Both are also in the small settings of the widget, and in **Settings → General** and **Settings → Screen Snap**.",
+      ],
+      intents: [
+        "change microphone", "switch mic", "headset", "input device", "change camera", "webcam",
+      ],
+      since: "1.20.0", icon: .symbol("mic.badge.plus"), destination: .settings, section: "General"),
     Feature(
       slug: "spoken-commands", topic: .speak, title: "Say punctuation and new lines",
       summary:
@@ -485,7 +500,7 @@ enum FeatureCatalog {
     Feature(
       slug: "quick-settings", topic: .app, title: "Change settings from the widget",
       summary:
-        "Rest the pointer on the widget and click **Settings**. Change the three shortcuts and what is pasted by itself. Click **All settings…** for the rest.",
+        "Rest the pointer on the widget and click **Settings**. Change the three shortcuts, what is pasted by itself, the microphone and the camera. Click **All settings…** for the rest.",
       highlights: ["Click the keys next to a mode, then press the new ones."],
       intents: ["quick settings", "small settings box", "paste when I let go"],
       since: "1.10.0", icon: .symbol("slider.horizontal.2.square")),

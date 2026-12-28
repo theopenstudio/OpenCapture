@@ -68,6 +68,8 @@ import ScreenCaptureKit
 @MainActor final class SnapFilm: SnapFilming {
   private var take: FilmTake?
   private var face: FaceOverlay?
+  /// The chosen microphone. Nil, or one that is not connected, leaves it to the Mac.
+  var microphone: () -> String? = { nil }
 
   /// The next recording has you in it.
   func use(_ face: FaceOverlay?) { self.face = face }
@@ -103,6 +105,9 @@ import ScreenCaptureKit
     }
     options.minimumFrameInterval = CMTime(value: 1, timescale: 30)
     options.captureMicrophone = sound
+    if sound, let id = microphone(), AVCaptureDevice(uniqueID: id) != nil {
+      options.microphoneCaptureDeviceID = id
+    }
     let take = FilmTake(url: url, level: level, failed: failed)
     if let face {
       // The frames come to us, to draw you in before they are written.

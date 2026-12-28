@@ -51,6 +51,7 @@ import Testing
     #expect(first("dark mode")?.title == "Appearance")
     #expect(first("webcam")?.section == .snap)
     #expect(first("undo")?.section == .general)
+    #expect(first("choose mic")?.title == "Microphone to use")
     #expect(first("nothing like this") == nil)
   }
   /// Search and "Take me there" also work while Settings is already open.

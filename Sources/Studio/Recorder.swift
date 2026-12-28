@@ -1,5 +1,6 @@
 import AVFoundation
 import Accelerate
+import CoreAudio
 import Foundation
 
 /// The microphone could not be opened in time.
@@ -18,6 +19,8 @@ final class Recorder {
   final class Capture {
     let engine = AVAudioEngine()
     fileprivate var node: AVAudioNode?, observer: NSObjectProtocol?, name: String?
+    /// The chosen microphone at the time, or nil for the one the Mac uses.
+    fileprivate var asked: AudioDeviceID?
     fileprivate func close() {
       if let observer { NotificationCenter.default.removeObserver(observer) }
       observer = nil
@@ -34,6 +37,10 @@ final class Recorder {
   private var attempt = 0, waitingSince: Double?
   private(set) var opening = false
   private(set) var microphone: String?
+  /// The chosen microphone. Nil, or one that is not connected, leaves it to the Mac.
+  private(set) var chosen: String?
+  /// Whether a chosen microphone is connected, and its number.
+  var find: (String) -> AudioDeviceID? = InputDevices.audioDevice
   // Guarded by `lock`.
   private var current = 0  // The attempt whose audio is wanted. Late ones are ignored.
   private var converter: AVAudioConverter?
@@ -89,7 +96,7 @@ final class Recorder {
       heardUntil = 0
       failureSent = false
     }
-    open(path) { [weak self] result in
+    open(path, orMac: true) { [weak self] result in
       guard let self else { return }
       switch result {
       case .success(let next):
@@ -101,14 +108,23 @@ final class Recorder {
       }
     }
   }
+  /// A take that is running goes on with the new microphone.
+  func choose(_ id: String?) {
+    chosen = id
+    reconnectIfStopped()
+  }
   private func use(_ next: Capture) {
     capture = next
     microphone = next.name ?? microphone
-    reconnectIfStopped()  // The device may have changed while it opened.
+    reconnectIfStopped()  // The device or the choice may have changed while it opened.
   }
-  private func open(_ path: URL?, then: @escaping (Result<Capture, Error>) -> Void) {
+  /// `orMac` uses the Mac's microphone when the chosen one does not open.
+  private func open(
+    _ path: URL?, orMac: Bool, then: @escaping (Result<Capture, Error>) -> Void
+  ) {
     attempt += 1
     let id = attempt, fixture = fixtureInput, before = beforeOpening
+    let chosen = chosen, find = find
     let now = ProcessInfo.processInfo.systemUptime
     // An earlier attempt never came back, so this one must not queue behind it.
     if let waitingSince, now - waitingSince > 1 { queue = Self.newQueue() }
@@ -118,20 +134,28 @@ final class Recorder {
     let queue = queue
     queue.async { [weak self] in
       before()
-      let next = Capture()
       let result = Result { () throws -> Capture in
         guard let self else { throw CancellationError() }
-        do { try self.connect(next, id, path, fixture) } catch {
-          next.close()
-          throw error
+        let asked = chosen.flatMap(find)
+        func graph(_ device: AudioDeviceID?) throws -> Capture {
+          let next = Capture()
+          next.asked = asked
+          do { try self.connect(next, id, path, fixture, device) } catch {
+            next.close()
+            throw error
+          }
+          return next
         }
-        return next
+        do { return try graph(asked) } catch {
+          guard asked != nil, orMac else { throw error }
+          return try graph(nil)
+        }
       }
       DispatchQueue.main.async {
         if self?.attempt == id { self?.waitingSince = nil }
         // Stopped, replaced or given up on in the meantime.
         guard let self, self.attempt == id, self.opening else {
-          queue.async { next.close() }
+          if case .success(let next) = result { queue.async { next.close() } }
           return
         }
         self.opening = false
@@ -147,7 +171,9 @@ final class Recorder {
   }
   /// Builds and starts a graph for the current input. The first one of a take also
   /// creates its file, once the format is known and before any audio arrives.
-  private func connect(_ next: Capture, _ id: Int, _ path: URL?, _ fixture: URL?) throws {
+  private func connect(
+    _ next: Capture, _ id: Int, _ path: URL?, _ fixture: URL?, _ device: AudioDeviceID?
+  ) throws {
     let graph = next.engine
     let tapNode: AVAudioNode
     var player: AVAudioPlayerNode?
@@ -161,14 +187,21 @@ final class Recorder {
       player = p
       tapNode = p
     } else {
-      next.name = AVCaptureDevice.default(for: .audio)?.localizedName
       let input = graph.inputNode
+      if let device { try input.auAudioUnit.setDeviceID(device) }
+      next.name = Self.name(device) ?? AVCaptureDevice.default(for: .audio)?.localizedName
       guard input.inputFormat(forBus: 0).channelCount > 0 else {
         throw Issue("No microphone is connected.")
       }
       tapNode = input
     }
-    let format = tapNode.outputFormat(forBus: 0)
+    var format = tapNode.outputFormat(forBus: 0)
+    if device != nil, fixture == nil {
+      // The node goes on describing the Mac's microphone. A tap in a format that the chosen
+      // one does not have would crash.
+      let real = tapNode.inputFormat(forBus: 0)
+      format = AVAudioFormat(standardFormatWithSampleRate: real.sampleRate, channels: real.channelCount) ?? real
+    }
     guard format.sampleRate > 0, format.channelCount > 0 else {
       throw Issue("The audio input has no available channels.")
     }
@@ -200,14 +233,25 @@ final class Recorder {
     try graph.start()
     player?.play()
   }
+  private static func name(_ device: AudioDeviceID?) -> String? {
+    guard let device else { return nil }
+    var address = AudioObjectPropertyAddress(
+      mSelector: kAudioObjectPropertyName, mScope: kAudioObjectPropertyScopeGlobal,
+      mElement: kAudioObjectPropertyElementMain)
+    var name: Unmanaged<CFString>?, size = UInt32(MemoryLayout<CFString?>.size)
+    guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &name) == noErr else { return nil }
+    return name?.takeRetainedValue() as String?
+  }
   /// Bluetooth microphones change mode moments after capture starts, which stops
   /// the engine. Reconnect to the current input and keep writing the same take.
+  /// The same when another microphone was chosen, or the chosen one came or went.
   func reconnectIfStopped() {
     guard let capture, recording, !opening else { return }
+    let chosen = chosen, find = find
     queue.async { [weak self] in
-      let running = capture.engine.isRunning
+      let right = capture.engine.isRunning && capture.asked == chosen.flatMap(find)
       DispatchQueue.main.async {
-        guard let self, !running, self.capture === capture else { return }
+        guard let self, !right, self.capture === capture else { return }
         self.reconnect(attempt: 1, take: self.take)
       }
     }
@@ -215,7 +259,8 @@ final class Recorder {
   private func reconnect(attempt: Int, take: Int) {
     guard take == self.take else { return }
     disconnect()
-    open(nil) { [weak self] result in
+    // A Bluetooth microphone needs a few tries. After those, any microphone is better than none.
+    open(nil, orMac: attempt > 5) { [weak self] result in
       guard let self, take == self.take else { return }
       switch result {
       case .success(let next): self.use(next)

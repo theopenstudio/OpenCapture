@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.20.0
+
+- Choose the microphone and camera on the widget. Right-click it, at any moment, and open **Microphone** or **Camera**. Both are also in the small Settings box of the widget, and in **Settings** as **Microphone to use** and **Camera to use**. **Same as Mac** is the standard choice, and your Mac's own sound input is never changed.
+- Change the microphone while you dictate, and the same recording goes on with the new one. If the one you chose is unplugged, OpenSpeech uses the Mac's until it is back. A video keeps the microphone and camera it started with.
+- **Can't hear you** now has a **Change** button that lists your microphones. It used to open System Settings.
+
 ## 1.19.0
 
 - Show **Update ready, restart** when a newer version is ready on this Mac, in the menu bar panel, at the top of the window and in the right-click menu. OpenSpeech closes, changes to the new version in one step and opens again. Quitting changes to it too. Nothing is offered while you dictate, record, film or have words that are not saved. OpenSpeech checks that the new version is complete and signed like the one you have, so permissions stay. It downloads nothing.

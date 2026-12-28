@@ -365,8 +365,8 @@ private struct NowCard: View {
         }
       }
       Spacer(minLength: 0)
-    }.task(id: s.phase) {
-      microphone = s.recorder.microphone ?? s.microphoneName()
+    }.task(id: ["\(s.phase)", s.chosen(.microphone)?.id ?? "", s.inputs.macMicrophone, "\(s.inputs.microphones.count)"]) {
+      microphone = (s.phase == .idle ? nil : s.recorder.microphone) ?? s.inputName(.microphone)
     }
   }
   private func line(_ title: String, _ detail: String) -> some View {

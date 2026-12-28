@@ -5,13 +5,15 @@ import AppKit
 @MainActor final class FaceCamera: FaceSource {
   private var take: CameraTake?
   private(set) var preview: CALayer?
+  /// The chosen camera. Nil, or one that is not connected, leaves it to the Mac.
+  var chosen: () -> String? = { nil }
 
   func start(into feed: FaceFeed) async throws {
     stop()
     guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
       throw Issue("The camera is not allowed.")
     }
-    let take = CameraTake(feed: feed)
+    let take = CameraTake(feed: feed, chosen: chosen())
     self.take = take
     do {
       try await take.begin()
@@ -42,14 +44,14 @@ private final class CameraTake: NSObject, AVCaptureVideoDataOutputSampleBufferDe
   @unchecked Sendable
 {
   let session = AVCaptureSession()
-  private let feed: FaceFeed
+  private let feed: FaceFeed, chosen: String?
   private let control = DispatchQueue(label: "openspeech.face.camera")
   private let pictures = DispatchQueue(label: "openspeech.face.pictures")
   private let first = Answer<Void>()
   private let lock = NSLock()
   private var ended = false
 
-  init(feed: FaceFeed) { self.feed = feed }
+  init(feed: FaceFeed, chosen: String?) { (self.feed, self.chosen) = (feed, chosen) }
 
   func begin() async throws {
     control.async { [self] in
@@ -64,7 +66,8 @@ private final class CameraTake: NSObject, AVCaptureVideoDataOutputSampleBufferDe
   }
 
   private func configure() throws {
-    guard let camera = AVCaptureDevice.default(for: .video) else {
+    let own = chosen.flatMap { AVCaptureDevice(uniqueID: $0) }
+    guard let camera = own ?? AVCaptureDevice.default(for: .video) else {
       throw Issue("No camera was found.")
     }
     let input = try AVCaptureDeviceInput(device: camera)

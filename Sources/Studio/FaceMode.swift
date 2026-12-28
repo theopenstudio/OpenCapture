@@ -46,6 +46,13 @@ extension Studio {
       })
   }
 
+  /// Another camera was chosen. A video that is recording keeps the one it has.
+  func restartFace() {
+    guard snapState == .picking, faceRun != nil else { return }
+    stopFace()
+    syncFace()
+  }
+
   private func stopFace() {
     guard faceRun != nil else { return }
     faceRun = nil

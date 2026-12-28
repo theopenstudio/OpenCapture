@@ -58,7 +58,7 @@ struct ShelfView: View {
           Text(microphone.isEmpty ? "No words heard." : "No words heard from \(microphone).")
             .foregroundStyle(waitAmber).lineLimit(1).truncationMode(.middle)
           Spacer()
-          Button("Sound Settings") { s.openSoundSettings() }.fontWeight(.semibold)
+          InputButton(s: s, kind: .microphone) { Text("Change") }.fontWeight(.semibold)
             .foregroundStyle(paleFill).fixedSize().tip("Choose another microphone")
         }.font(.system(size: 11.5)).frame(height: 24)
       }
