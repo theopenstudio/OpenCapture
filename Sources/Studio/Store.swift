@@ -142,6 +142,8 @@ enum Page: String, CaseIterable {
   @Published var shownSnap: Snap?
   @Published var shownPrompt: Shelf?
   @Published var largeSnap = false { didSet { if largeSnap != oldValue { onHUD(true) } } }
+  /// The result card starts slim. The pointer or VoiceOver opens it. See ResultCard.swift.
+  @Published var fullResult = false
   /// The field for adding words to what is on show.
   @Published var adding = false
   @Published var addition = "" { didSet { if adding { onHUD(true) } } }
@@ -1313,6 +1315,9 @@ enum Page: String, CaseIterable {
           receiptUntil = uptime + previewFraction * receiptSpan
         }
         previewFraction = min(1, max(0, (receiptUntil - uptime) / receiptSpan))
+      } else if widgetHovered, offersDrafts || receipt == Self.tossed {
+        // A card with a button never leaves while someone reaches for it.
+        receiptUntil = max(receiptUntil, uptime + 1.5)
       }
       if uptime >= receiptUntil {
         receipt = ""

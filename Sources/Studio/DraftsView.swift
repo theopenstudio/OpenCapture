@@ -213,14 +213,14 @@ struct SavePill: View {
       Button {
         s.keep()
       } label: {
-        Text(s.keepTitle).foregroundStyle(night)
-          .frame(width: Self.width(s.keepTitle, .semibold) + 20, height: 24)
-          .background(jade, in: Capsule()).contentShape(Capsule())
+        Text(s.keepTitle).foregroundStyle(paleInk)
+          .frame(width: Self.width(s.keepTitle, .semibold) + 20, height: 28)
+          .background(paleFill, in: Capsule()).contentShape(Capsule())
       }.padding(.trailing, 4).tip(keepHelp)
       Button {
         s.saveDraft()
       } label: {
-        Text("Save draft").foregroundStyle(jade)
+        Text("Save draft").foregroundStyle(paleFill)
           .frame(width: Self.width("Save draft", .semibold) + 18, height: 28)
           .contentShape(Rectangle())
       }.tip("Stop and keep it in Drafts. This happens by itself when the bar is full.")
@@ -232,17 +232,17 @@ struct SavePill: View {
           .contentShape(Rectangle())
       }.tip(s.snapAsks ? "Move the video to the Trash" : "Delete it now")
     }.font(.system(size: 12, weight: .semibold)).buttonStyle(.plain).lineLimit(1).fixedSize()
-      .padding(.leading, 14).padding(.trailing, 5).frame(height: 36)
+      .padding(.leading, 14).padding(.trailing, 5).frame(height: WidgetSize.pill)
       .background {
         ZStack(alignment: .leading) {
           night
           GeometryReader { box in
-            jade.opacity(0.2).frame(width: box.size.width * s.cancelFraction)
+            waitAmber.opacity(0.2).frame(width: box.size.width * s.cancelFraction)
               .animation(.linear(duration: 0.1), value: s.cancelFraction)
           }
         }.clipShape(Capsule()).accessibilityHidden(true)
       }
-      .overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 0.8).allowsHitTesting(false))
+      .overlay(Capsule().strokeBorder(.white.opacity(0.17)).allowsHitTesting(false))
       .padding(.bottom, 3)
   }
   private var keepHelp: String {

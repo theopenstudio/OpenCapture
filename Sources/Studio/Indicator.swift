@@ -76,36 +76,61 @@ final class WidgetHost<Content: View>: NSHostingView<Content> {
   override var needsPanelToBecomeKey: Bool { false }
 }
 
-let jade = Color(red: 0.75, green: 0.94, blue: 0.78)
-let night = Color(red: 0.075, green: 0.115, blue: 0.108)
-let cancelRed = Color(red: 1, green: 0.42, blue: 0.40)
-
-/// Layered curves driven by measured signal energy. They are drawn with shape
-/// layers because redrawing a SwiftUI canvas every frame kept a CPU core busy.
-private struct Ribbon: NSViewRepresentable {
-  let meter: LevelMeter
-  func makeNSView(context: Context) -> RibbonView { RibbonView(meter: meter) }
-  func updateNSView(_ view: RibbonView, context: Context) {}
+/// The widget's own colors. They are fixed, so it stays dark when the window is light.
+/// `jade` is only for sound coming in, `waitAmber` for what waits, `cancelRed` for stop and video.
+let jade = hud(0xA9E8B6), waitAmber = hud(0xEBB973), cancelRed = hud(0xFF6E68)
+let night = hud(0x0E1312), nightCard = hud(0x151A18)
+/// The one light button of a pill or a card.
+let paleFill = hud(0xEDF1EC), paleInk = hud(0x141817)
+private func hud(_ hex: Int) -> Color {
+  Color(
+    .sRGB, red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255,
+    blue: Double(hex & 255) / 255)
 }
-final class RibbonView: NSView {
+extension View {
+  /// The box every card of the widget sits in.
+  func onNight(_ radius: CGFloat = 16) -> some View {
+    background(nightCard, in: RoundedRectangle(cornerRadius: radius))
+      .overlay(
+        RoundedRectangle(cornerRadius: radius).strokeBorder(.white.opacity(0.15))
+          .allowsHitTesting(false))
+  }
+  func onNightPill(_ edge: Color = .white.opacity(0.17)) -> some View {
+    background(night, in: Capsule())
+      .overlay(Capsule().strokeBorder(edge).allowsHitTesting(false))
+  }
+}
+struct PaleButton: ButtonStyle {
+  static let height: CGFloat = 26, side: CGFloat = 10
+  @Environment(\.isEnabled) private var enabled
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.font(.system(size: 12, weight: .semibold)).foregroundStyle(paleInk)
+      .lineLimit(1).fixedSize().padding(.horizontal, Self.side).frame(height: Self.height)
+      .background(paleFill, in: RoundedRectangle(cornerRadius: 7))
+      .contentShape(RoundedRectangle(cornerRadius: 7))
+      .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.7 : 1)
+  }
+}
+extension ButtonStyle where Self == PaleButton { static var pale: PaleButton { PaleButton() } }
+
+/// Bars driven by measured signal energy. They are one shape layer because redrawing
+/// a SwiftUI canvas every frame kept a CPU core busy.
+private struct Wave: NSViewRepresentable {
+  let meter: LevelMeter, color: Color
+  func makeNSView(context: Context) -> WaveView { WaveView(meter: meter, color: color) }
+  func updateNSView(_ view: WaveView, context: Context) { view.color = color }
+}
+final class WaveView: NSView {
   private let meter: LevelMeter
   private var timer: Timer?
-  private let waves: [CAShapeLayer]
-  init(meter: LevelMeter) {
-    self.meter = meter
-    let colors: [Color] = [jade, .cyan.opacity(0.52), jade.opacity(0.28)]
-    waves = colors.enumerated().map { index, color in
-      let wave = CAShapeLayer()
-      wave.fillColor = nil
-      wave.strokeColor = NSColor(color).cgColor
-      wave.lineWidth = index == 0 ? 1.9 : 1.2
-      wave.lineCap = .round
-      wave.lineJoin = .round
-      return wave
-    }
+  private let bars = CAShapeLayer()
+  var color: Color { didSet { bars.fillColor = NSColor(color).cgColor } }
+  init(meter: LevelMeter, color: Color) {
+    (self.meter, self.color) = (meter, color)
     super.init(frame: .zero)
+    bars.fillColor = NSColor(color).cgColor
     wantsLayer = true
-    waves.forEach { layer?.addSublayer($0) }
+    layer?.addSublayer(bars)
     setAccessibilityElement(false)
   }
   @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -128,35 +153,34 @@ final class RibbonView: NSView {
   }
   override func viewDidChangeBackingProperties() {
     super.viewDidChangeBackingProperties()
-    waves.forEach { $0.contentsScale = window?.backingScaleFactor ?? 2 }
+    bars.contentsScale = window?.backingScaleFactor ?? 2
   }
   private func draw() {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    let t = Date().timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 80)
-    for (index, wave) in waves.enumerated() {
-      wave.path = Self.path(levels: meter.levels, size: bounds.size, time: t, layer: index)
-    }
+    bars.path = Self.path(
+      levels: meter.levels, size: bounds.size,
+      time: Date().timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 80))
     CATransaction.commit()
   }
-  static func path(levels: [Double], size: CGSize, time t: Double, layer: Int) -> CGPath {
-    let wave = CGMutablePath()
-    for i in 0...80 {
-      let x = Double(i) / 80
-      let position = x * Double(levels.count - 1)
-      let left = Int(position)
-      let right = min(levels.count - 1, left + 1)
-      let energy = levels[left] + (levels[right] - levels[left]) * (position - Double(left))
-      let envelope = pow(max(0, sin(.pi * x)), 0.65)
-      let height = (0.8 + energy * size.height * 0.48) * envelope
-      let phase = 2 * Double(layer)
-      let y =
-        size.height / 2 + height
-        * (0.72 * sin(x * 13.8 - t * 6.8 + phase) + 0.28 * cos(x * 23 + t * 3.1 + phase))
-      let point = CGPoint(x: x * size.width, y: y)
-      if i == 0 { wave.move(to: point) } else { wave.addLine(to: point) }
+  static let bar: CGFloat = 2.4, gap: CGFloat = 2.3
+  static func path(levels: [Double], size: CGSize, time: Double) -> CGPath {
+    let path = CGMutablePath(), count = Int((size.width + gap) / (bar + gap))
+    guard count > 1, levels.count > 1, size.height > bar else { return path }
+    let side = (size.width - CGFloat(count) * (bar + gap) + gap) / 2
+    for i in 0..<count {
+      let x = Double(i) / Double(count - 1), position = x * Double(levels.count - 1)
+      let left = min(levels.count - 2, Int(position))
+      let energy = levels[left] + (levels[left + 1] - levels[left]) * (position - Double(left))
+      // Neighbours differ a little, and it breathes while there is no sound.
+      let lively = 0.72 + 0.28 * sin(Double(i) * 2.4 - time * 7)
+      let height = min(size.height, max(bar, 3.4 + 0.8 * lively + energy * size.height * lively))
+      path.addRoundedRect(
+        in: CGRect(
+          x: side + CGFloat(i) * (bar + gap), y: (size.height - height) / 2, width: bar,
+          height: height), cornerWidth: bar / 2, cornerHeight: bar / 2)
     }
-    return wave
+    return path
   }
 }
 struct Indicator: View {
@@ -187,23 +211,8 @@ struct Indicator: View {
           Text("Pasting").font(.system(size: 12, weight: .medium))
         }.padding(.bottom, 3)
       case .result: ResultCard(s: s)
-      case .tossed:
-        pill {
-          Image(systemName: "trash").foregroundStyle(jade)
-          Text(s.receipt).font(.system(size: 12, weight: .medium))
-          Button("Undo") { s.undoToss() }.font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(jade).tip("Bring the snap back")
-        }.padding(.bottom, 3)
-      case .drafted:
-        pill {
-          Image(systemName: s.receiptIcon).foregroundStyle(jade)
-          Text(s.receipt).font(.system(size: 12, weight: .medium))
-          Button("See drafts") {
-            s.dismissReceipt()
-            s.openFromWidget(.drafts)
-          }.font(.system(size: 12, weight: .semibold)).foregroundStyle(jade)
-            .tip("Play it, save it or delete it")
-        }.padding(.bottom, 3)
+      case .tossed: tossed
+      case .drafted: drafted
       case .shelf: ShelfView(s: s)
       case .note: NoteView(s: s)
       case .open:
@@ -222,8 +231,8 @@ struct Indicator: View {
           CancelButton(s: s)
         }.padding(.bottom, 3)
       case .receipt:
-        pill {
-          Image(systemName: s.receiptIcon).foregroundStyle(jade)
+        pill(36) {
+          Image(systemName: s.receiptIcon).foregroundStyle(.white.opacity(0.85))
           Text(s.receipt).font(.system(size: 12, weight: .medium))
         }.padding(.bottom, 3)
       }
@@ -233,27 +242,44 @@ struct Indicator: View {
       Button("Give Feedback…") { s.openNote() }
       Button("Settings…") { s.openFromWidget(.settings) }
       Button("Quit OpenSpeech") { NSApp.terminate(nil) }
-    }.foregroundStyle(.white).preferredColorScheme(.dark).frame(
+    }.foregroundStyle(.white).environment(\.colorScheme, .dark).preferredColorScheme(.dark).frame(
       maxWidth: .infinity, maxHeight: .infinity,
       // The panel grows upward, so the widget stays at its foot.
       alignment: shows == .shelf || shows == .asking || shows == .note ? .center : .bottom)
   }
-  private func pill<T: View>(@ViewBuilder _ content: () -> T) -> some View {
+  private func pill<T: View>(
+    _ height: CGFloat = WidgetSize.pill, @ViewBuilder _ content: () -> T
+  ) -> some View {
     HStack(spacing: 9) { content() }.buttonStyle(.plain).lineLimit(1).fixedSize()
-      .padding(.horizontal, 14).frame(height: 36).background(night, in: Capsule())
-      .overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 0.8).allowsHitTesting(false))
+      .padding(.horizontal, 14).frame(height: height).onNightPill()
+  }
+  private var tossed: some View {
+    let name = s.snaps.tossed.map { s.names.addedName(.snap($0.snap)) ?? $0.snap.name }
+    return SlimCard(
+      title: s.receipt, detail: name ?? "", button: "Undo", help: "Bring the snap back"
+    ) {
+      s.undoToss()
+    } icon: {
+      SlimIcon(symbol: "trash")
+    }
+  }
+  private var drafted: some View {
+    SlimCard(
+      title: s.receipt, detail: s.drafts.drafts.first.map(SlimBox.length) ?? "",
+      button: "See drafts", help: "Play it, save it or delete it"
+    ) {
+      s.dismissReceipt()
+      s.openFromWidget(.drafts)
+    } icon: {
+      SlimIcon(symbol: "tray.and.arrow.down", color: waitAmber)
+    }
   }
   private var resting: some View {
     Button {
       s.act(.lock)
     } label: {
-      HStack(spacing: 3) {
-        ForEach(0..<5) { i in
-          Capsule().fill(i == 2 ? jade.opacity(0.8) : .white.opacity(0.48)).frame(
-            width: 3, height: CGFloat([3, 5, 7, 5, 3][i]))
-        }
-      }.frame(width: 48, height: 12).background(night.opacity(0.9), in: Capsule()).overlay(
-        Capsule().stroke(.white.opacity(0.17), lineWidth: 0.75))
+      BrandMark(height: 11).foregroundStyle(.white.opacity(0.92))
+        .frame(width: 44, height: 20).onNightPill().contentShape(Capsule())
     }.buttonStyle(.plain).tip("Start hands-free dictation").accessibilityLabel(
       "Start OpenSpeech dictation")
   }
@@ -262,8 +288,7 @@ struct Indicator: View {
     Button {
       s.openShelf()
     } label: {
-      TrayIcon(size: 16).heldDot().frame(width: 36, height: 24).background(night, in: Capsule())
-        .overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 0.8))
+      TrayIcon(size: 16).heldDot().frame(width: 36, height: 24).onNightPill()
         .contentShape(Capsule())
     }.buttonStyle(.plain).tip("Open the held prompt. \(s.pasteLabel) pastes it.")
       .accessibilityLabel("Prompt held. \(s.pasteLabel) pastes it.")
@@ -276,11 +301,8 @@ private struct CancelButton: View {
     Button {
       s.act(.cancel)
     } label: {
-      Image(systemName: "xmark.circle.fill")
-        .font(.system(size: 16, weight: .semibold))
-        .foregroundStyle(cancelRed)
-        .frame(width: 24, height: 28)
-        .contentShape(Rectangle())
+      Image(systemName: "xmark").font(.system(size: 13, weight: .medium))
+        .frame(width: RecordingPill.button, height: 34).contentShape(Rectangle())
     }.buttonStyle(.plain).accessibilityLabel("Cancel dictation").tip("Cancel · Esc")
   }
 }
@@ -288,84 +310,89 @@ private struct CancelButton: View {
 /// The same pill for every recording: what it hears or films, for how long, and how to end it.
 struct RecordingPill: View {
   @ObservedObject var s: Studio
-  private static let spacing: CGFloat = 8, leading: CGFloat = 13, trailing: CGFloat = 7
+  static let spacing: CGFloat = 10, leading: CGFloat = 14, trailing: CGFloat = 7, button: CGFloat = 28
+  private static let icon: CGFloat = 18, wave: CGFloat = 72, time: CGFloat = 38
+  private static func pictures(_ count: Int) -> String { count == 1 ? "1 picture" : "\(count) pictures" }
+  /// The chip that counts circled pictures.
+  static func chip(_ count: Int) -> CGFloat {
+    (pictures(count) as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 11.5)])
+      .width.rounded(.up) + 15
+  }
   /// Each part has a set width, so the panel can be sized before it is drawn.
   static func width(_ s: Studio) -> CGFloat {
     let video = s.snapState == .filming, full = video || s.recordingLocked
-    var parts: [CGFloat] = [full ? 56 : 70, 18, 36]
-    if !video, s.agentTake, s.circles > 0 { parts.append(28) }
+    var parts = [icon, wave, time]
     if video, s.filmsFace { parts.append(16) }
-    if full { parts += video ? [22, 22] : [20, 22, 22] }
-    parts.append(24)
-    return parts.reduce(leading + trailing, +) + CGFloat(parts.count - 1) * spacing
+    if !video, s.agentTake, s.circles > 0 { parts.append(chip(s.circles)) }
+    let buttons: CGFloat = !full ? 1 : video ? 3 : 4
+    return parts.reduce(leading + trailing, +) + CGFloat(parts.count - 1) * spacing + 6
+      + buttons * button
+  }
+  /// The middle of Cancel, from the left of the pill.
+  static func cancelCenter(_ s: Studio) -> CGFloat {
+    let after: CGFloat = s.snapState == .filming || s.recordingLocked ? 1 : 0
+    return width(s) - trailing - button * (after + 0.5)
   }
   var body: some View {
     let video = s.snapState == .filming, full = video || s.recordingLocked
     let seconds = video ? s.snapSeconds : s.elapsedSeconds
     let mode: CaptureMode = video ? .snap : s.agentTake ? .magic : .speech
-    HStack(spacing: Self.spacing) {
-      wave(video: video).frame(width: full ? 56 : 70, height: 24)
-      ModeIcon(mode: mode, size: 18).foregroundStyle(jade)
-        .tip(video ? "Recording a video" : "Recording \(mode.rawValue)")
-        .accessibilityElement().accessibilityLabel(mode.rawValue)
-      if video, s.filmsFace {
-        Image(systemName: "video.fill").font(.system(size: 10, weight: .semibold))
-          .foregroundStyle(jade).frame(width: 16).tip("Your camera is on")
-          .accessibilityElement().accessibilityLabel("Your camera is on")
+    HStack(spacing: 6) {
+      HStack(spacing: Self.spacing) {
+        Group {
+          if video {
+            Image(systemName: "video").font(.system(size: 13, weight: .medium))
+          } else {
+            ModeIcon(mode: mode, size: 17)
+          }
+        }.frame(width: Self.icon)
+          .tip(video ? "Recording a video" : "Recording \(mode.rawValue)")
+          .accessibilityElement().accessibilityLabel(mode.rawValue)
+        if video, s.filmsFace {
+          Image(systemName: "person.crop.circle").font(.system(size: 13, weight: .medium))
+            .frame(width: 16).tip("Your camera is on")
+            .accessibilityElement().accessibilityLabel("Your camera is on")
+        }
+        wave(video: video).frame(width: Self.wave, height: 22)
+        Text(String(format: "%d:%02d", seconds / 60, seconds % 60))
+          .font(.system(size: 13, weight: .medium)).monospacedDigit()
+          .lineLimit(1).minimumScaleFactor(0.7).frame(width: Self.time)
+        if !video, s.agentTake, s.circles > 0 {
+          Text(Self.pictures(s.circles)).font(.system(size: 11.5)).lineLimit(1)
+            .foregroundStyle(.white.opacity(0.9))
+            .frame(width: Self.chip(s.circles), height: 20)
+            .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
+            .tip(s.circles == 1 ? "1 circled picture so far" : "\(s.circles) circled pictures so far")
+            .accessibilityElement().accessibilityLabel("\(s.circles) pictures")
+        }
       }
-      if !video, s.agentTake, s.circles > 0 {
-        HStack(spacing: 3) {
-          Image(systemName: "photo").font(.system(size: 10, weight: .semibold))
-          Text("\(s.circles)").font(.system(size: 11, weight: .bold)).monospacedDigit()
-        }.foregroundStyle(jade).frame(width: 28)
-          .tip(s.circles == 1 ? "1 circled picture so far" : "\(s.circles) circled pictures so far")
-          .accessibilityElement().accessibilityLabel("\(s.circles) pictures")
-      }
-      Text(String(format: "%d:%02d", seconds / 60, seconds % 60))
-        .font(.system(size: 11, weight: .medium, design: .monospaced))
-        .foregroundStyle(.white.opacity(0.82)).lineLimit(1).frame(width: 36)
-      if full {
-        if !video {
-          button(s.phase == .paused ? "Resume" : "Pause", width: 20) {
-            s.act(.pause)
-          } label: {
-            Image(systemName: s.phase == .paused ? "play.fill" : "pause.fill")
+      HStack(spacing: 0) {
+        if full {
+          button("Add a prompt", "wand.and.stars") { wand(video: video) }
+          if !video {
+            let paused = s.phase == .paused
+            button(paused ? "Resume" : "Pause", paused ? "play.fill" : "pause.fill") { s.act(.pause) }
           }
         }
-        button("Add a prompt", width: 22) {
-          wand(video: video)
-        } label: {
-          Image(systemName: "wand.and.stars").font(.system(size: 13, weight: .semibold))
+        if video { button("Cancel the video", "xmark") { s.cancelSnap() } } else { CancelButton(s: s) }
+        if full {
+          button(video || s.agentTake ? "Finish" : "Finish and insert", "checkmark") {
+            if video { s.finishSnap() } else { s.act(.toggle) }
+          }
         }
-        button(video || s.agentTake ? "Finish" : "Finish and insert", width: 22) {
-          if video { s.finishSnap() } else { s.act(.toggle) }
-        } label: {
-          Image(systemName: "checkmark.circle.fill").font(.system(size: 16)).foregroundStyle(jade)
-        }
-      }
-      if video {
-        button("Cancel the video", width: 24) {
-          s.cancelSnap()
-        } label: {
-          Image(systemName: "xmark.circle.fill").font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(cancelRed)
-        }
-      } else {
-        CancelButton(s: s)
-      }
+      }.foregroundStyle(.white.opacity(0.92))
     }.buttonStyle(.plain).padding(.leading, Self.leading).padding(.trailing, Self.trailing)
-      .frame(width: Self.width(s), height: 36).background(night, in: Capsule())
-      .overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 0.8).allowsHitTesting(false))
+      .frame(width: Self.width(s), height: WidgetSize.pill).onNightPill()
   }
   @ViewBuilder private func wave(video: Bool) -> some View {
     if !video, s.phase == .paused {
-      Image(systemName: "pause.fill").foregroundStyle(jade).accessibilityLabel("Paused")
+      Image(systemName: "pause.fill").foregroundStyle(waitAmber).accessibilityLabel("Paused")
     } else if !video, s.openingMicrophone {
       // Words are lost until the microphone is on, so do not look ready.
       ProgressView().controlSize(.small).scaleEffect(0.7)
         .accessibilityLabel("Starting the microphone")
     } else {
-      Ribbon(meter: s.meter).accessibilityHidden(true)
+      Wave(meter: s.meter, color: video ? cancelRed : jade).accessibilityHidden(true)
     }
   }
   private func wand(video: Bool) {
@@ -377,11 +404,12 @@ struct RecordingPill: View {
       s.transform()
     }
   }
-  private func button<L: View>(
-    _ name: String, width: CGFloat, _ run: @escaping () -> Void, @ViewBuilder label: () -> L
-  ) -> some View {
-    Button(action: run) { label().frame(width: width, height: 28).contentShape(Rectangle()) }
-      .tip(name).accessibilityLabel(name)
+  private func button(_ name: String, _ symbol: String, _ run: @escaping () -> Void) -> some View {
+    Button(action: run) {
+      Image(systemName: symbol).symbolRenderingMode(.monochrome)
+        .font(.system(size: 13, weight: .medium))
+        .frame(width: Self.button, height: 34).contentShape(Rectangle())
+    }.tip(name).accessibilityLabel(name)
   }
 }
 
@@ -399,12 +427,11 @@ struct FaceNotePill: View {
   }
   var body: some View {
     HStack(spacing: Self.spacing) {
-      Image(systemName: "video.slash").foregroundStyle(.orange).frame(width: Self.icon)
+      Image(systemName: "video.slash").foregroundStyle(waitAmber).frame(width: Self.icon)
         .accessibilityHidden(true)
       Text(note).fontWeight(.medium).lineLimit(1).fixedSize()
     }.font(.system(size: 11.5)).frame(width: Self.width(note), height: Self.height)
-      .background(night, in: Capsule())
-      .overlay(Capsule().stroke(.orange.opacity(0.55), lineWidth: 0.8).allowsHitTesting(false))
+      .onNightPill(waitAmber.opacity(0.5))
   }
 }
 
@@ -426,15 +453,14 @@ struct QuietPill: View {
   }
   var body: some View {
     HStack(spacing: Self.spacing) {
-      Image(systemName: "mic.slash").foregroundStyle(.orange).frame(width: Self.icon)
+      Image(systemName: "mic.slash").foregroundStyle(waitAmber).frame(width: Self.icon)
         .accessibilityHidden(true)
       Text(Self.words(microphone)).fontWeight(.medium).lineLimit(1).fixedSize()
         .accessibilityLabel("The microphone hears nothing. \(microphone)")
       Button(Self.button) { s.openSoundSettings() }.buttonStyle(.plain).fontWeight(.semibold)
-        .foregroundStyle(jade).fixedSize().tip("Choose another microphone. Recording goes on.")
+        .foregroundStyle(paleFill).fixedSize().tip("Choose another microphone. Recording goes on.")
     }.font(.system(size: 11.5)).frame(width: Self.width(microphone), height: Self.height)
-      .background(night, in: Capsule())
-      .overlay(Capsule().stroke(.orange.opacity(0.55), lineWidth: 0.8).allowsHitTesting(false))
+      .onNightPill(waitAmber.opacity(0.5))
   }
 }
 
@@ -477,9 +503,7 @@ private struct OpenWidget: View {
           icon(item)
         }
       }.buttonStyle(.plain).padding(.horizontal, 5).frame(height: 36)
-        .background(night, in: Capsule())
-        .overlay(
-          Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 0.8).allowsHitTesting(false))
+        .onNightPill()
         .overlay(alignment: .leading) { feedback.offset(x: -Self.gap - Self.circle) }
         .offset(x: shift)
     }.frame(width: WidgetSize.openWidth(held: s.shelf != nil))
@@ -508,11 +532,10 @@ private struct OpenWidget: View {
     return HStack(spacing: 8) {
       Text(name).font(.system(size: 12, weight: .semibold))
       if !keys.isEmpty {
-        Text(keys).font(.system(size: 11, weight: .semibold)).foregroundStyle(jade)
+        Text(keys).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.62))
       }
     }.lineLimit(1).fixedSize().padding(.horizontal, 10).frame(height: 24)
-      .background(night, in: RoundedRectangle(cornerRadius: 9))
-      .overlay(RoundedRectangle(cornerRadius: 9).stroke(.white.opacity(0.18)))
+      .onNight(8)
       .offset(x: min(room, max(-room, x))).allowsHitTesting(false).accessibilityHidden(true)
   }
   /// Its own circle, because it is about OpenSpeech and not a way to capture.
@@ -525,7 +548,7 @@ private struct OpenWidget: View {
         .frame(width: Self.circle, height: Self.circle)
         .background(.white.opacity((preset ?? hovered) == .feedback ? 0.12 : 0), in: Circle())
         .background(night, in: Circle())
-        .overlay(Circle().strokeBorder(.white.opacity(0.18), lineWidth: 0.8))
+        .overlay(Circle().strokeBorder(.white.opacity(0.17)))
         .contentShape(Circle())
     }.buttonStyle(.plain).pointerWatched { inside in
       if inside { hovered = .feedback } else if hovered == .feedback { hovered = nil }
@@ -569,7 +592,7 @@ private struct OpenWidget: View {
 extension View {
   fileprivate func heldDot() -> some View {
     overlay(alignment: .topTrailing) {
-      Circle().fill(jade).frame(width: 6, height: 6).offset(x: 3, y: -2)
+      Circle().fill(waitAmber).frame(width: 6, height: 6).offset(x: 3, y: -2)
     }
   }
   /// Says when the pointer is on the view. The widget's app is rarely in front.
@@ -618,8 +641,8 @@ private struct TransformField: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 7) {
       HStack(alignment: .top, spacing: 8) {
-        Image(systemName: "wand.and.stars").font(.system(size: 13, weight: .semibold))
-          .foregroundStyle(jade)
+        Image(systemName: "wand.and.stars").symbolRenderingMode(.monochrome).font(.system(size: 13, weight: .medium))
+          .foregroundStyle(.white.opacity(0.85))
         TextField("What should I do with it?", text: $s.ask, axis: .vertical)
           .textFieldStyle(.plain).font(.system(size: 13))
           .lineLimit(1...TransformBox.maxLines).focused($focused)
@@ -632,9 +655,7 @@ private struct TransformField: View {
         .font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
     }.padding(.horizontal, 14).padding(.vertical, 11)
       .frame(width: TransformBox.width - 6, alignment: .leading)
-      .background(night, in: RoundedRectangle(cornerRadius: 16))
-      .overlay(
-        RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.18)).allowsHitTesting(false))
+      .onNight()
       .onAppear { DispatchQueue.main.async { focused = true } }
   }
 }

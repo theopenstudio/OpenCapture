@@ -12,6 +12,7 @@ extension Studio {
     offersDrafts = false
     shownSnap = nil
     shownPrompt = nil
+    fullResult = false
     largeSnap = false
     adding = false
     addition = ""

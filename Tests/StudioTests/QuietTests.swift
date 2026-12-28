@@ -52,7 +52,7 @@ import Testing
     #expect(try #require(warned.first) >= 4 && warned[0] < 4.5)
     #expect(try #require(warned.last) > 5.2 && warned.last! < 5.9)
     // The panel grew for the warning and went back, and the recording went on.
-    #expect(sizes.contains(80) && sizes.last == 42)
+    #expect(sizes.contains(86) && sizes.last == 48)
     #expect(b.s.phase == .recording)
     b.s.discard()
   }
@@ -76,7 +76,7 @@ import Testing
     defer { b.end() }
     #expect(try await !record(b, until: 4.4).isEmpty)
     b.s.act(.pause)
-    #expect(b.s.phase == .paused && b.s.quietMicrophone == nil && WidgetSize.of(b.s).height == 42)
+    #expect(b.s.phase == .paused && b.s.quietMicrophone == nil && WidgetSize.of(b.s).height == 48)
     b.s.act(.pause)
     #expect(try await !record(b, until: 5).isEmpty)
     b.s.act(.cancel)
@@ -92,7 +92,7 @@ import Testing
       b.s.quietMicrophone = name
       let size = WidgetSize.of(b.s)
       let pill = NSHostingView(rootView: QuietPill(s: b.s, microphone: name).fixedSize())
-      #expect(pill.fittingSize.width + 8 <= size.width && size.height == 80)
+      #expect(pill.fittingSize.width + 8 <= size.width && size.height == 86)
       // The words themselves need no more than the width they were given.
       let words = NSHostingView(
         rootView: Text(QuietPill.words(name)).font(.system(size: 11.5)).fontWeight(.medium))

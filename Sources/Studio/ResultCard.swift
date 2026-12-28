@@ -22,34 +22,40 @@ struct SnapActions: View {
   }
   private var pinned: Bool { store.snaps.first { $0.id == snap.id }?.pinned ?? snap.pinned }
   var body: some View {
-    HStack(spacing: 3) {
-      action("Copy", "doc.on.doc", "Copy the snap") {
-        if s.copySnap(snap) { copied("Copied") }
+    HStack(spacing: compact ? 3 : 5) {
+      // The result card has Copy as its light button.
+      if compact {
+        action("Copy", "doc.on.doc", "Copy the snap") {
+          if s.copySnap(snap) { copied("Copied") }
+        }
       }
       action("Path", "link", "Copy where the file is") {
         if s.copyPath(snap) { copied("Path copied") }
       }
       action(
-        pinned ? "Pinned" : "Pin", pinned ? "pin.fill" : "pin",
+        pinned ? "Unpin" : "Pin", pinned ? "pin.fill" : "pin",
         pinned ? "Unpin" : "Pin it, to find it fast", on: pinned
       ) { s.pinSnap(snap, !pinned) }
-      action("Toss", "trash", "Move to the Trash", color: cancelRed) { s.tossSnap(snap) }
+      action("Toss", "trash", "Move to the Trash") { s.tossSnap(snap) }
     }.buttonStyle(.plain)
   }
   private func action(
-    _ word: String, _ icon: String, _ help: String, on: Bool = false, color: Color = .white,
-    _ run: @escaping () -> Void
+    _ word: String, _ icon: String, _ help: String, on: Bool = false, _ run: @escaping () -> Void
   ) -> some View {
     Button(action: run) {
-      HStack(spacing: 5) {
-        Image(systemName: icon).font(.system(size: 11, weight: .semibold))
-        if !compact { Text(word).font(.system(size: 11.5, weight: .semibold)).lineLimit(1) }
-      }.foregroundStyle(on ? night : color)
-        .frame(maxWidth: compact ? nil : .infinity)
-        .frame(width: compact ? 26 : nil, height: compact ? 26 : 30)
-        .background(on ? jade : .white.opacity(0.09), in: RoundedRectangle(cornerRadius: 8))
-        .contentShape(Rectangle())
-    }.tip(help).accessibilityLabel(word == "Pinned" ? "Unpin" : word)
+      CardIcon(symbol: icon, size: compact ? 26 : 28, on: on)
+    }.tip(help).accessibilityLabel(word)
+  }
+}
+/// A quiet square button.
+struct CardIcon: View {
+  let symbol: String
+  var size: CGFloat = 28, on = false
+  var body: some View {
+    Image(systemName: symbol).font(.system(size: 11.5, weight: .medium))
+      .foregroundStyle(.white.opacity(on ? 1 : 0.88)).frame(width: size, height: size)
+      .background(.white.opacity(on ? 0.26 : 0.09), in: RoundedRectangle(cornerRadius: 8))
+      .contentShape(Rectangle())
   }
 }
 extension View {
@@ -99,12 +105,70 @@ extension View {
   }
 }
 
+/// The small card: an icon or a picture, a title, one grey line and one light button.
+@MainActor enum SlimBox {
+  nonisolated static let width: CGFloat = 368, height: CGFloat = 56
+  /// With 3 points around the card.
+  nonisolated static let panel = NSSize(width: width + 6, height: height + 6)
+  static let picture = CGSize(width: 44, height: 30)
+  /// "2 min 14 s of speech"
+  static func length(_ draft: Draft) -> String {
+    let seconds = Int(draft.seconds.rounded())
+    let time = seconds < 60 ? "\(seconds) s" : "\(seconds / 60) min \(seconds % 60) s"
+    switch draft.kind {
+    case .speech: return time + " of speech"
+    case .magic: return time + " of Magic Capture"
+    case .video: return time + " of video"
+    }
+  }
+}
+struct SlimIcon: View {
+  var symbol = "", mode: CaptureMode?, color = Color.white
+  var body: some View {
+    Group {
+      if let mode { ModeIcon(mode: mode, size: 16) } else {
+        Image(systemName: symbol).font(.system(size: 13, weight: .medium))
+      }
+    }.foregroundStyle(color.opacity(0.92)).frame(width: 30, height: 30)
+      .background(color.opacity(0.1), in: RoundedRectangle(cornerRadius: 9)).accessibilityHidden(true)
+  }
+}
+struct SlimWords: View {
+  let title: String, detail: String
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+      if !detail.isEmpty {
+        Text(detail).font(.system(size: 12)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+          .truncationMode(.tail)
+      }
+    }.frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+/// A slim card with nothing more to open: a tossed snap, or a recording kept in Drafts.
+struct SlimCard<Icon: View>: View {
+  let title: String, detail: String, button: String, help: String
+  let run: () -> Void
+  @ViewBuilder let icon: Icon
+  var body: some View {
+    HStack(spacing: 11) {
+      HStack(spacing: 11) {
+        icon
+        SlimWords(title: title, detail: detail)
+      }.accessibilityElement(children: .combine)
+      Button(button, action: run).buttonStyle(.pale).tip(help)
+    }.padding(.leading, 12).padding(.trailing, 10)
+      .frame(width: SlimBox.width, height: SlimBox.height).onNight().padding(3)
+  }
+}
+
 /// Sizes of the result card. The views use the same numbers, so the panel fits them exactly.
 @MainActor enum ResultBox {
-  nonisolated static let width: CGFloat = 326, inner: CGFloat = 304, gap: CGFloat = 9
-  static let header: CGFloat = 24, line: CGFloat = 18, pictures: CGFloat = 54
-  static let thumbnail = NSSize(width: 118, height: 74)
-  static let actions: CGFloat = 30, working: CGFloat = 22
+  nonisolated static let width = SlimBox.width, side: CGFloat = 12, gap: CGFloat = 9
+  nonisolated static let inner = width - side * 2
+  /// The foot is as high as the slim card, so its light button stays where it was.
+  static let header: CGFloat = 40, foot = SlimBox.height
+  static let line: CGFloat = 18, pictures: CGFloat = 54, working: CGFloat = 22
   static func lines(_ text: String, width: CGFloat = inner, max most: Int) -> Int {
     let box = (text as NSString).boundingRect(
       with: NSSize(width: width - 4, height: .greatestFiniteMagnitude),
@@ -112,9 +176,18 @@ extension View {
       attributes: [.font: NSFont.systemFont(ofSize: 13)])
     return min(most, Swift.max(1, Int((box.height / 16).rounded())))
   }
+  private static func real(_ snap: Snap) -> NSSize {
+    SnapPictures.ready(snap)?.size ?? NSSize(width: 460, height: 288)
+  }
+  /// As wide as the card, and no higher than looks good above the Dock.
+  static func picture(_ snap: Snap) -> NSSize {
+    let real = real(snap)
+    let height = (width * real.height / max(1, real.width)).rounded()
+    return NSSize(width: width, height: min(206, max(96, height)))
+  }
   /// The large picture, up to 460 by 320 in its own shape.
   static func large(_ snap: Snap) -> NSSize {
-    let real = SnapPictures.ready(snap)?.size ?? NSSize(width: 460, height: 288)
+    let real = real(snap)
     let scale = min(460 / max(1, real.width), 320 / max(1, real.height), 2)
     return NSSize(
       width: (real.width * scale).rounded(), height: max(40, (real.height * scale).rounded()))
@@ -125,17 +198,12 @@ extension View {
   static func words(_ s: Studio) -> String { s.shownPrompt?.words ?? s.previewText }
   /// The panel, with 3 points around the card.
   static func size(_ s: Studio) -> NSSize {
-    var rows = [header]
-    var across = width
+    guard s.showsFullResult else { return SlimBox.panel }
+    var rows = [CGFloat](), across = width, height = header + foot
     if let snap = s.shownSnap {
-      if s.largeSnap {
-        let picture = large(snap)
-        across = max(width, picture.width + width - inner)
-        rows.append(picture.height)
-      } else {
-        rows.append(thumbnail.height)
-      }
-      rows.append(actions)
+      let picture = s.largeSnap ? large(snap) : picture(snap)
+      across = max(width, picture.width)
+      height += picture.height
     } else if let prompt = s.shownPrompt {
       if !prompt.shots.isEmpty { rows.append(pictures) }
       if !prompt.words.isEmpty { rows.append(CGFloat(lines(prompt.words, max: 3)) * line) }
@@ -143,28 +211,139 @@ extension View {
       rows.append(CGFloat(lines(s.previewText, max: 4)) * line)
     }
     if s.working { rows.append(working) } else if s.adding { rows.append(field(s.addition)) }
-    rows.append(2)
-    let height = rows.reduce(0, +) + CGFloat(rows.count - 1) * gap + 22
+    height += rows.reduce(0, +) + CGFloat(max(0, rows.count - 1)) * gap
+    if s.shownSnap != nil, !rows.isEmpty { height += gap }
     return NSSize(width: across + 6, height: height + 6)
   }
 }
+extension Studio {
+  /// The card is open: under the pointer, by hand, or because something is being typed or changed.
+  var showsFullResult: Bool { showsResult && (fullResult || largeSnap || adding || working) }
+  /// `byHand` is a press, as VoiceOver does it. There is no pointer to wait for then, so it stays longer.
+  func openResult(byHand: Bool = false) {
+    guard showsResult else { return }
+    fullResult = true
+    if byHand { return startCountdown(max(receiptSpan, 20)) }
+    onHUD(true)
+  }
+  func foldResult() {
+    guard fullResult || largeSnap else { return }
+    fullResult = false
+    largeSnap = false
+    onHUD(true)
+  }
+}
 
-/// What just finished: words, a pasted prompt or a snap, and what can be done with it.
+/// What just finished: words, a pasted prompt or a snap. It starts slim, and opens upward to
+/// everything that can be done with it when the pointer rests on it.
 struct ResultCard: View {
+  static let rest = 0.18, linger = 0.25
   @ObservedObject var s: Studio
   @ObservedObject var store: SnapStore
+  @ObservedObject var names: CaptureNames
+  @ViewState private var waiting: Task<Void, Never>?
   init(s: Studio) {
     self.s = s
     store = s.snaps
+    names = s.names
   }
   var body: some View {
-    let size = ResultBox.size(s)
+    let size = ResultBox.size(s), full = s.showsFullResult
+    VStack(alignment: .leading, spacing: 0) {
+      if full {
+        header
+        if let snap = s.shownSnap { SnapBody(s: s, snap: snap) }
+        rows
+      }
+      HStack(spacing: 11) {
+        if full {
+          actions
+          Spacer(minLength: 0)
+        } else {
+          summary
+        }
+        light
+      }.padding(.leading, ResultBox.side).padding(.trailing, 10).frame(height: ResultBox.foot)
+    }.frame(width: size.width - 6, height: size.height - 6, alignment: .bottom)
+      .overlay(alignment: .bottomLeading) { countdown(size.width - 6) }
+      .clipShape(RoundedRectangle(cornerRadius: 16)).onNight()
+      .pointerWatched(moved)
+      .padding(3)
+      .onDisappear { waiting?.cancel() }
+  }
+  private func moved(_ inside: Bool) {
+    waiting?.cancel()
+    waiting = Task {
+      try? await Task.sleep(nanoseconds: UInt64((inside ? Self.rest : Self.linger) * 1e9))
+      // A click or a drag that has started keeps the card as it is.
+      while !Task.isCancelled, NSEvent.pressedMouseButtons != 0 {
+        try? await Task.sleep(nanoseconds: 80_000_000)
+      }
+      guard !Task.isCancelled else { return }
+      if inside { s.openResult() } else { s.foldResult() }
+    }
+  }
+  private var mode: CaptureMode {
+    s.shownSnap != nil ? .snap : s.shownPrompt != nil ? .magic : .speech
+  }
+  private var detail: String {
+    if let snap = s.shownSnap { return names.addedName(.snap(snap)) ?? snap.name }
+    return ResultBox.words(s).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+  }
+
+  // MARK: Slim
+
+  /// A press opens the card too, for those without a pointer.
+  private var summary: some View {
+    Button {
+      s.openResult(byHand: true)
+    } label: {
+      HStack(spacing: 11) {
+        if let snap = s.shownSnap {
+          SnapThumb(snap: snap, size: SlimBox.picture).id(snap.id)
+        } else if let shot = s.shownPrompt?.shots.first {
+          Image(nsImage: shot.thumbnail).resizable().aspectRatio(contentMode: .fill)
+            .frame(width: SlimBox.picture.width, height: SlimBox.picture.height)
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+        } else {
+          SlimIcon(mode: mode)
+        }
+        SlimWords(title: s.receipt, detail: detail)
+      }.contentShape(Rectangle())
+    }.buttonStyle(.plain).accessibilityLabel("\(s.receipt). \(detail)")
+      .accessibilityHint("Shows everything you can do with it")
+  }
+  @ViewBuilder private var light: some View {
+    if let snap = s.shownSnap {
+      Button("Copy") { s.copySnap(snap) }.buttonStyle(.pale).tip("Copy the snap")
+    } else if s.shownPrompt != nil {
+      Button("Bring back") { s.bringBack() }.buttonStyle(.pale).tip("Open this prompt again")
+    } else {
+      Button("Copy") { s.copyPreview() }.buttonStyle(.pale).tip("Copy the words")
+    }
+  }
+
+  // MARK: Full
+
+  private var header: some View {
+    HStack(spacing: 9) {
+      Text(s.receipt).font(.system(size: 13, weight: .semibold)).lineLimit(1).layoutPriority(1)
+      if s.shownSnap != nil {
+        Text(detail).font(.system(size: 12)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+          .truncationMode(.middle)
+      }
+      Spacer(minLength: 4)
+      Button {
+        s.dismissReceipt()
+      } label: {
+        Image(systemName: "xmark").font(.system(size: 11, weight: .medium))
+          .frame(width: 24, height: 24).contentShape(Rectangle())
+      }.buttonStyle(.plain).tip("Close").accessibilityLabel("Close")
+    }.padding(.leading, ResultBox.side).padding(.trailing, 8).frame(height: ResultBox.header)
+  }
+  @ViewBuilder private var rows: some View {
     VStack(alignment: .leading, spacing: ResultBox.gap) {
-      header
-      if let snap = s.shownSnap {
-        SnapBody(s: s, snap: snap)
-        SnapActions(s: s, snap: snap)
-      } else if let prompt = s.shownPrompt {
+      if let prompt = s.shownPrompt {
         if !prompt.shots.isEmpty { shots(prompt.shots) }
         if !prompt.words.isEmpty {
           Text(prompt.words).font(.system(size: 13)).lineSpacing(2)
@@ -174,7 +353,7 @@ struct ResultCard: View {
               height: CGFloat(ResultBox.lines(prompt.words, max: 3)) * ResultBox.line,
               alignment: .topLeading)
         }
-      } else {
+      } else if s.shownSnap == nil {
         ScrollView {
           Text(s.previewText).font(.system(size: 13)).lineSpacing(2).frame(
             maxWidth: .infinity, alignment: .leading)
@@ -188,46 +367,28 @@ struct ResultCard: View {
       } else if s.adding {
         PromptField(s: s)
       }
-      countdown
-    }.padding(11).frame(width: size.width - 6, height: size.height - 6, alignment: .top)
-      .background(night, in: RoundedRectangle(cornerRadius: 16))
-      .overlay(
-        RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.17)).allowsHitTesting(false))
-      .pointerWatched { inside in if !inside { s.largeSnap = false } }
-      .padding(3)
+    }.padding(.horizontal, ResultBox.side)
+      .padding(.top, s.shownSnap != nil && (s.adding || s.working) ? ResultBox.gap : 0)
   }
-  private var mode: CaptureMode {
-    s.shownSnap != nil ? .snap : s.shownPrompt != nil ? .magic : .speech
-  }
-  private var header: some View {
-    HStack(spacing: 8) {
-      ModeIcon(mode: mode, size: 17).foregroundStyle(jade)
-      Text(s.receipt).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-      Spacer(minLength: 4)
-      if s.shownPrompt != nil {
-        Button("Bring back") { s.bringBack() }.font(.system(size: 12, weight: .semibold))
-          .foregroundStyle(jade).frame(height: 24).tip("Open this prompt again")
-      } else {
+  private var actions: some View {
+    HStack(spacing: 5) {
+      // A pasted prompt is brought back to change it.
+      if s.shownPrompt == nil {
         Button {
           if s.adding { s.closeWords() } else { s.addWords() }
         } label: {
-          Image(systemName: "wand.and.stars").font(.system(size: 13, weight: .semibold))
-            .frame(width: 24, height: 24).contentShape(Rectangle())
-        }.foregroundStyle(jade).tip("Add a prompt").accessibilityLabel("Add a prompt")
-          .disabled(s.working)
+          HStack(spacing: 6) {
+            Image(systemName: "wand.and.stars").symbolRenderingMode(.monochrome)
+              .font(.system(size: 11.5, weight: .medium))
+            Text("Add a prompt").font(.system(size: 12, weight: .medium))
+          }.padding(.horizontal, 10).frame(height: 28)
+            .background(.white.opacity(s.adding ? 0.2 : 0.09), in: RoundedRectangle(cornerRadius: 8))
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel("Add a prompt").disabled(s.working)
+          .tip(s.shownSnap != nil ? "Say what should happen with it" : "Say what should change")
       }
-      // A snap has its own Copy below.
-      if s.shownSnap == nil && s.shownPrompt == nil {
-        Button("Copy") { s.copyPreview() }.font(.system(size: 12, weight: .semibold))
-          .foregroundStyle(jade).frame(height: 24).tip("Copy the words")
-      }
-      Button {
-        s.dismissReceipt()
-      } label: {
-        Image(systemName: "xmark").font(.system(size: 10, weight: .semibold))
-          .frame(width: 24, height: 24).contentShape(Rectangle())
-      }.tip("Close").accessibilityLabel("Close")
-    }.buttonStyle(.plain).frame(height: ResultBox.header)
+      if let snap = s.shownSnap { SnapActions(s: s, snap: snap) }
+    }
   }
   private func shots(_ shots: [Shot]) -> some View {
     ScrollView(.horizontal, showsIndicators: false) {
@@ -236,78 +397,60 @@ struct ResultCard: View {
           Image(nsImage: shot.thumbnail).resizable().aspectRatio(contentMode: .fill)
             .frame(width: 84, height: ResultBox.pictures)
             .clipShape(RoundedRectangle(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(.white.opacity(0.25)))
+            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(.white.opacity(0.2)))
             .accessibilityLabel("Picture \(shot.number)")
         }
       }
     }.frame(height: ResultBox.pictures)
   }
-  private var countdown: some View {
-    GeometryReader { box in
-      ZStack(alignment: .leading) {
-        Capsule().fill(.white.opacity(0.12))
-        Capsule().fill(jade.opacity(0.75)).frame(width: box.size.width * s.previewFraction)
-      }
-    }.frame(height: 2).accessibilityHidden(true)
+  /// How long it stays, along the foot of the card.
+  private func countdown(_ width: CGFloat) -> some View {
+    Rectangle().fill(.white.opacity(0.28)).frame(width: width * s.previewFraction, height: 2)
+      .allowsHitTesting(false).accessibilityHidden(true)
   }
 }
 
-/// The snap itself: small with its name, or large while the pointer is on it.
+/// The snap itself, across the card. It grows to its own shape while the pointer rests on it.
 private struct SnapBody: View {
   @ObservedObject var s: Studio
   let snap: Snap
   @ViewState private var image: NSImage?
   @ViewState private var waiting: Task<Void, Never>?
   var body: some View {
-    Group {
-      if s.largeSnap {
-        let size = ResultBox.large(snap)
-        picture(size, radius: 10).frame(maxWidth: .infinity)
-      } else {
-        HStack(alignment: .top, spacing: 11) {
-          picture(ResultBox.thumbnail, radius: 7)
-            .pointerWatched { inside in rest(inside) }
-          VStack(alignment: .leading, spacing: 4) {
-            Text(snap.url.lastPathComponent).font(.system(size: 12, weight: .semibold))
-              .lineLimit(2).truncationMode(.middle)
-            Text("Drag it anywhere.").font(.system(size: 11.5))
-              .foregroundStyle(.white.opacity(0.66))
-          }.frame(maxWidth: .infinity, alignment: .leading)
-        }.frame(height: ResultBox.thumbnail.height)
-      }
-    }.task(id: snap.id) {
-      image = await SnapPictures.load(snap)
-      if s.largeSnap { s.onHUD(true) }
-    }.onDisappear { waiting?.cancel() }
-  }
-  private func rest(_ inside: Bool) {
-    waiting?.cancel()
-    guard inside else { return }
-    waiting = Task {
-      try? await Task.sleep(nanoseconds: 150_000_000)
-      if !Task.isCancelled, s.shownSnap?.id == snap.id { s.largeSnap = true }
-    }
-  }
-  private func picture(_ size: NSSize, radius: CGFloat) -> some View {
+    let size = s.largeSnap ? ResultBox.large(snap) : ResultBox.picture(snap)
     ZStack {
-      Color.white.opacity(0.08)
+      Color.white.opacity(0.06)
       if let image = SnapPictures.ready(snap) ?? image {
         Image(nsImage: image).resizable()
           .aspectRatio(contentMode: s.largeSnap ? .fit : .fill)
           .frame(width: size.width, height: size.height)
       }
-    }.frame(width: size.width, height: size.height)
-      .clipShape(RoundedRectangle(cornerRadius: radius))
-      .overlay(RoundedRectangle(cornerRadius: radius).stroke(.white.opacity(0.25)))
+    }.frame(maxWidth: .infinity).frame(height: size.height).clipped()
       .overlay(alignment: .bottomLeading) {
         if snap.kind == .video {
-          Image(systemName: "play.fill").font(.system(size: 9)).foregroundStyle(night)
-            .frame(width: 22, height: 16).background(jade, in: Capsule()).padding(5)
+          Image(systemName: "play.fill").font(.system(size: 9)).foregroundStyle(paleInk)
+            .frame(width: 24, height: 17).background(paleFill, in: Capsule()).padding(8)
         }
       }.contentShape(Rectangle()).dragsSnap(snap)
+      .pointerWatched(rest)
       .accessibilityElement()
       .accessibilityLabel(snap.kind == .video ? "Video snap" : "Picture snap")
       .tip("Drag it into another app")
+      .task(id: snap.id) {
+        image = await SnapPictures.load(snap)
+        // Its shape is known now.
+        if s.showsFullResult { s.onHUD(true) }
+      }.onDisappear { waiting?.cancel() }
+  }
+  private func rest(_ inside: Bool) {
+    waiting?.cancel()
+    guard inside, !s.largeSnap else { return }
+    waiting = Task {
+      try? await Task.sleep(nanoseconds: 350_000_000)
+      if !Task.isCancelled, NSEvent.pressedMouseButtons == 0, s.shownSnap?.id == snap.id {
+        s.largeSnap = true
+      }
+    }
   }
 }
 
@@ -319,15 +462,15 @@ private struct PromptField: View {
     let prompt = s.shownSnap != nil ? "What should happen with this?" : "What should I change?"
     TextField(
       "", text: $s.addition,
-      prompt: Text(prompt).foregroundColor(.white.opacity(0.6)), axis: .vertical
+      prompt: Text(prompt).foregroundColor(.white.opacity(0.55)), axis: .vertical
     ).textFieldStyle(.plain).font(.system(size: 13)).lineLimit(1...4).focused($focused)
       .onSubmit { s.submitWords() }
       .onExitCommand { s.closeWords() }
       .padding(.horizontal, 10)
       .frame(width: ResultBox.inner, height: ResultBox.field(s.addition))
-      .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 9))
+      .background(night, in: RoundedRectangle(cornerRadius: 9))
       .overlay(
-        RoundedRectangle(cornerRadius: 9).stroke(focused ? jade : .white.opacity(0.18))
+        RoundedRectangle(cornerRadius: 9).strokeBorder(.white.opacity(focused ? 0.45 : 0.18))
           .allowsHitTesting(false))
       .accessibilityLabel(prompt).tip("Return to use it, Esc to close")
       .onAppear { DispatchQueue.main.async { focused = true } }
