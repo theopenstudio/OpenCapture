@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.0
+
+- Warn while you are recording when the microphone hears nothing. The widget says **Can't hear you** with the microphone's name and a **Sound Settings** button, 4 seconds after you start or 15 seconds after the sound stops. Recording goes on, and the warning goes away when sound comes in. You used to find out only after you had finished.
+
 ## 1.13.0
 
 - Ask **Save this?** when a recording of three seconds or more is cancelled, with **Keep going**, **Save draft** and **Discard**. Without an answer it is saved as a draft after five seconds. It used to be deleted. Cancelling a screen video asks the same.

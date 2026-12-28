@@ -170,7 +170,11 @@ struct Indicator: View {
       case .cancelling: SavePill(s: s)
       case .asking: TransformField(s: s)
       case .picking: Color.clear.accessibilityHidden(true)
-      case .filming, .recording: RecordingPill(s: s).padding(.bottom, 3)
+      case .filming, .recording:
+        VStack(spacing: 6) {
+          if let quiet = s.quietMicrophone { QuietPill(s: s, microphone: quiet) }
+          RecordingPill(s: s)
+        }.padding(.bottom, 3)
       case .snapping:
         pill {
           ProgressView().controlSize(.small).scaleEffect(0.8).frame(width: 16, height: 16)
@@ -371,6 +375,36 @@ struct RecordingPill: View {
   ) -> some View {
     Button(action: run) { label().frame(width: width, height: 28).contentShape(Rectangle()) }
       .tip(name).accessibilityLabel(name)
+  }
+}
+
+/// Over the recording pill while the microphone hears nothing.
+struct QuietPill: View {
+  let s: Studio, microphone: String
+  static let height: CGFloat = 32
+  private static let button = "Sound Settings", spacing: CGFloat = 8, side: CGFloat = 13, icon: CGFloat = 15
+  static func words(_ microphone: String) -> String {
+    microphone.isEmpty ? "Can't hear you" : "Can't hear you · " + microphone.prefix(30)
+  }
+  /// Measured, so the panel can be sized before it is drawn.
+  static func width(_ microphone: String) -> CGFloat {
+    func wide(_ text: String, _ weight: NSFont.Weight) -> CGFloat {
+      (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 11.5, weight: weight)])
+        .width.rounded(.up) + 1
+    }
+    return side * 2 + icon + spacing * 2 + wide(words(microphone), .medium) + wide(button, .semibold)
+  }
+  var body: some View {
+    HStack(spacing: Self.spacing) {
+      Image(systemName: "mic.slash").foregroundStyle(.orange).frame(width: Self.icon)
+        .accessibilityHidden(true)
+      Text(Self.words(microphone)).fontWeight(.medium).lineLimit(1).fixedSize()
+        .accessibilityLabel("The microphone hears nothing. \(microphone)")
+      Button(Self.button) { s.openSoundSettings() }.buttonStyle(.plain).fontWeight(.semibold)
+        .foregroundStyle(jade).fixedSize().tip("Choose another microphone. Recording goes on.")
+    }.font(.system(size: 11.5)).frame(width: Self.width(microphone), height: Self.height)
+      .background(night, in: Capsule())
+      .overlay(Capsule().stroke(.orange.opacity(0.55), lineWidth: 0.8).allowsHitTesting(false))
   }
 }
 

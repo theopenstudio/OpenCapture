@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory(dir=dest.parent,prefix=".openspeech-build-") as
     run("iconutil","-c","icns",iconset,"-o",resources/"OpenSpeech.icns")
     with (contents/"Info.plist").open("wb") as f:
         plistlib.dump(dict(CFBundleName="OpenSpeech",CFBundleDisplayName="OpenSpeech",CFBundleExecutable="OpenSpeech",
-            CFBundleIdentifier="local.stilltype.studio",CFBundleShortVersionString="1.13.0",CFBundleVersion="30",
+            CFBundleIdentifier="local.stilltype.studio",CFBundleShortVersionString="1.14.0",CFBundleVersion="31",
             CFBundlePackageType="APPL",CFBundleIconFile="OpenSpeech",LSMinimumSystemVersion="15.0",LSUIElement=True,
             NSHighResolutionCapable=True,NSMicrophoneUsageDescription="Record your dictation locally while the recording indicator is visible.",
             NSInputMonitoringUsageDescription="Recognize your dictation shortcuts when you are typing in another app."),f)

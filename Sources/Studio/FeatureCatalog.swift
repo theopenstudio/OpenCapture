@@ -90,6 +90,18 @@ enum FeatureCatalog {
       intents: ["cancel", "escape", "I pressed esc by mistake", "keep my recording", "discard"],
       since: "1.13.0", icon: .symbol("xmark.circle")),
     Feature(
+      slug: "quiet-microphone", topic: .speak, title: "Know when the microphone is silent",
+      summary:
+        "If the microphone hears nothing for 4 seconds after you start, the widget says **Can't hear you** with the microphone's name. Click **Sound Settings** to choose another one.",
+      highlights: [
+        "Recording goes on, and the warning goes away when sound comes in.",
+        "If the sound stops later in a recording, it warns after 15 seconds. Pauses to think are left alone.",
+      ],
+      intents: [
+        "microphone not working", "wrong microphone", "muted", "no speech heard", "it does not hear me",
+      ],
+      since: "1.14.0", icon: .symbol("mic.slash")),
+    Feature(
       slug: "spoken-commands", topic: .speak, title: "Say punctuation and new lines",
       summary:
         "Say the mark or the break as you talk. **Hello comma world period** becomes **Hello, world.** Say **new line**, **new paragraph** or **bullet point** to lay out the text.",

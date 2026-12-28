@@ -13,6 +13,7 @@ This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text th
 - [Tap once instead of holding](#tap-to-toggle)
 - [Pause, then carry on](#pause)
 - [Stop an accidental cancel](#save-this)
+- [Know when the microphone is silent](#quiet-microphone)
 - [Say punctuation and new lines](#spoken-commands)
 - [Turn speech into an email or list](#transform)
 - [Choose how much gets cleaned up](#writing-modes)
@@ -119,6 +120,16 @@ Press Esc or click the red x on a recording of 3 seconds or more, and OpenSpeech
 - Starting a new recording also saves the old one as a draft.
 
 *New in 1.13.0*
+
+<a id="quiet-microphone"></a>
+### Know when the microphone is silent
+
+If the microphone hears nothing for 4 seconds after you start, the widget says **Can't hear you** with the microphone's name. Click **Sound Settings** to choose another one.
+
+- Recording goes on, and the warning goes away when sound comes in.
+- If the sound stops later in a recording, it warns after 15 seconds. Pauses to think are left alone.
+
+*New in 1.14.0*
 
 <a id="spoken-commands"></a>
 ### Say punctuation and new lines

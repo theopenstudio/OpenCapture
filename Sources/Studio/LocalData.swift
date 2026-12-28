@@ -14,7 +14,7 @@ enum DiagnosticEvent: String, Codable {
   case launched, permissionsChanged, modelsReady, modelFailure, recordingStarted, recordingFailed
   case paused, resumed, cancelling, kept, cancelled, transcribed, cleanupFallback, delivery, pasteBack, undo
   case processingFailed, libraryChanged, transformRequested, transformed, transformFailed
-  case pictureFailed, promptPasted, microphoneOpened, snapTaken, snapFailed
+  case pictureFailed, promptPasted, microphoneOpened, microphoneQuiet, snapTaken, snapFailed
   case drafted, salvaged
   case demoSaved, demoFailed
 }
@@ -32,7 +32,7 @@ struct DiagnosticLine: Codable {
   var microphone: Bool?
   var accessibility: Bool?
   var shortcuts: Bool?
-  /// The loudest moment of a take without words, to spot a silent microphone.
+  /// The loudest moment of a take without words or sound, to spot a silent microphone.
   var decibels: Int?
 }
 
