@@ -42,6 +42,8 @@ struct Shelf {
   var unheard: String?
   /// It came from the Drive, not from the last recording.
   var kept = false
+  /// Pinned ones are never cleared.
+  var pinned = false
   var isEmpty: Bool {
     shots.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
   }
@@ -53,7 +55,7 @@ struct ShelfFolder {
   static let lifetime = 24.0 * 3600, record = "prompt.json"
   var root = FileManager.default.homeDirectoryForCurrentUser
     .appendingPathComponent(".openspeech/shelf", isDirectory: true)
-  private static func isOurs(_ url: URL) -> Bool {
+  static func isOurs(_ url: URL) -> Bool {
     let name = url.lastPathComponent
     guard name.range(of: #"^\d{8}-\d{6}(-\d+)?$"#, options: .regularExpression) != nil,
       let kind = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
@@ -548,7 +550,8 @@ extension Studio {
     if next.isEmpty { clearShelf() } else { onHUD(true) }
   }
   func clearShelf() {
-    if let shelf, !shelf.shared {
+    // One that was pinned in the Drive is wanted, so it stays.
+    if let shelf, !shelf.shared, !prompts.isPinned(shelf.id) {
       if let folder = shelf.folder { shelfFolder.remove(folder) }
       prompts.delete(shelf.id)
       names.forget([shelf.id.uuidString])

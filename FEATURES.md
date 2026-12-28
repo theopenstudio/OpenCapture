@@ -51,6 +51,7 @@ This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text th
 **Find it again**
 
 - [Find anything in your Drive](#drive)
+- [Old captures clear themselves](#clearing)
 - [Every capture has a name](#capture-names)
 - [See everything you captured](#tray)
 - [Show only one kind of capture](#tray-filters)
@@ -229,7 +230,7 @@ Hold ⌃⌥ and draw a circle around something with the pointer. No clicking. Ea
 
 - A green line follows the pointer, so you see what you draw. Come back near the start and the circle closes by itself.
 - Pictures need **Screen Recording**. Without it, your words are still kept.
-- Pictures are private to you on this Mac and are kept in the **Drive** until you delete them.
+- Pictures are private to you on this Mac and are kept in the **Drive**. Old Magic Captures that are not pinned go to the Trash.
 
 *New in 1.9.0*
 
@@ -276,7 +277,7 @@ Press ⇧⌘2. Drag an area, click a window, or press Return for the whole scree
 
 - Press Esc to give up.
 - The widget and the picker are never in the picture.
-- Snaps are ordinary files in **Recordings/Snaps** in your home folder, or in a folder you choose. Nothing is deleted by itself.
+- Snaps are ordinary files in **Recordings/Snaps** in your home folder, or in a folder you choose. Old ones that are not pinned go to the Trash.
 - It needs **Screen Recording** permission.
 
 *New in 1.10.0*
@@ -389,7 +390,7 @@ Rest the pointer on the card of a new snap and click **Add a prompt**. Type your
 Rest the pointer on the card of a new snap. It opens with **Copy** and icons for **Path**, **Pin** and **Toss**. Snaps under the camera and in the menu bar have the same four.
 
 - **Copy** copies the picture or video. **Path** copies where the file is.
-- **Pin** keeps a snap easy to find.
+- **Pin** keeps a snap easy to find, and it is never cleared.
 - **Toss** moves it to the Trash. Click **Undo** to bring it back.
 - Rest the pointer on the picture in the card to see it large, or drag it into another app.
 
@@ -427,10 +428,24 @@ Open **Drive** in the OpenCapture window. Everything you said, circled, snapped 
 - Search by name, by what was said, the app, the kind or the day, such as **video December 27**.
 - Copy it, play it, show it in Finder, or drag it into another app. **Bring back** holds a Magic Capture again.
 - Rest the pointer on a card for **Copy**, **Pin** and more. The size at the top is everything together, and **Show in Finder** has it for each kind.
-- Everything stays on this Mac and is kept until you delete it.
+- Everything stays on this Mac. Words are kept until you delete them.
+- Pictures, videos and Magic Captures that are not pinned go to the Trash after a while. Each card says how long it has.
 - Turn off **Keep Magic Captures in the Drive** in **Settings → Magic Capture** to delete their pictures after 24 hours.
 
 *New in 1.13.0*
+
+<a id="clearing"></a>
+### Old captures clear themselves
+
+Pictures, videos and Magic Captures that are not pinned stay for at most 7 days, the newest 50 of them. Older ones go to the Trash. Change both numbers under **Keep the newest** and **For at most** in **Settings → Storage**.
+
+- **Pin** one in the **Drive** to keep it for good. Words and dictations are not cleared.
+- Put one back from the Trash and it stays from then on.
+- Captures from before this arrived stay for another 7 days.
+- Only files OpenCapture made are cleared. One you renamed in Finder stays.
+- Something in use stays, such as a picture in a Magic Capture or a draft.
+
+*New in 1.25.0*
 
 <a id="capture-names"></a>
 ### Every capture has a name

@@ -41,7 +41,8 @@ struct SnapFolders: Codable, Equatable {
   private var pins = Set<String>()
   private let thumbnails = NSCache<NSString, NSImage>()
   /// Moves a file to the Trash and says where it went.
-  var trash: (URL) throws -> URL = { url in
+  var trash: (URL) throws -> URL = SnapStore.moveToTrash
+  static let moveToTrash: (URL) throws -> URL = { url in
     var place: NSURL?
     try Files.fm.trashItem(at: url, resultingItemURL: &place)
     guard let place else { throw Issue("The Trash did not say where the file went.") }
@@ -127,6 +128,19 @@ struct SnapFolders: Codable, Equatable {
     format.locale = Locale(identifier: "en_US_POSIX")
     format.dateFormat = "yyyyMMdd-HHmmss"
     return Self.free("snap-" + format.string(from: now), kind.rawValue, in: folder)
+  }
+  /// The name `newFile` gives. A file renamed since is the person's, and is not cleared.
+  nonisolated static func isNamedByUs(_ name: String) -> Bool {
+    name.range(of: #"^snap-\d{8}-\d{6}(-\d+)?\.(png|mp4)$"#, options: .regularExpression) != nil
+  }
+  nonisolated static let heldNote = "app.openspeech.held-from"
+  /// For a video saved from Drafts, which was recorded days ago and is only now a snap.
+  nonisolated static func holdAgain(_ url: URL, from date: Date = Date()) {
+    let value = Array(String(date.timeIntervalSince1970).utf8)
+    setxattr(url.path, heldNote, value, value.count, 0, 0)
+  }
+  nonisolated static func heldFrom(_ url: URL) -> Date? {
+    CaptureNames.note(heldNote, url).flatMap(Double.init).map(Date.init(timeIntervalSince1970:))
   }
   private static func free(_ name: String, _ type: String, in folder: URL) -> URL {
     var url = folder.appendingPathComponent(name + "." + type), copy = 2
@@ -235,6 +249,12 @@ struct SnapFolders: Codable, Equatable {
     thumbnails.removeObject(forKey: snap.id as NSString)
     tossed = (snap, place)
     reload()
+  }
+  /// Clearing an old one. What the person tossed themselves can still be undone.
+  /// The list is read again by the caller, once for all of them.
+  func clear(_ snap: Snap) throws {
+    _ = try trash(snap.url)
+    thumbnails.removeObject(forKey: snap.id as NSString)
   }
   @discardableResult func undoToss() -> Bool {
     guard let last = tossed, !Files.fm.fileExists(atPath: last.snap.url.path),

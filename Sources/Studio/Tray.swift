@@ -150,7 +150,7 @@ struct TrayView: View {
     }.buttonStyle(.plain)
   }
   private static func name(_ filter: CaptureFilter) -> String {
-    filter == .pinned ? "pinned snaps" : filter.rawValue.lowercased()
+    filter == .pinned ? "pinned captures" : filter.rawValue.lowercased()
   }
   private var order: some View {
     HStack {
@@ -328,6 +328,11 @@ struct TrayView: View {
           }
         }
         link("Copy", "Copy the words with a link to each picture") { copy(item) }
+        if prompts.prompts.contains(where: { $0.id == shelf.id }) {
+          link(shelf.pinned ? "Unpin" : "Pin", shelf.pinned ? "Unpin" : "Pin it, so it stays") {
+            s.pinPrompt(shelf.id, !shelf.pinned)
+          }
+        }
       }.fixedSize()
     }
   }

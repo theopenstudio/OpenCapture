@@ -18,6 +18,43 @@ struct StoragePanel: View {
   @ViewState private var events = [DiagnosticLine]()
   @ViewState private var removal: DataRemoval?
   @ViewState private var refresh = 0
+  /// A stricter choice that waits for a yes.
+  @ViewState private var stricter: (limits: HoldRule.Limits, count: Int)?
+  private func choose(_ limits: HoldRule.Limits) {
+    if let count = s.askHolds(limits) { stricter = (limits, count) }
+  }
+  private var clearing: some View {
+    let limits = s.library.preferences.holds
+    return SettingGroup("Clearing", note: HoldWords.note) {
+      limitRow(
+        "Keep the newest",
+        Binding(get: { limits.count }, set: { choose(.init(count: $0, days: limits.days)) }),
+        HoldWords.countChoices.map { ($0, HoldWords.count($0)) })
+      limitRow(
+        "For at most",
+        Binding(get: { limits.days }, set: { choose(.init(count: limits.count, days: $0)) }),
+        HoldWords.dayChoices.map { ($0, HoldWords.days($0)) })
+    }.alert(
+      HoldWords.question(stricter?.count ?? 0),
+      isPresented: Binding(get: { stricter != nil }, set: { if !$0 { stricter = nil } }),
+      presenting: stricter
+    ) { wanted in
+      Button("Cancel", role: .cancel) {}
+      Button("Move to Trash", role: .destructive) { s.setHolds(wanted.limits) }
+    } message: { _ in
+      Text("Pinned ones stay. You can put them back from the Trash.")
+    }
+  }
+  /// The choices go under the name where the window is too narrow for both.
+  private func limitRow(_ title: String, _ value: Binding<Int?>, _ options: [(Int?, String)]) -> some View {
+    ViewThatFits(in: .horizontal) {
+      SettingRow(title) { Choices(title, selection: value, options) }
+      VStack(alignment: .leading, spacing: 8) {
+        SettingLabel(title: title, detail: "", listed: true)
+        Choices(title, selection: value, options)
+      }
+    }
+  }
   private func size(_ bytes: Int) -> String {
     bytes == 0 ? "0 bytes" : ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
   }
@@ -64,6 +101,7 @@ struct StoragePanel: View {
           line("Installed and bundled models", usage.models)
         }
       }
+      clearing
       SettingGroup("Delete") {
         removes(
           "Retained audio", "The sound you kept. The words stay", .allAudio,

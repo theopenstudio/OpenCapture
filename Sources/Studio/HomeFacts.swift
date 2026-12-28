@@ -5,6 +5,8 @@ import Foundation
 enum HomeNeed: Identifiable {
   case permission(name: String, title: String, detail: String), model, draft(Draft), prompt(Shelf)
   case suggestion(Term)
+  /// The first note about old captures being cleared.
+  case clearing(HoldRule.Limits)
   var id: String {
     switch self {
     case .permission(let name, _, _): return name
@@ -12,6 +14,7 @@ enum HomeNeed: Identifiable {
     case .draft(let draft): return draft.id.uuidString
     case .prompt(let shelf): return shelf.id.uuidString
     case .suggestion(let term): return HomeFacts.key(term)
+    case .clearing: return "clearing"
     }
   }
 }
@@ -28,7 +31,7 @@ enum HomeFacts {
   /// What stops the app from working comes first, then what could be lost, then the rest.
   static func needs(
     mic: Bool, access: Bool, keys: Bool, model: Bool, drafts: [Draft], held: Shelf?,
-    suggestions: [Term]
+    suggestions: [Term], clearing: HoldRule.Limits? = nil
   ) -> [HomeNeed] {
     var all = [HomeNeed]()
     if !mic {
@@ -44,6 +47,7 @@ enum HomeFacts {
         name: "Keyboard", title: "Allow the keyboard", detail: "Your shortcuts do not work in other apps yet."))
     }
     if model { all.append(.model) }
+    if let clearing { all.append(.clearing(clearing)) }
     all += drafts.map(HomeNeed.draft)
     if let held, !held.isEmpty { all.append(.prompt(held)) }
     return all + suggestions.map(HomeNeed.suggestion)

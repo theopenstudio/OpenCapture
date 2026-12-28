@@ -137,16 +137,17 @@ struct DrivePage: View {
       (filter.map(item.fits) ?? true)
         && (search.isEmpty || DriveList.fits(item, search, names: names.searchable(item)))
     }
+    let hold = s.holding()
     Group {
       if let index = list.firstIndex(where: { $0.id == s.driveItem }) {
         DriveDetail(
           s: s, item: list[index], wide: wide, newer: index > 0 ? list[index - 1].id : nil,
           older: index + 1 < list.count ? list[index + 1].id : nil, edit: edit, remove: remove,
-          rename: rename, names: names
+          rename: rename, names: names, held: hold.labels[list[index].id]
         ).id(list[index].id)
           .onGeometryChange(for: Bool.self) { $0.size.width >= 940 } action: { wide = $0 }
       } else {
-        overview(all, list)
+        overview(all, list, hold)
       }
     }
     .dataRemovalAlert($removal, studio: s)
@@ -170,7 +171,7 @@ struct DrivePage: View {
       if !Task.isCancelled { usage = result }
     }
   }
-  private func overview(_ all: [Capture], _ list: [Capture]) -> some View {
+  private func overview(_ all: [Capture], _ list: [Capture], _ hold: Holding) -> some View {
     let side: CGFloat = wide ? 34 : 24
     return ScrollView {
       VStack(alignment: .leading, spacing: 16) {
@@ -178,6 +179,7 @@ struct DrivePage: View {
           Text(usage?.line ?? "").foregroundStyle(muted).lineLimit(1).help(usage?.kinds ?? "")
           finder
         }
+        if !hold.limits.isOff { HoldLine(hold: hold).padding(.top, -8) }
         if wide {
           HStack(spacing: 16) {
             chips(all).fixedSize().layoutPriority(1)
@@ -201,8 +203,10 @@ struct DrivePage: View {
           ForEach(DriveList.days(list)) { day in
             Section {
               ForEach(day.items) { item in
-                DriveCard(s: s, names: names, item: item, edit: edit, remove: remove, rename: rename)
-                  .id(item.id)
+                DriveCard(
+                  s: s, names: names, item: item, edit: edit, remove: remove, rename: rename,
+                  held: hold.labels[item.id]
+                ).id(item.id)
               }
             } header: {
               Text(day.title).font(.heading).frame(maxWidth: .infinity, alignment: .leading)
@@ -264,6 +268,24 @@ struct DrivePage: View {
     case .prompt(let shelf, _): removal = .prompt(shelf.id)
     case .snap(let snap): s.tossSnap(snap)
     }
+  }
+}
+
+/// How many are held, and whether one goes soon.
+private struct HoldLine: View {
+  let hold: Holding
+  var body: some View {
+    HStack(spacing: 10) {
+      Text(HoldWords.holding(hold.held, of: hold.limits.count)).monospacedDigit()
+      if let limit = hold.limits.count {
+        Capsule().fill(raised).frame(width: 96, height: 3).overlay(alignment: .leading) {
+          Capsule().fill(dim).frame(width: 96 * min(1, CGFloat(hold.held) / CGFloat(limit)))
+        }.accessibilityHidden(true)
+      }
+      if let next = hold.next { Text(next).foregroundStyle(amber) }
+      Spacer(minLength: 0)
+    }.font(.small).foregroundStyle(muted).lineLimit(1).help(HoldWords.change)
+      .accessibilityElement(children: .combine)
   }
 }
 
@@ -364,6 +386,8 @@ struct DriveCard: View {
   let edit: (UUID) -> Void
   let remove: (Capture) -> Void
   let rename: (Capture) -> Void
+  /// How long it still has. Nil says nothing.
+  var held: String?
   @ViewState var hovering = false
   @ViewState private var copied = false
   var body: some View {
@@ -378,11 +402,16 @@ struct DriveCard: View {
         HStack(spacing: 5) {
           Text(DriveList.caption(item)).lineLimit(1)
           if item.fits(.pinned) { Image(systemName: "pin.fill").font(.system(size: 9)) }
+          if let held {
+            Text("· " + held).foregroundStyle(held == "Goes today" ? amber : dim).lineLimit(1).fixedSize()
+              .help(HoldWords.change)
+          }
         }.font(.small).foregroundStyle(muted).padding(.top, 2)
       }.contentShape(Rectangle())
     }.buttonStyle(.plain)
       .accessibilityLabel(
-        "\(names.name(item)), \(DriveList.kind(item)), \(DriveActions.words(item)), \(SnapList.caption(item.made))")
+        "\(names.name(item)), \(DriveList.kind(item)), \(DriveActions.words(item)), \(SnapList.caption(item.made))"
+          + (held.map { ", " + $0 } ?? ""))
       .overlay(alignment: .topTrailing) { if hovering || copied { tools } }
       .onHover { hovering = $0 }.contextMenu { more(copy: true) }
     if case .snap(let snap) = item { card.dragsSnap(snap) } else { card }
@@ -395,12 +424,12 @@ struct DriveCard: View {
       } label: {
         Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
       }.help(copied ? "Copied" : "Copy")
-      if case .snap(let snap) = item {
+      if let pinned = DriveActions.pinned(item, s) {
         Button {
-          s.pinSnap(snap, !snap.pinned)
+          DriveActions.pin(item, !pinned, s)
         } label: {
-          Label(snap.pinned ? "Unpin" : "Pin", systemImage: snap.pinned ? "pin.slash" : "pin")
-        }.help(snap.pinned ? "Unpin" : "Pin")
+          Label(pinned ? "Unpin" : "Pin", systemImage: pinned ? "pin.slash" : "pin")
+        }.help(pinned ? "Unpin" : "Pin")
       }
       Menu {
         more(copy: false)
@@ -420,6 +449,9 @@ struct DriveCard: View {
       Button("Bring back") { s.bringBack(shelf) }.disabled(s.phase != .idle || s.pasting)
       if let folder = shelf.folder, !shelf.shots.isEmpty {
         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
+      }
+      if copy, let pinned = DriveActions.pinned(item, s) {
+        Button(pinned ? "Unpin" : "Pin") { DriveActions.pin(item, !pinned, s) }
       }
     case .snap(let snap):
       if copy { Button(snap.pinned ? "Unpin" : "Pin") { s.pinSnap(snap, !snap.pinned) } }
@@ -459,6 +491,21 @@ struct DriveCard: View {
 }
 
 @MainActor enum DriveActions {
+  /// Nil when it cannot be pinned: words, and a prompt that is not saved in the Drive.
+  static func pinned(_ item: Capture, _ s: Studio) -> Bool? {
+    switch item {
+    case .words: return nil
+    case .snap(let snap): return snap.pinned
+    case .prompt(let shelf, _): return s.prompts.prompts.first { $0.id == shelf.id }?.pinned
+    }
+  }
+  static func pin(_ item: Capture, _ on: Bool, _ s: Studio) {
+    switch item {
+    case .words: break
+    case .snap(let snap): s.pinSnap(snap, on)
+    case .prompt(let shelf, _): s.pinPrompt(shelf.id, on)
+    }
+  }
   static func words(_ item: Capture) -> String {
     switch item {
     case .words(let entry): return entry.text
@@ -484,6 +531,8 @@ private struct DriveDetail: View {
   let remove: (Capture) -> Void
   let rename: (Capture) -> Void
   @ObservedObject var names: CaptureNames
+  /// How long it still has. Nil says nothing.
+  var held: String?
   @Environment(\.searching) private var searching
   @StateObject private var player = DraftPlayer()
   @ViewState private var copied = false
@@ -513,6 +562,7 @@ private struct DriveDetail: View {
             }.buttonStyle(.plain).foregroundStyle(muted).help("Rename…").accessibilityLabel("Rename…")
           }
           Text(when).foregroundStyle(muted).lineLimit(1).truncationMode(.middle)
+            .help(held == nil ? "" : HoldWords.change)
         }.contentShape(Rectangle()).contextMenu { Button("Rename…") { rename(item) } }
         Spacer(minLength: 0)
         Button {
@@ -532,7 +582,7 @@ private struct DriveDetail: View {
   private var when: String {
     var what = DriveList.kind(item)
     if case .words(let entry) = item, !entry.application.isEmpty { what += " in " + entry.application }
-    let line = what + ", " + DriveList.when(item.made)
+    let line = what + ", " + DriveList.when(item.made) + (held.map { ", " + $0 } ?? "")
     if case .snap(let snap) = item { return line + ", " + snap.name }
     return line
   }
@@ -603,6 +653,9 @@ private struct DriveDetail: View {
       case .prompt(let shelf, _):
         Button("Bring back") { s.bringBack(shelf) }.disabled(s.phase != .idle || s.pasting)
           .help("Hold it above the Dock again, to edit it or paste it into an agent")
+        if let pinned = DriveActions.pinned(item, s) {
+          Button(pinned ? "Unpin" : "Pin") { DriveActions.pin(item, !pinned, s) }
+        }
         if let folder = shelf.folder, !shelf.shots.isEmpty {
           Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
         }

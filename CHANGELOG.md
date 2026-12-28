@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.25.0
+
+- Old captures now clear themselves. Pictures, videos and Magic Captures that are not pinned stay for at most 7 days, the newest 50 of them. Older ones go to your Mac's Trash. Words and dictations are not touched.
+- Captures from before this update leave 7 days after it, unless you pin them. Put one back from the Trash and it stays from then on.
+- Change both numbers, or turn a limit off, under **Settings → Storage**. A stricter choice asks before it moves anything.
+- You can now pin a Magic Capture, on its card, in its menu, on the large view and in the menu bar list.
+- The **Drive** says how many it holds, and each card says how long it has left.
+
 ## 1.24.0
 
 - A new icon: one shape that speaks and points, with a point at its top left and waves leaving it. It is in the Dock, the menu bar, the window and the widget.

@@ -277,6 +277,8 @@ extension Studio {
     do {
       let url = try snaps.newFile(.video, now: draft.made)
       try Files.fm.moveItem(at: drafts.file(draft), to: url)
+      // It was recorded days ago, but it is new here. Its days start now.
+      SnapStore.holdAgain(url)
       drafts.delete(draft)
       log(.salvaged, outcome: draft.kind.rawValue)
       if snaps.folder(.video) == snaps.root { return show(try snaps.added(url), "Saved") }
