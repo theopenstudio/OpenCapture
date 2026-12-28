@@ -31,6 +31,9 @@ struct Preferences: Codable {
   var snapFaceSpot: FaceSpot?
   var cameraShelf: Bool?
   var forgetsPrompts: Bool?
+  var appearance: Appearance?
+  /// Suggestions for the dictionary that were turned down on Home.
+  var ignoredTerms: [String]?
 }
 struct Library: Codable {
   var feedback: [FeedbackNote]?
@@ -39,7 +42,7 @@ struct Library: Codable {
   var preferences = Preferences()
 }
 enum Page: String, CaseIterable {
-  case desk = "Dictation"
+  case desk = "Home"
   case drive = "Drive"
   case history = "History"
   case drafts = "Drafts"
@@ -50,13 +53,13 @@ enum Page: String, CaseIterable {
   var icon: String {
     switch self {
     case .feedback: return "bubble.left"
-    case .desk: return "waveform"
-    case .drive: return "externaldrive"
-    case .history: return "clock.arrow.circlepath"
-    case .drafts: return "tray.and.arrow.down"
-    case .dictionary: return "character.book.closed"
+    case .desk: return "house"
+    case .drive: return "square.grid.2x2"
+    case .history: return "clock"
+    case .drafts: return "tray"
+    case .dictionary: return "book.closed"
     case .settings: return "slider.horizontal.3"
-    case .features: return "square.grid.2x2"
+    case .features: return "sparkle"
     }
   }
 }
@@ -69,7 +72,9 @@ enum Page: String, CaseIterable {
 }
 
 @MainActor final class Studio: ObservableObject {
-  @Published var library = Library()
+  @Published var library = Library() { didSet { libraryVersion &+= 1 } }
+  /// Goes up with every change, so a page can tell whether what it worked out still holds.
+  private(set) var libraryVersion = 0
   @Published var dataRevision = 0
   let diagnostics: LocalDiagnostics
   var canChangeData: Bool { phase == .idle && !lockedLibrary }
@@ -143,6 +148,8 @@ enum Page: String, CaseIterable {
   @Published var shownSnap: Snap?
   @Published var shownPrompt: Shelf?
   @Published var largeSnap = false { didSet { if largeSnap != oldValue { onHUD(true) } } }
+  /// The result card starts slim. The pointer or VoiceOver opens it. See ResultCard.swift.
+  @Published var fullResult = false
   /// The field for adding words to what is on show.
   @Published var adding = false
   @Published var addition = "" { didSet { if adding { onHUD(true) } } }
@@ -192,7 +199,9 @@ enum Page: String, CaseIterable {
   @Published var demo: Demo?
   /// The feature that is open on the Features page, and the part of Settings to open.
   @Published var openFeature: String?
-  var openSection: String?
+  @Published var openSection: String?
+  /// The setting in that part to scroll to.
+  var openSetting: String?
   /// A film of its own, so snaps can be shown in a demo.
   var demoFilm: SnapFilming?, demoFile: URL?, demoRuns = false
   var demoDisplay: () -> NSScreen? = { NSScreen.main }
@@ -220,6 +229,8 @@ enum Page: String, CaseIterable {
   var ownWindows: () -> [CGWindowID] = { [] }
   var promptTarget: () -> PromptTarget? = { FrontApp() }
   var promptBoard = NSPasteboard.general
+  /// The one macOS uses now.
+  var microphoneName = { AVCaptureDevice.default(for: .audio)?.localizedName ?? "" }
   var keysReleased: () async -> Void = { await FrontApp.keysReleased() }
   var defaults = UserDefaults.standard
   private var lastShelfSweep: Double = 0
@@ -1316,6 +1327,9 @@ enum Page: String, CaseIterable {
           receiptUntil = uptime + previewFraction * receiptSpan
         }
         previewFraction = min(1, max(0, (receiptUntil - uptime) / receiptSpan))
+      } else if widgetHovered, offersDrafts || receipt == Self.tossed {
+        // A card with a button never leaves while someone reaches for it.
+        receiptUntil = max(receiptUntil, uptime + 1.5)
       }
       if uptime >= receiptUntil {
         receipt = ""

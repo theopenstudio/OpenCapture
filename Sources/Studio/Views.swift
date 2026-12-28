@@ -1,543 +1,155 @@
-import AVFoundation
 import AppKit
 import DictationCore
 import SwiftUI
 
 typealias ViewState<Value> = SwiftUI.State<Value>
 
-let paper = Color(red: 0.966, green: 0.961, blue: 0.937)
-let ink = Color(red: 0.105, green: 0.157, blue: 0.147)
-let fern = Color(red: 0.15, green: 0.34, blue: 0.275)
-let muted = Color(red: 0.33, green: 0.38, blue: 0.35)
-let rule = Color.black.opacity(0.11)
-let mint = Color(red: 0.75, green: 0.88, blue: 0.71)
-private func timeText(_ seconds: Double) -> String {
+func timeText(_ seconds: Double) -> String {
   String(format: "%d:%02d", Int(max(0, seconds)) / 60, Int(max(0, seconds)) % 60)
 }
-private func title(_ s: String, _ size: CGFloat = 34) -> some View {
-  Text(s).font(.system(size: size, weight: .regular, design: .serif)).foregroundStyle(ink)
-}
-private func label(_ s: String) -> some View {
-  Text(s.uppercased()).font(.system(size: 10, weight: .semibold, design: .monospaced)).tracking(
-    1.15
-  ).foregroundStyle(muted)
-}
-private struct Keycap: View {
-  let name: String
-  var body: some View {
-    Text(name).font(.system(size: 12, weight: .medium)).padding(.horizontal, 8).padding(
-      .vertical, 4
-    ).background(Color.white.opacity(0.65), in: RoundedRectangle(cornerRadius: 5)).overlay(
-      RoundedRectangle(cornerRadius: 5).stroke(rule))
-  }
-}
-private struct Plate<Content: View>: View {
-  @ViewBuilder var content: Content
-  var body: some View {
-    VStack(alignment: .leading, spacing: 14) { content }.padding(18).frame(
-      maxWidth: .infinity, alignment: .leading
-    ).background(Color.white.opacity(0.48), in: RoundedRectangle(cornerRadius: 12)).overlay(
-      RoundedRectangle(cornerRadius: 12).stroke(rule))
-  }
-}
-struct BrandMark: View {
-  var body: some View {
-    HStack(alignment: .center, spacing: 2.5) {
-      ForEach(Array([9, 18, 26, 16, 9].enumerated()), id: \.offset) { _, h in
-        Capsule().fill(mint).frame(width: 3, height: CGFloat(h))
-      }
-    }.frame(width: 38, height: 38).background(fern, in: RoundedRectangle(cornerRadius: 11))
-  }
-}
-/// Redraws its content when the first draft comes or the last one goes.
+
+/// Redraws its content when drafts come or go.
 private struct DraftWatch<Content: View>: View {
   @ObservedObject var store: DraftStore
-  @ViewBuilder let content: (Bool) -> Content
-  var body: some View { content(!store.drafts.isEmpty) }
+  @ViewBuilder let content: (Int) -> Content
+  var body: some View { content(store.drafts.count) }
 }
+
+/// The window: a title bar with search, a rail of pages, and the page on its own sheet.
 struct StudioView: View {
+  static let bar: CGFloat = 48, rail: CGFloat = 60
   @ObservedObject var s: Studio
   @ViewState private var selectedEntry: UUID?
+  @ViewState var searching = false
+  /// Only for pictures of the window. Home follows the clock.
+  var homeNow: Date?
+  private var scheme: ColorScheme? { (s.library.preferences.appearance ?? .dark).scheme }
   var body: some View {
-    if s.setup != nil {
-      SetupView(s: s).foregroundStyle(ink).tint(fern).preferredColorScheme(.light)
-        .frame(minWidth: 790, minHeight: 545)
-    } else {
-      studio
-    }
+    Group {
+      if s.setup != nil {
+        SetupView(s: s).background(paper)
+      } else {
+        studio
+      }
+    }.foregroundStyle(ink).font(.words).tint(ink).preferredColorScheme(scheme)
+      .frame(minWidth: 790, minHeight: 545)
   }
   private var studio: some View {
-    HStack(spacing: 0) {
-      VStack(alignment: .leading, spacing: 4) {
-        HStack(spacing: 9) {
-          BrandMark()
-          Text("OpenSpeech").font(.system(size: 24, weight: .medium, design: .serif))
-            .lineLimit(1).minimumScaleFactor(0.7)
-        }.padding(.bottom, 38)
-        DraftWatch(store: s.drafts) { any in
-          // Only when there is something in it, so nobody has to wonder about an empty one.
-          let pages = Page.allCases.filter { $0 != .drafts || any || s.page == .drafts }
-          ForEach(pages, id: \.self) { page in
-            Button {
-              s.stopLearning()
-              s.page = page
-            } label: {
-              HStack(spacing: 12) {
-                Image(systemName: page.icon).frame(width: 18)
-                Text(page.rawValue)
-                Spacer()
-              }.padding(.horizontal, 12).padding(.vertical, 10).contentShape(Rectangle())
-            }.buttonStyle(.plain).foregroundStyle(s.page == page ? mint : Color.white.opacity(0.8))
-              .background(
-                s.page == page ? Color.white.opacity(0.09) : .clear,
-                in: RoundedRectangle(cornerRadius: 9))
+    VStack(spacing: 0) {
+      titleBar
+      HStack(spacing: 0) {
+        rail
+        VStack(alignment: .leading, spacing: 0) {
+          UpdateBanner(s: s)
+          if !s.message.isEmpty { banner }
+          page.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .environment(\.searching, searching)
+        }.background(paper).clipShape(UnevenRoundedRectangle(topLeadingRadius: 14))
+          .overlay {
+            UnevenRoundedRectangle(topLeadingRadius: 14).strokeBorder(rule)
+              .padding(.trailing, -1).padding(.bottom, -1).allowsHitTesting(false)
           }
+      }
+    }.background(backdrop).overlay(alignment: .top) {
+      if searching {
+        ZStack(alignment: .top) {
+          Color.black.opacity(0.28).contentShape(Rectangle()).onTapGesture { searching = false }
+            .accessibilityHidden(true)
+          SearchPanel(s: s, open: $searching).padding(.top, 8)
         }
+      }
+    }.ignoresSafeArea()
+  }
+  private var titleBar: some View {
+    ZStack {
+      HStack(spacing: 8) {
+        BrandMark()
+        Text(BrandMark.name).font(.system(size: 13, weight: .semibold))
         Spacer()
-        HStack(spacing: 7) {
-          Circle().fill(s.ready ? mint : .orange).frame(width: 7, height: 7)
-          Text(
-            s.warming
-              ? "Warming models" : s.ready ? "On-device models ready" : "Models need attention"
-          ).font(.caption)
-        }
-      }.foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 25).frame(width: 197)
-        .background(ink)
-      VStack(alignment: .leading, spacing: 0) {
-        HStack {
-          title(s.page.rawValue)
-          PageHelp(s: s)
-          Spacer()
-          if s.page == .history {
-            Button("Export approved…") { export() }.disabled(
-              !s.library.entries.contains(where: \.approved))
-          }
-        }.padding(.horizontal, 30).padding(.top, 24).padding(.bottom, 18)
-        Divider()
-        UpdateBanner(s: s)
-        if !s.message.isEmpty {
-          HStack {
-            Image(systemName: "info.circle")
-            Text(s.message).font(.callout).textSelection(.enabled)
-            Spacer()
-            Button {
-              s.message = ""
-            } label: {
-              Image(systemName: "xmark")
-            }.buttonStyle(.plain)
-          }.padding(12).background(Color.orange.opacity(0.10))
-        }
-        switch s.page {
-        case .desk:
-          Desk(
-            s: s,
-            select: { id in
-              selectedEntry = id
-              s.page = .history
-            })
-        case .drive:
-          DrivePage(
-            s: s,
-            edit: { id in
-              selectedEntry = id
-              s.page = .history
-            })
-        case .history: History(s: s, selected: $selectedEntry)
-        case .drafts: DraftsPage(s: s)
-        case .dictionary: Vocabulary(s: s)
-        case .settings: Options(s: s)
-        case .features: FeaturesPage(s: s)
-        case .feedback: FeedbackPage(s: s)
-        }
-      }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(paper)
-    }.foregroundStyle(ink).tint(fern).preferredColorScheme(.light).frame(
-      minWidth: 790, minHeight: 545)
-  }
-  private func export() {
-    let p = NSSavePanel()
-    p.nameFieldStringValue = "OpenSpeech-approved.jsonl"
-    if p.runModal() == .OK, let url = p.url {
-      do { try Training.jsonl(s.library.entries).write(to: url, options: .atomic) } catch {
-        s.message = error.localizedDescription
+      }.padding(.leading, 86).accessibilityElement(children: .combine)
+      GeometryReader { box in
+        // In the middle, unless that is where the name is.
+        let x = max(200, (box.size.width - SearchBar.width) / 2)
+        SearchBar(open: $searching).frame(width: min(SearchBar.width, box.size.width - x - 16))
+          .offset(x: x, y: (Self.bar - 30) / 2)
       }
-    }
+    }.frame(height: Self.bar)
   }
-}
-private struct DeskWave: View {
-  @ObservedObject var meter: LevelMeter
-  let active: Bool
-  var body: some View {
-    let levels = meter.levels
-    Canvas { c, sz in
-      for n in 0..<30 {
-        let x = Double(n) / 29
-        let envelope = sin(x * .pi)
-        let h =
-          3
-          + (active ? levels[n % levels.count] : abs(sin(x * 13) + 0.5 * cos(x * 37)) / 1.5)
-          * envelope * (sz.height - 4)
-        c.fill(
-          Path(
-            roundedRect: CGRect(
-              x: x * (sz.width - 3), y: (sz.height - h) / 2, width: 3, height: h),
-            cornerRadius: 1.5), with: .color(mint.opacity(0.9)))
+  private var rail: some View {
+    VStack(spacing: 6) {
+      DraftWatch(store: s.drafts) { count in
+        // Only when there is something in it, so nobody has to wonder about an empty one.
+        ForEach(Page.main.filter { $0 != .drafts || count > 0 || s.page == .drafts }, id: \.self) {
+          RailButton(s: s, page: $0, count: $0 == .drafts ? count : 0)
+        }
       }
-    }.frame(width: 104, height: 47).accessibilityHidden(true)
+      Spacer(minLength: 0)
+      ForEach(Page.foot, id: \.self) { RailButton(s: s, page: $0, count: 0) }
+    }.padding(.top, 8).padding(.bottom, 14).frame(width: Self.rail)
   }
-}
-/// One saved dictation. Resting the pointer on it expands the text and a click copies it.
-/// The list keeps rows open until the pointer leaves it: closing one above the pointer
-/// would slide a different dictation under the click.
-struct DictationRow: View {
-  let entry: Entry
-  let detail: String
-  var open = false
-  var full = false
-  var copy: () -> Bool
-  var onRest: () -> Void
-  let more: String
-  var onMore: () -> Void
-  @ViewState private var hovering = false
-  @ViewState private var copied = 0
-  @ViewState private var showsCopied = false
-  var body: some View {
-    HStack(alignment: .top, spacing: 14) {
+  private var banner: some View {
+    HStack(spacing: 10) {
+      Image(systemName: "info.circle").foregroundStyle(amber)
+      Text(s.message).textSelection(.enabled)
+      Spacer()
       Button {
-        if copy() { copied += 1 }
+        s.message = ""
       } label: {
-        HStack(alignment: .top, spacing: 14) {
-          VStack(alignment: .leading, spacing: 6) {
-            Text(entry.text).lineLimit(full ? nil : open ? 12 : 2).multilineTextAlignment(.leading)
-            Text(detail).font(.caption).foregroundStyle(muted)
+        Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).frame(width: 22, height: 22)
+          .contentShape(Rectangle())
+      }.buttonStyle(.plain).foregroundStyle(muted).help("Close").accessibilityLabel("Close this message")
+    }.padding(.horizontal, 14).padding(.vertical, 9)
+      .background(amber.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+      .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(amber.opacity(0.4)))
+      .padding(.horizontal, 24).padding(.top, 16)
+  }
+  @ViewBuilder private var page: some View {
+    switch s.page {
+    case .desk: HomePage(s: s, now: homeNow, select: openEntry)
+    case .drive: DrivePage(s: s, edit: openEntry)
+    case .history: History(s: s, selected: $selectedEntry)
+    case .drafts: DraftsPage(s: s)
+    case .dictionary: Vocabulary(s: s)
+    case .settings: Options(s: s)
+    case .features: FeaturesPage(s: s)
+    case .feedback: FeedbackPage(s: s)
+    }
+  }
+  private func openEntry(_ id: UUID) {
+    selectedEntry = id
+    s.page = .history
+  }
+}
+extension EnvironmentValues {
+  /// The search is open over the page, so Esc and the arrows are for the search.
+  @Entry var searching = false
+}
+extension Page {
+  static let main: [Page] = [.desk, .drive, .history, .drafts, .dictionary, .features]
+  static let foot: [Page] = [.feedback, .settings]
+}
+private struct RailButton: View {
+  @ObservedObject var s: Studio
+  let page: Page, count: Int
+  @ViewState private var hovering = false
+  var body: some View {
+    let on = s.page == page
+    Button {
+      s.stopLearning()
+      s.page = page
+    } label: {
+      Image(systemName: page.icon).font(.system(size: 15, weight: .medium))
+        .foregroundStyle(on ? ink : hovering ? muted : dim).frame(width: 38, height: 38)
+        .background(on ? railChosen : .clear, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(alignment: .topTrailing) {
+          if count > 0 {
+            Text("\(count)").font(.system(size: 10, weight: .semibold)).foregroundStyle(paper)
+              .padding(.horizontal, 3).frame(minWidth: 15, minHeight: 15)
+              .background(amber, in: Capsule()).offset(x: -1, y: 2)
           }
-          Spacer(minLength: 0)
-          Label(
-            showsCopied ? "Copied" : "Copy", systemImage: showsCopied ? "checkmark" : "doc.on.doc"
-          ).font(.caption.weight(.medium)).foregroundStyle(hovering || showsCopied ? fern : muted)
-            .frame(width: 66, alignment: .leading)
         }.contentShape(Rectangle())
-      }.buttonStyle(.plain).accessibilityHint("Copies this dictation")
-      Button(more, action: onMore).buttonStyle(.plain).font(.caption.weight(.medium))
-        .foregroundStyle(muted)
-    }.onHover { hovering = $0 }
-      .task(id: hovering) {
-        // A short rest keeps rows shut while scrolling or passing over them.
-        guard hovering, (try? await Task.sleep(nanoseconds: 150_000_000)) != nil else { return }
-        onRest()
-      }
-      .task(id: copied) {
-        guard copied > 0 else { return }
-        showsCopied = true
-        guard (try? await Task.sleep(nanoseconds: 1_400_000_000)) != nil else { return }
-        showsCopied = false
-      }
-  }
-}
-private struct Desk: View {
-  @ObservedObject var s: Studio
-  var select: (UUID) -> Void
-  @ViewState private var open = Set<UUID>()
-  var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 22) {
-        VStack(alignment: .leading, spacing: 16) {
-          HStack {
-            Image(systemName: "waveform")
-            Text("MICROPHONE").font(.system(size: 10, weight: .semibold, design: .monospaced))
-              .tracking(1.4)
-            Spacer()
-            Text(timeText(Double(s.elapsedSeconds))).monospacedDigit()
-          }.foregroundStyle(mint)
-          HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 7) {
-              Text(
-                s.phase == .idle
-                  ? (s.warming
-                    ? "Warming up" : !s.mic || !s.keysReady ? "Finish setup" : "Ready to dictate")
-                  : s.cancelling ? "Cancelling" : s.phase.rawValue.capitalized
-              ).font(.system(size: 34, weight: .regular, design: .serif))
-              Text(
-                s.keys.usesHold
-                  ? "Hold \(s.keys.bindings[.toggle]?.label ?? "⌥⌘") to speak. Release to insert."
-                  : "Tap \(s.keys.bindings[.toggle]?.label ?? "⌥⌘") to start or finish."
-              ).foregroundStyle(.white.opacity(0.8))
-              if let agent = s.agentShortcut {
-                Text("Hold \(agent.label) to talk and circle things for an AI agent.")
-                  .foregroundStyle(.white.opacity(0.8))
-              }
-              if let snap = s.snapShortcut {
-                Text("Press \(snap.label) to snap the screen.")
-                  .foregroundStyle(.white.opacity(0.8))
-              }
-            }
-            Spacer()
-            DeskWave(meter: s.meter, active: s.phase == .recording && !s.cancelling)
-          }
-          Divider().overlay(.white.opacity(0.2))
-          HStack {
-            if s.cancelling {
-              Button("Keep this recording") { s.keep() }.buttonStyle(.borderedProminent)
-                .tint(mint).foregroundStyle(ink)
-              Button("Discard now") { s.discard() }.buttonStyle(.bordered)
-            } else {
-              Button {
-                s.act(.toggle)
-              } label: {
-                Label(
-                  s.phase == .idle ? "Record here" : "Finish",
-                  systemImage: s.phase == .idle ? "mic.fill" : "stop.fill")
-              }.disabled(!s.ready || [.transcribing, .cleaning].contains(s.phase)).buttonStyle(
-                .borderedProminent
-              ).tint(mint).foregroundStyle(ink)
-              if s.phase == .recording || s.phase == .paused {
-                Button(s.phase == .paused ? "Resume" : "Pause") { s.act(.pause) }.buttonStyle(
-                  .bordered)
-              }
-              if s.phase != .idle { Button("Cancel") { s.act(.cancel) }.buttonStyle(.bordered) }
-            }
-            Spacer()
-            Text(s.receipt.isEmpty ? "Parakeet v3" : s.receipt).font(.caption.monospaced())
-          }
-        }.padding(22).foregroundStyle(.white).background(
-          fern, in: RoundedRectangle(cornerRadius: 15))
-        if !s.mic || !s.keysReady {
-          Plate {
-            HStack {
-              Image(systemName: "switch.2")
-              Text("Finish microphone and shortcut setup").fontWeight(.medium)
-              Spacer()
-              Button("Set up") { s.page = .settings }
-            }
-          }
-        }
-        HStack {
-          title("Recent dictations", 22)
-          Spacer()
-          Button("See history") { s.page = .history }.buttonStyle(.link)
-        }
-        if s.library.entries.isEmpty {
-          Plate {
-            Label("Your first dictation will appear here.", systemImage: "text.alignleft")
-              .foregroundStyle(muted)
-            Text("Review the original, save a correction, or approve an example for training.")
-              .font(.callout).foregroundStyle(muted)
-          }
-        } else {
-          VStack(alignment: .leading, spacing: 0) {
-            ForEach(s.library.entries.prefix(4)) { entry in
-              DictationRow(
-                entry: entry, detail: entry.date.formatted(), open: open.contains(entry.id),
-                copy: { s.copy(entry.id) }, onRest: { open.insert(entry.id) },
-                more: "See more", onMore: { select(entry.id) }
-              ).padding(.vertical, 11)
-              Divider()
-            }
-          }.onHover { if !$0 { open = [] } }
-        }
-        if !s.notice.isEmpty { Text(s.notice).font(.caption).foregroundStyle(muted) }
-      }.padding(28).frame(maxWidth: .infinity, alignment: .leading)
-    }
-  }
-}
-private struct History: View {
-  @ObservedObject var s: Studio
-  @Binding var selected: UUID?
-  @ViewState var search = ""
-  @ViewState private var open = Set<UUID>()
-  var filtered: [Entry] {
-    s.library.entries.filter { e in
-      search.isEmpty
-        || [e.raw, e.clean, e.correction ?? "", e.application, e.model].contains {
-          $0.localizedCaseInsensitiveContains(search)
-        }
-    }
-  }
-  var body: some View {
-    VStack(alignment: .leading, spacing: 14) {
-      TextField("Search transcriptions", text: $search).textFieldStyle(.roundedBorder)
-      if filtered.isEmpty {
-        Text(
-          search.isEmpty
-            ? "Finished dictations are saved here on this Mac." : "No matching transcriptions."
-        ).foregroundStyle(muted)
-      }
-      ScrollView {
-        LazyVStack(alignment: .leading, spacing: 10) {
-          ForEach(filtered) { e in
-            Plate {
-              DictationRow(
-                entry: e,
-                detail: e.date.formatted() + "   ·   "
-                  + (e.application.isEmpty ? "Dictation" : e.application),
-                open: open.contains(e.id), full: selected == e.id,
-                copy: { s.copy(e.id) }, onRest: { open.insert(e.id) },
-                more: selected == e.id ? "See less" : "See more",
-                onMore: { selected = selected == e.id ? nil : e.id })
-              if selected == e.id { EntryDetail(s: s, entry: e).id(e.id) }
-            }
-          }
-        }
-      }.onHover { if !$0 { open = [] } }
-    }.padding(24)
-  }
-}
-private struct EntryDetail: View {
-  @ObservedObject var s: Studio
-  let entry: Entry
-  @ViewState var draft: String
-  @ViewState private var removal: DataRemoval?
-  init(s: Studio, entry: Entry) {
-    self.s = s
-    self.entry = entry
-    _draft = ViewState(initialValue: entry.correction ?? entry.clean)
-  }
-  func edit(_ f: (inout Entry) -> Void) {
-    if let i = s.library.entries.firstIndex(where: { $0.id == entry.id }) {
-      f(&s.library.entries[i])
-      s.save()
-    }
-  }
-  var body: some View {
-    Divider()
-    label("Raw transcript")
-    Text(entry.raw).textSelection(.enabled)
-    label("Original cleanup")
-    Text(entry.clean).textSelection(.enabled)
-    label("Correction")
-    TextEditor(text: $draft).font(.body).frame(minHeight: 62).padding(5).overlay(
-      RoundedRectangle(cornerRadius: 5).stroke(rule))
-      .unsaved("correction", draft != (entry.correction ?? entry.clean), s)
-    HStack {
-      Button("Save correction") {
-        edit {
-          $0.correction = draft
-          $0.approved = false
-        }
-      }.disabled(
-        draft.trimmingCharacters(in: .whitespaces).isEmpty
-          || draft == (entry.correction ?? entry.clean))
-      ForEach([1, -1], id: \.self) { rating in
-        Button {
-          edit { $0.rating = $0.rating == rating ? 0 : rating }
-        } label: {
-          Image(
-            systemName: (rating == 1 ? "hand.thumbsup" : "hand.thumbsdown")
-              + (entry.rating == rating ? ".fill" : ""))
-        }.help(rating == 1 ? "Thumbs up" : "Thumbs down")
-      }
-      Spacer()
-      Toggle(
-        "Approve for export",
-        isOn: Binding(get: { entry.approved }, set: { value in edit { $0.approved = value } })
-      ).toggleStyle(.checkbox).disabled(draft != (entry.correction ?? entry.clean))
-    }
-    Text(
-      "\(entry.speech) · \(entry.model)\n\(entry.mode.rawValue) · \(entry.profile.rawValue) · \(entry.dictionary.count) dictionary entries\nAudio \(timeText(entry.seconds))   Recognition \(entry.asrSeconds, specifier:"%.2f")s   Cleanup \(entry.cleanSeconds,specifier:"%.2f")s"
-    ).font(.caption).foregroundStyle(muted)
-    HStack {
-      if let audio = entry.audioFile, let url = s.recordingURL(audio) {
-        Button("Reveal audio") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-        Button("Delete audio…") { removal = .audio(entry.id) }
-      }
-      Spacer()
-      Button("Delete dictation…", role: .destructive) { removal = .entry(entry.id) }
-    }.disabled(!s.canChangeData).dataRemovalAlert($removal, studio: s)
-  }
-}
-private struct Vocabulary: View {
-  @ObservedObject var s: Studio
-  @ViewState var spoken = ""
-  @ViewState var written = ""
-  @ViewState var category = "Name"
-  @ViewState var editID: UUID?
-  let kinds = [
-    "Name", "Company", "Technical term", "Abbreviation", "Spelling", "Phrase", "Expansion",
-  ]
-  var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 18) {
-        Plate {
-          title(editID == nil ? "Add an entry" : "Edit entry", 22)
-          HStack {
-            TextField("Spoken form", text: $spoken)
-            Image(systemName: "arrow.right")
-            TextField("Written form or expansion", text: $written)
-          }.textFieldStyle(.roundedBorder).unsaved("dictionary", !(spoken + written).isEmpty, s)
-          HStack {
-            Picker("Type", selection: $category) { ForEach(kinds, id: \.self) { Text($0) } }
-              .fixedSize()
-            Spacer()
-            if editID != nil { Button("Cancel") { reset() } }
-            Button(editID == nil ? "Add entry" : "Save") { save() }.buttonStyle(.borderedProminent)
-              .disabled(
-                spoken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                  || written.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-          }
-        }
-        let suggestions = Training.suggestions(s.library.entries).filter { t in
-          !s.library.terms.contains { $0.spoken.caseInsensitiveCompare(t.spoken) == .orderedSame }
-        }
-        if !suggestions.isEmpty {
-          label("From recurring corrections")
-          ForEach(suggestions) { t in
-            HStack {
-              Text(t.spoken + " → " + t.written)
-              Spacer()
-              Button("Accept") {
-                s.library.terms.append(t)
-                s.save()
-              }
-            }
-          }
-        }
-        label("Personal dictionary · \(s.library.terms.count)")
-        ForEach(s.library.terms) { t in
-          HStack {
-            VStack(alignment: .leading) {
-              Text(t.written).fontWeight(.medium)
-              Text(t.spoken + "   ·   " + t.category).font(.caption).foregroundStyle(muted)
-            }
-            Spacer()
-            Button("Edit") {
-              spoken = t.spoken
-              written = t.written
-              category = t.category
-              editID = t.id
-            }
-            Button {
-              s.library.terms.removeAll { $0.id == t.id }
-              s.save()
-            } label: {
-              Image(systemName: "trash")
-            }.help("Remove dictionary entry")
-          }
-          Divider()
-        }
-      }.padding(24)
-    }
-  }
-  func reset() {
-    editID = nil
-    spoken = ""
-    written = ""
-  }
-  func save() {
-    let a = spoken.trimmingCharacters(in: .whitespacesAndNewlines)
-    let b = written.trimmingCharacters(in: .whitespacesAndNewlines)
-    if s.library.terms.contains(where: {
-      $0.id != editID && $0.spoken.caseInsensitiveCompare(a) == .orderedSame
-    }) {
-      s.message = "That spoken form already has an entry."
-      return
-    }
-    var term = Term(a, b, category)
-    if let id = editID, let i = s.library.terms.firstIndex(where: { $0.id == id }) {
-      term.id = id
-      s.library.terms[i] = term
-    } else {
-      s.library.terms.append(term)
-    }
-    reset()
-    s.save()
+    }.buttonStyle(.plain).onHover { hovering = $0 }.help(page.rawValue)
+      .accessibilityLabel(count > 0 ? "\(page.rawValue), \(count)" : page.rawValue)
+      .accessibilityAddTraits(on ? .isSelected : [])
   }
 }

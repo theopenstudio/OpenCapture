@@ -95,7 +95,7 @@ struct TrayView: View {
         .tip("What OpenSpeech and its model for clean words use now")
     }
     .padding(11).frame(width: Self.width)
-    .background(night).foregroundStyle(.white).environment(\.colorScheme, .dark)
+    .background(nightCard).foregroundStyle(.white).environment(\.colorScheme, .dark)
     .task(id: list.map(\.id)) { names.read(list) }
   }
 
@@ -103,7 +103,7 @@ struct TrayView: View {
 
   @ViewBuilder private func content(_ list: [Capture]) -> some View {
     if showsDrafts {
-      DraftList(s: s, accent: jade, onAccent: night, leave: leave).frame(width: Self.inner)
+      DraftList(s: s, accent: paleFill, onAccent: paleInk, leave: leave).frame(width: Self.inner)
     } else {
       captures(list)
     }
@@ -116,11 +116,11 @@ struct TrayView: View {
     } label: {
       HStack(spacing: 7) {
         Image(systemName: "tray.and.arrow.down").font(.system(size: 12, weight: .semibold))
-          .foregroundStyle(jade)
+          .foregroundStyle(waitAmber)
         Text(count == 1 ? "1 draft" : "\(count) drafts").fontWeight(.semibold)
         Text("cancelled or lost").foregroundStyle(.white.opacity(0.62))
         Spacer(minLength: 0)
-        Text(showsDrafts ? "Back" : "See drafts").fontWeight(.semibold).foregroundStyle(jade)
+        Text(showsDrafts ? "Back" : "See drafts").fontWeight(.semibold).foregroundStyle(paleFill)
       }.font(.system(size: 12)).padding(.horizontal, 9).frame(height: 30)
         .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 8))
         .contentShape(RoundedRectangle(cornerRadius: 8))
@@ -138,9 +138,9 @@ struct TrayView: View {
           filter = on ? nil : item
         } label: {
           Text(item.rawValue).font(.system(size: 11.5, weight: .semibold))
-            .foregroundStyle(on ? night : .white.opacity(0.85))
+            .foregroundStyle(.white.opacity(on ? 1 : 0.75))
             .frame(maxWidth: .infinity).frame(height: 22)
-            .background(on ? jade : .white.opacity(0.1), in: Capsule())
+            .background(.white.opacity(on ? 0.26 : 0.08), in: Capsule())
             .contentShape(Capsule())
         }
         .tip(on ? "Show everything again" : "Show only \(Self.name(item))")
@@ -159,7 +159,7 @@ struct TrayView: View {
       Spacer()
       if filter != nil {
         Button("Clear filter") { filter = nil }.buttonStyle(.plain).fontWeight(.semibold)
-          .foregroundStyle(jade).tip("Show everything again")
+          .foregroundStyle(paleFill).tip("Show everything again")
       }
     }.font(.system(size: 11.5)).frame(height: 14)
   }
@@ -222,7 +222,7 @@ struct TrayView: View {
       }
       HStack(spacing: 10) {
         Text(caption(item)).font(.system(size: 11.5)).lineLimit(1)
-          .foregroundStyle(copied?.id == item.id ? jade : .white.opacity(0.62))
+          .foregroundStyle(.white.opacity(copied?.id == item.id ? 1 : 0.62))
         Spacer(minLength: 0)
         commands(item)
       }.frame(height: 26)
@@ -243,7 +243,7 @@ struct TrayView: View {
           Text(names.addedName(item) ?? text(item)).font(.system(size: 12)).lineLimit(2)
         }
         Text(caption(item)).font(.system(size: 11)).lineLimit(1)
-          .foregroundStyle(copied?.id == item.id ? jade : .white.opacity(0.62))
+          .foregroundStyle(.white.opacity(copied?.id == item.id ? 1 : 0.62))
       }.frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
       // Words need none: a click copies them.
       if picked == item.id, !item.fits(.words) { commands(item) }
@@ -271,7 +271,7 @@ struct TrayView: View {
     }
   }
   private func blank(_ mode: CaptureMode) -> some View {
-    ModeIcon(mode: mode, size: 18).foregroundStyle(jade.opacity(0.85))
+    ModeIcon(mode: mode, size: 18).foregroundStyle(.white.opacity(0.8))
       .frame(width: Self.tile.width, height: Self.tile.height)
       .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 7))
   }
@@ -338,14 +338,14 @@ struct TrayView: View {
         Text(Studio.tossed).foregroundStyle(.white.opacity(0.75))
         Spacer()
         Button("Undo") { s.undoToss() }.buttonStyle(.plain).fontWeight(.bold)
-          .foregroundStyle(jade).tip("Bring the snap back")
+          .foregroundStyle(paleFill).tip("Bring the snap back")
           .accessibilityLabel("Undo moving the snap to the Trash")
       }.font(.system(size: 12))
     }
   }
   private func link(_ title: String, _ help: String, _ action: @escaping () -> Void) -> some View {
     Button(title, action: action).buttonStyle(.plain).font(.system(size: 12, weight: .semibold))
-      .foregroundStyle(jade).tip(help)
+      .foregroundStyle(paleFill).tip(help)
   }
 
   // MARK: Commands
@@ -363,8 +363,8 @@ struct TrayView: View {
         HStack(spacing: 5) {
           ModeIcon(mode: .snap, size: 13)
           Text("Snap")
-        }.foregroundStyle(night).padding(.horizontal, 9).frame(height: 24)
-          .background(jade, in: RoundedRectangle(cornerRadius: 7))
+        }.foregroundStyle(paleInk).padding(.horizontal, 10).frame(height: 26)
+          .background(paleFill, in: RoundedRectangle(cornerRadius: 7))
       }.tip("Take a picture or video of the screen").accessibilityLabel("Snap")
       Spacer(minLength: 0)
       Button("Open OpenSpeech") {

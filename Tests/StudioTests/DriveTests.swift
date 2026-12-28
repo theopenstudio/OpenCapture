@@ -175,6 +175,53 @@ import Testing
     let all = StorageUsage.measure(
       root: b.folder, resources: b.folder, prompts: b.s.shelfFolder.root, snaps: b.s.snaps.snaps.map(\.url))
     #expect(all.prompts == usage.prompts && all.snaps == usage.pictures + usage.videos)
+    #expect(usage.line == DriveUsage.size(usage.total) + ", all on this Mac")
+    #expect(usage.kinds.split(separator: "\n").count == 4 && DriveUsage().line == "All on this Mac")
+  }
+  @Test func cardsSayWhatWhereAndWhen() {
+    let said = entry("Hello", app: "Mail"), time = said.date.formatted(date: .omitted, time: .shortened)
+    #expect(DriveList.caption(.words(said)) == "Words in Mail, \(time)")
+    #expect(DriveList.caption(.words(entry("Hello"))).hasPrefix("Words, "))
+    #expect(DriveList.when(said.date) == "today at \(time)")
+    let now = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 27, hour: 12))!
+    let day = { (count: Double) in DriveList.when(now.addingTimeInterval(-count * 24 * 3600), now: now) }
+    #expect(day(1).hasPrefix("yesterday at ") && !day(20).contains("2026") && day(400).contains("2025"))
+  }
+  @Test func aVideoSaysHowLongItIs() async throws {
+    let b = SnapBench()
+    defer { b.end() }
+    try Files.dir(b.folder)
+    let url = b.folder.appendingPathComponent("two seconds.mp4")
+    try await film(url, seconds: 2)
+    #expect(VideoLength.ready(url) == nil)
+    let length = try #require(await VideoLength.load(url))
+    #expect(abs(length - 2) < 0.2 && VideoLength.ready(url) == length)
+    try Data("not a video".utf8).write(to: b.folder.appendingPathComponent("broken.mp4"))
+    #expect(await VideoLength.load(b.folder.appendingPathComponent("broken.mp4")) == nil)
+  }
+  private func film(_ url: URL, seconds: Int) async throws {
+    let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+    let input = AVAssetWriterInput(
+      mediaType: .video,
+      outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 480, AVVideoHeightKey: 300])
+    let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input)
+    writer.add(input)
+    #expect(writer.startWriting())
+    writer.startSession(atSourceTime: .zero)
+    for frame in 0..<seconds * 5 {
+      var buffer: CVPixelBuffer?
+      CVPixelBufferCreate(nil, 480, 300, kCVPixelFormatType_32BGRA, nil, &buffer)
+      let made = try #require(buffer)
+      CVPixelBufferLockBaseAddress(made, [])
+      memset(CVPixelBufferGetBaseAddress(made)!, 90, CVPixelBufferGetDataSize(made))
+      CVPixelBufferUnlockBaseAddress(made, [])
+      while !input.isReadyForMoreMediaData { try await Task.sleep(nanoseconds: 5_000_000) }
+      adaptor.append(made, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 5))
+    }
+    input.markAsFinished()
+    writer.endSession(atSourceTime: CMTime(value: CMTimeValue(seconds), timescale: 1))
+    await writer.finishWriting()
+    #expect(writer.status == .completed)
   }
   /// A month of heavy use has to stay quick, because the list is made again on every key.
   @Test func aLargeDriveIsStillQuick() {
@@ -221,66 +268,84 @@ import Testing
 
   // MARK: Pictures
 
+  /// The Drive, History and Setup with a day of work in them, in both looks and in the smallest window.
   @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"] != nil))
   func pictures() async throws {
-    let folder = URL(fileURLWithPath: ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"]!)
-    try Files.fm.createDirectory(at: folder, withIntermediateDirectories: true)
-    let b = SnapBench(), s = b.s
+    let b = SnapBench(), s = b.s, small = NSSize(width: 790, height: 545)
     defer { b.end() }
-    s.library.entries = [
-      entry("Can you send me the numbers for Thursday? I want to look at them before the call.", app: "Mail", ago: 200),
-      entry("Let’s move the call to three.", app: "Messages", ago: 4000),
-      entry("Remind me to check why Tuesday was so slow, and whether the new prices had anything to do with it.", app: "Notes", ago: 26 * 3600),
-    ]
-    for (index, size) in [(400, 260), (300, 300), (640, 200)].enumerated() {
-      let url = try s.snaps.newFile(.picture, now: Date(timeIntervalSinceNow: Double(-index * 90)))
-      try ScreenPicture.save(snapImage(size.0, size.1), to: url)
+    try WindowScene.fill(s)
+    for (index, seconds) in [2, 3].enumerated() {
+      let url = try s.snaps.newFile(.video, now: WindowScene.at(11, 47, day: index))
+      try await film(url, seconds: seconds)
+      try Files.fm.setAttributes([.creationDate: WindowScene.at(11, 47, day: index)], ofItemAtPath: url.path)
       _ = try s.snaps.added(url)
     }
-    s.snaps.pin(s.snaps.snaps[0], true)
-    let place = try s.shelfFolder.make()
-    s.takeFolder = place
-    s.putOnShelf(
-      "Why is this bar so much lower than the others?", words: [],
-      shots: [try shot(1, in: place, 420, 240), try shot(2, in: place, 420, 240)])
-    s.endAgentTake(keepingPictures: true)
-    let prompt = try #require(s.shelf)
-    s.shelf = nil
-    // Text to name a picture from, and a name the person chose.
-    let titled = try s.snaps.newFile(.picture)
-    try ScreenPicture.save(titledPage("Quarterly revenue"), to: titled)
-    _ = try s.snaps.added(titled)
-    s.rename(.words(s.library.entries[1]), to: "The three o’clock call")
+    s.snaps.pin(try #require(s.snaps.snaps.first { $0.kind == .picture }), true)
+    try Files.dir(b.folder.appendingPathComponent("Recordings"))
+    let sound = s.library.entries[0].id.uuidString + ".wav"
+    try Data(count: 5000).write(to: b.folder.appendingPathComponent("Recordings/" + sound))
+    s.library.entries[0].audioFile = sound
+    s.library.entries[0].raw = "can you um send me the numbers for thursday i want to look at them uh before the call"
     s.names.read(s.snaps.snaps.map(Capture.snap))
     await s.names.worker?.value
-    s.page = .drive
-    func save(
-      _ name: String, _ size: NSSize = NSSize(width: 930, height: 720), view: AnyView? = nil
-    ) async throws {
-      let host = NSHostingView(rootView: view ?? AnyView(StudioView(s: s)))
-      host.frame = NSRect(origin: .zero, size: size)
-      let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
-      window.isReleasedWhenClosed = false
-      window.appearance = NSAppearance(named: .aqua)
-      window.contentView = host
-      try await Task.sleep(nanoseconds: 500_000_000)
-      host.layoutSubtreeIfNeeded()
-      let image = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-      host.cacheDisplay(in: host.bounds, to: image)
-      try #require(image.representation(using: .png, properties: [:]))
-        .write(to: folder.appendingPathComponent(name + ".png"))
-      window.close()
+    func save(_ name: String, _ size: NSSize = NSSize(width: 1180, height: 784)) async throws {
+      try await WindowScene.save(StudioView(s: s), name, size)
     }
+    s.page = .drive
     try await save("50-drive")
-    try await save("51-drive-small", NSSize(width: 790, height: 545))
-    s.driveItem = prompt.id.uuidString
+    try await save("51-drive-small", small)
+    s.library.preferences.appearance = .light
+    try await save("50-drive-light")
+    s.library.preferences.appearance = nil
+    let cards = HStack(alignment: .top, spacing: 16) {
+      ForEach([Capture.snap(s.snaps.snaps[0]), .words(s.library.entries[0])]) {
+        DriveCard(s: s, names: s.names, item: $0, edit: { _ in }, remove: { _ in }, rename: { _ in }, hovering: true)
+      }
+    }
+    try await WindowScene.save(
+      cards.padding(20).background(paper).foregroundStyle(ink).font(.words).environment(\.colorScheme, .dark),
+      "50-drive-hover", NSSize(width: 540, height: 240))
+    s.driveItem = s.prompts.prompts[0].id.uuidString
     try await save("52-drive-prompt")
-    s.driveItem = s.snaps.snaps[0].id
+    s.driveItem = s.snaps.snaps.first { $0.kind == .picture }?.id
     try await save("53-drive-picture")
+    try await save("53-drive-picture-small", small)
     s.driveItem = s.library.entries[0].id.uuidString
     try await save("54-drive-words")
     s.driveItem = nil
-    let tray = TrayView(s: s, usage: UsageMonitor(), scrolls: false, close: { _ in })
-    try await save("55-tray", NSSize(width: 340, height: 720), view: AnyView(tray))
+    s.page = .history
+    try await save("60-history")
+    try await save("61-history-small", small)
+    let first = s.library.entries[0].id
+    s.library.preferences.appearance = .light
+    try await save("60-history-light")
+    s.library.preferences.appearance = nil
+    try await WindowScene.save(
+      History(s: s, selected: .constant(first), writing: [first: "Can you send me the numbers for Friday?"])
+        .background(paper).foregroundStyle(ink).font(.words).environment(\.colorScheme, .dark),
+      "62-history-correct", NSSize(width: 1120, height: 736))
+    s.page = .drafts
+    try await save("63-drafts-small", small)
+    s.page = .features
+    s.openFeature = "history"
+    try await save("64-features")
+    (s.mic, s.screen) = (true, false)
+    (s.access, s.keysReady) = (false, false)
+    for step in SetupStep.allCases {
+      s.setup = step
+      try await save("70-setup-" + step.rawValue, small)
+    }
+    (s.screen, s.access, s.keysReady) = (true, true, true)
+    s.practiceText = "This is how it sounds when I talk instead of typing."
+    s.heldModifiers = 3
+    for step in SetupStep.allCases {
+      s.setup = step
+      try await save("71-setup-" + step.rawValue, NSSize(width: 930, height: 720))
+    }
+    s.library.preferences.appearance = .light
+    try await save("72-setup-light", NSSize(width: 930, height: 720))
+    s.setup = nil
+    let tray = TrayView(s: s, usage: UsageMonitor(), showsDrafts: true, scrolls: false, close: { _ in })
+    try await WindowScene.save(tray, "55-tray-drafts", NSSize(width: 340, height: 720))
   }
 }

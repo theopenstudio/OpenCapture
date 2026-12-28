@@ -223,7 +223,7 @@ struct ShelfTab: View {
   var body: some View {
     ZStack {
       UnevenRoundedRectangle(bottomLeadingRadius: 4, bottomTrailingRadius: 4).fill(.black)
-      if !housing { Capsule().fill(jade).frame(width: 30, height: 1.5) }
+      if !housing { Capsule().fill(.white.opacity(0.7)).frame(width: 30, height: 1.5) }
     }
     .contentShape(Rectangle())
     .onTapGesture(perform: open)
@@ -273,9 +273,9 @@ struct ShelfDrop: View {
         Button("Snap") {
           close()
           s.snap()
-        }.fontWeight(.bold).tip("Take a picture or video of the screen")
+        }.buttonStyle(.pale).tip("Take a picture or video of the screen")
           .accessibilityLabel("New snap")
-      }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(jade)
+      }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(paleFill)
       if snaps.isEmpty {
         Text("Snaps you take appear here.").font(.system(size: 12))
           .foregroundStyle(.white.opacity(0.75)).frame(maxWidth: .infinity, minHeight: 56)
@@ -305,7 +305,7 @@ struct ShelfDrop: View {
       ForEach(snaps) { snap in
         VStack(alignment: .leading, spacing: 3) {
           SnapThumb(snap: snap, size: CGSize(width: 96, height: 62))
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(jade, lineWidth: picked == snap.id ? 2 : 0))
+            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(paleFill, lineWidth: picked == snap.id ? 2 : 0))
           Text(SnapList.caption(snap.made)).font(.system(size: 10.5))
             .foregroundStyle(.white.opacity(0.72)).lineLimit(1)
         }
@@ -359,8 +359,8 @@ struct SnapThumb: View {
     .task(id: snap.id) { image = await SnapPictures.load(snap) }
   }
   private func mark(_ symbol: String) -> some View {
-    Image(systemName: symbol).font(.system(size: 8, weight: .bold)).foregroundStyle(night)
-      .frame(width: 16, height: 14).background(jade, in: Capsule()).padding(4)
+    Image(systemName: symbol).font(.system(size: 8, weight: .bold)).foregroundStyle(paleInk)
+      .frame(width: 16, height: 14).background(paleFill, in: Capsule()).padding(4)
       .accessibilityHidden(true)
   }
 }

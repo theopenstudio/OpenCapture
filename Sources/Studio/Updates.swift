@@ -222,9 +222,9 @@ struct UpdateRow: View {
           Text(UpdateWords.button)
           Spacer(minLength: 0)
           Text(version).fontWeight(.medium).opacity(0.7)
-        }.font(.system(size: 12, weight: .semibold)).foregroundStyle(night)
+        }.font(.system(size: 12, weight: .semibold)).foregroundStyle(paleInk)
           .padding(.horizontal, 9).frame(height: 30)
-          .background(jade, in: RoundedRectangle(cornerRadius: 8))
+          .background(paleFill, in: RoundedRectangle(cornerRadius: 8))
           .contentShape(RoundedRectangle(cornerRadius: 8))
       }.buttonStyle(.plain).tip(UpdateWords.tip)
     }
@@ -238,12 +238,13 @@ struct UpdateBanner: View {
   var body: some View {
     if let version = s.offersUpdate {
       HStack(spacing: 10) {
-        Image(systemName: "arrow.triangle.2.circlepath")
-        Text("OpenSpeech \(version) is on this Mac.").font(.callout)
+        Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(amber)
+        Text("\(BrandMark.name) \(version) is on this Mac.")
         Spacer()
-        Button(UpdateWords.button) { s.restartToUpdate() }.buttonStyle(.borderedProminent)
+        Button(UpdateWords.button) { s.restartToUpdate() }.buttonStyle(.look(.main, small: true))
           .help(UpdateWords.tip)
-      }.padding(12).background(mint.opacity(0.35))
+      }.padding(.leading, 14).padding(.trailing, 8).padding(.vertical, 8).onCard(10)
+        .padding(.horizontal, 24).padding(.top, 16)
     }
   }
 }

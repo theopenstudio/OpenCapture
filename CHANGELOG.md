@@ -1,9 +1,20 @@
 # Changelog
 
-## 1.18.0
+## 1.19.0
 
 - Show **Update ready, restart** when a newer version is ready on this Mac, in the menu bar panel, at the top of the window and in the right-click menu. OpenSpeech closes, changes to the new version in one step and opens again. Quitting changes to it too. Nothing is offered while you dictate, record, film or have words that are not saved. OpenSpeech checks that the new version is complete and signed like the one you have, so permissions stay. It downloads nothing.
 - Add `Scripts/install.py`, which builds and installs. When OpenSpeech is open it leaves the new version waiting for the button instead of asking you to quit. The version before is kept until the new one has started well.
+
+## 1.18.0
+
+- A new look for the whole app. The window is dark, with a slim row of icons on the left and quiet cards. Color shows only where something is live or waits for you. Choose **Light** or **Match Mac** next to **Appearance** in **Settings → General**.
+- Add **Home**, the first page. It shows what needs you, what is happening now, what you just captured, and today by the hour. Rescue a draft, allow a missing permission or add a word you keep correcting to the dictionary from there.
+- Search everything with **⌘K** or the bar at the top of the window: captures, settings, features and pages.
+- The card above the Dock is small, with one button. Rest the pointer on it to open it with the picture, all the words and every action. The time stands still while the pointer is on it, also on **Moved to Trash** and **Saved in Drafts**.
+- In the recording pill, the checkmark is now the last button. The x is before it, and is no longer red.
+- Settings have eight parts and a search. Cleanup and keeping sound moved from General to **Words**. **Magic Capture** and **Screen Snap** have a part of their own, and all keys are together in **Shortcuts**. Every setting is still there and keeps its value.
+- History shows the list and the whole dictation side by side. A click opens a dictation, and **Copy** is on the row and next to the text. A click used to copy, on the first page too. Play the sound of a dictation there if you keep it.
+- Drive cards are larger, with **Copy**, **Pin** and more under the pointer.
 
 ## 1.17.0
 

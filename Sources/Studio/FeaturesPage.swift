@@ -10,8 +10,8 @@ struct PageHelp: View {
       Button {
         s.explain(s.page.feature)
       } label: {
-        Image(systemName: "questionmark.circle").font(.system(size: 17)).foregroundStyle(fern)
-          .frame(width: 32, height: 32).contentShape(Rectangle())
+        Image(systemName: "questionmark.circle").font(.system(size: 14)).foregroundStyle(dim)
+          .frame(width: 28, height: 28).contentShape(Rectangle())
       }.buttonStyle(.plain).help("How \(s.page.rawValue) works")
         .accessibilityLabel("How \(s.page.rawValue) works")
     }
@@ -32,12 +32,15 @@ struct FeaturesPage: View {
     let keys = s.featureKeys
     let typed = search.trimmingCharacters(in: .whitespacesAndNewlines)
     let found = typed.isEmpty ? FeatureCatalog.all : FeatureCatalog.find(typed, keys: keys)
-    VStack(alignment: .leading, spacing: 12) {
-      TextField("Search features", text: $search).textFieldStyle(.roundedBorder)
-        .controlSize(.large).padding(.horizontal, 24)
+    VStack(alignment: .leading, spacing: 0) {
+      PageHead(s: s) {
+        SearchField(prompt: "Search features", text: $search).frame(minWidth: 180, maxWidth: 280)
+      }.padding(.horizontal, 34).padding(.top, 30).padding(.bottom, 14)
+        // A scroll bar that is always there takes this much from the list.
+        .padding(.trailing, NSScroller.preferredScrollerStyle == .legacy ? 17 : 0)
       ScrollViewReader { scroll in
         ScrollView {
-          VStack(alignment: .leading, spacing: 20) {
+          VStack(alignment: .leading, spacing: 26) {
             if found.isEmpty {
               Text("Nothing found. Try other words.").foregroundStyle(muted).padding(.top, 8)
             }
@@ -45,13 +48,13 @@ struct FeaturesPage: View {
               let here = found.filter { $0.topic == topic }
               if !here.isEmpty { group(topic, here, keys) }
             }
-          }.padding(.horizontal, 24).padding(.bottom, 24)
+          }.padding(.horizontal, 34).padding(.top, 6).padding(.bottom, 30)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .onAppear { reveal(scroll, in: found, at: .top) }
         .onChange(of: s.openFeature) { reveal(scroll, in: found) }
       }
-    }.padding(.top, 20)
+    }
   }
   /// Something else asked for a feature, so a search must not hide it. A row that was clicked
   /// moves only as far as it has to.
@@ -64,18 +67,15 @@ struct FeaturesPage: View {
   private func group(_ topic: FeatureTopic, _ features: [Feature], _ keys: [String: String])
     -> some View
   {
-    VStack(alignment: .leading, spacing: 8) {
-      Text(topic.rawValue.uppercased())
-        .font(.system(size: 10, weight: .semibold, design: .monospaced)).tracking(1.15)
-        .foregroundStyle(muted).accessibilityAddTraits(.isHeader)
+    VStack(alignment: .leading, spacing: 10) {
+      Text(topic.rawValue).font(.heading).accessibilityAddTraits(.isHeader)
       VStack(spacing: 0) {
         ForEach(features) { feature in
-          if feature.slug != features[0].slug { Divider().overlay(rule) }
+          if feature.slug != features[0].slug { Hairline() }
           FeatureRow(s: s, feature: feature, clip: demos.clips[feature.slug], keys: keys)
             .id(feature.slug)
         }
-      }.background(Color.white.opacity(0.48)).clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(rule).allowsHitTesting(false))
+      }.onCard()
     }
   }
 }
@@ -95,15 +95,15 @@ private struct FeatureRow: View {
             case .symbol(let name): Image(systemName: name).font(.system(size: 15))
             case .mode(let mode): ModeIcon(mode: mode, size: 19)
             }
-          }.foregroundStyle(fern).frame(width: 24)
-          Text(feature.title).font(.system(size: 14, weight: open ? .semibold : .medium))
+          }.foregroundStyle(open ? ink : muted).frame(width: 24)
+          Text(feature.title).fontWeight(open ? .semibold : .medium)
             .multilineTextAlignment(.leading)
           Spacer(minLength: 8)
           if clip != nil {
-            Image(systemName: "play.rectangle").foregroundStyle(muted).help("Has a demo")
+            Image(systemName: "play.rectangle").foregroundStyle(dim).help("Has a demo")
           }
-          Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(muted).rotationEffect(.degrees(open ? 180 : 0))
+          Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(dim).rotationEffect(.degrees(open ? 180 : 0))
         }.padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 46)
           .contentShape(Rectangle())
       }.buttonStyle(.plain)
@@ -119,13 +119,13 @@ private struct FeatureRow: View {
         VStack(alignment: .leading, spacing: 6) {
           ForEach(feature.highlights, id: \.self) { line in
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-              Circle().fill(fern.opacity(0.6)).frame(width: 4, height: 4).offset(y: -3)
+              Circle().fill(dim).frame(width: 4, height: 4).offset(y: -3)
               words(line)
             }
           }
         }
       }
-      Text(feature.age).font(.caption).foregroundStyle(muted)
+      Text(feature.age).font(.small).foregroundStyle(muted)
       if let clip { DemoPlayer(s: s, clip: clip).id(clip.made) }
       HStack(spacing: 8) {
         // Already there: this is the Features page.
@@ -135,7 +135,7 @@ private struct FeatureRow: View {
         if s.demo?.feature == feature.slug {
           ProgressView().controlSize(.small)
           Text(s.demo?.state == .saving ? "Saving the demo" : "Recording the demo")
-            .font(.callout).foregroundStyle(muted)
+            .foregroundStyle(muted)
         } else {
           Button {
             s.recordDemo(feature)
@@ -144,14 +144,14 @@ private struct FeatureRow: View {
           }.disabled(s.demo != nil)
             .help("Films this whole screen until you click Finish. The clip stays on this Mac.")
         }
-      }.controlSize(.large)
+      }.buttonStyle(.quiet)
     }
   }
   private func words(_ text: String) -> some View {
     let filled = FeatureCatalog.fill(text, keys)
     return Text((try? AttributedString(markdown: filled)) ?? AttributedString(filled))
-      .font(.system(size: 13)).lineSpacing(3).textSelection(.enabled)
-      .fixedSize(horizontal: false, vertical: true)
+      .foregroundStyle(ink.opacity(0.9)).lineSpacing(4).textSelection(.enabled)
+      .fixedSize(horizontal: false, vertical: true).frame(maxWidth: 680, alignment: .leading)
   }
 }
 
@@ -174,8 +174,8 @@ private struct DemoPlayer: View {
         if let poster { Image(nsImage: poster).resizable().scaledToFit() }
         if let player { PlayerSurface(player: player) }
       }.frame(width: size.width, height: size.height)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(rule).allowsHitTesting(false))
+        .clipShape(RoundedRectangle(cornerRadius: 11))
+        .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(rule).allowsHitTesting(false))
         .contentShape(Rectangle())
         .onTapGesture { play(!playing) }
         .onDrag { NSItemProvider(contentsOf: clip.url) ?? NSItemProvider() }
@@ -197,7 +197,7 @@ private struct DemoPlayer: View {
         Button(copied ? "Copied" : "Copy") { copied = s.copyDemo(clip) }
         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([clip.url]) }
         Button("Delete") { s.deleteDemo(clip) }.help("Moves the clip to the Trash")
-      }.controlSize(.large)
+      }.buttonStyle(.look(.quiet, small: true))
     }
     .task {
       let maker = AVAssetImageGenerator(asset: AVURLAsset(url: clip.url))
@@ -240,7 +240,7 @@ private struct DemoPlayer: View {
   private func control(_ icon: String, _ name: String, _ action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Image(systemName: icon).font(.system(size: 12)).foregroundStyle(.white)
-        .frame(width: 32, height: 32).background(.black.opacity(0.6), in: Circle())
+        .frame(width: 32, height: 32).background(.black.opacity(0.7), in: Circle())
         .contentShape(Circle())
     }.buttonStyle(.plain).help(name).accessibilityLabel(name)
   }

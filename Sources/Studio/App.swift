@@ -248,14 +248,8 @@ import SwiftUI
     mainMenu.addItem(windowItem)
     mainMenu.setSubmenu(windowMenu, for: windowItem)
     NSApp.mainMenu = mainMenu
-    window = NSWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 930, height: 650),
-      styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false
-    )
-    window.title = "OpenSpeech"
-    window.isReleasedWhenClosed = false
+    window = StudioWindow(studio: studio)
     window.delegate = self
-    window.contentView = NSHostingView(rootView: StudioView(s: studio))
     window.center()
     window.setFrameAutosaveName("OpenSpeechStudio")
     hud = DockPanel(
@@ -445,6 +439,10 @@ import SwiftUI
     openStudio()
     return true
   }
+  /// In full screen macOS would keep our empty toolbar over the search bar.
+  func window(
+    _ window: NSWindow, willUseFullScreenPresentationOptions options: NSApplication.PresentationOptions = []
+  ) -> NSApplication.PresentationOptions { options.union([.fullScreen, .autoHideMenuBar, .autoHideToolbar]) }
   func windowWillClose(_ notification: Notification) {
     studio.stopLearning()
     // Closing the window means "enough", unless OpenSpeech cannot work yet.

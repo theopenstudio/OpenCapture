@@ -10,7 +10,7 @@ OpenSpeech is in rapid development. Merge and install all the time, and test in 
 
 - When it builds and the tests under [Build and test](#build-and-test) pass, merge the pull request to `main` and install the new version on the maintainer's Mac, in one go. Never ask first, and don't wait for a review. This holds for every agent, whoever passed the work on. Only the maintainer saying stop holds it back.
 - Install with `python3 Scripts/install.py`. OpenSpeech can stay open: the new version then waits, and the person clicks **Update ready, restart** when it suits them. Do not quit it for them. Raise the version first, because only a higher one can wait.
-- The first install over a version before 1.18.0 needs OpenSpeech to be closed. Quit it the normal way and open it again. Never by force, and never during a dictation or a recording: wait for it to end.
+- The first install over a version before 1.19.0 needs OpenSpeech to be closed. Quit it the normal way and open it again. Never by force, and never during a dictation or a recording: wait for it to end.
 - Something wrong after a merge: fix it forward, or revert it.
 - The rules below still hold: no lost recordings, the same signing identity, and a backup until the new version launches.
 

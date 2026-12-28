@@ -158,8 +158,7 @@ struct TipView: View {
     Text(text).font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white)
       .fixedSize(horizontal: false, vertical: true)
       .padding(.horizontal, 8).frame(width: size.width, height: size.height)
-      .background(night, in: RoundedRectangle(cornerRadius: 7))
-      .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(.white.opacity(0.22)))
+      .onNight(7)
       .environment(\.colorScheme, .dark)
   }
 }

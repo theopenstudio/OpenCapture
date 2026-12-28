@@ -15,7 +15,7 @@ enum ShelfBox {
   static func size(_ shelf: Shelf) -> NSSize {
     NSSize(
       width: width,
-      height: 92 + CGFloat(lines(shelf.words)) * 17 + (shelf.shots.isEmpty ? 0 : 66)
+      height: 100 + CGFloat(lines(shelf.words)) * 17 + (shelf.shots.isEmpty ? 0 : 66)
         + (shelf.missed ? 34 : 0) + (shelf.lost ? 34 : 0) + (shelf.unheard == nil ? 0 : 34))
   }
 }
@@ -27,7 +27,7 @@ struct ShelfView: View {
     let shelf = s.shelf ?? Shelf()
     VStack(alignment: .leading, spacing: 10) {
       HStack(spacing: 8) {
-        Image(systemName: "tray.full.fill").font(.system(size: 11)).foregroundStyle(jade)
+        Image(systemName: "tray.full.fill").font(.system(size: 11)).foregroundStyle(waitAmber)
         Text("Ready to paste").font(.system(size: 11, weight: .semibold))
           .foregroundStyle(.white.opacity(0.8))
         Spacer()
@@ -56,51 +56,49 @@ struct ShelfView: View {
       if let microphone = shelf.unheard {
         HStack {
           Text(microphone.isEmpty ? "No words heard." : "No words heard from \(microphone).")
-            .foregroundStyle(.orange).lineLimit(1).truncationMode(.middle)
+            .foregroundStyle(waitAmber).lineLimit(1).truncationMode(.middle)
           Spacer()
           Button("Sound Settings") { s.openSoundSettings() }.fontWeight(.semibold)
-            .foregroundStyle(jade).fixedSize().tip("Choose another microphone")
+            .foregroundStyle(paleFill).fixedSize().tip("Choose another microphone")
         }.font(.system(size: 11.5)).frame(height: 24)
       }
       if shelf.lost {
-        Text("A circle has no picture. macOS did not give one.").foregroundStyle(.orange)
+        Text("A circle has no picture. macOS did not give one.").foregroundStyle(waitAmber)
           .font(.system(size: 11.5)).frame(height: 24)
       }
       if shelf.missed {
         HStack {
-          Text("Circles need Screen Recording.").foregroundStyle(.orange)
+          Text("Circles need Screen Recording.").foregroundStyle(waitAmber)
           Spacer()
           Button("Allow") { s.permissions("Screen Recording") }.fontWeight(.semibold)
-            .foregroundStyle(jade).tip("Open the Screen Recording permission")
+            .foregroundStyle(paleFill).tip("Open the Screen Recording permission")
         }.font(.system(size: 11.5)).frame(height: 24)
       }
       HStack(spacing: 12) {
         Text("Click a text box, then").foregroundStyle(.white.opacity(0.6))
-          + Text(" " + s.pasteLabel).bold().foregroundStyle(jade)
+          + Text(" " + s.pasteLabel).bold().foregroundStyle(.white)
         Spacer()
-        Button(copied ? "Copied" : "Copy") {
-          copied = s.copyShelf()
-          DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { copied = false }
-        }.tip("Copy the words with a link to each picture")
+        Button("Clear") { s.clearShelf() }.tip("Throw this prompt away")
         if let folder = shelf.folder, !shelf.shots.isEmpty {
           Button("Files") { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
             .tip("Show the pictures in Finder")
         }
-        Button("Clear") { s.clearShelf() }.tip("Throw this prompt away")
-      }.font(.system(size: 11.5, weight: .medium)).frame(height: 18)
+        Button(copied ? "Copied" : "Copy") {
+          copied = s.copyShelf()
+          DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { copied = false }
+        }.buttonStyle(.pale).tip("Copy the words with a link to each picture")
+      }.font(.system(size: 11.5, weight: .medium)).frame(height: 26)
     }.buttonStyle(.plain).padding(.horizontal, 14).padding(.vertical, 12)
       .frame(width: ShelfBox.width - 6, alignment: .leading)
-      .background(night, in: RoundedRectangle(cornerRadius: 16))
-      .overlay(
-        RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.18)).allowsHitTesting(false))
+      .onNight()
   }
   private func picture(_ shot: Shot) -> some View {
     Image(nsImage: shot.thumbnail).resizable().aspectRatio(contentMode: .fill)
       .frame(width: 84, height: 54).clipShape(RoundedRectangle(cornerRadius: 7))
       .overlay(RoundedRectangle(cornerRadius: 7).stroke(.white.opacity(0.25)))
       .overlay(alignment: .bottomLeading) {
-        Text("\(shot.number)").font(.system(size: 10, weight: .bold)).foregroundStyle(night)
-          .frame(minWidth: 16, minHeight: 15).background(jade, in: Capsule()).padding(4)
+        Text("\(shot.number)").font(.system(size: 10, weight: .bold)).foregroundStyle(paleInk)
+          .frame(minWidth: 16, minHeight: 15).background(paleFill, in: Capsule()).padding(4)
       }
       .overlay(alignment: .topTrailing) {
         Button {
