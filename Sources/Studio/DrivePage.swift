@@ -45,6 +45,20 @@ enum DriveList {
     let date = day.string(from: item.made)
     return left.allSatisfy { date.localizedCaseInsensitiveContains($0) }
   }
+  /// Under the name of a card: what it is and where it went.
+  static func caption(_ item: Capture) -> String {
+    let time = item.made.formatted(date: .omitted, time: .shortened)
+    if case .words(let entry) = item, !entry.application.isEmpty { return "Words in \(entry.application), \(time)" }
+    return "\(kind(item)), \(time)"
+  }
+  /// The day and the time in a sentence, such as "today at 13:38".
+  static func when(_ date: Date, now: Date = Date()) -> String {
+    let short = SnapList.day(date, now: now), calendar = Calendar.current
+    let day = short == "Today" || short == "Yesterday" ? short.lowercased() : short
+    let same = calendar.component(.year, from: date) == calendar.component(.year, from: now)
+    return day + (same || day != short ? "" : ", \(calendar.component(.year, from: date))")
+      + " at " + date.formatted(date: .omitted, time: .shortened)
+  }
   struct Day: Identifiable {
     let id: Date, items: [Capture]
     var title: String {
@@ -78,14 +92,16 @@ struct DriveUsage: Sendable {
       words: all.recordings + all.library, prompts: all.prompts, pictures: size(.picture),
       videos: size(.video))
   }
-  /// Only the kinds that take room.
-  var line: String {
-    let parts = [
-      ("Words and their sound", words), ("Magic Captures", prompts), ("Pictures", pictures), ("Videos", videos),
-    ].filter { $0.1 > 0 }.map {
-      "\($0.0) \(ByteCountFormatter.string(fromByteCount: Int64($0.1), countStyle: .file))"
-    }
-    return parts.isEmpty ? "Kept on this Mac" : "On this Mac: " + parts.joined(separator: " · ")
+  var total: Int { words + prompts + pictures + videos }
+  static func size(_ bytes: Int) -> String {
+    ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+  }
+  /// For the top of the page.
+  var line: String { total == 0 ? "All on this Mac" : Self.size(total) + ", all on this Mac" }
+  /// Only the kinds that take room, one on each line.
+  var kinds: String {
+    [("Words and their sound", words), ("Magic Captures", prompts), ("Pictures", pictures), ("Videos", videos)]
+      .filter { $0.1 > 0 }.map { "\($0.0): \(Self.size($0.1))" }.joined(separator: "\n")
   }
 }
 
@@ -103,6 +119,7 @@ struct DrivePage: View {
   @ViewState private var removal: DataRemoval?
   @ViewState private var renaming: Capture?
   @ViewState private var newName = ""
+  @ViewState private var wide = true
   init(s: Studio, edit: @escaping (UUID) -> Void) {
     (self.s, snaps, prompts, self.edit) = (s, s.snaps, s.prompts, edit)
     names = s.names
@@ -118,10 +135,11 @@ struct DrivePage: View {
     Group {
       if let index = list.firstIndex(where: { $0.id == s.driveItem }) {
         DriveDetail(
-          s: s, item: list[index], newer: index > 0 ? list[index - 1].id : nil,
+          s: s, item: list[index], wide: wide, newer: index > 0 ? list[index - 1].id : nil,
           older: index + 1 < list.count ? list[index + 1].id : nil, edit: edit, remove: remove,
           rename: rename, names: names
         ).id(list[index].id)
+          .onGeometryChange(for: Bool.self) { $0.size.width >= 940 } action: { wide = $0 }
       } else {
         overview(all, list)
       }
@@ -148,61 +166,86 @@ struct DrivePage: View {
     }
   }
   private func overview(_ all: [Capture], _ list: [Capture]) -> some View {
-    VStack(alignment: .leading, spacing: 12) {
-      TextField("Search names, words, apps, kinds and days", text: $search).textFieldStyle(.roundedBorder)
-      HStack(spacing: 6) {
-        chip(nil, all.count)
-        ForEach(DriveList.filters, id: \.self) { kind in
-          chip(kind, all.lazy.filter { $0.fits(kind) }.count)
+    let side: CGFloat = wide ? 34 : 24
+    return ScrollView {
+      VStack(alignment: .leading, spacing: 16) {
+        PageHead(s: s) {
+          Text(usage?.line ?? "").foregroundStyle(muted).lineLimit(1).help(usage?.kinds ?? "")
+          finder
         }
-      }
-      ScrollView {
+        if wide {
+          HStack(spacing: 16) {
+            chips(all).fixedSize().layoutPriority(1)
+            Spacer(minLength: 0)
+            field.frame(minWidth: 150, maxWidth: 260)
+          }
+        } else {
+          field
+          ScrollView(.horizontal) { chips(all) }.scrollIndicators(.never)
+        }
         if list.isEmpty {
           Text(
             all.isEmpty
               ? "What you say, circle, snap and film is kept here, on this Mac."
               : "Nothing here fits. Try other words, or choose Everything."
-          ).foregroundStyle(muted).frame(maxWidth: .infinity, minHeight: 160)
+          ).foregroundStyle(muted).frame(maxWidth: .infinity, minHeight: 220)
         }
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 158), spacing: 12)], alignment: .leading, spacing: 12) {
+        LazyVGrid(
+          columns: [GridItem(.adaptive(minimum: 205), spacing: 16)], alignment: .leading, spacing: 18
+        ) {
           ForEach(DriveList.days(list)) { day in
             Section {
               ForEach(day.items) { item in
-                DriveCard(s: s, names: names, item: item, remove: remove, rename: rename).id(item.id)
+                DriveCard(s: s, names: names, item: item, edit: edit, remove: remove, rename: rename)
+                  .id(item.id)
               }
             } header: {
-              Text(day.title).font(.system(size: 15, design: .serif))
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4)
+              Text(day.title).font(.heading).frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 6).padding(.bottom, -6).accessibilityAddTraits(.isHeader)
             }
           }
-        }.padding(.bottom, 8)
+        }
+      }.padding(.horizontal, side).padding(.vertical, wide ? 30 : 24)
+    }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .onGeometryChange(for: Bool.self) { $0.size.width >= 940 } action: { wide = $0 }
+  }
+  private var field: some View { SearchField(prompt: "Search words, apps and days", text: $search) }
+  /// Where each kind is, and how much room it takes.
+  private var finder: some View {
+    func title(_ name: String, _ bytes: Int?) -> String {
+      guard let bytes, bytes > 0 else { return name }
+      return "\(name), \(DriveUsage.size(bytes))"
+    }
+    return Menu {
+      Button(title("Pictures and videos", usage.map { $0.pictures + $0.videos })) { s.revealSnap(nil) }
+      Button(title("Magic Captures", usage?.prompts)) { NSWorkspace.shared.open(prompts.folder.root) }
+        .disabled(prompts.prompts.isEmpty)
+      Button(title("Words and their sound", usage?.words)) {
+        NSWorkspace.shared.open(s.root.appendingPathComponent("Recordings"))
       }
-      HStack {
-        Text(usage?.line ?? "Measuring…").font(.caption).foregroundStyle(muted).lineLimit(2)
-        Spacer()
-        Menu("Show in Finder") {
-          Button("Pictures and videos") { s.revealSnap(nil) }
-          Button("Magic Captures") { NSWorkspace.shared.open(prompts.folder.root) }
-            .disabled(prompts.prompts.isEmpty)
-          Button("Sound of your words") {
-            NSWorkspace.shared.open(s.root.appendingPathComponent("Recordings"))
-          }
-        }.fixedSize()
+    } label: {
+      Label("Show in Finder", systemImage: "folder")
+    }.menuStyle(.button).buttonStyle(.quiet).menuIndicator(.hidden).fixedSize()
+  }
+  private func chips(_ all: [Capture]) -> some View {
+    HStack(spacing: 7) {
+      chip(nil, all.count)
+      ForEach(DriveList.filters, id: \.self) { kind in
+        chip(kind, all.lazy.filter { $0.fits(kind) }.count)
       }
-    }.padding(24)
+    }
   }
   private func chip(_ kind: CaptureFilter?, _ count: Int) -> some View {
     let on = filter == kind
     return Button {
       filter = kind
     } label: {
-      HStack(spacing: 5) {
-        Text(DriveList.name(kind)).fontWeight(.medium)
-        Text("\(count)").monospacedDigit().opacity(0.7)
-      }.font(.system(size: 12)).lineLimit(1).fixedSize()
-        .foregroundStyle(on ? .white : ink).padding(.horizontal, 9).frame(height: 25)
-        .background(on ? ink : .white.opacity(0.6), in: Capsule())
-        .overlay(Capsule().stroke(rule)).contentShape(Capsule())
+      HStack(spacing: 7) {
+        Text(DriveList.name(kind)).fontWeight(on ? .semibold : .regular)
+        Text("\(count)").monospacedDigit().foregroundStyle(on ? onPale.opacity(0.65) : dim)
+      }.lineLimit(1).fixedSize().foregroundStyle(on ? onPale : muted)
+        .padding(.horizontal, 13).frame(height: 29).background(on ? pale : .clear, in: Capsule(style: .circular))
+        .overlay(Capsule(style: .circular).strokeBorder(on ? .clear : rule)).contentShape(Capsule())
     }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
   }
   private func rename(_ item: Capture) {
@@ -235,15 +278,15 @@ private struct DriveImage: View {
       Group {
         if let image {
           Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 11))
+            .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(rule))
             .frame(maxWidth: image.size.width, maxHeight: image.size.height)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(rule))
         } else {
           Color.clear.frame(height: 1)
         }
       }.onAppear { image = NSImage(contentsOf: url) }
     } else {
-      ink.opacity(0.07).overlay {
+      raised.overlay {
         if let image {
           Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
         } else {
@@ -254,81 +297,152 @@ private struct DriveImage: View {
   }
 }
 
-private struct DriveCard: View {
+/// How long a video is. Read once, off the main thread.
+@MainActor enum VideoLength {
+  private static var known = [URL: Double]()
+  static func ready(_ url: URL) -> Double? { known[url] }
+  static func load(_ url: URL) async -> Double? {
+    if let ready = known[url] { return ready }
+    guard let time = try? await AVURLAsset(url: url).load(.duration), time.isNumeric, time.seconds > 0
+    else { return nil }
+    known[url] = time.seconds
+    return time.seconds
+  }
+}
+private struct LengthTag: View {
+  let url: URL
+  @ViewState private var seconds: Double?
+  init(url: URL) {
+    self.url = url
+    _seconds = ViewState(initialValue: VideoLength.ready(url))
+  }
+  var body: some View {
+    Group {
+      if let seconds { DriveTag(text: timeText(seconds.rounded())) } else { DriveTag(icon: "play.fill") }
+    }.task(id: url) { seconds = await VideoLength.load(url) }
+  }
+}
+/// A small note on a preview, readable over any picture.
+private struct DriveTag: View {
+  var text = "", icon: String?
+  var body: some View {
+    HStack(spacing: 4) {
+      if let icon { Image(systemName: icon).font(.system(size: 9)) }
+      if !text.isEmpty { Text(text).monospacedDigit() }
+    }.font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white).padding(.horizontal, 8)
+      .frame(height: 20).background(Color(white: 0.08).opacity(0.86), in: RoundedRectangle(cornerRadius: 6)).padding(9)
+  }
+}
+private struct DriveTool: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.labelStyle(.iconOnly).font(.system(size: 12, weight: .medium)).foregroundStyle(.white)
+      .frame(width: 28, height: 28)
+      .background(Color(white: configuration.isPressed ? 0.24 : 0.1), in: RoundedRectangle(cornerRadius: 8))
+      .contentShape(RoundedRectangle(cornerRadius: 8))
+  }
+}
+
+/// One capture: its picture or its words, and its name beneath. A click opens it.
+struct DriveCard: View {
   @ObservedObject var s: Studio
   @ObservedObject var names: CaptureNames
   let item: Capture
+  let edit: (UUID) -> Void
   let remove: (Capture) -> Void
   let rename: (Capture) -> Void
-  @ViewState private var hovering = false
+  @ViewState var hovering = false
+  @ViewState private var copied = false
   var body: some View {
     let card = Button {
       s.driveItem = item.id
     } label: {
       VStack(alignment: .leading, spacing: 0) {
-        front.frame(maxWidth: .infinity, minHeight: 104, maxHeight: 104, alignment: .topLeading)
-          .clipped()
-        Text(names.name(item)).font(.system(size: 12, weight: .semibold)).lineLimit(2, reservesSpace: true)
-          .multilineTextAlignment(.leading)
-          .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 9)
-          .padding(.top, 7).background(.white.opacity(0.7))
+        front.frame(maxWidth: .infinity, minHeight: 140, maxHeight: 140, alignment: .topLeading)
+          .background(cardFill).clipShape(RoundedRectangle(cornerRadius: 11))
+          .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(hovering ? strongRule : rule))
+        Text(names.name(item)).fontWeight(.medium).lineLimit(1).padding(.top, 9)
         HStack(spacing: 5) {
-          Image(systemName: DriveList.icon(item)).foregroundStyle(ink).frame(width: 15)
-          // The full name does not fit next to the time.
-          Text(item.fits(.prompts) ? "Magic" : DriveList.kind(item)).fontWeight(.medium)
-          Spacer(minLength: 2)
-          if item.fits(.pinned) { Image(systemName: "pin.fill").foregroundStyle(ink) }
-          Text(item.made.formatted(date: .omitted, time: .shortened)).foregroundStyle(muted)
-        }.font(.system(size: 11)).lineLimit(1).padding(.horizontal, 9).frame(height: 24)
-          .background(.white.opacity(0.7))
-      }.background(.white.opacity(0.5)).clipShape(RoundedRectangle(cornerRadius: 10))
-        .overlay(
-          RoundedRectangle(cornerRadius: 10)
-            .stroke(hovering ? ink : rule, lineWidth: hovering ? 1.5 : 1))
-        .contentShape(RoundedRectangle(cornerRadius: 10))
-    }.buttonStyle(.plain).onHover { hovering = $0 }
-      .contextMenu {
-        Button("Copy") { DriveActions.copy(item, s) }
-        Button("Rename…") { rename(item) }
-        Button(item.fits(.pictures) || item.fits(.videos) ? "Move to Trash" : "Delete…") { remove(item) }
-      }
+          Text(DriveList.caption(item)).lineLimit(1)
+          if item.fits(.pinned) { Image(systemName: "pin.fill").font(.system(size: 9)) }
+        }.font(.small).foregroundStyle(muted).padding(.top, 2)
+      }.contentShape(Rectangle())
+    }.buttonStyle(.plain)
       .accessibilityLabel(
         "\(names.name(item)), \(DriveList.kind(item)), \(DriveActions.words(item)), \(SnapList.caption(item.made))")
+      .overlay(alignment: .topTrailing) { if hovering || copied { tools } }
+      .onHover { hovering = $0 }.contextMenu { more(copy: true) }
     if case .snap(let snap) = item { card.dragsSnap(snap) } else { card }
+  }
+  private var tools: some View {
+    HStack(spacing: 5) {
+      Button {
+        copied = DriveActions.copy(item, s)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { copied = false }
+      } label: {
+        Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+      }.help(copied ? "Copied" : "Copy")
+      if case .snap(let snap) = item {
+        Button {
+          s.pinSnap(snap, !snap.pinned)
+        } label: {
+          Label(snap.pinned ? "Unpin" : "Pin", systemImage: snap.pinned ? "pin.slash" : "pin")
+        }.help(snap.pinned ? "Unpin" : "Pin")
+      }
+      Menu {
+        more(copy: false)
+      } label: {
+        Label("More", systemImage: "ellipsis")
+      }.menuStyle(.button).menuIndicator(.hidden).fixedSize().help("More")
+    }.buttonStyle(DriveTool()).padding(8)
+  }
+  /// The same for the right click and for the three dots.
+  @ViewBuilder private func more(copy: Bool) -> some View {
+    if copy { Button("Copy") { DriveActions.copy(item, s) } }
+    Button("Rename…") { rename(item) }
+    switch item {
+    case .words(let entry):
+      Button("Correct in History") { edit(entry.id) }
+    case .prompt(let shelf, _):
+      Button("Bring back") { s.bringBack(shelf) }.disabled(s.phase != .idle || s.pasting)
+      if let folder = shelf.folder, !shelf.shots.isEmpty {
+        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
+      }
+    case .snap(let snap):
+      if copy { Button(snap.pinned ? "Unpin" : "Pin") { s.pinSnap(snap, !snap.pinned) } }
+      Button("Copy path") { s.copyPath(snap) }
+      Button("Show in Finder") { s.revealSnap(snap) }
+    }
+    Divider()
+    Button(item.isSnap ? "Move to Trash" : "Delete…", role: .destructive) { remove(item) }
+      .disabled(!s.canChangeData)
   }
   @ViewBuilder private var front: some View {
     switch item {
     case .snap(let snap):
-      DriveImage(snap.url, snap.kind).overlay {
-        if snap.kind == .video {
-          Image(systemName: "play.fill").foregroundStyle(.white).padding(10)
-            .background(.black.opacity(0.5), in: Circle())
-        }
+      DriveImage(snap.url, snap.kind).overlay(alignment: .bottomTrailing) {
+        if snap.kind == .video { LengthTag(url: snap.url) }
       }
-    case .words: text(6)
+    case .words: text
     case .prompt(let shelf, _):
       if let shot = shelf.shots.first {
-        VStack(spacing: 0) {
-          DriveImage(shot.url, Snap.Kind(rawValue: shot.url.pathExtension.lowercased()) ?? .picture)
-            .overlay(alignment: .topTrailing) {
-              if shelf.shots.count > 1 {
-                Text("\(shelf.shots.count)").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
-                  .frame(minWidth: 18, minHeight: 17).background(ink, in: Capsule()).padding(5)
-              }
-            }
-          if !shelf.words.isEmpty {
-            text(1).fixedSize(horizontal: false, vertical: true)
-          }
+        DriveImage(shot.url, CaptureThumb.file(shot).kind).overlay(alignment: .bottomTrailing) {
+          if shelf.shots.count > 1 { DriveTag(text: "\(shelf.shots.count) pictures") }
         }
       } else {
-        text(6)
+        text
       }
     }
   }
-  private func text(_ lines: Int) -> some View {
-    Text(DriveActions.words(item)).font(.system(size: 11.5)).lineSpacing(1.5).lineLimit(lines)
-      .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .topLeading)
-      .padding(.horizontal, 9).padding(.vertical, lines == 1 ? 6 : 9)
+  /// Long words fade out at the bottom.
+  private var text: some View {
+    Text(DriveActions.words(item)).font(.system(size: 13.5)).lineSpacing(4).lineLimit(6)
+      .multilineTextAlignment(.leading).foregroundStyle(ink.opacity(0.86))
+      .padding(.horizontal, 15).padding(.top, 15)
+      .frame(maxWidth: .infinity, minHeight: 140, maxHeight: 140, alignment: .topLeading).clipped()
+      .mask(
+        LinearGradient(
+          stops: [.init(color: .black, location: 0.62), .init(color: .clear, location: 0.94)],
+          startPoint: .top, endPoint: .bottom))
   }
 }
 
@@ -352,7 +466,7 @@ private struct DriveCard: View {
 /// One capture, large, with everything that can be done with it.
 private struct DriveDetail: View {
   @ObservedObject var s: Studio
-  let item: Capture
+  let item: Capture, wide: Bool
   let newer: String?, older: String?
   let edit: (UUID) -> Void
   let remove: (Capture) -> Void
@@ -361,46 +475,61 @@ private struct DriveDetail: View {
   @StateObject private var player = DraftPlayer()
   @ViewState private var copied = false
   var body: some View {
-    VStack(alignment: .leading, spacing: 14) {
-      HStack(spacing: 8) {
+    VStack(alignment: .leading, spacing: 16) {
+      HStack(spacing: 6) {
         Button {
           s.driveItem = nil
         } label: {
-          Label("Back", systemImage: "chevron.left")
-        }.keyboardShortcut(.escape, modifiers: []).help("Back to everything (Esc)")
-        Image(systemName: DriveList.icon(item)).foregroundStyle(ink).padding(.leading, 6)
-        Text(DriveList.kind(item)).fontWeight(.medium)
-        Text(when).foregroundStyle(muted).lineLimit(1)
+          Label("Drive", systemImage: "chevron.left")
+        }.buttonStyle(.plainText).keyboardShortcut(.escape, modifiers: []).help("Back to everything (Esc)")
+          .padding(.leading, -6)
         Spacer(minLength: 0)
         step("chevron.left", "Newer", newer, .leftArrow)
         step("chevron.right", "Older", older, .rightArrow)
       }
-      HStack(alignment: .firstTextBaseline, spacing: 8) {
-        Text(names.name(item)).font(.system(size: 19, design: .serif)).lineLimit(2)
+      HStack(alignment: .top, spacing: 16) {
+        VStack(alignment: .leading, spacing: 4) {
+          HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(names.name(item)).font(.system(size: 17, weight: .semibold)).lineLimit(2)
+              .textSelection(.enabled)
+            Button {
+              rename(item)
+            } label: {
+              Image(systemName: "pencil").font(.system(size: 12)).frame(width: 22, height: 22)
+                .contentShape(Rectangle())
+            }.buttonStyle(.plain).foregroundStyle(muted).help("Rename…").accessibilityLabel("Rename…")
+          }
+          Text(when).foregroundStyle(muted).lineLimit(1).truncationMode(.middle)
+        }.contentShape(Rectangle()).contextMenu { Button("Rename…") { rename(item) } }
+        Spacer(minLength: 0)
         Button {
-          rename(item)
+          copied = DriveActions.copy(item, s)
+          DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { copied = false }
         } label: {
-          Image(systemName: "pencil")
-        }.buttonStyle(.plain).foregroundStyle(ink).help("Rename…").accessibilityLabel("Rename…")
-      }.contentShape(Rectangle()).contextMenu { Button("Rename…") { rename(item) } }
+          Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+        }.buttonStyle(.main)
+          .help(item.fits(.prompts) ? "Copy the words with a link to each picture" : "Copy it")
+      }
       content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       actions
-    }.padding(24)
+    }.padding(.horizontal, wide ? 34 : 24).padding(.top, wide ? 22 : 16).padding(.bottom, wide ? 26 : 20)
       .onDisappear { player.stop() }
       .onChange(of: s.phase) { player.stop() }
   }
   private var when: String {
-    var parts = [item.made.formatted(date: .abbreviated, time: .shortened)]
-    if case .words(let entry) = item, !entry.application.isEmpty { parts.append(entry.application) }
-    if case .snap(let snap) = item { parts.append(snap.name) }
-    return parts.joined(separator: " · ")
+    var what = DriveList.kind(item)
+    if case .words(let entry) = item, !entry.application.isEmpty { what += " in " + entry.application }
+    let line = what + ", " + DriveList.when(item.made)
+    if case .snap(let snap) = item { return line + ", " + snap.name }
+    return line
   }
   private func step(_ icon: String, _ name: String, _ id: String?, _ key: KeyEquivalent) -> some View {
     Button {
       s.driveItem = id
     } label: {
       Image(systemName: icon)
-    }.disabled(id == nil).keyboardShortcut(key, modifiers: []).help(name).accessibilityLabel(name)
+    }.buttonStyle(.look(.quiet, small: true)).disabled(id == nil).keyboardShortcut(key, modifiers: [])
+      .help(name).accessibilityLabel(name)
   }
   @ViewBuilder private var content: some View {
     switch item {
@@ -408,7 +537,7 @@ private struct DriveDetail: View {
       Group {
         if snap.kind == .video {
           DriveVideo(url: snap.url, stopped: s.phase != .idle)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .clipShape(RoundedRectangle(cornerRadius: 11))
         } else {
           DriveImage(snap.url, .picture, large: true)
         }
@@ -420,9 +549,9 @@ private struct DriveDetail: View {
           words(shelf.words.isEmpty ? "No words" : shelf.words)
           sound(shelf.take.flatMap { id in s.library.entries.first { $0.id == id } })
           ForEach(shelf.shots) { shot in
-            let kind = Snap.Kind(rawValue: shot.url.pathExtension.lowercased()) ?? .picture
+            let kind = CaptureThumb.file(shot).kind
             VStack(alignment: .leading, spacing: 5) {
-              Text("Picture \(shot.number)").font(.caption.weight(.medium)).foregroundStyle(muted)
+              Text("Picture \(shot.number)").font(.small).foregroundStyle(muted)
               if kind == .video {
                 DriveVideo(url: shot.url, stopped: s.phase != .idle).frame(height: 300)
               } else {
@@ -435,7 +564,7 @@ private struct DriveDetail: View {
     }
   }
   private func words(_ text: String) -> some View {
-    Text(text).font(.system(size: 15)).lineSpacing(4).textSelection(.enabled)
+    Text(text).font(.system(size: 17)).lineSpacing(7).textSelection(.enabled)
       .frame(maxWidth: 620, alignment: .leading)
   }
   private func spoken(_ text: String, _ entry: Entry) -> some View {
@@ -449,26 +578,11 @@ private struct DriveDetail: View {
   /// What it sounded like, when the sound was kept.
   @ViewBuilder private func sound(_ entry: Entry?) -> some View {
     if let entry, let url = entry.audioFile.flatMap(s.recordingURL), Files.fm.fileExists(atPath: url.path) {
-      let on = player.playing == entry.id
-      HStack(spacing: 10) {
-        Button {
-          player.toggle(entry.id, entry.seconds, url)
-        } label: {
-          Label(on ? "Stop" : "Play what you said", systemImage: on ? "stop.fill" : "play.fill")
-        }.disabled(s.phase != .idle)
-        ProgressView(value: on ? player.fraction : 0).frame(maxWidth: 220).accessibilityHidden(true)
-        Text(String(format: "%d:%02d", Int(entry.seconds) / 60, Int(entry.seconds) % 60))
-          .monospacedDigit().foregroundStyle(muted)
-      }.font(.callout)
+      SoundLine(s: s, player: player, entry: entry, url: url)
     }
   }
   private var actions: some View {
     HStack(spacing: 8) {
-      Button(copied ? "Copied" : "Copy") {
-        copied = DriveActions.copy(item, s)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { copied = false }
-      }.buttonStyle(.borderedProminent).tint(ink)
-        .help(item.fits(.prompts) ? "Copy the words with a link to each picture" : "Copy it")
       switch item {
       case .words(let entry):
         Button("Correct in History") { edit(entry.id) }
@@ -485,11 +599,34 @@ private struct DriveDetail: View {
         Button("Show in Finder") { s.revealSnap(snap) }
       }
       Spacer()
-      Button(role: .destructive) {
+      Button {
         remove(item)
       } label: {
-        Text(item.fits(.pictures) || item.fits(.videos) ? "Move to Trash" : "Delete…")
-      }.disabled(!s.canChangeData)
+        Label(item.isSnap ? "Move to Trash" : "Delete…", systemImage: "trash")
+      }.buttonStyle(.plainText).disabled(!s.canChangeData)
+    }.buttonStyle(.quiet)
+  }
+}
+
+/// Plays the kept sound of a dictation, in the Drive and in History.
+struct SoundLine: View {
+  @ObservedObject var s: Studio
+  @ObservedObject var player: DraftPlayer
+  let entry: Entry, url: URL
+  var body: some View {
+    let on = player.playing == entry.id
+    HStack(spacing: 10) {
+      Button {
+        player.toggle(entry.id, entry.seconds, url)
+      } label: {
+        Label(on ? "Stop" : "Play", systemImage: on ? "stop.fill" : "play.fill")
+      }.buttonStyle(.look(.quiet, small: true)).disabled(s.phase != .idle).help("Hear what you said")
+      GeometryReader { box in
+        Capsule().fill(raised).overlay(alignment: .leading) {
+          Capsule().fill(liveGreen).frame(width: box.size.width * (on ? player.fraction : 0))
+        }
+      }.frame(minWidth: 30, maxWidth: 220).frame(height: 3).accessibilityHidden(true)
+      Text(timeText(entry.seconds)).monospacedDigit().foregroundStyle(muted)
     }
   }
 }

@@ -41,26 +41,29 @@ struct DraftList: View {
   @ObservedObject var s: Studio
   @ObservedObject var store: DraftStore
   let accent: Color, onAccent: Color
+  /// On the page. The tray is always dark and has smaller cards.
+  let onPage: Bool
   /// Runs before something appears in the widget, so the tray can get out of the way.
   let leave: @MainActor (@escaping @MainActor () -> Void) -> Void
   @StateObject private var player = DraftPlayer()
   init(
-    s: Studio, accent: Color, onAccent: Color,
+    s: Studio, accent: Color, onAccent: Color, onPage: Bool = false,
     leave: @escaping @MainActor (@escaping @MainActor () -> Void) -> Void = { $0() }
   ) {
+    self.onPage = onPage
     (self.s, store, self.accent, self.onAccent, self.leave) = (s, s.drafts, accent, onAccent, leave)
   }
   var body: some View {
-    LazyVStack(alignment: .leading, spacing: 8) {
+    LazyVStack(alignment: .leading, spacing: onPage ? 12 : 8) {
       ForEach(store.drafts) { draft in
         DraftCard(
           s: s, draft: draft, store: store, player: player, accent: accent, onAccent: onAccent,
-          leave: leave)
+          onPage: onPage, leave: leave)
       }
       Text(store.drafts.isEmpty
         ? "No drafts. A recording you cancel or lose waits here."
         : "Drafts stay on this Mac and are deleted after 7 days.")
-        .font(.system(size: 11.5)).opacity(0.7).padding(.vertical, 4)
+        .font(.system(size: onPage ? 13 : 11.5)).opacity(0.7).padding(.vertical, 4)
     }
     .onDisappear { player.stop() }
     // It should not be heard by the microphone.
@@ -72,30 +75,20 @@ private struct DraftCard: View {
   @ObservedObject var s: Studio
   let draft: Draft, store: DraftStore
   @ObservedObject var player: DraftPlayer
-  let accent: Color, onAccent: Color
+  let accent: Color, onAccent: Color, onPage: Bool
   let leave: @MainActor (@escaping @MainActor () -> Void) -> Void
   @ViewState private var sure = false
   /// The store keeps both, so drawing again does not read the files again.
   private var levels: [Double] { store.levels(draft) }
   private var image: NSImage? { store.thumbnail(draft) }
-  init(
-    s: Studio, draft: Draft, store: DraftStore, player: DraftPlayer, accent: Color,
-    onAccent: Color, leave: @escaping @MainActor (@escaping @MainActor () -> Void) -> Void
-  ) {
-    (self.s, self.draft, self.store, self.player) = (s, draft, store, player)
-    (self.accent, self.onAccent, self.leave) = (accent, onAccent, leave)
-  }
   private var on: Bool { player.playing == draft.id }
-  private var length: String {
-    String(format: "%d:%02d", Int(draft.seconds) / 60, Int(draft.seconds) % 60)
+  private var length: some View {
+    Text(timeText(draft.seconds)).font(.system(size: onPage ? 12 : 11.5)).monospacedDigit().opacity(0.8)
   }
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      HStack(alignment: .firstTextBaseline) {
-        Text(Self.name(draft)).font(.system(size: 12.5, weight: .semibold))
-        Spacer(minLength: 6)
-        Text(Self.when(draft.made)).font(.system(size: 11.5)).opacity(0.7).lineLimit(1)
-      }
+    VStack(alignment: .leading, spacing: onPage ? 12 : 8) {
+      Text(DraftWords.story(draft)).font(.system(size: onPage ? 13 : 12.5, weight: .semibold))
+        .fixedSize(horizontal: false, vertical: true)
       if draft.kind == .video {
         ZStack {
           if on {
@@ -103,18 +96,18 @@ private struct DraftCard: View {
           } else if let image {
             Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
           }
-        }.frame(maxWidth: .infinity).frame(height: 150)
+        }.frame(maxWidth: .infinity).frame(height: onPage ? 210 : 150)
           .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 7))
           .clipShape(RoundedRectangle(cornerRadius: 7)).accessibilityHidden(true)
         HStack(spacing: 8) {
           play
-          Text(length).font(.system(size: 11.5, design: .monospaced)).opacity(0.8)
+          length
         }
       } else {
         HStack(spacing: 8) {
           play
           sound
-          Text(length).font(.system(size: 11.5, design: .monospaced)).opacity(0.8)
+          length
         }
         if draft.kind == .magic, let image {
           HStack(spacing: 8) {
@@ -125,33 +118,45 @@ private struct DraftCard: View {
           }.accessibilityElement(children: .combine)
         }
       }
-      HStack(spacing: 12) {
-        Button {
+      HStack(spacing: onPage ? 8 : 12) {
+        button(DraftWords.command(draft.kind), .main) {
           player.stop()
           leave { s.salvage(draft) }
-        } label: {
-          Text(Self.command(draft.kind)).font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(onAccent).padding(.horizontal, 10).frame(height: 24)
-            .background(accent, in: RoundedRectangle(cornerRadius: 7))
-        }.disabled(!s.canSalvage).opacity(s.canSalvage ? 1 : 0.5).tip(Self.help(draft.kind))
+        }.disabled(!s.canSalvage).opacity(s.canSalvage || onPage ? 1 : 0.5).tip(DraftWords.help(draft.kind))
         Spacer(minLength: 0)
         // Asks in place, because the tray cannot show an alert.
         if sure {
-          Text("Delete for good?").font(.system(size: 12)).opacity(0.8)
-          Button("Keep") { sure = false }.font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(accent)
+          Text("Delete for good?").font(.system(size: 12)).opacity(0.8).lineLimit(1)
+          button("Keep", .quiet) { sure = false }
         }
-        Button("Delete") {
+        button("Delete", sure ? .danger : .plain) {
           guard sure else { return sure = true }
           if on { player.stop() }
           store.delete(draft)
-        }.font(.system(size: 12, weight: .semibold)).foregroundStyle(sure ? .red : accent)
-          .tip(sure ? "It cannot be brought back" : "Delete this draft")
-      }.frame(height: 26)
+        }.tip(sure ? "It cannot be brought back" : "Delete this draft")
+      }.frame(height: onPage ? 30 : 26)
     }
-    .buttonStyle(.plain).padding(10).frame(maxWidth: .infinity, alignment: .leading)
-    .background(accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
-    .accessibilityElement(children: .contain).accessibilityLabel("\(Self.name(draft)), \(length)")
+    .padding(onPage ? 16 : 10).frame(maxWidth: .infinity, alignment: .leading)
+    .background {
+      if onPage { Color.clear.onCard() } else { RoundedRectangle(cornerRadius: 10).fill(accent.opacity(0.09)) }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel("\(DraftWords.story(draft)), \(timeText(draft.seconds))")
+  }
+  @ViewBuilder private func button(
+    _ title: String, _ kind: LookButton.Kind, _ action: @escaping () -> Void
+  ) -> some View {
+    if onPage {
+      Button(title, action: action).buttonStyle(LookButton(kind: kind))
+    } else {
+      Button(action: action) {
+        Text(title).font(.system(size: 12, weight: .semibold))
+          .foregroundStyle(kind == .main ? onAccent : kind == .danger ? .red : accent)
+          .padding(.horizontal, kind == .main ? 10 : 0).frame(height: 24)
+          .background(kind == .main ? accent : .clear, in: RoundedRectangle(cornerRadius: 7))
+          .contentShape(Rectangle())
+      }.buttonStyle(.plain)
+    }
   }
   private var play: some View {
     Button {
@@ -160,45 +165,17 @@ private struct DraftCard: View {
       Image(systemName: on ? "stop.fill" : "play.fill").font(.system(size: 11, weight: .bold))
         .foregroundStyle(accent).frame(width: 28, height: 28)
         .background(accent.opacity(0.16), in: Circle()).contentShape(Circle())
-    }.disabled(s.phase != .idle).tip(on ? "Stop" : "Play it")
+    }.buttonStyle(.plain).disabled(s.phase != .idle).tip(on ? "Stop" : "Play it")
       .accessibilityLabel(on ? "Stop" : "Play")
   }
   private var sound: some View {
     HStack(spacing: 2) {
       ForEach(Array(levels.enumerated()), id: \.offset) { index, level in
         Capsule().fill(
-          accent.opacity(on && Double(index) / Double(DraftStore.bars) <= player.fraction ? 1 : 0.45)
+          (onPage ? amber : accent).opacity(on && Double(index) / Double(DraftStore.bars) <= player.fraction ? 1 : 0.45)
         ).frame(maxWidth: 4).frame(height: 3 + level * 23)
       }
     }.frame(maxWidth: 260).frame(height: 28).accessibilityHidden(true)
-  }
-  static func name(_ draft: Draft) -> String {
-    let what = draft.kind == .speech ? "Speech" : draft.kind == .magic ? "Magic Capture" : "Video"
-    switch draft.reason {
-    case .cancelled: return what + ", cancelled"
-    case .noWords: return what + ", no words heard"
-    case .interrupted: return what + ", microphone lost"
-    case .failed: return what + ", could not be transcribed"
-    case .leftOpen: return what + ", cut off when OpenSpeech closed"
-    }
-  }
-  static func when(_ date: Date) -> String {
-    let day = SnapList.day(date)
-    return day == "Today" ? SnapList.caption(date) : day + ", " + date.formatted(date: .omitted, time: .shortened)
-  }
-  static func command(_ kind: Draft.Kind) -> String {
-    switch kind {
-    case .speech: return "Turn into words"
-    case .magic: return "Turn into a prompt"
-    case .video: return "Save the video"
-    }
-  }
-  static func help(_ kind: Draft.Kind) -> String {
-    switch kind {
-    case .speech: return "Transcribe it, copy the words and add them to History"
-    case .magic: return "Transcribe it and hold it with its pictures, ready to paste"
-    case .video: return "Move it to your snaps"
-    }
   }
 }
 
@@ -206,11 +183,12 @@ struct DraftsPage: View {
   @ObservedObject var s: Studio
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 14) {
+      VStack(alignment: .leading, spacing: 16) {
+        PageHead(s: s)
         Text("Recordings you cancelled or lost. Play one to see what it was, then save it or delete it.")
-          .fixedSize(horizontal: false, vertical: true)
-        DraftList(s: s, accent: ink, onAccent: .white)
-      }.padding(24).frame(maxWidth: 560, alignment: .leading)
+          .foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
+        DraftList(s: s, accent: pale, onAccent: onPale, onPage: true)
+      }.frame(maxWidth: 640, alignment: .leading).padding(.horizontal, 34).padding(.vertical, 30)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
   }

@@ -56,47 +56,56 @@ extension Studio {
 
 struct SetupView: View {
   @ObservedObject var s: Studio
+  private static let width: CGFloat = 540
   var body: some View {
     VStack(spacing: 0) {
-      Spacer(minLength: 20)
-      VStack(alignment: .leading, spacing: 22) {
-        BrandMark()
-        switch s.setup ?? .agent {
+      HStack(spacing: 9) {
+        BrandMark(height: 17)
+        Text(BrandMark.name).font(.heading)
+        Spacer()
+        Text("Step \(place + 1) of \(steps.count)").foregroundStyle(muted)
+      }.frame(width: Self.width).accessibilityElement(children: .combine)
+      Spacer(minLength: 18)
+      VStack(alignment: .leading, spacing: 24) {
+        switch step {
         case .permissions: permissions
         case .dictate: dictate
         case .agent: agent
         }
-      }.frame(width: 520, alignment: .leading)
-      Spacer(minLength: 20)
+      }.frame(width: Self.width, alignment: .leading)
+      Spacer(minLength: 18)
       footer
-    }.padding(30).frame(maxWidth: .infinity, maxHeight: .infinity).background(paper)
+    }.padding(.horizontal, 30).padding(.vertical, 26).frame(maxWidth: .infinity, maxHeight: .infinity)
+      .foregroundStyle(ink).font(.words).background(paper)
   }
+  private var step: SetupStep { s.setup ?? .agent }
+  /// The last one is only there while Magic Capture has a shortcut.
+  private var steps: [SetupStep] { SetupStep.allCases.filter { $0 != .agent || s.agentShortcut != nil || $0 == step } }
+  private var place: Int { steps.firstIndex(of: step) ?? 0 }
   private func heading(_ title: String, _ detail: String) -> some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Text(title).font(.system(size: 34, design: .serif))
-      Text(detail).font(.system(size: 15)).foregroundStyle(muted)
+    VStack(alignment: .leading, spacing: 10) {
+      Text(title).font(.system(size: 32, weight: .semibold)).tracking(-0.7)
+        .accessibilityAddTraits(.isHeader)
+      Text(detail).font(.system(size: 15)).lineSpacing(4).foregroundStyle(muted)
         .fixedSize(horizontal: false, vertical: true)
     }
   }
-  private func card<T: View>(@ViewBuilder _ content: () -> T) -> some View {
-    VStack(alignment: .leading, spacing: 14) { content() }.padding(18)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .background(Color.white.opacity(0.55), in: RoundedRectangle(cornerRadius: 12))
-      .overlay(RoundedRectangle(cornerRadius: 12).stroke(rule))
-  }
-  private func allow(_ name: String, _ reason: String, _ on: Bool) -> some View {
-    HStack {
+  private func allow(_ icon: String, _ name: String, _ reason: String, _ on: Bool, _ main: Bool) -> some View {
+    HStack(spacing: 14) {
+      Image(systemName: icon).font(.system(size: 15, weight: .medium)).foregroundStyle(on ? liveGreen : muted)
+        .frame(width: 36, height: 36).background(raised, in: RoundedRectangle(cornerRadius: 10))
+        .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 3) {
-        Text(name).fontWeight(.medium)
-        Text(reason).font(.callout).foregroundStyle(muted)
+        Text(name).fontWeight(.semibold)
+        Text(reason).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
       }
-      Spacer()
+      Spacer(minLength: 8)
       if on {
-        Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(ink)
+        Label("Allowed", systemImage: "checkmark").fontWeight(.medium).foregroundStyle(liveGreen)
       } else {
-        Button("Allow") { s.permissions(name) }
+        Button("Allow") { s.permissions(name) }.buttonStyle(LookButton(kind: main ? .main : .quiet))
       }
-    }
+    }.padding(16)
   }
   /// The keys light up while they are held.
   private func keys(_ chord: BindingKey) -> some View {
@@ -105,15 +114,34 @@ struct SetupView: View {
         (16, "fn", "fn")].filter { chord.mods & $0.0 != 0 }, id: \.0) { bit, symbol, name in
         let down = s.heldModifiers & bit != 0
         VStack(spacing: 4) {
-          Text(symbol).font(.system(size: 22, weight: .medium))
-          Text(name).font(.system(size: 10))
-        }.frame(width: 70, height: 58)
-          .foregroundStyle(down ? .white : ink)
-          .background(down ? ink : .white, in: RoundedRectangle(cornerRadius: 9))
-          .overlay(RoundedRectangle(cornerRadius: 9).stroke(rule))
+          Text(symbol).font(.system(size: 21, weight: .medium))
+          Text(name).font(.system(size: 11)).foregroundStyle(down ? onPale : muted)
+        }.frame(width: 72, height: 60).foregroundStyle(down ? onPale : ink)
+          .background(down ? pale : raised, in: RoundedRectangle(cornerRadius: 11))
+          .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(strongRule))
       }
-      if chord.key != nil { Text(chord.label).font(.system(size: 22, weight: .medium)) }
+      if let label = Self.plainKey(chord) {
+        Text(label).font(.system(size: 21, weight: .medium)).padding(.horizontal, 16)
+          .frame(minWidth: 60, minHeight: 60).background(raised, in: RoundedRectangle(cornerRadius: 11))
+          .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(strongRule))
+      }
     }.accessibilityElement(children: .ignore).accessibilityLabel(chord.label)
+  }
+  /// The key itself, without the held ones that are already drawn.
+  static func plainKey(_ chord: BindingKey) -> String? {
+    chord.key.map { BindingKey(0, $0).label }
+  }
+  private func trial(_ chord: BindingKey?) -> some View {
+    HStack(spacing: 12) {
+      if let chord { keys(chord) }
+      Spacer(minLength: 0)
+      if !status.isEmpty {
+        HStack(spacing: 8) {
+          Dot(s.phase == .idle && !(s.ready && !s.warming) ? amber : liveGreen)
+          Text(status).fontWeight(.medium)
+        }.accessibilityElement(children: .combine)
+      }
+    }.padding(16)
   }
 
   private var permissions: some View {
@@ -121,11 +149,12 @@ struct SetupView: View {
       heading(
         "Talk instead of typing",
         "OpenSpeech turns your voice into text on this Mac. No account, and nothing you say is uploaded.")
-      card {
-        allow("Microphone", "To hear you.", s.mic)
-        Divider()
-        allow("Accessibility", "To notice your shortcut and paste the words.", s.access && s.keysReady)
-      }
+      let hears = s.mic, types = s.access && s.keysReady
+      VStack(spacing: 0) {
+        allow("mic", "Microphone", "To hear you.", hears, true)
+        Hairline()
+        allow("keyboard", "Accessibility", "To notice your shortcut and paste the words.", types, hears)
+      }.onCard()
     }
   }
   private var dictate: some View {
@@ -134,17 +163,14 @@ struct SetupView: View {
       heading(
         s.keys.usesHold ? "Hold, talk, let go" : "Tap, talk, tap again",
         "Try it now. Say anything. In other apps, the words land where your cursor is.")
-      card {
-        HStack(alignment: .center) {
-          keys(chord)
-          Spacer()
-          Text(status).font(.callout).foregroundStyle(muted)
-        }
-        Divider()
-        Text(s.practiceText.isEmpty ? "Your words appear here." : s.practiceText)
-          .foregroundStyle(s.practiceText.isEmpty ? muted : ink)
-          .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading).textSelection(.enabled)
-      }
+      VStack(spacing: 0) {
+        trial(chord)
+        Hairline()
+        Text(s.practiceText.isEmpty ? "Your words appear here." : s.practiceText).font(.system(size: 15))
+          .lineSpacing(4).foregroundStyle(s.practiceText.isEmpty ? dim : ink)
+          .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading).textSelection(.enabled)
+          .padding(16)
+      }.onCard()
     }
   }
   private var status: String {
@@ -153,7 +179,7 @@ struct SetupView: View {
     switch s.phase {
     case .recording, .paused: return "Listening"
     case .transcribing, .cleaning: return "Writing"
-    case .idle: return s.practiceText.isEmpty && s.shelf == nil ? "" : "That's it"
+    case .idle: return s.practiceText.isEmpty && s.shelf == nil ? "" : "That’s it"
     }
   }
   private var agent: some View {
@@ -164,52 +190,52 @@ struct SetupView: View {
           + (s.magicPastes
             ? "Let go, and your words and pictures are pasted where your cursor is. With no text box, they wait above the Dock."
             : "Let go, and your words and pictures wait above the Dock."))
-      card {
-        HStack(alignment: .center) {
-          if let chord = s.agentShortcut { keys(chord) }
-          Spacer()
-          Text(status).font(.callout).foregroundStyle(muted)
-        }
-        Divider()
+      VStack(alignment: .leading, spacing: 0) {
+        trial(s.agentShortcut)
+        Hairline()
         if s.screen {
           HStack(spacing: 18) {
-            Image(systemName: "cup.and.saucer.fill").font(.system(size: 40)).foregroundStyle(ink)
-              .frame(width: 110, height: 70)
-              .background(liveGreen.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
-            Text("Try it: circle the cup and say “make this bigger”.")
-          }
+            Image(systemName: "cup.and.saucer.fill").font(.system(size: 38)).foregroundStyle(onPale)
+              .frame(width: 116, height: 74).background(pale, in: RoundedRectangle(cornerRadius: 11))
+              .accessibilityLabel("A cup")
+            Text("Try it: circle the cup and say “make this bigger”.").font(.system(size: 15)).lineSpacing(4)
+              .fixedSize(horizontal: false, vertical: true)
+          }.padding(16)
         } else {
           allow(
-            "Screen Recording", "For what you circle in Magic Capture and the snaps you take.", false)
-          Text("macOS may reopen OpenSpeech. You will come back to this step.")
-            .font(.caption).foregroundStyle(muted)
+            "rectangle.dashed", "Screen Recording",
+            "For what you circle in Magic Capture and the snaps you take.", false, true)
+          Text("macOS may reopen OpenSpeech. You will come back to this step.").font(.small)
+            .foregroundStyle(muted).padding(.leading, 66).padding(.trailing, 16).padding(.top, -6)
+            .padding(.bottom, 16)
         }
-      }
+      }.onCard()
       (Text("It works in Claude, ChatGPT and coding agents. ")
-        + Text(s.pasteLabel).bold() + Text(" pastes a prompt that is waiting.")).foregroundStyle(muted)
+        + Text(s.pasteLabel).fontWeight(.semibold).foregroundStyle(ink)
+        + Text(" pastes a prompt that is waiting.")).foregroundStyle(muted).lineSpacing(3)
         .fixedSize(horizontal: false, vertical: true)
     }
   }
   private var footer: some View {
-    HStack {
-      let step = s.setup ?? .agent
+    HStack(spacing: 10) {
       HStack(spacing: 6) {
-        ForEach(SetupStep.allCases, id: \.self) {
-          Circle().fill($0 == step ? ink : rule).frame(width: 7, height: 7)
+        ForEach(Array(steps.enumerated()), id: \.element) { index, _ in
+          Capsule().fill(index <= place ? pale : raised).frame(width: 26, height: 4)
         }
       }.accessibilityHidden(true)
       Spacer()
       switch step {
       case .permissions:
-        Button("Later") { s.endSetup() }.buttonStyle(.link)
-        Button("Continue") { s.nextSetupStep() }.keyboardShortcut(.defaultAction)
-          .disabled(!s.mic || !s.keysReady)
-      case .dictate:
-        Button("Continue") { s.nextSetupStep() }.keyboardShortcut(.defaultAction)
-      case .agent:
-        Button(s.screen || s.shelf != nil ? "Done" : "Not now") { s.endSetup() }
-          .keyboardShortcut(.defaultAction)
+        Button("Later") { s.endSetup() }.buttonStyle(.plainText)
+        next("Continue", s.mic && s.keysReady) { s.nextSetupStep() }.disabled(!s.mic || !s.keysReady)
+      case .dictate: next("Continue", true) { s.nextSetupStep() }
+      case .agent: next(s.screen || s.shelf != nil ? "Done" : "Not now", s.screen || s.shelf != nil) { s.endSetup() }
       }
-    }.controlSize(.large).frame(width: 520)
+    }.frame(width: Self.width)
+  }
+  /// Light when it is what comes next, quiet while something on the page comes first.
+  private func next(_ title: String, _ ready: Bool, _ action: @escaping () -> Void) -> some View {
+    Button(title, action: action).buttonStyle(LookButton(kind: ready ? .main : .quiet))
+      .keyboardShortcut(.defaultAction)
   }
 }
