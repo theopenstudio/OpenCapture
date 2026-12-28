@@ -4,6 +4,15 @@ OpenSpeech is a private, on-device dictation app for Apple Silicon Macs. It is o
 
 Read [README.md](README.md) first. It covers what the app does, how it behaves and how to build it. [BENCHMARK.md](BENCHMARK.md) holds the measurements and [RESEARCH.md](RESEARCH.md) the background to the model choices.
 
+## Rapid development
+
+OpenSpeech is in rapid development. Merge and install all the time, and test in the installed app.
+
+- When it builds and the tests under [Build and test](#build-and-test) pass, merge the pull request to `main` and install the new version on the maintainer's Mac, in one go. Never ask first, and don't wait for a review. This holds for every agent, whoever passed the work on. Only the maintainer saying stop holds it back.
+- If OpenSpeech is open, quit it the normal way for the install and open it again. Never by force, and never during a dictation or a recording: wait for it to end.
+- Something wrong after a merge: fix it forward, or revert it.
+- The rules below still hold: no lost recordings, the same signing identity, and a backup until the new version launches.
+
 ## Where things are
 
 | Path | What it holds |
@@ -41,7 +50,7 @@ It leaves one OpenSpeech on the Mac, the one in `/Applications`. It removes othe
 
 To read the feedback people left in the app on this Mac, run `python3 Scripts/feedback.py` (`--json` for data, `--days 7` for recent notes). It prints nothing from the dictation history. The notes are private: reword them before anything goes into a public issue, commit or pull request.
 
-The desktop and microphone checks take over the keyboard and focus. Ask before running them on a Mac someone is using, and never quit their running copy of OpenSpeech without asking.
+The desktop and microphone checks take over the keyboard and focus. Ask before running them on a Mac someone is using. Quitting the running copy is fine only for an install, as [Rapid development](#rapid-development) says.
 
 ## Rules
 
