@@ -68,6 +68,8 @@ final class FaceMovie: @unchecked Sendable {
   private var screen: CVPixelBuffer?
   private var last = CMTime.invalid
   private var finished = false
+  /// Without a camera to set the pace, every new picture of the screen is a frame.
+  var followsScreen = false
   /// The first frame is in the file.
   var began: () -> Void = {}
   /// The file cannot be written any further.
@@ -91,6 +93,8 @@ final class FaceMovie: @unchecked Sendable {
         AVVideoCompressionPropertiesKey: [
           AVVideoAverageBitRateKey: max(1_000_000, width * height * 4),
           AVVideoExpectedSourceFrameRateKey: 30,
+          // Out of order and never quite on time, frames break a file written in parts.
+          AVVideoAllowFrameReorderingKey: false,
           AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
         ],
       ])
@@ -123,7 +127,7 @@ final class FaceMovie: @unchecked Sendable {
   func picture(_ buffer: CVPixelBuffer) {
     let first = screen == nil
     screen = buffer
-    if first { frame(at: FaceFeed.now) }
+    if first || followsScreen { frame(at: FaceFeed.now) }
   }
 
   /// A camera picture sets the pace and the time, so lips and voice stay together.

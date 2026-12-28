@@ -295,6 +295,11 @@ import SwiftUI
       }
       return windows
     }
+    // Over the widget the pointer is choosing something, not circling it.
+    studio.trail.isOurs = { [weak self] in
+      guard let hud = self?.hud, hud.isVisible else { return false }
+      return self?.studio.recordingLocked == true && hud.frame.contains($0)
+    }
     let returning = studio.defaults.bool(forKey: "hasOpenedStudio")
     studio.launch()
     cameraShelf = CameraShelf(studio: studio)

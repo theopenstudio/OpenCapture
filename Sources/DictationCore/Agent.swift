@@ -42,6 +42,30 @@ public enum SnapShortcut {
   }
 }
 
+/// The keys for pictures and videos during a hands-free Magic Capture. They are only ours while one
+/// runs, so other apps keep them the rest of the time.
+public enum SessionShortcut {
+  public enum Pick: String, CaseIterable, Sendable { case area, window, screen }
+  /// ⌃⇧ and A, W or S. With ⌘ it is a video.
+  public static func key(_ pick: Pick, video: Bool = false) -> BindingKey {
+    let letter = switch pick {
+    case .area: 0
+    case .window: 13
+    case .screen: 1
+    }
+    return BindingKey(video ? 13 : 5, letter)
+  }
+  /// What a chord asks for. A shortcut the person chose for something else keeps its meaning.
+  public static func match(_ chord: BindingKey, taken: [BindingKey]) -> (pick: Pick, video: Bool)? {
+    guard !taken.contains(chord) else { return nil }
+    for pick in Pick.allCases {
+      for video in [false, true] where key(pick, video: video) == chord { return (pick, video) }
+    }
+    return nil
+  }
+  public static let all = Pick.allCases.flatMap { [key($0), key($0, video: true)] }
+}
+
 /// Finds closed loops in the pointer's path. Points are in screen units, y in any direction.
 public struct LoopFinder {
   public struct Loop {

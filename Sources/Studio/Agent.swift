@@ -12,6 +12,14 @@ struct Shot: Identifiable {
   }
   /// Without one it was given, it is read from the file when it is first shown.
   @MainActor var thumbnail: NSImage { ready ?? SnapPictures.now(url) ?? NSImage() }
+  var isVideo: Bool { url.pathExtension.lowercased() == Snap.Kind.video.rawValue }
+  var label: String { (isVideo ? "Video " : "Picture ") + String(number) }
+  /// Only what is in the take's own folder may be moved or deleted with it. A snap has its own place.
+  func isIn(_ folder: URL?) -> Bool {
+    guard let folder else { return false }
+    return url.deletingLastPathComponent().resolvingSymlinksInPath().path
+      == folder.resolvingSymlinksInPath().path
+  }
 }
 /// The words and pictures waiting to be pasted. `PromptStore` keeps a copy on disk.
 struct Shelf {
@@ -159,6 +167,8 @@ enum ScreenPicture {
 
 /// Follows the pointer while an agent take records. Clicks pass straight through.
 @MainActor final class PointerTrail {
+  /// Over the working space the pointer is choosing something, not circling it.
+  var isOurs: (CGPoint) -> Bool = { _ in false }
   /// Returns the number to show, or nil when no picture could be taken.
   var onCircle: (LoopFinder.Loop, NSScreen) -> Int? = { _, _ in nil }
   private var finder = LoopFinder(), timer: Timer?, panels = [(NSScreen, NSPanel, CAShapeLayer)]()
@@ -212,7 +222,7 @@ enum ScreenPicture {
   }
   private func follow() {
     // A drag selects or moves something. It is not a circle.
-    guard NSEvent.pressedMouseButtons == 0 else {
+    guard NSEvent.pressedMouseButtons == 0, !isOurs(NSEvent.mouseLocation) else {
       finder = LoopFinder()
       draw([])
       return
@@ -290,7 +300,7 @@ enum ScreenPicture {
   /// False when the window or clipboard changed on the way. Nothing is sent after that.
   static func run(
     _ steps: [PasteStyle.Step], style: PasteStyle, files: [Int: URL], target: PromptTarget,
-    board: NSPasteboard = .general,
+    board: NSPasteboard = .general, pixels: Bool = false,
     wait: (Double) async -> Void = { try? await Task.sleep(nanoseconds: UInt64($0 * 1e9)) }
   ) async -> Bool {
     let before = ClipboardSnapshot(board)
@@ -310,6 +320,12 @@ enum ScreenPicture {
       case .path(let number): item.setString(files[number]?.path ?? "", forType: .string)
       case .picture(let number):
         item.setString(files[number]?.absoluteString ?? "", forType: .fileURL)
+        // Editors that know nothing of files take the picture itself.
+        if pixels, let file = files[number], file.pathExtension.lowercased() == "png",
+          let png = try? Data(contentsOf: file)
+        {
+          item.setData(png, forType: .png)
+        }
       }
       board.clearContents()
       guard board.writeObjects([item]) else { return false }
@@ -409,7 +425,11 @@ extension Studio {
   }
   func followPointer() {
     guard tracksPointer else { return }
-    if agentTake && phase == .recording && !cancelling { trail.start() } else { trail.stop() }
+    if agentTake && phase == .recording && !cancelling && snapState != .picking {
+      trail.start()
+    } else {
+      trail.stop()
+    }
   }
   /// Returns the picture's number, or nil when macOS does not allow pictures yet.
   func circled(_ loop: LoopFinder.Loop, screen: CGRect, display: CGDirectDisplayID, scale: CGFloat)
@@ -427,19 +447,26 @@ extension Studio {
     let request = ScreenPicture.Request(
       area: ScreenPicture.area(loop.bounds, in: screen), screen: screen, display: display,
       scale: scale, circle: loop.points, hidden: trail.windows + ownWindows())
-    let take = takePicture, limit = screenLimit
+    let take = takePicture, limit = screenLimit, session = sessionID
+    // Known from the start, so one that is slow never lands in the next take's folder.
+    if takeFolder == nil { takeFolder = try? shelfFolder.make() }
+    let folder = takeFolder
+    captured.append(Captured(number: number, kind: .circle, start: start))
     pictures.append(
       Task {
         do {
           let image = try await screenAnswer(within: limit) { try await take(request) }
           try Task.checkCancellation()
-          if self.takeFolder == nil { self.takeFolder = try self.shelfFolder.make() }
-          let url = self.takeFolder!.appendingPathComponent("\(number).png")
+          guard let folder else { throw Issue("The picture has no place to go.") }
+          let url = folder.appendingPathComponent("\(number).png")
           try ScreenPicture.save(image, to: url)
-          return Shot(
+          let shot = Shot(
             number: number, url: url, start: start, end: end,
             thumbnail: NSImage(cgImage: image, size: request.area.size))
+          self.arrived(shot, in: session)
+          return shot
         } catch {
+          self.missing(number, in: session)
           if !Task.isCancelled {
             self.lostCircles = true
             self.log(.pictureFailed, errorCode: (error as NSError).code)
@@ -452,7 +479,8 @@ extension Studio {
   func collectPictures() async -> [Shot] {
     var shots = [Shot]()
     for picture in pictures { if let shot = await picture.value { shots.append(shot) } }
-    return shots
+    // What was removed in the working space does not come back in the prompt.
+    return shots.filter { !dropped.contains($0.number) && Files.fm.fileExists(atPath: $0.url.path) }
   }
   func endAgentTake(keepingPictures: Bool) {
     let running = pictures, folder = takeFolder
@@ -463,11 +491,12 @@ extension Studio {
     lastNumber = 0
     missedCircles = false
     lostCircles = false
+    endSession()
     guard !keepingPictures, !running.isEmpty else { return }
     running.forEach { $0.cancel() }
     Task {
       for picture in running {
-        if let shot = await picture.value { try? Files.fm.removeItem(at: shot.url) }
+        if let shot = await picture.value, shot.isIn(folder) { try? Files.fm.removeItem(at: shot.url) }
       }
       if let folder { shelfFolder.remove(folder) }
     }
@@ -491,7 +520,7 @@ extension Studio {
   }
   func removeShot(_ number: Int) {
     guard var next = shelf, let shot = next.shots.first(where: { $0.number == number }) else { return }
-    if !next.shared { try? Files.fm.removeItem(at: shot.url) }
+    if !next.shared, shot.isIn(next.folder) { try? Files.fm.removeItem(at: shot.url) }
     next.shots.removeAll { $0.number == number }
     next.text = PromptText.remove(number, from: next.text)
     shelf = next
@@ -549,6 +578,8 @@ extension Studio {
     clearResult()
     onHUD(true)  // Hands the keyboard back when the words were being edited.
     Task {
+      // Pictures from the working space go first. Two pastes at once would mix.
+      while sessionPasting { try? await Task.sleep(nanoseconds: 30_000_000) }
       await keysReleased()
       guard let target = await waitForTarget() else {
         pasteEnded()

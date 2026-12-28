@@ -416,7 +416,12 @@ struct ResultCard: View {
             .frame(width: 84, height: ResultBox.pictures)
             .clipShape(RoundedRectangle(cornerRadius: 7))
             .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(.white.opacity(0.2)))
-            .accessibilityLabel("Picture \(shot.number)")
+            .overlay {
+              if shot.isVideo {
+                Image(systemName: "play.fill").font(.system(size: 9)).foregroundStyle(.white)
+                  .frame(width: 22, height: 22).background(.black.opacity(0.55), in: Circle())
+              }
+            }.accessibilityLabel(shot.label)
         }
       }
     }.frame(height: ResultBox.pictures)

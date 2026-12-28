@@ -194,9 +194,11 @@ struct Indicator: View {
       case .cancelling: SavePill(s: s)
       case .asking: TransformField(s: s)
       case .picking: Color.clear.accessibilityHidden(true)
-      case .filming, .recording:
+      case .filming, .recording, .session:
         VStack(spacing: 6) {
-          if shows == .filming, let note = s.faceNote { FaceNotePill(note: note) }
+          if shows == .session, !s.spaceFolded { CaptureSpace(s: s).padding(.bottom, SpaceBox.apart - 6) }
+          if let note = s.foldedNote { FaceNotePill(note: note, icon: "info.circle") }
+          if s.snapState == .filming, let note = s.faceNote { FaceNotePill(note: note) }
           if let quiet = s.quietMicrophone { QuietPill(s: s, microphone: quiet) }
           RecordingPill(s: s)
         }.padding(.bottom, 3)
@@ -319,23 +321,38 @@ struct RecordingPill: View {
     (pictures(count) as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 11.5)])
       .width.rounded(.up) + 15
   }
+  /// The chip of a session, which opens and folds its working space.
+  private static func captures(_ count: Int) -> String { count == 0 ? "Captures" : "\(count) captured" }
+  static func spaceChip(_ count: Int) -> CGFloat {
+    (captures(count) as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 11.5)])
+      .width.rounded(.up) + 15
+  }
+  /// How long the video of a session runs, and the button that finishes it.
+  static let film: CGFloat = 74
   /// Each part has a set width, so the panel can be sized before it is drawn.
   static func width(_ s: Studio) -> CGFloat {
-    let video = s.snapState == .filming, full = video || s.recordingLocked
+    let session = s.inSession, filming = s.snapState == .filming
+    let video = filming && !session, full = video || s.recordingLocked
     var parts = [icon, wave, time]
-    if video, s.filmsFace { parts.append(16) }
-    if !video, s.agentTake, s.circles > 0 { parts.append(chip(s.circles)) }
+    if filming, s.filmsFace { parts.append(16) }
+    if session {
+      if filming { parts.append(film) }
+      parts.append(spaceChip(s.captured.count))
+    } else if !video, s.agentTake, s.circles > 0 {
+      parts.append(chip(s.circles))
+    }
     let buttons: CGFloat = !full ? 1 : video ? 3 : 4
     return parts.reduce(leading + trailing, +) + CGFloat(parts.count - 1) * spacing + 6
       + buttons * button
   }
   /// The middle of Cancel, from the left of the pill.
   static func cancelCenter(_ s: Studio) -> CGFloat {
-    let after: CGFloat = s.snapState == .filming || s.recordingLocked ? 1 : 0
+    let after: CGFloat = s.snapState == .filming || s.recordingLocked ? 1 : 0  // Finish
     return width(s) - trailing - button * (after + 0.5)
   }
   var body: some View {
-    let video = s.snapState == .filming, full = video || s.recordingLocked
+    let session = s.inSession, filming = s.snapState == .filming
+    let video = filming && !session, full = video || s.recordingLocked
     let seconds = video ? s.snapSeconds : s.elapsedSeconds
     let mode: CaptureMode = video ? .snap : s.agentTake ? .magic : .speech
     HStack(spacing: 6) {
@@ -349,7 +366,7 @@ struct RecordingPill: View {
         }.frame(width: Self.icon)
           .tip(video ? "Recording a video" : "Recording \(mode.rawValue)")
           .accessibilityElement().accessibilityLabel(mode.rawValue)
-        if video, s.filmsFace {
+        if filming, s.filmsFace {
           Image(systemName: "person.crop.circle").font(.system(size: 13, weight: .medium))
             .frame(width: 16).tip("Your camera is on")
             .accessibilityElement().accessibilityLabel("Your camera is on")
@@ -358,7 +375,10 @@ struct RecordingPill: View {
         Text(String(format: "%d:%02d", seconds / 60, seconds % 60))
           .font(.system(size: 13, weight: .medium)).monospacedDigit()
           .lineLimit(1).minimumScaleFactor(0.7).frame(width: Self.time)
-        if !video, s.agentTake, s.circles > 0 {
+        if session {
+          if filming { filmChip }
+          spaceButton
+        } else if !video, s.agentTake, s.circles > 0 {
           Text(Self.pictures(s.circles)).font(.system(size: 11.5)).lineLimit(1)
             .foregroundStyle(.white.opacity(0.9))
             .frame(width: Self.chip(s.circles), height: 20)
@@ -384,6 +404,31 @@ struct RecordingPill: View {
       }.foregroundStyle(.white.opacity(0.92))
     }.buttonStyle(.plain).padding(.leading, Self.leading).padding(.trailing, Self.trailing)
       .frame(width: Self.width(s), height: WidgetSize.pill).onNightPill()
+  }
+  private var spaceButton: some View {
+    let count = s.captured.count
+    return Button {
+      s.foldSpace(!s.spaceFolded)
+    } label: {
+      Text(Self.captures(count)).font(.system(size: 11.5)).monospacedDigit().lineLimit(1)
+        .foregroundStyle(.white.opacity(0.92))
+        .frame(width: Self.spaceChip(count), height: 20)
+        .background(.white.opacity(s.spaceFolded ? 0.1 : 0.18), in: RoundedRectangle(cornerRadius: 6))
+        .contentShape(Rectangle())
+    }.tip(s.spaceFolded ? "Show what you captured" : "Fold it away. It goes on capturing.")
+      .accessibilityLabel(s.spaceFolded ? "Show captures, \(count)" : "Hide captures, \(count)")
+  }
+  private var filmChip: some View {
+    Button {
+      s.finishSnap()
+    } label: {
+      HStack(spacing: 6) {
+        Image(systemName: "stop.fill").font(.system(size: 9))
+        Text(Captured.clock(Double(s.snapSeconds))).font(.system(size: 11.5, weight: .medium)).monospacedDigit()
+      }.foregroundStyle(cancelRed).frame(width: Self.film, height: 20)
+        .background(cancelRed.opacity(0.16), in: RoundedRectangle(cornerRadius: 6))
+        .contentShape(Rectangle())
+    }.tip("Finish the video. Recording your voice goes on.").accessibilityLabel("Finish the video")
   }
   @ViewBuilder private func wave(video: Bool) -> some View {
     if !video, s.phase == .paused {
@@ -414,21 +459,23 @@ struct RecordingPill: View {
   }
 }
 
-/// Over the recording pill when a video goes on without the face that was asked for.
+/// Over the recording pill when a video goes on without the face that was asked for, or when a
+/// session has something to say while its working space is folded away.
 struct FaceNotePill: View {
   let note: String
+  var icon = "video.slash"
   static let height: CGFloat = 32
-  private static let side: CGFloat = 13, icon: CGFloat = 18, spacing: CGFloat = 8
+  private static let side: CGFloat = 13, iconWidth: CGFloat = 18, spacing: CGFloat = 8
   /// Measured, so the panel can be sized before it is drawn.
   static func width(_ note: String) -> CGFloat {
     let text = (note as NSString).size(
       withAttributes: [.font: NSFont.systemFont(ofSize: 11.5, weight: .medium)]
     ).width.rounded(.up) + 1
-    return side * 2 + icon + spacing + text
+    return side * 2 + iconWidth + spacing + text
   }
   var body: some View {
     HStack(spacing: Self.spacing) {
-      Image(systemName: "video.slash").foregroundStyle(waitAmber).frame(width: Self.icon)
+      Image(systemName: icon).foregroundStyle(waitAmber).frame(width: Self.iconWidth)
         .accessibilityHidden(true)
       Text(note).fontWeight(.medium).lineLimit(1).fixedSize()
     }.font(.system(size: 11.5)).frame(width: Self.width(note), height: Self.height)

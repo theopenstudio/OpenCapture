@@ -313,6 +313,9 @@ final class Keys {
   var snapKey: BindingKey?
   var onSnap: () -> Void = {}
   private var snapHeld: Int?
+  /// A hands-free Magic Capture is running, with keys of its own for pictures and videos.
+  var sessionOn: () -> Bool = { false }
+  var onSession: (SessionShortcut.Pick, Bool) -> Void = { _, _ in }
   /// The modifiers now held down, for the key check during setup.
   var onModifiers: ((Int) -> Void)?
   var bindings = BindingKey.defaults
@@ -440,12 +443,25 @@ final class Keys {
       if repeated {
         return key == snapHeld
       }
-      guard learn == nil, snapKey == BindingKey(mods, key) else {
+      let chord = BindingKey(mods, key), inSession = learn == nil && sessionOn()
+      if inSession,
+        let wanted = SessionShortcut.match(chord, taken: Array(bindings.values) + [snapKey].compactMap { $0 })
+      {
+        snapHeld = key
+        passBy(input)
+        DispatchQueue.main.async { self.onSession(wanted.pick, wanted.video) }
+        return true
+      }
+      guard learn == nil, snapKey == chord else {
         if key == snapHeld { snapHeld = nil }  // Its release was never seen.
         return false
       }
       snapHeld = key
       passBy(input)
+      if inSession {
+        DispatchQueue.main.async { self.onSnap() }
+        return true
+      }
       guard phase() == .idle else {
         // Hold keys that turned out to start this shortcut give way to it.
         let agent = agentTake()
@@ -537,7 +553,8 @@ final class Keys {
     }
     systemChords.register(
       SecureInputChords.needed(
-        phase: phase(), holding: usesHold, bindings: bindings, agent: agentKey, snap: snapKey))
+        phase: phase(), holding: usesHold, bindings: bindings, agent: agentKey, snap: snapKey,
+        session: sessionOn()))
   }
   func stop() {
     systemChords.register([])

@@ -148,15 +148,18 @@ import Testing
     try capture(s, "08-recording-quiet")
     s.quietMicrophone = nil
     let speech = WidgetSize.of(s).width
+    // A held Magic Capture counts its circles. Hands-free it is a session, tested below.
+    s.recordingLocked = false
     s.agentTake = true
-    #expect(WidgetSize.of(s).width == speech)
+    #expect(WidgetSize.of(s) == held)
     s.circles = 2
-    #expect(WidgetSize.of(s).width == speech + RecordingPill.chip(2) + RecordingPill.spacing)
+    #expect(WidgetSize.of(s).width == held.width + RecordingPill.chip(2) + RecordingPill.spacing)
     try capture(s, "09-recording-magic")
+    s.agentTake = false
+    s.recordingLocked = true
     s.phase = .paused
     try capture(s, "10-paused")
     s.phase = .idle
-    s.agentTake = false
     s.recordingLocked = false
     s.snapState = .filming
     s.snapSeconds = 64
@@ -169,6 +172,72 @@ import Testing
     s.snapState = .picking
     size(s, 50, 24)
     s.snapState = .off
+  }
+
+  @Test func theWorkingSpace() async throws {
+    let b = SnapBench()
+    defer { b.end() }
+    let s = b.s
+    for i in 0..<20 { s.meter.add(0.2 + 0.7 * abs(sin(Double(i)))) }
+    s.phase = .recording
+    s.agentTake = true
+    s.recordingLocked = true
+    s.elapsed = 4
+    size(s, 871, 106)
+    try capture(s, "40-session-empty")
+    s.note("No window under the pointer")
+    try capture(s, "41-session-note")
+    s.sessionNote = nil
+
+    let kinds: [(Captured.Kind, Double)] = [
+      (.area, 6), (.circle, 21), (.window, 48), (.circle, 75), (.area, 112), (.window, 150), (.screen, 221),
+    ]
+    let folder = b.folder.appendingPathComponent("made")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    for (i, (kind, start)) in kinds.enumerated() {
+      let url = folder.appendingPathComponent("\(i + 1).png")
+      try ScreenPicture.save(picture(i == 3 ? 700 : 1120, i == 2 ? 1100 : 700), to: url)
+      var item = Captured(number: i + 1, kind: kind, start: start, url: url)
+      if i == 5 { (item.video, item.length) = (true, 24) }
+      s.captured.append(item)
+      _ = await SnapPictures.load(Snap(url: url, kind: .picture, made: .distantPast))
+    }
+    s.elapsed = 252
+    size(s, 871, 228)
+    try capture(s, "42-session")
+    s.picked = [3, 4, 5]
+    s.largeCapture = 4
+    size(s, 871, 620)
+    try capture(s, "43-session-large")
+    s.largeCapture = 3
+    try capture(s, "44-session-large-tall")
+    s.largeCapture = nil
+    s.picked = []
+    // A video runs and a picture is on its way.
+    s.snapState = .filming
+    s.snapSeconds = 12
+    s.captured[5].url = nil
+    s.captured[6].url = nil
+    let width = WidgetSize.recording(s).width
+    try capture(s, "45-session-filming")
+    s.foldSpace(true)
+    #expect(WidgetSize.of(s) == NSSize(width: width, height: 48))
+    try capture(s, "46-session-folded")
+    s.note("No window under the pointer")
+    #expect(WidgetSize.of(s).height == 86)
+    try capture(s, "46-session-folded-note")
+    s.sessionNote = nil
+    s.snapState = .off
+    #expect(WidgetSize.of(s).width == width - RecordingPill.film - RecordingPill.spacing)
+    s.foldSpace(false)
+    // Choosing on screen has the display to itself.
+    s.snapState = .picking
+    #expect(WidgetSize.shows(s) == .picking)
+    s.snapState = .off
+    s.quietMicrophone = "MacBook Pro Microphone"
+    try capture(s, "47-session-quiet")
+    s.phase = .idle
+    #expect(WidgetSize.shows(s) != .session)
   }
 
   @Test func wordsAndPrompts() throws {
