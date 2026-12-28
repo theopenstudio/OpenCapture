@@ -23,10 +23,10 @@ import SwiftUI
   private var previousApp: NSRunningApplication?
   private var outsideClicks: Any?
   static let snapTag = 72
-  static let iconTip = "OpenSpeech: everything you captured, newest first"
+  static let iconTip = "OpenCapture: everything you captured, newest first"
   static let menuTips = [
     UpdateWords.menu: UpdateWords.tip,
-    "Open OpenSpeech": "Open the OpenSpeech window",
+    "Open OpenCapture": "Open the OpenCapture window",
     "Start / finish dictation": "Dictate hands-free, or finish and insert the words",
     "Snap": "Take a picture or video of the screen",
     "Paste Back": "Paste the waiting prompt, or the last thing you said",
@@ -34,14 +34,14 @@ import SwiftUI
     "Show Snaps in Finder": "Open the folder your snaps are in",
     "Settings…": "Shortcuts, permissions and everything else",
     "Undo Last Paste": "Take the last pasted words out again",
-    "Quit OpenSpeech": "Shortcuts stop working until you open it again",
+    "Quit OpenCapture": "Shortcuts stop working until you open it again",
   ]
   func makeStatusMenu() -> NSMenu {
     let menu = NSMenu()
     menu.autoenablesItems = false
     for (name, action, key) in [
       (UpdateWords.menu, #selector(restartToUpdate), ""),
-      ("Open OpenSpeech", #selector(openStudio), ""),
+      ("Open OpenCapture", #selector(openStudio), ""),
       ("Start / finish dictation", #selector(toggle), ""),
       ("Snap", #selector(snap), ""),
       ("Paste Back", #selector(recall), ""),
@@ -49,7 +49,7 @@ import SwiftUI
       ("Show Snaps in Finder", #selector(showSnaps), ""),
       ("Settings…", #selector(settings), ""),
       ("Undo Last Paste", #selector(undoLastPaste), ""),
-      ("Quit OpenSpeech", #selector(quit), "q"),
+      ("Quit OpenCapture", #selector(quit), "q"),
     ] {
       let entry = NSMenuItem(title: name, action: action, keyEquivalent: key)
       entry.target = self
@@ -110,11 +110,12 @@ import SwiftUI
       // While a video is recording the icon is there to stop it, even if it is usually hidden.
       let visible = studio.showsMenuIcon || filming
       if item.isVisible != visible { item.isVisible = visible }
-      item.button?.image = NSImage(
-        systemSymbolName: filming
-          ? "stop.circle.fill"
-          : studio.phase == .recording && !studio.cancelling ? "waveform.circle.fill" : "waveform",
-        accessibilityDescription: filming ? "Finish video" : "OpenSpeech")
+      let hearing = studio.phase == .recording && !studio.cancelling
+      item.button?.image =
+        filming || hearing
+        ? NSImage(
+          systemSymbolName: filming ? "stop.circle.fill" : "waveform.circle.fill",
+          accessibilityDescription: filming ? "Finish video" : BrandMark.name) : Mark.menuIcon
       item.button?.toolTip = filming ? "Finish the video" : Self.iconTip
     }
     statusMenu?.item(withTag: Self.snapTag)?.title = filming ? "Finish Video" : "Snap"
@@ -162,7 +163,7 @@ import SwiftUI
       .onGeometryChange(for: CGSize.self) { $0.size } action: { [weak popover] size in
         popover?.contentSize = size
       }
-    // Buttons answer the first click, although OpenSpeech is not the app in front.
+    // Buttons answer the first click, although OpenCapture is not the app in front.
     let host = WidgetHost(rootView: view)
     host.sizingOptions = []
     host.frame.size = NSHostingView(rootView: view).fittingSize
@@ -219,8 +220,7 @@ import SwiftUI
     }
     NSApp.setActivationPolicy(.accessory)
     item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    item.button?.image = NSImage(
-      systemSymbolName: "waveform", accessibilityDescription: "OpenSpeech")
+    item.button?.image = Mark.menuIcon
     item.button?.toolTip = Self.iconTip
     let menu = makeStatusMenu()
     statusMenu = menu
@@ -445,7 +445,7 @@ import SwiftUI
   ) -> NSApplication.PresentationOptions { options.union([.fullScreen, .autoHideMenuBar, .autoHideToolbar]) }
   func windowWillClose(_ notification: Notification) {
     studio.stopLearning()
-    // Closing the window means "enough", unless OpenSpeech cannot work yet.
+    // Closing the window means "enough", unless OpenCapture cannot work yet.
     if let step = studio.setup, step != .permissions { studio.endSetup() }
   }
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -457,7 +457,7 @@ import SwiftUI
     return .terminateLater
   }
 }
-@main struct OpenSpeechMain {
+@main struct OpenCaptureMain {
   @MainActor static func main() async {
     let args = Array(CommandLine.arguments.dropFirst())
     if args.first == "--verify-desktop" {

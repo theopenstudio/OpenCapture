@@ -72,7 +72,7 @@ final class Recorder {
   }
 
   private static func newQueue() -> DispatchQueue {
-    DispatchQueue(label: "openspeech.microphone", qos: .userInitiated)
+    DispatchQueue(label: "opencapture.microphone", qos: .userInitiated)
   }
   /// Returns at once. `opened` runs on the main thread when audio arrives, or with
   /// the reason it never will. It does not run if the take is stopped first.

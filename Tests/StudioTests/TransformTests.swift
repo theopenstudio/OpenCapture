@@ -7,7 +7,7 @@ import Testing
 
 extension DesktopTests {
   /// Records a muted fixture, asks for a change and inserts the result, with the
-  /// shipping panel and the real local models. Needs OPENSPEECH_TEST_APP.
+  /// shipping panel and the real local models. Needs OPENCAPTURE_TEST_APP.
   @MainActor struct TransformTests {
     private final class Field: FieldAccess {
       var text = "", selection = NSRange(location: 0, length: 0)
@@ -34,17 +34,17 @@ extension DesktopTests {
       #expect(ReshapeNode.accept("half a", finishReason: "length") == nil)
       #expect(ReshapeNode.accept("<think>hm</think>", finishReason: "stop") == nil)
     }
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENSPEECH_TEST_APP"] != nil))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENCAPTURE_TEST_APP"] != nil))
     func transformInsertsTheReshapedTake() async throws {
       _ = NSApplication.shared
       let environment = ProcessInfo.processInfo.environment
-      let resources = URL(fileURLWithPath: environment["OPENSPEECH_TEST_APP"]!)
+      let resources = URL(fileURLWithPath: environment["OPENCAPTURE_TEST_APP"]!)
         .appendingPathComponent("Contents/Resources")
       let audio = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("Verification/Audio/dictation-2.wav")
       let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
-        "OpenSpeech-transform-test-" + UUID().uuidString)
+        "OpenCapture-transform-test-" + UUID().uuidString)
       defer { try? FileManager.default.removeItem(at: directory) }
       let s = Studio(root: directory, resources: resources)
       let delegate = AppDelegate(studio: s)
@@ -61,7 +61,7 @@ extension DesktopTests {
       s.onHUD = { delegate.presentHUD($0) }
       let field = Field()
       s.destinationProvider = { Destination(field) }
-      let board = NSPasteboard(name: .init("OpenSpeech-transform-" + UUID().uuidString))
+      let board = NSPasteboard(name: .init("OpenCapture-transform-" + UUID().uuidString))
       defer { board.releaseGlobally() }
       s.clipboard = Clipboard(board)
       s.launch(interactive: false)
@@ -73,7 +73,7 @@ extension DesktopTests {
         }
       }
       func snapshot(_ name: String) {
-        guard let path = environment["OPENSPEECH_WIDGET_CAPTURES"], let v = panel.contentView,
+        guard let path = environment["OPENCAPTURE_WIDGET_CAPTURES"], let v = panel.contentView,
           let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)
         else { return }
         v.cacheDisplay(in: v.bounds, to: rep)

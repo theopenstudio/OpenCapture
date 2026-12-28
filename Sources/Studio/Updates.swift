@@ -6,7 +6,7 @@ import SwiftUI
 /// Only files: nothing here needs the main thread.
 struct UpdateFolder: Sendable {
   let root: URL, app: URL
-  var waiting: URL { root.appendingPathComponent("OpenSpeech.app") }
+  var waiting: URL { root.appendingPathComponent("OpenCapture.app") }
   /// The version before, until the new one has started well.
   var old: URL { root.appendingPathComponent("Old", isDirectory: true) }
 
@@ -75,7 +75,7 @@ struct UpdateFolder: Sendable {
     // The version before is now where the new one waited.
     try? Files.fm.removeItem(at: old)
     try? Files.dir(old)
-    rename(waiting.path, old.appendingPathComponent("OpenSpeech.app").path)
+    rename(waiting.path, old.appendingPathComponent("OpenCapture.app").path)
     return true
   }
 
@@ -108,7 +108,7 @@ struct UpdateFolder: Sendable {
   init(root: URL, app: URL = Bundle.main.bundleURL) {
     folder = UpdateFolder(root: root.appendingPathComponent("Update", isDirectory: true), app: app)
   }
-  /// Only the one running OpenSpeech calls this. Without it, quitting changes nothing.
+  /// Only the one running OpenCapture calls this. Without it, quitting changes nothing.
   func begin(startedWell: @escaping () -> Bool) {
     self.startedWell = startedWell
     let timer = Timer(timeInterval: 10, repeats: true) { [weak self] _ in
@@ -140,7 +140,7 @@ struct UpdateFolder: Sendable {
     let found = checked?.whole == true ? checked?.copy.version : nil
     if ready != found { ready = found }
   }
-  /// The last thing before OpenSpeech ends, when everything is saved and the models have stopped.
+  /// The last thing before OpenCapture ends, when everything is saved and the models have stopped.
   func finish() async {
     guard let timer else { return }
     timer.invalidate()
@@ -170,7 +170,7 @@ extension Studio {
   func beginUpdates() {
     if updates.defaults.bool(forKey: Updates.failed) {
       updates.defaults.removeObject(forKey: Updates.failed)
-      message = "OpenSpeech could not switch to the new version, so this is still the old one. Nothing was lost."
+      message = "OpenCapture could not switch to the new version, so this is still the old one. Nothing was lost."
     }
     updates.begin { [weak self] in self?.ready == true }
   }
@@ -205,7 +205,7 @@ extension View {
 
 enum UpdateWords {
   static let button = "Update ready, restart", menu = "Update Ready, Restart"
-  static let tip = "OpenSpeech closes and opens again with the new version"
+  static let tip = "OpenCapture closes and opens again with the new version"
 }
 /// In the menu bar panel. Not there when there is nothing to do.
 struct UpdateRow: View {

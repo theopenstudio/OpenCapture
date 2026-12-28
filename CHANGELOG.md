@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.20.0
+
+- OpenSpeech is now **OpenCapture**, because it does more than speech: say it, circle it, snap it or film it. Settings, history, captures, shortcuts and permissions stay as they are.
+- A new icon, a pill that circles a point. It is in the Dock, the menu bar, the window and the widget.
+- `Scripts/install.py` replaces OpenSpeech with OpenCapture. OpenSpeech has to be closed this once. Later versions wait for **Update ready, restart** again.
+
 ## 1.19.0
 
 - Show **Update ready, restart** when a newer version is ready on this Mac, in the menu bar panel, at the top of the window and in the right-click menu. OpenSpeech closes, changes to the new version in one step and opens again. Quitting changes to it too. Nothing is offered while you dictate, record, film or have words that are not saved. OpenSpeech checks that the new version is complete and signed like the one you have, so permissions stay. It downloads nothing.

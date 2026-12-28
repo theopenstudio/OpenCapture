@@ -6,7 +6,7 @@ import Testing
 
 @testable import Studio
 
-/// Pictures of the window with made-up captures in it, saved when OPENSPEECH_VIEW_CAPTURES is a folder.
+/// Pictures of the window with made-up captures in it, saved when OPENCAPTURE_VIEW_CAPTURES is a folder.
 @MainActor enum WindowScene {
   /// Early afternoon today, so the day has something before and after now.
   static let now = Calendar.current.date(bySettingHour: 14, minute: 20, second: 0, of: Date())!
@@ -104,7 +104,7 @@ import Testing
   static func save(
     _ view: some View, _ name: String, _ size: NSSize = NSSize(width: 1180, height: 784), wait: Double = 0.5
   ) async throws {
-    guard let folder = ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"] else { return }
+    guard let folder = ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"] else { return }
     let host = NSHostingView(rootView: view.environment(\.controlActiveState, .key))
     host.frame = NSRect(origin: .zero, size: size)
     let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
@@ -173,7 +173,7 @@ import Testing
     #expect(try await settled() == .darkAqua)
   }
 
-  @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"] != nil))
+  @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"] != nil))
   func homePictures() async throws {
     let empty = SnapBench()
     defer { empty.end() }
@@ -197,7 +197,7 @@ import Testing
     try await WindowScene.save(home(s), "home-recording")
     s.phase = .idle
   }
-  @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"] != nil))
+  @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"] != nil))
   func pagePictures() async throws {
     let b = SnapBench(), s = b.s
     defer { b.end() }

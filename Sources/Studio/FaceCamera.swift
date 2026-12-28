@@ -43,8 +43,8 @@ private final class CameraTake: NSObject, AVCaptureVideoDataOutputSampleBufferDe
 {
   let session = AVCaptureSession()
   private let feed: FaceFeed
-  private let control = DispatchQueue(label: "openspeech.face.camera")
-  private let pictures = DispatchQueue(label: "openspeech.face.pictures")
+  private let control = DispatchQueue(label: "opencapture.face.camera")
+  private let pictures = DispatchQueue(label: "opencapture.face.pictures")
   private let first = Answer<Void>()
   private let lock = NSLock()
   private var ended = false

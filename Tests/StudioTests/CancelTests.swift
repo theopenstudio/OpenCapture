@@ -15,7 +15,7 @@ extension DesktopTests {
         .deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("Verification/Audio/dictation-2.wav")
       let folder = FileManager.default.temporaryDirectory.appendingPathComponent(
-        "OpenSpeech-route-" + UUID().uuidString)
+        "OpenCapture-route-" + UUID().uuidString)
       try Files.dir(folder)
       defer { try? Files.fm.removeItem(at: folder) }
       let other = folder.appendingPathComponent("other.wav")
@@ -68,7 +68,7 @@ extension DesktopTests {
     /// Core Audio can take forever while a device changes. The app must keep working.
     @Test func aStuckMicrophoneNeverFreezesTheApp() async throws {
       let folder = FileManager.default.temporaryDirectory.appendingPathComponent(
-        "OpenSpeech-stuck-" + UUID().uuidString)
+        "OpenCapture-stuck-" + UUID().uuidString)
       try Files.dir(folder)
       defer { try? Files.fm.removeItem(at: folder) }
       let recorder = Recorder(), take = folder.appendingPathComponent("take.wav")
@@ -108,12 +108,12 @@ extension DesktopTests {
       #expect(block())
       recorder.stop()
     }
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENSPEECH_TEST_APP"] != nil))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENCAPTURE_TEST_APP"] != nil))
     func cancelledTakeCanBeKeptUntilTheCountdownEnds() async throws {
       _ = NSApplication.shared
-      let bundle = URL(fileURLWithPath: ProcessInfo.processInfo.environment["OPENSPEECH_TEST_APP"]!)
+      let bundle = URL(fileURLWithPath: ProcessInfo.processInfo.environment["OPENCAPTURE_TEST_APP"]!)
       let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
-        "OpenSpeech-cancel-test-" + UUID().uuidString)
+        "OpenCapture-cancel-test-" + UUID().uuidString)
       defer { try? FileManager.default.removeItem(at: directory) }
       let s = Studio(
         root: directory, resources: bundle.appendingPathComponent("Contents/Resources"))
@@ -128,7 +128,7 @@ extension DesktopTests {
       delegate.hud.contentView = WidgetHost(rootView: Indicator(s: s))
       s.onHUD = { delegate.presentHUD($0) }
       s.destinationProvider = { nil }
-      let board = NSPasteboard(name: .init("OpenSpeech-cancel-" + UUID().uuidString))
+      let board = NSPasteboard(name: .init("OpenCapture-cancel-" + UUID().uuidString))
       s.clipboard = Clipboard(board)
       defer {
         board.releaseGlobally()
@@ -146,7 +146,7 @@ extension DesktopTests {
         try await Task.sleep(nanoseconds: UInt64(seconds * 1e9))
       }
       func snapshot(_ name: String) {
-        guard let path = ProcessInfo.processInfo.environment["OPENSPEECH_WIDGET_CAPTURES"],
+        guard let path = ProcessInfo.processInfo.environment["OPENCAPTURE_WIDGET_CAPTURES"],
           let v = delegate.hud.contentView,
           let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)
         else { return }

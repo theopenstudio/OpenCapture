@@ -241,7 +241,7 @@ struct Indicator: View {
       if s.pastedShelf != nil { Button("Bring Back Last Prompt") { s.bringBack() } }
       Button("Give Feedback…") { s.openNote() }
       Button("Settings…") { s.openFromWidget(.settings) }
-      Button("Quit OpenSpeech") { NSApp.terminate(nil) }
+      Button("Quit OpenCapture") { NSApp.terminate(nil) }
     }.foregroundStyle(.white).environment(\.colorScheme, .dark).preferredColorScheme(.dark).frame(
       maxWidth: .infinity, maxHeight: .infinity,
       // The panel grows upward, so the widget stays at its foot.
@@ -282,7 +282,7 @@ struct Indicator: View {
       BrandMark(height: 11).foregroundStyle(.white.opacity(0.92))
         .frame(width: 44, height: 20).onNightPill().contentShape(Capsule())
     }.buttonStyle(.plain).tip("Start hands-free dictation").accessibilityLabel(
-      "Start OpenSpeech dictation")
+      "Start OpenCapture dictation")
   }
   /// The folded shelf: only an icon with a dot until the pointer is on it.
   private var heldPrompt: some View {
@@ -539,7 +539,7 @@ private struct OpenWidget: View {
       .onNight(8)
       .offset(x: min(room, max(-room, x))).allowsHitTesting(false).accessibilityHidden(true)
   }
-  /// Its own circle, because it is about OpenSpeech and not a way to capture.
+  /// Its own circle, because it is about OpenCapture and not a way to capture.
   private var feedback: some View {
     Button {
       s.openNote()
@@ -554,7 +554,7 @@ private struct OpenWidget: View {
     }.buttonStyle(.plain).pointerWatched { inside in
       if inside { hovered = .feedback } else if hovered == .feedback { hovered = nil }
     }.accessibilityLabel("Feedback")
-      .accessibilityHint("Leave an idea or a problem about OpenSpeech")
+      .accessibilityHint("Leave an idea or a problem about OpenCapture")
   }
   private func icon(_ item: WidgetTip) -> some View {
     let (name, keys) = words(item)

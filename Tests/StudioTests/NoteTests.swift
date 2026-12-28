@@ -81,13 +81,13 @@ import Testing
 extension DesktopTests {
   /// Real models and a recorded voice. The panel is invisible and nothing reaches another app.
   @MainActor struct NoteFlowTests {
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENSPEECH_TEST_APP"] != nil))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENCAPTURE_TEST_APP"] != nil))
     func speakingGoesIntoTheNoteOnlyFromItsBox() async throws {
       _ = NSApplication.shared
       let root = FileManager.default.temporaryDirectory
-        .appendingPathComponent("OpenSpeech-note-" + UUID().uuidString)
+        .appendingPathComponent("OpenCapture-note-" + UUID().uuidString)
       defer { try? FileManager.default.removeItem(at: root) }
-      let app = ProcessInfo.processInfo.environment["OPENSPEECH_TEST_APP"]!
+      let app = ProcessInfo.processInfo.environment["OPENCAPTURE_TEST_APP"]!
       let s = Studio(
         root: root, resources: URL(fileURLWithPath: app).appendingPathComponent("Contents/Resources"))
       let board = NSPasteboard(name: .init(root.lastPathComponent))
