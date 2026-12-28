@@ -9,17 +9,21 @@ struct KeptPrompt: Codable {
     var file: String?
   }
   var id: UUID, made: Date, take: UUID?, text: String, pictures: [Picture]
+  /// Nil in records from before 1.24.0.
+  var pinned: Bool?
 }
 
-/// Every Magic Capture, kept until the person deletes it. See the Drive.
+/// Every Magic Capture, kept until the person deletes it or it is cleared as old. See the Drive.
 @MainActor final class PromptStore: ObservableObject {
   /// Newest first.
   @Published private(set) var prompts = [Shelf]()
   var folder: ShelfFolder {
     didSet { if folder.root != oldValue.root { reload() } }
   }
-  /// Told when one is deleted.
-  var forgot: (UUID) -> Void = { _ in }
+  /// Told when one is deleted. `cleared` went to the Trash and can be put back.
+  var forgot: (_ id: UUID, _ cleared: Bool) -> Void = { _, _ in }
+  /// Moves a folder to the Trash and says where it went.
+  var trash: (URL) throws -> URL = SnapStore.moveToTrash
   init(folder: ShelfFolder) {
     self.folder = folder
     reload()
@@ -34,7 +38,7 @@ struct KeptPrompt: Codable {
     // Shared, so clearing it from the widget never deletes what is kept here.
     return Shelf(
       id: kept.id, made: kept.made, take: kept.take, text: kept.text, shots: shots, folder: place,
-      shared: true, kept: true)
+      shared: true, kept: true, pinned: kept.pinned == true)
   }
   func reload() {
     prompts = folder.all().compactMap { place -> Shelf? in
@@ -56,21 +60,53 @@ struct KeptPrompt: Codable {
       pictures: live.shots.map {
         let inside = $0.url.deletingLastPathComponent().standardizedFileURL.path == own
         return .init(number: $0.number, start: $0.start, end: $0.end, file: inside ? nil : $0.url.path)
-      })
-    let url = place.appendingPathComponent(ShelfFolder.record)
-    try JSONEncoder().encode(kept).write(to: url, options: .atomic)
-    try? Files.fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+      },
+      // The pin is set in the Drive. A prompt that was brought back does not take it away.
+      pinned: known.flatMap { prompts[$0].pinned ? true : nil })
+    try write(kept, in: place)
     if let known { prompts[known] = shelf(kept, in: place) } else {
       prompts.append(shelf(kept, in: place))
       prompts.sort { $0.made > $1.made }
     }
+  }
+  private func write(_ kept: KeptPrompt, in place: URL) throws {
+    let url = place.appendingPathComponent(ShelfFolder.record)
+    try JSONEncoder().encode(kept).write(to: url, options: .atomic)
+    try? Files.fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+  }
+  func isPinned(_ id: UUID) -> Bool { prompts.contains { $0.id == id && $0.pinned } }
+  func pin(_ id: UUID, _ on: Bool) throws {
+    guard let index = prompts.firstIndex(where: { $0.id == id }), let place = prompts[index].folder
+    else { return }
+    let data = try Data(contentsOf: place.appendingPathComponent(ShelfFolder.record))
+    var kept = try JSONDecoder().decode(KeptPrompt.self, from: data)
+    kept.pinned = on ? true : nil
+    try write(kept, in: place)
+    prompts[index].pinned = on
+  }
+  /// Whether this is a folder OpenCapture made, with its record in it.
+  func owns(_ shelf: Shelf) -> Bool {
+    guard let place = shelf.folder else { return false }
+    return place.deletingLastPathComponent().resolvingSymlinksInPath().path
+      == folder.root.resolvingSymlinksInPath().path
+      && ShelfFolder.isOurs(place)
+      && Files.fm.fileExists(atPath: place.appendingPathComponent(ShelfFolder.record).path)
+  }
+  /// Clearing an old one: the whole folder goes to the Trash. False when it stayed.
+  func clear(_ id: UUID) -> Bool {
+    guard let prompt = prompts.first(where: { $0.id == id }), owns(prompt), let place = prompt.folder,
+      (try? trash(place)) != nil
+    else { return false }
+    prompts.removeAll { $0.id == id }
+    forgot(id, true)
+    return true
   }
   /// With its own pictures. A snap it used stays where it is.
   func delete(_ id: UUID) {
     guard let place = prompts.first(where: { $0.id == id })?.folder else { return }
     folder.remove(place)
     prompts.removeAll { $0.id == id }
-    forgot(id)
+    forgot(id, false)
   }
 }
 
@@ -86,7 +122,10 @@ extension Studio {
       before?.id != shelf.id || before?.text != shelf.text
         || before?.shots.map(\.number) != shelf.shots.map(\.number)
     else { return }
-    do { try prompts.keep(shelf) } catch {
+    do {
+      try prompts.keep(shelf)
+      clearSoon()
+    } catch {
       message = "This Magic Capture could not be kept in the Drive. " + error.localizedDescription
     }
   }

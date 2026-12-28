@@ -195,7 +195,7 @@ enum FeatureCatalog {
       highlights: [
         "A green line follows the pointer, so you see what you draw.",
         "Pictures need **Screen Recording**. Without it, your words are still kept.",
-        "Pictures are private to you on this Mac and are kept in the **Drive** until you delete them.",
+        "Pictures are private to you on this Mac and are kept in the **Drive**. Old Magic Captures that are not pinned go to the Trash.",
       ],
       intents: ["circle", "draw on screen", "highlight something", "green line", "numbered pictures"],
       since: "1.9.0", icon: .symbol("lasso"), destination: .settings, section: "General"),
@@ -246,7 +246,7 @@ enum FeatureCatalog {
       highlights: [
         "Press Esc to give up.",
         "The widget and the picker are never in the picture.",
-        "Snaps are ordinary files in **Recordings/Snaps** in your home folder, or in a folder you choose. Nothing is deleted by itself.",
+        "Snaps are ordinary files in **Recordings/Snaps** in your home folder, or in a folder you choose. Old ones that are not pinned go to the Trash.",
         "It needs **Screen Recording** permission.",
       ],
       intents: ["screenshot", "screen capture", "snip", "picture of a window"],
@@ -362,7 +362,7 @@ enum FeatureCatalog {
         "Rest the pointer on the card of a new snap. It opens with **Copy** and icons for **Path**, **Pin** and **Toss**. Snaps under the camera and in the menu bar have the same four.",
       highlights: [
         "**Copy** copies the picture or video. **Path** copies where the file is.",
-        "**Pin** keeps a snap easy to find.",
+        "**Pin** keeps a snap easy to find, and it is never cleared.",
         "**Toss** moves it to the Trash. Click **Undo** to bring it back.",
         "Rest the pointer on the picture in the card to see it large, or drag it into another app.",
       ],
@@ -400,11 +400,25 @@ enum FeatureCatalog {
         "Search by name, by what was said, the app, the kind or the day, such as **video December 27**.",
         "Copy it, play it, show it in Finder, or drag it into another app. **Bring back** holds a Magic Capture again.",
         "Rest the pointer on a card for **Copy**, **Pin** and more. The size at the top is everything together, and **Show in Finder** has it for each kind.",
-        "Everything stays on this Mac and is kept until you delete it.",
+        "Everything stays on this Mac. Words are kept until you delete them.",
+        "Pictures, videos and Magic Captures that are not pinned go to the Trash after a while. Each card says how long it has.",
         "Turn off **Keep Magic Captures in the Drive** in **Settings → Magic Capture** to delete their pictures after 24 hours.",
       ],
       intents: ["storage", "library", "gallery", "all my recordings", "old screenshots", "find a prompt"],
       since: "1.13.0", icon: .symbol("externaldrive"), destination: .drive, inWindow: true),
+    Feature(
+      slug: "clearing", topic: .find, title: "Old captures clear themselves",
+      summary:
+        "Pictures, videos and Magic Captures that are not pinned stay for at most 7 days, the newest 50 of them. Older ones go to the Trash. Change both numbers under **Keep the newest** and **For at most** in **Settings → Storage**.",
+      highlights: [
+        "**Pin** one in the **Drive** to keep it for good. Words and dictations are not cleared.",
+        "Put one back from the Trash and it stays from then on.",
+        "Captures from before this arrived stay for another 7 days.",
+        "Only files OpenCapture made are cleared. One you renamed in Finder stays.",
+        "Something in use stays, such as a picture in a Magic Capture or a draft.",
+      ],
+      intents: ["auto delete", "clean up old screenshots", "why is it in the Trash", "keep longer", "days left"],
+      since: "1.24.0", icon: .symbol("trash"), destination: .settings, section: "Storage"),
     Feature(
       slug: "capture-names", topic: .find, title: "Every capture has a name",
       summary:

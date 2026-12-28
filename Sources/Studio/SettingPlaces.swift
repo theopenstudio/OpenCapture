@@ -31,7 +31,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case .snap: return "Pictures and videos of the screen, and where they go."
     case .models: return "Everything runs on this Mac. Only a download uses the internet."
     case .profiles: return "A different writing style for each app."
-    case .storage: return "How much space everything takes, and what you can delete."
+    case .storage: return "How much space everything takes, how long captures stay, and what you can delete."
     }
   }
 }
@@ -85,6 +85,8 @@ struct SettingPlace: Identifiable {
     .init(title: "Apply formatting by destination app", section: .profiles, words: "style email code notes"),
     .init(title: "Local storage", section: .storage, words: "disk space size delete"),
     .init(title: "Keep local diagnostic logs", section: .storage, words: "privacy errors"),
+    .init(title: "Keep the newest", section: .storage, words: "clearing trash old captures limit pinned"),
+    .init(title: "For at most", section: .storage, words: "clearing trash old captures days expire"),
   ]
   static func find(_ words: [String]) -> [SettingPlace] {
     guard !words.isEmpty else { return [] }

@@ -131,6 +131,7 @@ extension Studio {
           try await picture(target, hidden)
         }
         land(try snaps.add(image))
+        clearSoon()
       } catch { snapFailed(error) }
     }
   }
@@ -295,6 +296,7 @@ extension Studio {
     endQuestion()
     snapSeconds = 0
     if sessionFilm == nil { meter.reset() }
+    clearSoon()
     onMenu()
   }
   private func land(_ snap: Snap) {
@@ -389,6 +391,12 @@ extension Studio {
     guard shownSnap?.id == snap.id else { return }
     shownSnap = snaps.snaps.first { $0.id == snap.id }
     say(on ? "Pinned" : "Unpinned", snap)
+  }
+  func pinPrompt(_ id: UUID, _ on: Bool) {
+    do {
+      try prompts.pin(id, on)
+      dataRevision += 1
+    } catch { message = "Couldn't change the pin. " + error.localizedDescription }
   }
   func tossSnap(_ snap: Snap) {
     do {

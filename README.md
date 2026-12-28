@@ -70,7 +70,7 @@ How the pictures arrive depends on the app:
 
 These paste orders were checked by hand on 27 December 2026 with the Claude and ChatGPT apps, Claude Code 2.1.358 and Codex CLI 0.180.0. **Copy** puts the words and links on the clipboard for any other case.
 
-Pictures need **Screen Recording** permission. Without it, Magic Capture still keeps your words. If no words were heard, the prompt says so and names the microphone that was used. OpenCapture takes a picture of the screen only when you close a circle in Magic Capture or take a [snap](#screen-snap). Pictures are saved in `~/.openspeech/shelf`, readable only by you. Since 1.13.0 every Magic Capture is kept in the [Drive](#drive-everything-you-captured) with its words and pictures until you delete it, so a link you gave an agent goes on working. **Clear** throws away a prompt you have not copied or pasted. Turn off **Keep Magic Captures in the Drive** under **Settings → Magic Capture** to have pictures deleted after 24 hours instead, as before. OpenCapture uploads nothing. The app you paste into may.
+Pictures need **Screen Recording** permission. Without it, Magic Capture still keeps your words. If no words were heard, the prompt says so and names the microphone that was used. OpenCapture takes a picture of the screen only when you close a circle in Magic Capture or take a [snap](#screen-snap). Pictures are saved in `~/.openspeech/shelf`, readable only by you. Since 1.13.0 every Magic Capture is kept in the [Drive](#drive-everything-you-captured) with its words and pictures, so a link you gave an agent goes on working for as long as it is kept. Old ones that are not pinned go to the Trash, see [How long captures stay](#how-long-captures-stay). **Clear** throws away a prompt you have not copied or pasted. Turn off **Keep Magic Captures in the Drive** under **Settings → Magic Capture** to have pictures deleted after 24 hours instead, as before. OpenCapture uploads nothing. The app you paste into may.
 
 If a window or the clipboard changes while pasting, OpenCapture stops and keeps the prompt.
 
@@ -108,7 +108,7 @@ Finish with the checkmark or by tapping ⌃⌥, and the words, pictures and vide
 The picker, the widget and the camera shelf are never in the picture. The OpenCapture window is, when it is open where you snap. Screen Snap needs **Screen Recording** permission.
 
 - <a id="your-face-in-a-video"></a>**Your face in a video.** Off by default. Choose **Video + face** in the picker (or press C or F), press ⌥⇧⌘2 for one video, or use **Show my face in videos** in **Settings → Screen Snap**. You appear, mirrored, in a round bubble you can drag while recording. The video draws you itself from your camera, so it works for areas, windows and the whole screen, and the bubble on screen is left out of it. The camera runs only while such a video is set up or recorded. Without a camera, or with it refused, busy or unplugged, the screen is still recorded and OpenCapture says so. It needs **Camera** permission, asked when you first turn it on, and nothing leaves your Mac.
-- **Where snaps go.** Ordinary PNG and MP4 files, named without spaces, in `~/Recordings/Snaps` unless you choose another folder. The folders are the record, so changes you make in Finder show up. Nothing is deleted on a timer. **Toss** moves a file to the Trash and can be undone.
+- **Where snaps go.** Ordinary PNG and MP4 files, named without spaces, in `~/Recordings/Snaps` unless you choose another folder. The folders are the record, so changes you make in Finder show up. Old snaps that are not pinned go to the Trash, see [How long captures stay](#how-long-captures-stay). **Toss** moves a file to the Trash and can be undone.
 - **Your own folders.** Under **Settings → Screen Snap**, **Change…** picks a folder for pictures, and another for videos if you want them apart. **Reset** goes back. Changing folders moves, copies and deletes no file, and snaps in folders you chose before stay listed. A chosen folder may hold other things: only files OpenCapture saved there are listed, counted or tossed. It knows them by a mark on the file (the `app.openspeech.snap` extended attribute), so a renamed file stays listed, while one moved by a tool or service that drops the mark does not. In `~/Recordings/Snaps` every PNG and MP4 is listed, as before.
 - **When a folder is not there.** If a chosen folder is missing or cannot be written, such as an unplugged drive, the snap is saved in `~/Recordings/Snaps` and the card says so. A video is always recorded there first and moved when it is complete.
 - **Under the camera.** Rest the pointer on the camera housing to drop down pinned and recent snaps. A display without one gets a thin tab at the top center, shown only while there are snaps.
@@ -139,19 +139,34 @@ Open **Drive** in the OpenCapture window for everything you said, circled, snapp
 - **Find.** Search by name, by what was said, the app, the kind or the day, or show only **Words**, **Magic Captures**, **Pictures**, **Videos** or **Pinned**. Text inside pictures is read only to name them, so search finds a picture by its name, not by the rest of its text. Speech in videos is not searched.
 - **Look.** Click anything to see it large. Videos play, and so does the sound of your words if you keep it. The arrow keys go to the next one and Esc goes back.
 - **Use.** Copy it, drag it into another app or show it in Finder. **Bring back** holds a Magic Capture above the Dock again, to edit or paste.
-- **Delete.** Snaps go to the Trash. Words and Magic Captures are deleted for good, after a question, and from History too.
+- **Pin.** Pin a picture, a video or a Magic Capture on its card, with a right-click or on its large view, to keep it for good.
+- **Delete.** Snaps go to the Trash. Words and Magic Captures you delete yourself are deleted for good, after a question, and from History too.
 
 Names are read from pictures one at a time, at low priority, once for each file, and never while you are recording. The name read from a picture or video, and the one you give it, are notes on the file itself. They go wherever the file goes, also when you send a copy to someone, and are gone when the file is. Names you give to words and Magic Captures are in `Names.json`, next to the history.
 
 | What | Where it is | How long |
 |---|---|---|
 | Words, and their sound if you keep it | `~/Library/Application Support/Stilltype` | Until you delete them |
-| Magic Captures | `~/.openspeech/shelf` | Until you delete them. 24 hours if you turn keeping off. |
-| Pictures and videos | `~/Recordings/Snaps`, or the folders you choose | Until you delete them |
+| Magic Captures | `~/.openspeech/shelf` | Pinned: until you delete them. Others: [at most 7 days, the newest 50](#how-long-captures-stay). 24 hours if you turn keeping off. |
+| Pictures and videos | `~/Recordings/Snaps`, or the folders you choose | Pinned: until you delete them. Others: [at most 7 days, the newest 50](#how-long-captures-stay) |
 | [Drafts](#cancelled-and-lost-recordings) | `~/Library/Application Support/Stilltype` | 7 days |
 | Demos from the Features page | `~/Library/Application Support/Stilltype` | Until you delete them |
 
 The top of the page shows how much space it all takes, and **Show in Finder** shows it for each kind. **Settings → Storage** shows the rest.
+
+### How long captures stay
+
+> New in 1.24.0. **Captures from before this update leave 7 days after it, unless you pin them.**
+
+Pictures, videos and Magic Captures that are not pinned stay for at most 7 days, the newest 50 of them, counted together. Older ones go to your Mac's Trash. Pinned ones always stay. Words and dictations are not part of this.
+
+- **Change it** under **Settings → Storage → Clearing**. **Keep the newest** takes 25, 50, 100, 250 or No limit. **For at most** takes 1, 3, 7, 30 or 90 days or No limit. When a stricter choice would move captures right away, OpenCapture asks first.
+- **See it.** The Drive says how many it holds, each card says how long it has left, and it says when the oldest goes today or tomorrow. A note on Home says it once after the update.
+- **Put back stays.** Put one back from the Trash and it is never cleared again.
+- **Only its own.** A snap is cleared only if it still has the name OpenCapture gave it (`snap-` with the date and time). A file you renamed, or anything else in your folders, stays and is not counted.
+- **In use stays.** A snap stays while a Magic Capture that is kept, a waiting prompt, a draft or a running recording uses it.
+- **When.** A minute after OpenCapture opens, after a new capture, every hour and after you change a limit. Never while you record or paste. If the Trash will not take a file, as on some drives, it stays.
+- Captures from before the update count as made on the day of the update, and the limit of 50 does not touch them before their 7 days are over. With no day limit, they still get 7 days.
 
 ## Shortcuts and widget
 
@@ -333,7 +348,7 @@ The **Feedback** page lists every note, and you can write one there too. Each no
 
 Transcription-specific ratings, corrections and approval for training live in **History**.
 
-**Settings → Storage** shows file sizes for recordings, the local library, diagnostics, temporary audio, Magic Captures, snaps, drafts, feature demos and models, with a combined total. Choose a dictation in History to delete its audio while keeping the text and approval, or delete the dictation and its recording together. Storage also provides bulk deletion. Every deletion asks for confirmation. Files you exported elsewhere remain under your control.
+**Settings → Storage** shows file sizes for recordings, the local library, diagnostics, temporary audio, Magic Captures, snaps, drafts, feature demos and models, with a combined total. Choose a dictation in History to delete its audio while keeping the text and approval, or delete the dictation and its recording together. Storage also provides bulk deletion. Every deletion you start there asks for confirmation. **Clearing** sets [how long captures stay](#how-long-captures-stay). Files you exported elsewhere remain under your control.
 
 The optional local diagnostics contain event times, matched actions, model identity, processing durations, permission state and delivery outcomes such as a missing field or changed target. They exclude transcript text, audio and clipboard contents. View recent events, reveal the JSONL files, switch logging off or clear the logs in Storage. The current and previous log files together are capped at approximately 1 MiB.
 

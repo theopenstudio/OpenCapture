@@ -38,6 +38,12 @@ struct Preferences: Codable {
   var camera: InputDevice?
   var cameraShelf: Bool?
   var forgetsPrompts: Bool?
+  /// How many pictures, videos and Magic Captures stay, and for how many days. Nil is the standard,
+  /// 0 is no limit. See Clearing.swift.
+  var holdCount: Int?
+  var holdDays: Int?
+  /// The first note about clearing was read.
+  var holdNoticed: Bool?
   var appearance: Appearance?
   /// Suggestions for the dictionary that were turned down on Home.
   var ignoredTerms: [String]?
@@ -157,6 +163,11 @@ enum Page: String, CaseIterable {
   let prompts: PromptStore
   /// What each capture is called. See Names.swift.
   let names: CaptureNames
+  // Old captures go to the Trash. See Clearing.swift.
+  @Published var holdLedger: HoldLedger?
+  /// When the next run is due. Nil until the running app begins.
+  var clearDue: Double?
+  var clearing = false
   /// What is open on the Drive page.
   @Published var driveItem: String?
   /// Recordings that were cancelled or lost. See Drafts.swift.
@@ -342,7 +353,8 @@ enum Page: String, CaseIterable {
         ? ShelfFolder() : ShelfFolder(root: root.appendingPathComponent("shelf", isDirectory: true)))
     let names = CaptureNames(root: root)
     self.names = names
-    prompts.forgot = { names.forget([$0.uuidString]) }
+    // A cleared one keeps its name, in case it is put back.
+    prompts.forgot = { id, cleared in if !cleared { names.forget([id.uuidString]) } }
     self.drafts = DraftStore(root: root.appendingPathComponent("Drafts", isDirectory: true))
     self.demos = DemoStore(root: root.appendingPathComponent("Demos"))
     self.diagnostics = LocalDiagnostics(root: root)
@@ -352,6 +364,7 @@ enum Page: String, CaseIterable {
     self.runtime =
       runtime
       ?? resources.appendingPathComponent("../Helpers/Inference/llama-server").standardizedFileURL
+    holdLedger = HoldLedger.read(root.appendingPathComponent("Hold.json"))
     names.busy = { [weak self] in
       guard let self else { return true }
       return self.phase != .idle || self.snapState != .off || self.demo != nil || self.openingMicrophone
@@ -451,6 +464,7 @@ enum Page: String, CaseIterable {
           })
       }
     }
+    if interactive { beginClearing() }
     timer = Timer.scheduledTimer(withTimeInterval: 0.09, repeats: true) { [weak self] _ in
       Task { @MainActor in self?.tick(interactive: interactive) }
     }
@@ -1383,6 +1397,7 @@ enum Page: String, CaseIterable {
       followQuiet()
     }
     followSession()
+    followClearing()
     if snapState == .filming, let snapStarted {
       let seconds = Int(uptime - snapStarted)
       if snapSeconds != seconds { snapSeconds = seconds }

@@ -33,6 +33,7 @@ enum Capture: Identifiable {
     case (.snap(let snap), .pictures): return snap.kind == .picture
     case (.snap(let snap), .videos): return snap.kind == .video
     case (.snap(let snap), .pinned): return snap.pinned
+    case (.prompt(let shelf, _), .pinned): return shelf.pinned
     default: return false
     }
   }
@@ -46,9 +47,13 @@ enum CaptureList {
     filter: CaptureFilter? = nil, limit: Int = limit
   ) -> [Capture] {
     let live = Set([held, last].compactMap { $0?.id })
+    // The pin is kept with the saved prompt, also for the one that is waiting.
+    let pinned = Set(kept.filter(\.pinned).map(\.id))
     let prompts = ([(held, true), (last, false)] + kept.filter { !live.contains($0.id) }.map { ($0, false) })
-      .compactMap { shelf, held in
-        shelf.flatMap { $0.isEmpty ? nil : Capture.prompt($0, held: held) }
+      .compactMap { shelf, held -> Capture? in
+        guard var shelf, !shelf.isEmpty else { return nil }
+        shelf.pinned = pinned.contains(shelf.id)
+        return .prompt(shelf, held: held)
       }
     // A prompt's words are in the history too. Show them once, with their pictures.
     let takes = Set(([held, last] + kept).compactMap { $0?.take })

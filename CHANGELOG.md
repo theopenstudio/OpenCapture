@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.24.0
+
+- Old captures now clear themselves. Pictures, videos and Magic Captures that are not pinned stay for at most 7 days, the newest 50 of them. Older ones go to your Mac's Trash. Words and dictations are not touched.
+- Captures from before this update leave 7 days after it, unless you pin them. Put one back from the Trash and it stays from then on.
+- Change both numbers, or turn a limit off, under **Settings → Storage**. A stricter choice asks before it moves anything.
+- You can now pin a Magic Capture, on its card, in its menu, on the large view and in the menu bar list.
+- The **Drive** says how many it holds, and each card says how long it has left.
+
 ## 1.23.0
 
 - Record your screen with one shortcut. **⌥⌘2** records the whole display under the pointer at once, and finishes it when pressed again. **⌥⇧⌘2** does the same with your face. Both can be changed in **Settings → Shortcuts**.

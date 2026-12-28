@@ -35,7 +35,9 @@ struct HomePage: View {
     let needs = HomeFacts.needs(
       mic: s.mic, access: s.access, keys: s.keysReady, model: !s.ready && !s.warming,
       drafts: drafts.drafts.filter { $0.id != s.salvaging?.id }, held: s.shelf,
-      suggestions: suggested(s.libraryVersion) { HomeFacts.suggestions(s.library) })
+      suggestions: suggested(s.libraryVersion) { HomeFacts.suggestions(s.library) },
+      clearing: s.library.preferences.holdNoticed != true && s.hasCapturesFromBefore
+        ? s.library.preferences.holds : nil)
     let running = NowCard.running(s)
     return ScrollView {
       VStack(alignment: .leading, spacing: 14) {
@@ -257,6 +259,19 @@ private struct NeedsCard: View {
           .help("Shows it above the Dock, to add to it or drag it out")
       }
       Keycap(s.pasteLabel)
+    case .clearing:
+      Button("Open Settings") {
+        s.goTo(.settings, section: SettingsSection.storage.rawValue, setting: "Clearing")
+      }.buttonStyle(style)
+      if main {
+        Button("Got it") { s.noticedClearing() }.buttonStyle(.quiet)
+      } else {
+        Button {
+          s.noticedClearing()
+        } label: {
+          Image(systemName: "xmark").font(.system(size: 10, weight: .semibold))
+        }.buttonStyle(.look(.plain, small: true)).help("Got it").accessibilityLabel("Got it")
+      }
     case .suggestion(let term):
       Button("Add to Dictionary") {
         s.library.terms.append(term)
@@ -282,6 +297,7 @@ private struct NeedsCard: View {
         ? "A prompt is ready to paste"
         : "A prompt with \(count == 1 ? "a picture" : "\(count) pictures") is ready to paste"
     case .suggestion(let term): return "Always write “\(term.written)” this way?"
+    case .clearing(let limits): return HoldWords.news(limits)
     }
   }
   private func detail(_ need: HomeNeed) -> String {
@@ -293,6 +309,7 @@ private struct NeedsCard: View {
       return "\(DraftWords.length(draft.seconds)) \(what), kept in Drafts for 7 days"
     case .prompt(let shelf): return shelf.words.isEmpty ? "No words" : shelf.words
     case .suggestion(let term): return "You corrected “\(term.spoken)” more than once"
+    case .clearing: return "Old pictures, videos and Magic Captures go to the Trash. Pinned ones stay."
     }
   }
 }
