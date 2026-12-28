@@ -13,7 +13,9 @@ class InstallTests(unittest.TestCase):
         self.installed, self.update = self.root/"Applications/OpenSpeech.app", self.root/"Support/Update"
         self.waiting, self.old = self.update/"OpenSpeech.app", self.update/"Old/OpenSpeech.app"
         self.installed.parent.mkdir()
-        self.asked = 0
+        since = mock.patch.object(install,"SINCE","1.0.0")
+        since.start()
+        self.addCleanup(since.stop)
 
     def make(self,path,version,bundle=clean.BUNDLE,signer="one"):
         (path/"Contents/MacOS").mkdir(parents=True)
@@ -67,6 +69,10 @@ class InstallTests(unittest.TestCase):
     def test_open_needs_a_higher_version(self):
         self.make(self.installed,"1.9.0")
         for v in ["1.9.0","1.8.9"]: self.assertIn("Raise the version",self.refused(self.built(v),True))
+
+    def test_a_version_without_the_button_has_to_be_closed(self):
+        self.make(self.installed,"1.9.0")
+        with mock.patch.object(install,"SINCE","1.9.1"): self.assertIn("Quit it",self.refused(self.built("1.10.0"),True))
 
     def test_quit_while_copying_installs_at_once(self):
         self.make(self.installed,"1.9.0")

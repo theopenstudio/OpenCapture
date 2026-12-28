@@ -6,8 +6,11 @@ OpenSpeech offers "Update ready, restart". Nothing is quit, and no permission is
 lost. The version before stays in the update folder until the new one has
 started well. OpenSpeech then removes it.
 """
-import argparse, contextlib, ctypes, os, pathlib, plistlib, shutil, subprocess, sys
+import argparse, contextlib, ctypes, os, pathlib, shutil, subprocess, sys
 import clean
+
+# The first version that looks in the update folder.
+SINCE = "1.19.0"
 
 def output(*args):
     return subprocess.run([str(v) for v in args],capture_output=True,text=True,errors="replace").stdout
@@ -48,6 +51,7 @@ def install(app,installed=clean.INSTALLED,update=clean.UPDATE,open_now=is_open):
         sys.exit("This build is signed by someone else than the installed app, so macOS would ask for every permission again. Nothing was changed.")
     def check():
         if not open_now(installed): return False
+        if clean.newer(SINCE,now): sys.exit(f"OpenSpeech {now} is open and cannot switch by itself yet. Quit it, then run this again.")
         if not clean.newer(version,now):
             sys.exit(f"OpenSpeech {now} is open and this is {version}. Only a higher version can wait for a restart. Raise the version, or quit OpenSpeech first.")
         if clean.newer(clean.version(waiting),version):
