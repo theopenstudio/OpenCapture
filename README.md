@@ -16,6 +16,8 @@ OpenSpeech has three modes, each with its own shortcut and icon. Everything stay
 | [Magic Capture](#magic-capture-show-an-ai-what-you-mean) | Hold ⌃⌥ | Your words and what you circled, pasted when you let go |
 | [Screen Snap](#screen-snap) | Press ⇧⌘2 | A picture or video of the screen, saved, copied and ready to use |
 
+[FEATURES.md](FEATURES.md) lists everything OpenSpeech can do. The **Features** page in the app has the same list with your own shortcuts, and can record a demo of any of them.
+
 <img src="Verification/Widget/hover.png" width="237" alt="A light bulb for feedback, next to the widget with icons for Speech, Magic Capture, Snap and Settings"> <img src="Verification/Widget/waveform.png" width="266" alt="A live waveform, the recording time, and buttons to pause, add a prompt, finish or cancel">
 
 ## Will it run on my Mac?

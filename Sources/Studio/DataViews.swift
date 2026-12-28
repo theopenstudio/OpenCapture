@@ -35,6 +35,7 @@ struct StoragePanel: View {
       line("History, dictionary, settings and feedback", usage.library)
       line("Diagnostic logs", usage.logs)
       line("Temporary audio", usage.temporary)
+      line("Feature demos", usage.demos)
       line("Installed and bundled models", usage.models)
       Divider()
       line("Total file size", usage.total).fontWeight(.semibold)

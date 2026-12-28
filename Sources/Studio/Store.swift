@@ -39,6 +39,7 @@ enum Page: String, CaseIterable {
   case history = "History"
   case dictionary = "Dictionary"
   case settings = "Settings"
+  case features = "Features"
   case feedback = "Feedback"
   var icon: String {
     switch self {
@@ -47,6 +48,7 @@ enum Page: String, CaseIterable {
     case .history: return "clock.arrow.circlepath"
     case .dictionary: return "character.book.closed"
     case .settings: return "slider.horizontal.3"
+    case .features: return "square.grid.2x2"
     }
   }
 }
@@ -136,6 +138,18 @@ enum Page: String, CaseIterable {
   var snapFile: URL?, snapStarted: Double?, addAfterSnap = false, tossAfterSnap = false
   var snapFilmRunning = false
   var snapSound: Bool { (library.preferences.snapSound ?? true) && mic }
+  // Feature demos. See Demo.swift.
+  let demos: DemoStore
+  @Published var demo: Demo?
+  /// The feature that is open on the Features page, and the part of Settings to open.
+  @Published var openFeature: String?
+  var openSection: String?
+  /// A film of its own, so snaps can be shown in a demo.
+  var demoFilm: SnapFilming?, demoFile: URL?, demoRuns = false
+  var demoDisplay: () -> NSScreen? = { NSScreen.main }
+  /// Shows the bar with Finish on a display and says which windows to leave out. Nil hides it.
+  var onDemo: (NSScreen?) -> [CGWindowID] = { _ in [] }
+  var onStepAside: () -> Void = {}
   @Published var screen = false
   @Published var setup: SetupStep?
   @Published var practiceText = ""
@@ -217,6 +231,7 @@ enum Page: String, CaseIterable {
     let folder = snaps
       ?? (root == Files.root ? SnapStore.standardRoot : root.appendingPathComponent("Snaps"))
     self.snaps = SnapStore(root: folder, pins: root.appendingPathComponent("SnapPins.json"))
+    self.demos = DemoStore(root: root.appendingPathComponent("Demos"))
     self.diagnostics = LocalDiagnostics(root: root)
     self.root = root
     self.resources = resources
@@ -241,6 +256,7 @@ enum Page: String, CaseIterable {
         in (try? Files.fm.contentsOfDirectory(
           at: root.appendingPathComponent("Temporary"), includingPropertiesForKeys: nil)) ?? []
       where f.pathExtension == "wav" { try? Files.fm.removeItem(at: f) }
+      demos.removeUnfinished()
       models = try Files.catalog(resources)
       defaultModel =
         (try String(
@@ -1103,6 +1119,7 @@ enum Page: String, CaseIterable {
       let seconds = Int(uptime - snapStarted)
       if snapSeconds != seconds { snapSeconds = seconds }
     }
+    tickDemo()
     if phase == .idle && !receipt.isEmpty {
       if showsResult {
         // It stays while the pointer is on it, or while words are being added.
@@ -1148,6 +1165,7 @@ enum Page: String, CaseIterable {
   }
   func shutdown() async {
     await settleSnap()
+    await settleDemo()
     timer?.invalidate()
     keys.stop()
     trail.stop()

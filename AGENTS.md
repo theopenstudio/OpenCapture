@@ -13,6 +13,7 @@ Read [README.md](README.md) first. It covers what the app does, how it behaves a
 | `Tests/` | Tests for both |
 | `Scripts/` | Packaging, signing, model downloads, fixtures and the live checks |
 | `Resources/` | Brand images and the model list |
+| `Sources/Studio/FeatureCatalog.swift` | The one list of features. The app's Features page and [FEATURES.md](FEATURES.md) are made from it |
 | `Verification/` | Speech samples, references and saved results |
 
 ## Build and test
@@ -22,6 +23,12 @@ Run these from the repository root. The first build downloads the pinned source,
 ```sh
 python3 Scripts/build-app.py --cache "$PWD/.cache" --output "$PWD/dist/OpenSpeech.app"
 swift test -c release --scratch-path "$PWD/.cache/build"
+```
+
+`FEATURES.md` is written from the feature catalog. A test fails when it is out of date. This writes it again:
+
+```sh
+OPENSPEECH_WRITE_FEATURES=1 swift test -c release --scratch-path "$PWD/.cache/build" --filter FeatureTests
 ```
 
 After installing a build and checking that it launches, or when you stop working on one, clean up:
@@ -45,5 +52,6 @@ The desktop and microphone checks take over the keyboard and focus. Ask before r
 - **Fix the cause and add a test** that fails without the fix.
 - **Back up speed, memory and compatibility claims** with a measurement, and say which Mac it was made on.
 - **Update the README in the same change** when behavior, shortcuts, settings or requirements change. Add user-visible changes to [CHANGELOG.md](CHANGELOG.md).
+- **Update the feature catalog in the same change** when a feature is new or works differently, then write `FEATURES.md` again. Explain features there and nowhere else in the app.
 - **Check the license** before adding a model or library, and add its notice under `Licenses/`.
 - **Work on a branch** and open a pull request. Do not commit to `main` directly.

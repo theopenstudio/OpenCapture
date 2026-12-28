@@ -15,6 +15,7 @@ enum DiagnosticEvent: String, Codable {
   case paused, resumed, cancelling, kept, cancelled, transcribed, cleanupFallback, delivery, pasteBack, undo
   case processingFailed, libraryChanged, transformRequested, transformed, transformFailed
   case pictureFailed, promptPasted, microphoneOpened, snapTaken, snapFailed
+  case demoSaved, demoFailed
 }
 
 /// Only operational fields are accepted here. Transcript, clipboard and field content
@@ -93,7 +94,8 @@ final class LocalDiagnostics: @unchecked Sendable {
 
 struct StorageUsage: Sendable {
   var recordings = 0, library = 0, logs = 0, temporary = 0, models = 0
-  var total: Int { recordings + library + logs + temporary + models }
+  var demos = 0
+  var total: Int { recordings + library + logs + temporary + models + demos }
   static func measure(root: URL, resources: URL) -> Self {
     let fm = FileManager.default
     let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
@@ -111,7 +113,8 @@ struct StorageUsage: Sendable {
     }
     return Self(recordings: bytes(root.appendingPathComponent("Recordings")), library: bytes(root.appendingPathComponent("Library.json")),
       logs: bytes(root.appendingPathComponent("Diagnostics")), temporary: bytes(root.appendingPathComponent("Temporary")),
-      models: bytes(root.appendingPathComponent("Models")) + bytes(resources.appendingPathComponent("Models")))
+      models: bytes(root.appendingPathComponent("Models")) + bytes(resources.appendingPathComponent("Models")),
+      demos: bytes(root.appendingPathComponent("Demos")))
   }
 }
 

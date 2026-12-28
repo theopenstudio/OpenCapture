@@ -1,0 +1,508 @@
+# OpenSpeech features
+
+Everything OpenSpeech can do, and how. The same list is in the app under **Features**, with your own shortcuts in it. The keys below are the ones OpenSpeech starts with.
+
+This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text there. [AGENTS.md](AGENTS.md#build-and-test) has the command that writes it again.
+
+## Contents
+
+**Speak**
+
+- [Speak, and your words are pasted](#dictate)
+- [Talk without holding any keys](#hands-free)
+- [Tap once instead of holding](#tap-to-toggle)
+- [Pause, then carry on](#pause)
+- [Stop an accidental cancel](#save-this)
+- [Say punctuation and new lines](#spoken-commands)
+- [Turn speech into an email or list](#transform)
+- [Choose how much gets cleaned up](#writing-modes)
+- [Write differently in each app](#app-profiles)
+- [Teach it names and terms](#dictionary)
+
+**Magic Capture**
+
+- [Show an AI what you mean](#magic-capture)
+- [Circle things while you talk](#circle-things)
+- [Edit a prompt before you paste](#edit-prompt)
+- [Get your last prompt back](#bring-back)
+
+**Screen Snap**
+
+- [Take a picture of your screen](#snap-picture)
+- [Film your screen with your voice](#snap-video)
+- [Paste every snap by itself](#snap-paste)
+
+**After you capture**
+
+- [Catch words that had no text box](#result-card)
+- [Change your words after speaking](#add-words)
+- [Ask something about a snap](#snap-prompt)
+- [Copy, pin or toss a snap](#snap-actions)
+- [Paste the last thing again](#paste-back)
+- [Take back the last paste](#undo-paste)
+
+**Find it again**
+
+- [See everything you captured](#tray)
+- [Show only one kind of capture](#tray-filters)
+- [Find snaps under the camera](#camera-shelf)
+- [Rescue a lost recording](#drafts)
+- [Search everything you said](#history)
+- [Correct, approve and export dictations](#corrections)
+- [Keep the sound of your dictations](#retained-audio)
+
+**OpenSpeech**
+
+- [Start anything from the widget](#widget)
+- [Choose your own keys](#shortcuts)
+- [Change settings from the widget](#quick-settings)
+- [Find every setting](#settings)
+- [Pick the model that edits](#models)
+- [Take the short tour again](#setup)
+- [Leave an idea or a problem](#feedback)
+- [See and delete what is stored](#storage)
+- [See memory and processor use](#usage)
+- [Look up any feature](#features)
+- [Record a demo of a feature](#demos)
+
+## Speak
+
+<a id="dictate"></a>
+### Speak, and your words are pasted
+
+Click in a text box in any app. Hold ⌥⌘, speak, and let go. Your words are pasted at the cursor.
+
+- The words go to the text box you are in when they are ready, so you can move on while you speak.
+- You can type with the other hand. Ordinary keys still work while it records.
+- Your voice becomes text on this Mac. No account and no internet needed.
+
+*Since 1.6 or earlier*
+
+<a id="hands-free"></a>
+### Talk without holding any keys
+
+Press ⌥⌘Space, or rest the pointer on the widget above the Dock and click **Speech**. Let go and keep talking. To finish, press ⌥⌘ again or click the checkmark.
+
+- You can also press ⌥⌘Space in the middle of a hold.
+- The checkmark, **Pause** and the wand appear in the widget only when you are hands-free.
+
+*Since 1.6 or earlier*
+
+<a id="tap-to-toggle"></a>
+### Tap once instead of holding
+
+Open **Settings → Shortcuts** and set **Activation** to **Tap to toggle**. Then tap ⌥⌘ to start and tap it again to finish.
+
+- **Hold to talk** is the usual setting. Magic Capture is always a hold.
+
+*Since 1.6 or earlier*
+
+<a id="pause"></a>
+### Pause, then carry on
+
+While you record hands-free, click **Pause** in the widget. Click **Resume** to carry on in the same recording.
+
+- Want a key for it? Choose one next to **Pause / resume** in **Settings → Shortcuts**.
+- Videos cannot be paused.
+
+*Since 1.6 or earlier*
+
+<a id="save-this"></a>
+### Stop an accidental cancel
+
+Press Esc or click the red x on a recording of 3 seconds or more, and OpenSpeech asks **Save this?** Choose **Keep going**, **Save draft** or **Discard**.
+
+- If you do nothing for 5 seconds, it is saved as a draft.
+- Cancelling a screen video with its red x asks the same.
+- Shorter recordings are dropped at once.
+- Starting a new recording also saves the old one as a draft.
+
+*New in 1.13.0*
+
+<a id="spoken-commands"></a>
+### Say punctuation and new lines
+
+Say the mark or the break as you talk. **Hello comma world period** becomes **Hello, world.** Say **new line**, **new paragraph** or **bullet point** to lay out the text.
+
+- Marks: comma, period, full stop, question mark, exclamation mark, colon.
+- Say **quote** before and after a phrase to put it in quotation marks.
+- Say **scratch that** to drop the phrase you just said.
+- Commands are in English and work in every writing mode.
+
+*Since 1.6 or earlier*
+
+<a id="transform"></a>
+### Turn speech into an email or list
+
+While you record hands-free, click the wand, **Add a prompt**. Type what to do with your words, such as **make this a short email**, and press Return. The result is inserted.
+
+- Press Return on an empty box to insert your words as usual.
+- It needs a Gemma or Qwen model from **Settings → Models**. The model runs on this Mac.
+- **History** keeps what you said and the result. Check names, numbers and translations.
+
+*New in 1.7.0*
+
+<a id="writing-modes"></a>
+### Choose how much gets cleaned up
+
+Open **Settings → General** and choose **Verbatim**, **Light** or **Polished** next to **Cleanup**.
+
+- **Verbatim** keeps your words and only applies spoken commands and your dictionary.
+- **Light** removes filler words and stutters and makes small corrections. It is the usual setting.
+- **Polished** also smooths grammar and flow. Check names and numbers.
+
+*Since 1.6 or earlier*
+
+<a id="app-profiles"></a>
+### Write differently in each app
+
+Open **Settings → Profiles** and turn on **Apply formatting by destination app**. Click **Choose application…**, pick a style, and click **Save**.
+
+- Styles: General, Email, Messaging, Coding, Notes and AI prompts.
+- Mail, Messages, Notes and Xcode already have one.
+- Styles need **Light** or **Polished**.
+
+*Since 1.6 or earlier*
+
+<a id="dictionary"></a>
+### Teach it names and terms
+
+Open **Dictionary**. Type how you say it, then how it should be written, and click **Add entry**.
+
+- It also works as a shortcut. Say a short phrase to write a long one, such as a web address.
+- When you make the same correction twice in **History**, it is suggested here. Click **Accept** to add it.
+
+*Since 1.6 or earlier*
+
+## Magic Capture
+
+<a id="magic-capture"></a>
+### Show an AI what you mean
+
+Click in the text box of an AI app. Hold ⌃⌥, talk, and circle things on screen with the pointer. Let go, and your words and pictures are pasted.
+
+- It works in the Claude and ChatGPT apps, and in coding agents in a terminal.
+- Add Space to go hands-free, or click **Magic Capture** in the widget.
+- Turn off **Paste when I let go** in **Settings → Shortcuts** to check each prompt first.
+
+*New in 1.9.0*
+
+<a id="circle-things"></a>
+### Circle things while you talk
+
+Hold ⌃⌥ and draw a circle around something with the pointer. No clicking. Each circle gets a number and becomes a picture next to the words you were saying.
+
+- A green line follows the pointer, so you see what you draw.
+- Pictures need **Screen Recording**. Without it, your words are still kept.
+- Pictures are private to you on this Mac and are deleted after 24 hours.
+
+*New in 1.9.0*
+
+<a id="edit-prompt"></a>
+### Edit a prompt before you paste
+
+While you record hands-free with Magic Capture, click the wand to finish and open the prompt above the Dock. Change the words or remove a picture. Then click a text box and press ⌃⌘V.
+
+- It also opens by itself when there is no text box, when no words were heard, or when a circle has no picture.
+- Fold it away and it waits. The widget shows a small tray, and ⌃⌘V still pastes it.
+- **Copy** puts the words and a link to each picture on the clipboard. **Clear** throws the prompt away.
+
+*New in 1.9.0*
+
+<a id="bring-back"></a>
+### Get your last prompt back
+
+After a prompt is pasted, click **Bring back** on its card. Later, click the menu bar icon and choose **Bring back** on the prompt. It opens again, ready to edit or paste.
+
+- **Previous** on an open prompt shows the one you had before it.
+- Only the last prompt can come back, and not after OpenSpeech quits.
+
+*New in 1.9.1*
+
+## Screen Snap
+
+<a id="snap-picture"></a>
+### Take a picture of your screen
+
+Press ⇧⌘2. Drag an area, click a window, or press Return for the whole screen. The picture is saved and copied.
+
+- Press Esc to give up.
+- The widget and the picker are never in the picture.
+- Snaps are ordinary files in **Recordings/Snaps** in your home folder. Nothing is deleted by itself.
+- It needs **Screen Recording** permission.
+
+*New in 1.10.0*
+
+<a id="snap-video"></a>
+### Film your screen with your voice
+
+Press ⇧⌘2, choose **Video**, and pick an area, a window or the whole screen. Press ⇧⌘2 again or click the checkmark to finish.
+
+- Turn your voice off with **Record my voice in videos** in **Settings → Shortcuts**.
+- The wand finishes the video and lets you add a prompt to it.
+- The menu bar icon finishes the video too.
+
+*New in 1.10.0*
+
+<a id="snap-paste"></a>
+### Paste every snap by itself
+
+Open **Settings → Shortcuts** and set **Paste a snap by itself** to **Snap** or **Path**. The next snap goes straight to your cursor.
+
+- **Snap** pastes the picture or video. **Path** pastes where the file is.
+- Terminals always get the path.
+- It starts **Off**, so a snap is only copied.
+
+*New in 1.10.0*
+
+## After you capture
+
+<a id="result-card"></a>
+### Catch words that had no text box
+
+When there is nowhere to paste, your words are copied and shown on a card above the Dock. Paste them yourself, or click a text box and press ⌃⌘V.
+
+- The card closes after a few seconds. Rest the pointer on it to keep it open.
+- **Copy** copies the words again. They are also in **History**.
+
+*Since 1.6 or earlier*
+
+<a id="add-words"></a>
+### Change your words after speaking
+
+Click the wand on the card that shows your words. Type what to change, such as **shorter**, and press Return. The new words are copied.
+
+- It needs a Gemma or Qwen model from **Settings → Models**.
+- If the change does not work, your words stay as they were.
+
+*New in 1.10.0*
+
+<a id="snap-prompt"></a>
+### Ask something about a snap
+
+Click the wand on the card of a new snap, **Add a prompt**. Type your question and press Return. Your words and the snap are pasted together.
+
+- With no text box, it waits above the Dock. Click one and press ⌃⌘V.
+- Clearing the prompt never deletes the snap.
+
+*New in 1.10.0*
+
+<a id="snap-actions"></a>
+### Copy, pin or toss a snap
+
+Every snap has the same four buttons, on its card, under the camera and in the menu bar. Click **Copy**, **Path**, **Pin** or **Toss**.
+
+- **Copy** copies the picture or video. **Path** copies where the file is.
+- **Pin** keeps a snap easy to find.
+- **Toss** moves it to the Trash. Click **Undo** to bring it back.
+- Rest the pointer on the card for a large picture, or drag it into another app.
+
+*New in 1.10.0*
+
+<a id="paste-back"></a>
+### Paste the last thing again
+
+Click in a text box and press ⌃⌘V. The last thing you said is pasted again, in any app.
+
+- A Magic Capture prompt that is waiting is pasted first.
+- If you corrected the words in **History**, you get the corrected ones.
+- **Paste Back** is also in the menu bar.
+
+*Since 1.6 or earlier*
+
+<a id="undo-paste"></a>
+### Take back the last paste
+
+Right-click the widget or the menu bar icon and choose **Undo Last Paste**. The words are taken out and what was there before comes back.
+
+- It is there for 5 seconds after a paste. Change that with **Undo window** in **Settings → General**.
+- It only undoes when the text box is still as OpenSpeech left it.
+- Some apps cannot confirm a paste. There, use the app's own undo.
+
+*Since 1.6 or earlier*
+
+## Find it again
+
+<a id="tray"></a>
+### See everything you captured
+
+Click the OpenSpeech icon in the menu bar. Your words, pictures, videos and prompts are in one list, newest first. Click one to copy it.
+
+- Drag a snap from the list into another app.
+- Right-click the icon for a plain menu with your last three dictations.
+- Hide or show the icon with **Show menu bar icon** in **Settings → General**.
+
+*New in 1.10.0*
+
+<a id="tray-filters"></a>
+### Show only one kind of capture
+
+Click the menu bar icon, then **Words**, **Pictures**, **Videos**, **Prompts** or **Pinned**. Click **Clear filter** to see everything again.
+
+- The list always opens with everything in it.
+
+*New in 1.12.0*
+
+<a id="camera-shelf"></a>
+### Find snaps under the camera
+
+Rest the pointer on the camera at the top of your screen. Pinned and recent snaps drop down. Drag one into any app.
+
+- A display without a camera housing has a thin tab at the top, shown when there are snaps.
+- Turn it off with **Show snaps under the camera** in **Settings → Shortcuts**.
+
+*New in 1.10.0*
+
+<a id="drafts"></a>
+### Rescue a lost recording
+
+Open **Drafts** in the menu bar tray or in the OpenSpeech window. Play the recording and see its picture or sound. Then choose **Turn into words**, **Turn into a prompt**, **Save the video** or **Delete**.
+
+- Recordings of 3 seconds or more wait here when they were cancelled, had no words heard, failed, or were cut off by a quit or crash.
+- **Drafts** shows only when there are any.
+- A draft cannot be continued.
+- Drafts stay on this Mac and are deleted after 7 days.
+- A video cut off by a crash cannot be rescued.
+
+*New in 1.13.0*
+
+<a id="history"></a>
+### Search everything you said
+
+Open **History** and type in **Search transcriptions**. Click a dictation to copy it. Rest the pointer on it to read more, or click **See more** for its details.
+
+- The search looks at the words, the app they went to and the model.
+- Delete one dictation from its details, or all of them in **Settings → Storage**.
+
+*Since 1.6 or earlier*
+
+<a id="corrections"></a>
+### Correct, approve and export dictations
+
+In **History**, click **See more** on a dictation. Fix the text and click **Save correction**. Turn on **Approve for export**, then click **Export approved…** at the top.
+
+- Approved examples show the cleanup model how you like to write.
+- The export is a JSONL file for training a model of your own.
+- Changing a correction clears its approval.
+
+*Since 1.6 or earlier*
+
+<a id="retained-audio"></a>
+### Keep the sound of your dictations
+
+Open **Settings → General** and turn on **Retain audio with completed dictations**. In **History**, click **See more**, then **Reveal audio** to find the file.
+
+- It starts off, so the sound is deleted when the words are ready.
+- **Delete audio…** removes the sound and keeps the words.
+
+*Since 1.6 or earlier*
+
+## OpenSpeech
+
+<a id="widget"></a>
+### Start anything from the widget
+
+Rest the pointer on the small bar above the Dock. It opens with **Speech**, **Magic Capture**, **Snap** and **Settings**. Click one to start.
+
+- The name and shortcut of each icon show above it.
+- Rest the pointer on any other button to read what it does.
+- It stays when you close the OpenSpeech window. Right-click it to quit.
+
+*New in 1.10.0*
+
+<a id="shortcuts"></a>
+### Choose your own keys
+
+Open **Settings → Shortcuts**. Click the keys next to an action and press the new ones.
+
+- OpenSpeech tells you when two shortcuts would get in each other's way.
+- **Restore default shortcuts** brings back the first ones.
+
+*Since 1.6 or earlier*
+
+<a id="quick-settings"></a>
+### Change settings from the widget
+
+Rest the pointer on the widget and click **Settings**. Change the three shortcuts and what is pasted by itself. Click **All settings…** for the rest.
+
+- Click the keys next to a mode, then press the new ones.
+
+*New in 1.10.0*
+
+<a id="settings"></a>
+### Find every setting
+
+Open **Settings** and choose **General**, **Models**, **Shortcuts**, **Profiles** or **Storage** at the top.
+
+- **General** shows the permissions OpenSpeech needs. Click **Enable** next to one that is missing.
+- **Screen Recording** is only for Magic Capture pictures, snaps and demos.
+
+*Since 1.6 or earlier*
+
+<a id="models"></a>
+### Pick the model that edits
+
+Open **Settings → Models**. Click **Download** next to a model, then **Select** when it is ready.
+
+- The two models for everyday dictation come with the app, so you can skip this.
+- Gemma is for changing your words with the wand. You do not need to select it.
+- Only the download uses the internet. Every model runs on this Mac.
+
+*Since 1.6 or earlier*
+
+<a id="setup"></a>
+### Take the short tour again
+
+Open **Settings → General** and click **Show me how it works**. You can try speaking and Magic Capture right there.
+
+- Words you practice with are not pasted anywhere.
+
+*New in 1.9.0*
+
+<a id="feedback"></a>
+### Leave an idea or a problem
+
+Rest the pointer on the widget and click the light bulb next to it. Type a note, or click **Speak** and say it. Press Return to save.
+
+- If you close the box, your words are kept until OpenSpeech quits.
+- The **Feedback** page lists every note. They stay on this Mac.
+
+*New in 1.11.0*
+
+<a id="storage"></a>
+### See and delete what is stored
+
+Open **Settings → Storage** to see how much space everything takes. Delete retained audio, dictations or logs with the buttons there.
+
+- Your history, settings and feedback are saved only on this Mac.
+- Diagnostic logs hold times, models and errors, never your words. Turn them off with **Keep local diagnostic logs**.
+
+*Since 1.6 or earlier*
+
+<a id="usage"></a>
+### See memory and processor use
+
+Click the menu bar icon and look at **Usage** at the bottom. It shows what OpenSpeech and its cleanup model use now.
+
+- The bars turn orange, then red, when use is high.
+
+*New in 1.6.8*
+
+<a id="features"></a>
+### Look up any feature
+
+Open **Features** and search in your own words, or click the question mark next to a page title. Click a feature to read how it works. **Take me there** opens the right page.
+
+*New in 1.13.0*
+
+<a id="demos"></a>
+### Record a demo of a feature
+
+Open a feature on the **Features** page and click **Record a demo**. Your whole screen is filmed while you show it. Click **Finish** at the top of the screen, and the clip is there.
+
+- The widget is in the video, and everything in OpenSpeech still works.
+- **Copy** the clip, drag it into another app, or click **Show in Finder**.
+- **Record again** replaces the clip. The old one goes to the Trash.
+- Clips stay on this Mac until you share them. It needs **Screen Recording** permission.
+
+*New in 1.13.0*

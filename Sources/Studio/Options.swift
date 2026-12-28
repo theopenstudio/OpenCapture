@@ -222,7 +222,10 @@ struct Options: View {
           }
         }.padding(2).frame(maxWidth: .infinity, alignment: .leading)
       }
-    }.padding(24).onDisappear { s.stopLearning() }
+    }.padding(24).onDisappear { s.stopLearning() }.onAppear {
+      if let wanted = s.openSection { section = wanted }
+      s.openSection = nil
+    }
   }
   @ViewBuilder private var snapSettings: some View {
     heading("Screen Snap")

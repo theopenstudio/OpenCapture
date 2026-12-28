@@ -83,7 +83,7 @@ import Testing
     let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
       .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources/Studio")
     for name in ["Indicator", "NoteBox", "QuickSettings", "ResultCard", "ShelfView", "CameraShelf",
-      "Tray", "SnapPicker"]
+      "Tray", "SnapPicker", "Demo"]
     {
       let text = try String(contentsOf: sources.appendingPathComponent(name + ".swift"), encoding: .utf8)
       #expect(!text.contains(".help("), "\(name).swift")

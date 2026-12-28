@@ -1,0 +1,619 @@
+import DictationCore
+import Foundation
+
+enum FeatureTopic: String, CaseIterable {
+  case speak = "Speak", magic = "Magic Capture", snap = "Screen Snap"
+  case after = "After you capture", find = "Find it again", app = "OpenSpeech"
+}
+enum FeatureIcon: Equatable { case symbol(String), mode(CaptureMode) }
+
+/// One thing OpenSpeech can do, in the words people read. Shortcuts can be changed, so texts
+/// name them as `{dictate}`, `{lock}`, `{magic}`, `{snap}`, `{paste}` and `{cancel}`.
+struct Feature: Identifiable {
+  /// Permanent. Links, demo files and the switches below use it.
+  let slug: String
+  let topic: FeatureTopic
+  let title: String
+  /// How to do it, with every button named as the app names it.
+  let summary: String
+  var highlights = [String]()
+  /// What people would type when looking for it.
+  let intents: [String]
+  /// From CHANGELOG.md. `FeatureCatalog.first` when it is older than that.
+  let since: String
+  let icon: FeatureIcon
+  var destination: Page?
+  /// The part of Settings it is in.
+  var section: String?
+  /// Its demo needs the OpenSpeech window on screen.
+  var inWindow = false
+  var id: String { slug }
+}
+
+/// The only place where features are explained. The Features page, the `?` buttons and
+/// FEATURES.md all read it.
+enum FeatureCatalog {
+  static let first = "1.6"
+  static func feature(_ slug: String) -> Feature? { all.first { $0.slug == slug } }
+
+  static let all: [Feature] = [
+    // MARK: Speak
+    Feature(
+      slug: "dictate", topic: .speak, title: "Speak, and your words are pasted",
+      summary:
+        "Click in a text box in any app. Hold {dictate}, speak, and let go. Your words are pasted at the cursor.",
+      highlights: [
+        "The words go to the text box you are in when they are ready, so you can move on while you speak.",
+        "You can type with the other hand. Ordinary keys still work while it records.",
+        "Your voice becomes text on this Mac. No account and no internet needed.",
+      ],
+      intents: ["voice typing", "dictate", "speech to text", "how do I start", "talk instead of typing"],
+      since: first, icon: .mode(.speech), destination: .desk),
+    Feature(
+      slug: "hands-free", topic: .speak, title: "Talk without holding any keys",
+      summary:
+        "Press {lock}, or rest the pointer on the widget above the Dock and click **Speech**. Let go and keep talking. To finish, press {dictate} again or click the checkmark.",
+      highlights: [
+        "You can also press {lock} in the middle of a hold.",
+        "The checkmark, **Pause** and the wand appear in the widget only when you are hands-free.",
+      ],
+      intents: ["lock recording", "long dictation", "keep recording", "stop holding keys"],
+      since: first, icon: .symbol("lock.fill"), destination: .settings, section: "Shortcuts"),
+    Feature(
+      slug: "tap-to-toggle", topic: .speak, title: "Tap once instead of holding",
+      summary:
+        "Open **Settings → Shortcuts** and set **Activation** to **Tap to toggle**. Then tap {dictate} to start and tap it again to finish.",
+      highlights: ["**Hold to talk** is the usual setting. Magic Capture is always a hold."],
+      intents: ["toggle", "push to talk", "press once to record", "holding keys hurts"],
+      since: first, icon: .symbol("hand.tap"), destination: .settings, section: "Shortcuts",
+      inWindow: true),
+    Feature(
+      slug: "pause", topic: .speak, title: "Pause, then carry on",
+      summary:
+        "While you record hands-free, click **Pause** in the widget. Click **Resume** to carry on in the same recording.",
+      highlights: [
+        "Want a key for it? Choose one next to **Pause / resume** in **Settings → Shortcuts**.",
+        "Videos cannot be paused.",
+      ],
+      intents: ["pause", "resume", "take a break while recording"],
+      since: first, icon: .symbol("pause.fill"), destination: .settings, section: "Shortcuts"),
+    Feature(
+      slug: "save-this", topic: .speak, title: "Stop an accidental cancel",
+      summary:
+        "Press {cancel} or click the red x on a recording of 3 seconds or more, and OpenSpeech asks **Save this?** Choose **Keep going**, **Save draft** or **Discard**.",
+      highlights: [
+        "If you do nothing for 5 seconds, it is saved as a draft.",
+        "Cancelling a screen video with its red x asks the same.",
+        "Shorter recordings are dropped at once.",
+        "Starting a new recording also saves the old one as a draft.",
+      ],
+      intents: ["cancel", "escape", "I pressed esc by mistake", "keep my recording", "discard"],
+      since: "1.13.0", icon: .symbol("xmark.circle")),
+    Feature(
+      slug: "spoken-commands", topic: .speak, title: "Say punctuation and new lines",
+      summary:
+        "Say the mark or the break as you talk. **Hello comma world period** becomes **Hello, world.** Say **new line**, **new paragraph** or **bullet point** to lay out the text.",
+      highlights: [
+        "Marks: comma, period, full stop, question mark, exclamation mark, colon.",
+        "Say **quote** before and after a phrase to put it in quotation marks.",
+        "Say **scratch that** to drop the phrase you just said.",
+        "Commands are in English and work in every writing mode.",
+      ],
+      intents: ["punctuation", "comma", "new line", "bullet list", "delete what I just said", "quotes"],
+      since: first, icon: .symbol("textformat.abc.dottedunderline")),
+    Feature(
+      slug: "transform", topic: .speak, title: "Turn speech into an email or list",
+      summary:
+        "While you record hands-free, click the wand, **Add a prompt**. Type what to do with your words, such as **make this a short email**, and press Return. The result is inserted.",
+      highlights: [
+        "Press Return on an empty box to insert your words as usual.",
+        "It needs a Gemma or Qwen model from **Settings → Models**. The model runs on this Mac.",
+        "**History** keeps what you said and the result. Check names, numbers and translations.",
+      ],
+      intents: ["rewrite", "translate", "make it an email", "bullet points", "wand", "AI edit"],
+      since: "1.7.0", icon: .symbol("wand.and.stars"), destination: .settings, section: "Models"),
+    Feature(
+      slug: "writing-modes", topic: .speak, title: "Choose how much gets cleaned up",
+      summary:
+        "Open **Settings → General** and choose **Verbatim**, **Light** or **Polished** next to **Cleanup**.",
+      highlights: [
+        "**Verbatim** keeps your words and only applies spoken commands and your dictionary.",
+        "**Light** removes filler words and stutters and makes small corrections. It is the usual setting.",
+        "**Polished** also smooths grammar and flow. Check names and numbers.",
+      ],
+      intents: ["remove um and uh", "exact words", "fix grammar", "cleanup", "filler words"],
+      since: first, icon: .symbol("text.badge.checkmark"), destination: .settings,
+      section: "General", inWindow: true),
+    Feature(
+      slug: "app-profiles", topic: .speak, title: "Write differently in each app",
+      summary:
+        "Open **Settings → Profiles** and turn on **Apply formatting by destination app**. Click **Choose application…**, pick a style, and click **Save**.",
+      highlights: [
+        "Styles: General, Email, Messaging, Coding, Notes and AI prompts.",
+        "Mail, Messages, Notes and Xcode already have one.",
+        "Styles need **Light** or **Polished**.",
+      ],
+      intents: ["style for email", "different app formatting", "tone", "profiles"],
+      since: first, icon: .symbol("macwindow.badge.plus"), destination: .settings,
+      section: "Profiles", inWindow: true),
+    Feature(
+      slug: "dictionary", topic: .speak, title: "Teach it names and terms",
+      summary:
+        "Open **Dictionary**. Type how you say it, then how it should be written, and click **Add entry**.",
+      highlights: [
+        "It also works as a shortcut. Say a short phrase to write a long one, such as a web address.",
+        "When you make the same correction twice in **History**, it is suggested here. Click **Accept** to add it.",
+      ],
+      intents: ["wrong spelling", "custom words", "company name", "vocabulary", "text expansion"],
+      since: first, icon: .symbol("character.book.closed"), destination: .dictionary,
+      inWindow: true),
+
+    // MARK: Magic Capture
+    Feature(
+      slug: "magic-capture", topic: .magic, title: "Show an AI what you mean",
+      summary:
+        "Click in the text box of an AI app. Hold {magic}, talk, and circle things on screen with the pointer. Let go, and your words and pictures are pasted.",
+      highlights: [
+        "It works in the Claude and ChatGPT apps, and in coding agents in a terminal.",
+        "Add Space to go hands-free, or click **Magic Capture** in the widget.",
+        "Turn off **Paste when I let go** in **Settings → Shortcuts** to check each prompt first.",
+      ],
+      intents: ["prompt with pictures", "AI agent", "agent mode", "send a screenshot to an AI", "point at things"],
+      since: "1.9.0", icon: .mode(.magic), destination: .settings, section: "Shortcuts"),
+    Feature(
+      slug: "circle-things", topic: .magic, title: "Circle things while you talk",
+      summary:
+        "Hold {magic} and draw a circle around something with the pointer. No clicking. Each circle gets a number and becomes a picture next to the words you were saying.",
+      highlights: [
+        "A green line follows the pointer, so you see what you draw.",
+        "Pictures need **Screen Recording**. Without it, your words are still kept.",
+        "Pictures are private to you on this Mac and are deleted after 24 hours.",
+      ],
+      intents: ["circle", "draw on screen", "highlight something", "green line", "numbered pictures"],
+      since: "1.9.0", icon: .symbol("lasso"), destination: .settings, section: "General"),
+    Feature(
+      slug: "edit-prompt", topic: .magic, title: "Edit a prompt before you paste",
+      summary:
+        "While you record hands-free with Magic Capture, click the wand to finish and open the prompt above the Dock. Change the words or remove a picture. Then click a text box and press {paste}.",
+      highlights: [
+        "It also opens by itself when there is no text box, when no words were heard, or when a circle has no picture.",
+        "Fold it away and it waits. The widget shows a small tray, and {paste} still pastes it.",
+        "**Copy** puts the words and a link to each picture on the clipboard. **Clear** throws the prompt away.",
+      ],
+      intents: ["change prompt", "remove a picture", "prompt waiting", "ready to paste", "held prompt"],
+      since: "1.9.0", icon: .symbol("square.and.pencil"), destination: .settings,
+      section: "Shortcuts"),
+    Feature(
+      slug: "bring-back", topic: .magic, title: "Get your last prompt back",
+      summary:
+        "After a prompt is pasted, click **Bring back** on its card. Later, click the menu bar icon and choose **Bring back** on the prompt. It opens again, ready to edit or paste.",
+      highlights: [
+        "**Previous** on an open prompt shows the one you had before it.",
+        "Only the last prompt can come back, and not after OpenSpeech quits.",
+      ],
+      intents: ["lost prompt", "paste the prompt again", "previous prompt", "reuse prompt"],
+      since: "1.9.1", icon: .symbol("arrow.uturn.backward")),
+
+    // MARK: Screen Snap
+    Feature(
+      slug: "snap-picture", topic: .snap, title: "Take a picture of your screen",
+      summary:
+        "Press {snap}. Drag an area, click a window, or press Return for the whole screen. The picture is saved and copied.",
+      highlights: [
+        "Press Esc to give up.",
+        "The widget and the picker are never in the picture.",
+        "Snaps are ordinary files in **Recordings/Snaps** in your home folder. Nothing is deleted by itself.",
+        "It needs **Screen Recording** permission.",
+      ],
+      intents: ["screenshot", "screen capture", "snip", "picture of a window"],
+      since: "1.10.0", icon: .mode(.snap), destination: .settings, section: "Shortcuts"),
+    Feature(
+      slug: "snap-video", topic: .snap, title: "Film your screen with your voice",
+      summary:
+        "Press {snap}, choose **Video**, and pick an area, a window or the whole screen. Press {snap} again or click the checkmark to finish.",
+      highlights: [
+        "Turn your voice off with **Record my voice in videos** in **Settings → Shortcuts**.",
+        "The wand finishes the video and lets you add a prompt to it.",
+        "The menu bar icon finishes the video too.",
+      ],
+      intents: ["screen recording", "record screen", "video with microphone", "screencast"],
+      since: "1.10.0", icon: .symbol("video"), destination: .settings, section: "Shortcuts"),
+    Feature(
+      slug: "snap-paste", topic: .snap, title: "Paste every snap by itself",
+      summary:
+        "Open **Settings → Shortcuts** and set **Paste a snap by itself** to **Snap** or **Path**. The next snap goes straight to your cursor.",
+      highlights: [
+        "**Snap** pastes the picture or video. **Path** pastes where the file is.",
+        "Terminals always get the path.",
+        "It starts **Off**, so a snap is only copied.",
+      ],
+      intents: ["auto paste screenshot", "file path", "paste into terminal"],
+      since: "1.10.0", icon: .symbol("arrow.down.doc"), destination: .settings,
+      section: "Shortcuts"),
+
+    // MARK: After you capture
+    Feature(
+      slug: "result-card", topic: .after, title: "Catch words that had no text box",
+      summary:
+        "When there is nowhere to paste, your words are copied and shown on a card above the Dock. Paste them yourself, or click a text box and press {paste}.",
+      highlights: [
+        "The card closes after a few seconds. Rest the pointer on it to keep it open.",
+        "**Copy** copies the words again. They are also in **History**.",
+      ],
+      intents: ["where did my words go", "nothing was pasted", "copied to clipboard", "preview card"],
+      since: first, icon: .symbol("text.bubble")),
+    Feature(
+      slug: "add-words", topic: .after, title: "Change your words after speaking",
+      summary:
+        "Click the wand on the card that shows your words. Type what to change, such as **shorter**, and press Return. The new words are copied.",
+      highlights: [
+        "It needs a Gemma or Qwen model from **Settings → Models**.",
+        "If the change does not work, your words stay as they were.",
+      ],
+      intents: ["edit the result", "make it shorter", "rewrite after dictating", "fix the text"],
+      since: "1.10.0", icon: .symbol("wand.and.rays"), destination: .settings, section: "Models"),
+    Feature(
+      slug: "snap-prompt", topic: .after, title: "Ask something about a snap",
+      summary:
+        "Click the wand on the card of a new snap, **Add a prompt**. Type your question and press Return. Your words and the snap are pasted together.",
+      highlights: [
+        "With no text box, it waits above the Dock. Click one and press {paste}.",
+        "Clearing the prompt never deletes the snap.",
+      ],
+      intents: ["prompt with screenshot", "ask AI about a picture", "add text to a snap"],
+      since: "1.10.0", icon: .symbol("questionmark.bubble")),
+    Feature(
+      slug: "snap-actions", topic: .after, title: "Copy, pin or toss a snap",
+      summary:
+        "Every snap has the same four buttons, on its card, under the camera and in the menu bar. Click **Copy**, **Path**, **Pin** or **Toss**.",
+      highlights: [
+        "**Copy** copies the picture or video. **Path** copies where the file is.",
+        "**Pin** keeps a snap easy to find.",
+        "**Toss** moves it to the Trash. Click **Undo** to bring it back.",
+        "Rest the pointer on the card for a large picture, or drag it into another app.",
+      ],
+      intents: ["delete a screenshot", "undo delete", "drag a picture", "copy file path", "pin"],
+      since: "1.10.0", icon: .symbol("pin")),
+    Feature(
+      slug: "paste-back", topic: .after, title: "Paste the last thing again",
+      summary:
+        "Click in a text box and press {paste}. The last thing you said is pasted again, in any app.",
+      highlights: [
+        "A Magic Capture prompt that is waiting is pasted first.",
+        "If you corrected the words in **History**, you get the corrected ones.",
+        "**Paste Back** is also in the menu bar.",
+      ],
+      intents: ["paste again", "repeat last dictation", "wrong text box", "paste somewhere else"],
+      since: first, icon: .symbol("doc.on.clipboard"), destination: .settings, section: "Shortcuts"),
+    Feature(
+      slug: "undo-paste", topic: .after, title: "Take back the last paste",
+      summary:
+        "Right-click the widget or the menu bar icon and choose **Undo Last Paste**. The words are taken out and what was there before comes back.",
+      highlights: [
+        "It is there for 5 seconds after a paste. Change that with **Undo window** in **Settings → General**.",
+        "It only undoes when the text box is still as OpenSpeech left it.",
+        "Some apps cannot confirm a paste. There, use the app's own undo.",
+      ],
+      intents: ["undo", "remove pasted text", "pasted in the wrong place"],
+      since: first, icon: .symbol("arrow.uturn.left"), destination: .settings, section: "General"),
+
+    // MARK: Find it again
+    Feature(
+      slug: "tray", topic: .find, title: "See everything you captured",
+      summary:
+        "Click the OpenSpeech icon in the menu bar. Your words, pictures, videos and prompts are in one list, newest first. Click one to copy it.",
+      highlights: [
+        "Drag a snap from the list into another app.",
+        "Right-click the icon for a plain menu with your last three dictations.",
+        "Hide or show the icon with **Show menu bar icon** in **Settings → General**.",
+      ],
+      intents: ["menu bar", "recent captures", "copy something I said earlier", "clipboard history"],
+      since: "1.10.0", icon: .symbol("menubar.rectangle"), destination: .settings,
+      section: "General"),
+    Feature(
+      slug: "tray-filters", topic: .find, title: "Show only one kind of capture",
+      summary:
+        "Click the menu bar icon, then **Words**, **Pictures**, **Videos**, **Prompts** or **Pinned**. Click **Clear filter** to see everything again.",
+      highlights: ["The list always opens with everything in it."],
+      intents: ["filter", "only pictures", "find a video", "pinned snaps"],
+      since: "1.12.0", icon: .symbol("line.3.horizontal.decrease.circle")),
+    Feature(
+      slug: "camera-shelf", topic: .find, title: "Find snaps under the camera",
+      summary:
+        "Rest the pointer on the camera at the top of your screen. Pinned and recent snaps drop down. Drag one into any app.",
+      highlights: [
+        "A display without a camera housing has a thin tab at the top, shown when there are snaps.",
+        "Turn it off with **Show snaps under the camera** in **Settings → Shortcuts**.",
+      ],
+      intents: ["notch", "recent screenshots", "shelf", "top of the screen"],
+      since: "1.10.0", icon: .symbol("camera"), destination: .settings, section: "Shortcuts"),
+    Feature(
+      slug: "drafts", topic: .find, title: "Rescue a lost recording",
+      summary:
+        "Open **Drafts** in the menu bar tray or in the OpenSpeech window. Play the recording and see its picture or sound. Then choose **Turn into words**, **Turn into a prompt**, **Save the video** or **Delete**.",
+      highlights: [
+        "Recordings of 3 seconds or more wait here when they were cancelled, had no words heard, failed, or were cut off by a quit or crash.",
+        "**Drafts** shows only when there are any.",
+        "A draft cannot be continued.",
+        "Drafts stay on this Mac and are deleted after 7 days.",
+        "A video cut off by a crash cannot be rescued.",
+      ],
+      intents: ["lost recording", "recover", "crash", "cancelled by mistake", "no words heard", "drafts"],
+      since: "1.13.0", icon: .symbol("tray.and.arrow.down")),
+    Feature(
+      slug: "history", topic: .find, title: "Search everything you said",
+      summary:
+        "Open **History** and type in **Search transcriptions**. Click a dictation to copy it. Rest the pointer on it to read more, or click **See more** for its details.",
+      highlights: [
+        "The search looks at the words, the app they went to and the model.",
+        "Delete one dictation from its details, or all of them in **Settings → Storage**.",
+      ],
+      intents: ["find old dictation", "search", "transcripts", "delete history"],
+      since: first, icon: .symbol("clock.arrow.circlepath"), destination: .history, inWindow: true),
+    Feature(
+      slug: "corrections", topic: .find, title: "Correct, approve and export dictations",
+      summary:
+        "In **History**, click **See more** on a dictation. Fix the text and click **Save correction**. Turn on **Approve for export**, then click **Export approved…** at the top.",
+      highlights: [
+        "Approved examples show the cleanup model how you like to write.",
+        "The export is a JSONL file for training a model of your own.",
+        "Changing a correction clears its approval.",
+      ],
+      intents: ["fix a mistake", "export", "training data", "thumbs up", "jsonl"],
+      since: first, icon: .symbol("checkmark.seal"), destination: .history, inWindow: true),
+    Feature(
+      slug: "retained-audio", topic: .find, title: "Keep the sound of your dictations",
+      summary:
+        "Open **Settings → General** and turn on **Retain audio with completed dictations**. In **History**, click **See more**, then **Reveal audio** to find the file.",
+      highlights: [
+        "It starts off, so the sound is deleted when the words are ready.",
+        "**Delete audio…** removes the sound and keeps the words.",
+      ],
+      intents: ["save audio", "wav file", "listen again", "delete audio"],
+      since: first, icon: .symbol("waveform.circle"), destination: .settings, section: "General",
+      inWindow: true),
+
+    // MARK: OpenSpeech
+    Feature(
+      slug: "widget", topic: .app, title: "Start anything from the widget",
+      summary:
+        "Rest the pointer on the small bar above the Dock. It opens with **Speech**, **Magic Capture**, **Snap** and **Settings**. Click one to start.",
+      highlights: [
+        "The name and shortcut of each icon show above it.",
+        "Rest the pointer on any other button to read what it does.",
+        "It stays when you close the OpenSpeech window. Right-click it to quit.",
+      ],
+      intents: ["floating bar", "buttons above the Dock", "start without a shortcut", "quit"],
+      since: "1.10.0", icon: .symbol("capsule")),
+    Feature(
+      slug: "shortcuts", topic: .app, title: "Choose your own keys",
+      summary:
+        "Open **Settings → Shortcuts**. Click the keys next to an action and press the new ones.",
+      highlights: [
+        "OpenSpeech tells you when two shortcuts would get in each other's way.",
+        "**Restore default shortcuts** brings back the first ones.",
+      ],
+      intents: ["change shortcut", "hotkey", "keyboard", "keys conflict"],
+      since: first, icon: .symbol("keyboard"), destination: .settings, section: "Shortcuts",
+      inWindow: true),
+    Feature(
+      slug: "quick-settings", topic: .app, title: "Change settings from the widget",
+      summary:
+        "Rest the pointer on the widget and click **Settings**. Change the three shortcuts and what is pasted by itself. Click **All settings…** for the rest.",
+      highlights: ["Click the keys next to a mode, then press the new ones."],
+      intents: ["quick settings", "small settings box", "paste when I let go"],
+      since: "1.10.0", icon: .symbol("slider.horizontal.2.square")),
+    Feature(
+      slug: "settings", topic: .app, title: "Find every setting",
+      summary:
+        "Open **Settings** and choose **General**, **Models**, **Shortcuts**, **Profiles** or **Storage** at the top.",
+      highlights: [
+        "**General** shows the permissions OpenSpeech needs. Click **Enable** next to one that is missing.",
+        "**Screen Recording** is only for Magic Capture pictures, snaps and demos.",
+      ],
+      intents: ["permissions", "preferences", "allow microphone", "accessibility", "shortcuts do not work"],
+      since: first, icon: .symbol("slider.horizontal.3"), destination: .settings,
+      section: "General", inWindow: true),
+    Feature(
+      slug: "models", topic: .app, title: "Pick the model that edits",
+      summary:
+        "Open **Settings → Models**. Click **Download** next to a model, then **Select** when it is ready.",
+      highlights: [
+        "The two models for everyday dictation come with the app, so you can skip this.",
+        "Gemma is for changing your words with the wand. You do not need to select it.",
+        "Only the download uses the internet. Every model runs on this Mac.",
+      ],
+      intents: ["download model", "Gemma", "Qwen", "use less memory", "offline"],
+      since: first, icon: .symbol("cpu"), destination: .settings, section: "Models", inWindow: true),
+    Feature(
+      slug: "setup", topic: .app, title: "Take the short tour again",
+      summary:
+        "Open **Settings → General** and click **Show me how it works**. You can try speaking and Magic Capture right there.",
+      highlights: ["Words you practice with are not pasted anywhere."],
+      intents: ["tutorial", "onboarding", "practice", "how does it work"],
+      since: "1.9.0", icon: .symbol("graduationcap"), destination: .settings, section: "General",
+      inWindow: true),
+    Feature(
+      slug: "feedback", topic: .app, title: "Leave an idea or a problem",
+      summary:
+        "Rest the pointer on the widget and click the light bulb next to it. Type a note, or click **Speak** and say it. Press Return to save.",
+      highlights: [
+        "If you close the box, your words are kept until OpenSpeech quits.",
+        "The **Feedback** page lists every note. They stay on this Mac.",
+      ],
+      intents: ["report a bug", "light bulb", "suggest a feature", "notes"],
+      since: "1.11.0", icon: .symbol("lightbulb"), destination: .feedback),
+    Feature(
+      slug: "storage", topic: .app, title: "See and delete what is stored",
+      summary:
+        "Open **Settings → Storage** to see how much space everything takes. Delete retained audio, dictations or logs with the buttons there.",
+      highlights: [
+        "Your history, settings and feedback are saved only on this Mac.",
+        "Diagnostic logs hold times, models and errors, never your words. Turn them off with **Keep local diagnostic logs**.",
+      ],
+      intents: ["disk space", "privacy", "delete everything", "logs", "where is my data"],
+      since: first, icon: .symbol("internaldrive"), destination: .settings, section: "Storage",
+      inWindow: true),
+    Feature(
+      slug: "usage", topic: .app, title: "See memory and processor use",
+      summary:
+        "Click the menu bar icon and look at **Usage** at the bottom. It shows what OpenSpeech and its cleanup model use now.",
+      highlights: ["The bars turn orange, then red, when use is high."],
+      intents: ["RAM", "CPU", "slow Mac", "performance"],
+      since: "1.6.8", icon: .symbol("gauge.with.dots.needle.33percent")),
+    Feature(
+      slug: "features", topic: .app, title: "Look up any feature",
+      summary:
+        "Open **Features** and search in your own words, or click the question mark next to a page title. Click a feature to read how it works. **Take me there** opens the right page.",
+      intents: ["help", "manual", "what can it do", "documentation"],
+      since: "1.13.0", icon: .symbol("square.grid.2x2"), destination: .features, inWindow: true),
+    Feature(
+      slug: "demos", topic: .app, title: "Record a demo of a feature",
+      summary:
+        "Open a feature on the **Features** page and click **Record a demo**. Your whole screen is filmed while you show it. Click **Finish** at the top of the screen, and the clip is there.",
+      highlights: [
+        "The widget is in the video, and everything in OpenSpeech still works.",
+        "**Copy** the clip, drag it into another app, or click **Show in Finder**.",
+        "**Record again** replaces the clip. The old one goes to the Trash.",
+        "Clips stay on this Mac until you share them. It needs **Screen Recording** permission.",
+      ],
+      intents: ["showcase", "demo video", "record the screen", "share how it works"],
+      since: "1.13.0", icon: .symbol("record.circle"), destination: .features, inWindow: true),
+  ]
+
+  // MARK: Shortcuts in the text
+
+  static let tokens = ["dictate", "lock", "magic", "snap", "paste", "cancel"]
+  /// Bold marks stay. `**` is Markdown for both the page and the file.
+  static func fill(_ text: String, _ keys: [String: String]) -> String {
+    keys.reduce(text) { $0.replacingOccurrences(of: "{\($1.key)}", with: $1.value) }
+  }
+  static func keys(_ bindings: [Action: BindingKey], magic: BindingKey?, snap: BindingKey?)
+    -> [String: String]
+  {
+    func name(_ action: Action, _ otherwise: String) -> String {
+      bindings[action]?.label ?? otherwise
+    }
+    return [
+      "dictate": name(.toggle, "the dictation keys"), "lock": name(.lock, "the lock keys"),
+      "paste": name(.recall, "the Paste Back keys"), "cancel": name(.cancel, "Esc"),
+      "magic": magic?.label ?? "the Magic Capture keys", "snap": snap?.label ?? "the Snap keys",
+    ]
+  }
+  static var standardKeys: [String: String] {
+    keys(
+      BindingKey.defaults, magic: AgentShortcut.standard(beside: BindingKey.defaults),
+      snap: SnapShortcut.standard)
+  }
+
+  // MARK: Search
+
+  /// Little words that say nothing about what is wanted.
+  private static let small: Set<String> = [
+    "a", "an", "the", "how", "do", "does", "i", "to", "my", "can", "is", "it", "of", "in", "on",
+    "for", "what", "where", "with", "and",
+  ]
+  /// Features that have every word somewhere in them, in the catalog's order.
+  static func find(_ query: String, keys: [String: String] = standardKeys) -> [Feature] {
+    let all = query.lowercased().split { $0.isWhitespace || "?,.!".contains($0) }.map(String.init)
+    let telling = all.filter { !small.contains($0) }
+    let words = telling.isEmpty ? all : telling
+    return Self.all.filter { feature in
+      let text = fill(
+        ([feature.title, feature.summary] + feature.highlights + feature.intents)
+          .joined(separator: "\n"), keys
+      ).replacingOccurrences(of: "**", with: "")
+      return words.allSatisfy { text.localizedStandardContains($0) }
+    }
+  }
+
+  // MARK: FEATURES.md
+
+  static func markdown() -> String {
+    let keys = standardKeys
+    var out = """
+      # OpenSpeech features
+
+      Everything OpenSpeech can do, and how. The same list is in the app under **Features**, with your own shortcuts in it. The keys below are the ones OpenSpeech starts with.
+
+      This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text there. [AGENTS.md](AGENTS.md#build-and-test) has the command that writes it again.
+
+      ## Contents
+
+
+      """
+    for topic in FeatureTopic.allCases {
+      out += "**\(topic.rawValue)**\n\n"
+      for feature in all where feature.topic == topic {
+        out += "- [\(feature.title)](#\(feature.slug))\n"
+      }
+      out += "\n"
+    }
+    for topic in FeatureTopic.allCases {
+      out += "## \(topic.rawValue)\n\n"
+      for feature in all where feature.topic == topic {
+        out += "<a id=\"\(feature.slug)\"></a>\n### \(feature.title)\n\n"
+        out += fill(feature.summary, keys) + "\n\n"
+        for line in feature.highlights { out += "- \(fill(line, keys))\n" }
+        if !feature.highlights.isEmpty { out += "\n" }
+        out += "*\(feature.age)*\n\n"
+      }
+    }
+    return out.trimmingCharacters(in: .newlines) + "\n"
+  }
+}
+
+extension Feature {
+  /// Whether it came after the first version in the changelog.
+  var age: String {
+    since == FeatureCatalog.first ? "Since \(since) or earlier" : "New in \(since)"
+  }
+}
+
+// MARK: What explains each control
+
+// No `default` in these, so a new control does not build until it names its feature.
+extension WidgetTip {
+  var feature: String {
+    switch self {
+    case .held: return "edit-prompt"
+    case .speech: return "hands-free"
+    case .magic: return "magic-capture"
+    case .snap: return "snap-picture"
+    case .settings: return "quick-settings"
+    case .feedback: return "feedback"
+    }
+  }
+}
+extension Page {
+  var feature: String {
+    switch self {
+    case .desk: return "dictate"
+    case .history: return "history"
+    case .dictionary: return "dictionary"
+    case .settings: return "settings"
+    case .features: return "features"
+    case .feedback: return "feedback"
+    }
+  }
+}
+extension CaptureMode {
+  var feature: String {
+    switch self {
+    case .speech: return "dictate"
+    case .magic: return "magic-capture"
+    case .snap: return "snap-picture"
+    }
+  }
+}
+extension Action {
+  var feature: String {
+    switch self {
+    case .toggle: return "dictate"
+    case .lock: return "hands-free"
+    case .pause: return "pause"
+    case .cancel: return "save-this"
+    case .recall: return "paste-back"
+    }
+  }
+}
