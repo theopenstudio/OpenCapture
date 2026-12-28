@@ -123,7 +123,7 @@ actor CleanupEngine {
     if current == model, child?.isRunning == true { return }
     stop()
     let d = URL(fileURLWithPath: "/tmp", isDirectory: true).appendingPathComponent(
-      "openspeech-" + UUID().uuidString)
+      "opencapture-" + UUID().uuidString)
     try Files.dir(d)
     folder = d
     let p = Process()
@@ -132,7 +132,7 @@ actor CleanupEngine {
       "--model", model.path, "--host", socket, "--offline", "--no-webui", "--log-disable",
       "--reasoning", "off", "--ctx-size", "8192", "--parallel", "1", "--n-gpu-layers", "99",
     ]
-    let supervisor = runtime.deletingLastPathComponent().appendingPathComponent("openspeech-worker")
+    let supervisor = runtime.deletingLastPathComponent().appendingPathComponent("opencapture-worker")
     if Files.fm.isExecutableFile(atPath: supervisor.path) {
       let pipe = Pipe()
       p.executableURL = supervisor

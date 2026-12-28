@@ -146,7 +146,7 @@ struct History: View {
   }
   private func save() {
     let panel = NSSavePanel()
-    panel.nameFieldStringValue = "OpenSpeech-approved.jsonl"
+    panel.nameFieldStringValue = "OpenCapture-approved.jsonl"
     guard panel.runModal() == .OK, let url = panel.url else { return }
     do { try Training.jsonl(s.library.entries).write(to: url, options: .atomic) } catch {
       s.message = error.localizedDescription

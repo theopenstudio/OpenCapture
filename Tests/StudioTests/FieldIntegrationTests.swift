@@ -10,16 +10,16 @@ extension DesktopTests {
   @MainActor struct FieldIntegrationTests {
     @Test(
       .enabled(
-        if: ProcessInfo.processInfo.environment["OPENSPEECH_TEST_EDITOR"] != nil
+        if: ProcessInfo.processInfo.environment["OPENCAPTURE_TEST_EDITOR"] != nil
           && AXIsProcessTrusted()))
     func insertAtExternalCaretAndUndo() async throws {
       _ = NSApplication.shared
       let editorBinary = URL(
-        fileURLWithPath: ProcessInfo.processInfo.environment["OPENSPEECH_TEST_EDITOR"]!)
+        fileURLWithPath: ProcessInfo.processInfo.environment["OPENCAPTURE_TEST_EDITOR"]!)
       for browser in [false, true] {
         let fm = FileManager.default
         let dir = fm.temporaryDirectory.appendingPathComponent(
-          "OpenSpeech-field-test-" + UUID().uuidString)
+          "OpenCapture-field-test-" + UUID().uuidString)
         try Files.dir(dir)
         defer { try? fm.removeItem(at: dir) }
         let process = Process()
@@ -35,7 +35,7 @@ extension DesktopTests {
           while !predicate() {
             if Date() > end {
               throw NSError(
-                domain: "OpenSpeech.FieldTests", code: 1,
+                domain: "OpenCapture.FieldTests", code: 1,
                 userInfo: [NSLocalizedDescriptionKey: description])
             }
             try await Task.sleep(nanoseconds: 40_000_000)
@@ -57,7 +57,7 @@ extension DesktopTests {
           dest = original.flatMap(Destination.init)
           return dest != nil
         }
-        let board = NSPasteboard(name: .init("OpenSpeech-field-" + UUID().uuidString))
+        let board = NSPasteboard(name: .init("OpenCapture-field-" + UUID().uuidString))
         defer { board.releaseGlobally() }
         let receipt = Delivery().send(
           "Ayla ✓", id: UUID(), to: dest, clipboard: Clipboard(board),
@@ -68,7 +68,7 @@ extension DesktopTests {
             "Test editor state", browser, original?.direct as Any, before as Any,
             original?.read() as Any, content())
           throw NSError(
-            domain: "OpenSpeech.FieldTests", code: 2,
+            domain: "OpenCapture.FieldTests", code: 2,
             userInfo: [
               NSLocalizedDescriptionKey: "Insertion failed in " + (browser ? "WebKit" : "AppKit")
             ])
@@ -92,7 +92,7 @@ extension DesktopTests {
         ]
         guard
           NSWorkspace.shared.frontmostApplication?.processIdentifier == process.processIdentifier
-        else { throw NSError(domain: "OpenSpeech.FieldTests", code: 3) }
+        else { throw NSError(domain: "OpenCapture.FieldTests", code: 3) }
         app.act(.recall)
         try await wait("Paste Back replaced only the second field selection") {
           let second = try? String(

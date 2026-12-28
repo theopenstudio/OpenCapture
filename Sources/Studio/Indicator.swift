@@ -9,6 +9,7 @@ final class DockPanel: NSPanel {
   override var canBecomeMain: Bool { false }
   /// What a right-click or Control-click opens, wherever it lands.
   var menuForRightClick: (() -> NSMenu?)?
+  var openMenu: (NSMenu, NSEvent, NSView) -> Void = { NSMenu.popUpContextMenu($0, with: $1, for: $2) }
   override func sendEvent(_ event: NSEvent) {
     let right = event.type == .rightMouseDown
       || event.type == .leftMouseDown && event.modifierFlags.contains(.control)
@@ -16,7 +17,7 @@ final class DockPanel: NSPanel {
     if right, let view = contentView, !(view.hitTest(event.locationInWindow) is NSText),
       let menu = menuForRightClick?()
     {
-      return NSMenu.popUpContextMenu(menu, with: event, for: view)
+      return openMenu(menu, event, view)
     }
     super.sendEvent(event)
   }
@@ -289,7 +290,7 @@ struct Indicator: View {
       BrandMark(height: 11).foregroundStyle(.white.opacity(0.92))
         .frame(width: 44, height: 20).onNightPill().contentShape(Capsule())
     }.buttonStyle(.plain).tip("Start hands-free dictation").accessibilityLabel(
-      "Start OpenSpeech dictation")
+      "Start OpenCapture dictation")
   }
   /// The folded shelf: only an icon with a dot until the pointer is on it.
   private var heldPrompt: some View {
@@ -547,7 +548,7 @@ private struct OpenWidget: View {
       .onNight(8)
       .offset(x: min(room, max(-room, x))).allowsHitTesting(false).accessibilityHidden(true)
   }
-  /// Its own circle, because it is about OpenSpeech and not a way to capture.
+  /// Its own circle, because it is about OpenCapture and not a way to capture.
   private var feedback: some View {
     Button {
       s.openNote()
@@ -562,7 +563,7 @@ private struct OpenWidget: View {
     }.buttonStyle(.plain).pointerWatched { inside in
       if inside { hovered = .feedback } else if hovered == .feedback { hovered = nil }
     }.accessibilityLabel("Feedback")
-      .accessibilityHint("Leave an idea or a problem about OpenSpeech")
+      .accessibilityHint("Leave an idea or a problem about OpenCapture")
   }
   private func icon(_ item: WidgetTip) -> some View {
     let (name, keys) = words(item)

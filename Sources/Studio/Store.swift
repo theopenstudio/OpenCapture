@@ -118,6 +118,9 @@ enum Page: String, CaseIterable {
   @Published var openingMicrophone = false
   /// The connected microphones and cameras. See Inputs.swift.
   @Published var inputs = InputDevices()
+  var openInputMenu: (NSMenu, NSView) -> Void = {
+    $0.popUp(positioning: nil, at: NSPoint(x: 0, y: $1.bounds.minY - 4), in: $1)
+  }
   var findInputs: @Sendable () -> InputDevices = { .now() }
   /// The microphone's name while it hears nothing, to warn before more words are lost.
   @Published var quietMicrophone: String?

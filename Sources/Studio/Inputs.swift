@@ -48,7 +48,7 @@ struct InputDevices: Equatable {
   }
 }
 
-/// The microphone and camera are OpenSpeech's own choice. Without one it uses what the Mac uses.
+/// The microphone and camera are OpenCapture's own choice. Without one it uses what the Mac uses.
 extension Studio {
   func chosen(_ kind: InputKind) -> InputDevice? {
     kind == .microphone ? library.preferences.microphone : library.preferences.camera
@@ -108,7 +108,7 @@ extension Studio {
 
   /// A right-click on the widget, whatever it shows.
   func widgetMenu() -> NSMenu {
-    let menu = NSMenu(title: "OpenSpeech")
+    let menu = NSMenu(title: "OpenCapture")
     menu.autoenablesItems = false
     for kind in InputKind.allCases {
       let item = NSMenuItem(title: kind.rawValue, action: nil, keyEquivalent: "")
@@ -123,7 +123,7 @@ extension Studio {
     }
     menu.addItem(ActionItem("Give Feedback…") { [weak self] in self?.openNote() })
     menu.addItem(ActionItem("Settings…") { [weak self] in self?.openFromWidget(.settings) })
-    menu.addItem(ActionItem("Quit OpenSpeech") { NSApp.terminate(nil) })
+    menu.addItem(ActionItem("Quit OpenCapture") { NSApp.terminate(nil) })
     return menu
   }
 }
@@ -148,7 +148,7 @@ struct InputButton<Label: View>: View {
   var body: some View {
     Button {
       guard let view = anchor.view else { return }
-      s.inputMenu(kind).popUp(positioning: nil, at: NSPoint(x: 0, y: view.bounds.minY - 4), in: view)
+      s.openInputMenu(s.inputMenu(kind), view)
     } label: {
       label
     }.background(MenuAnchorView(anchor: anchor).accessibilityHidden(true))

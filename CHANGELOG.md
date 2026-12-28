@@ -1,10 +1,16 @@
 # Changelog
 
-## 1.20.0
+## 1.21.0
 
 - Choose the microphone and camera on the widget. Right-click it, at any moment, and open **Microphone** or **Camera**. Both are also in the small Settings box of the widget, and in **Settings** as **Microphone to use** and **Camera to use**. **Same as Mac** is the standard choice, and your Mac's own sound input is never changed.
-- Change the microphone while you dictate, and the same recording goes on with the new one. If the one you chose is unplugged, OpenSpeech uses the Mac's until it is back. A video keeps the microphone and camera it started with.
+- Change the microphone while you dictate, and the same recording goes on with the new one. If the one you chose is unplugged, OpenCapture uses the Mac's until it is back. A video keeps the microphone and camera it started with.
 - **Can't hear you** now has a **Change** button that lists your microphones. It used to open System Settings.
+
+## 1.20.0
+
+- OpenSpeech is now **OpenCapture**, because it does more than speech: say it, circle it, snap it or film it. Settings, history, captures, shortcuts and permissions stay as they are.
+- A new icon, a pill that circles a point. It is in the Dock, the menu bar, the window and the widget.
+- `Scripts/install.py` replaces OpenSpeech with OpenCapture. OpenSpeech has to be closed this once. Later versions wait for **Update ready, restart** again.
 
 ## 1.19.0
 

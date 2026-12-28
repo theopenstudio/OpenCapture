@@ -161,7 +161,7 @@ import Testing
     let screen = try #require(NSScreen.screens.first)
     let area = CGRect(x: screen.frame.minX + 40, y: screen.frame.minY + 300, width: 320, height: 200)
     let folder = FileManager.default.temporaryDirectory
-      .appendingPathComponent("OpenSpeech-film-" + UUID().uuidString)
+      .appendingPathComponent("OpenCapture-film-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: folder) }
     let film = SnapFilm()

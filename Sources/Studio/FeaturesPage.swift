@@ -18,7 +18,7 @@ struct PageHelp: View {
   }
 }
 
-/// Everything OpenSpeech can do, from FeatureCatalog.
+/// Everything OpenCapture can do, from FeatureCatalog.
 struct FeaturesPage: View {
   @ObservedObject var s: Studio
   @ObservedObject var demos: DemoStore

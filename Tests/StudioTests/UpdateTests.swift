@@ -12,13 +12,13 @@ import Testing
   var failed: Bool { updates.defaults.bool(forKey: Updates.failed) }
   private let suite = "updates-" + UUID().uuidString
   init() throws {
-    app = root.appendingPathComponent("Applications/OpenSpeech.app")
+    app = root.appendingPathComponent("Applications/OpenCapture.app")
     updates = Updates(root: root, app: app)
     updates.defaults = try #require(UserDefaults(suiteName: suite))
     updates.open = { [unowned self] in opened.append($0) }
   }
   var folder: UpdateFolder { updates.folder }
-  var old: URL { folder.old.appendingPathComponent("OpenSpeech.app") }
+  var old: URL { folder.old.appendingPathComponent("OpenCapture.app") }
   func end() {
     updates.defaults.removePersistentDomain(forName: suite)
     try? Files.fm.removeItem(at: root)
@@ -143,7 +143,7 @@ private final class Count: @unchecked Sendable { var value = 0 }
     s.beginUpdates()
     #expect(s.message.contains("could not switch") && !b.failed)
   }
-  /// A second OpenSpeech quits at once. It must not change the app the first one runs from.
+  /// A second OpenCapture quits at once. It must not change the app the first one runs from.
   @Test func aCopyThatNeverStartedChangesNothing() async throws {
     let b = try UpdateBench()
     defer { b.end() }
@@ -263,10 +263,10 @@ private final class Count: @unchecked Sendable { var value = 0 }
     #expect(s.unsaved.isEmpty)
   }
 
-  /// Set OPENSPEECH_VIEW_CAPTURES to a folder to save pictures. Nothing appears on screen.
-  @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"] != nil))
+  /// Set OPENCAPTURE_VIEW_CAPTURES to a folder to save pictures. Nothing appears on screen.
+  @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"] != nil))
   func captures() async throws {
-    let to = URL(fileURLWithPath: ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"]!)
+    let to = URL(fileURLWithPath: ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"]!)
     let b = try UpdateBench()
     defer { b.end() }
     try b.make(b.app, "1.9.0")

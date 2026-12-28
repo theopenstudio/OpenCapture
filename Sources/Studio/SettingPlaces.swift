@@ -24,7 +24,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
   }
   var detail: String {
     switch self {
-    case .general: return "How OpenSpeech looks, and what it may use on your Mac."
+    case .general: return "How OpenCapture looks, and what it may use on your Mac."
     case .shortcuts: return "Click the keys next to an action, then press the new ones."
     case .words: return "How your dictation is cleaned up and what is kept."
     case .magic: return "Talk and circle things on screen for an AI agent."

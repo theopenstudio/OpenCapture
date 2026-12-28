@@ -83,7 +83,7 @@ import Testing
   @Test func theOtherCommandsAreStillThere() {
     let b = bench(), s = b.s
     defer { b.end() }
-    #expect(s.widgetMenu().items.suffix(3).map(\.title) == ["Give Feedback…", "Settings…", "Quit OpenSpeech"])
+    #expect(s.widgetMenu().items.suffix(3).map(\.title) == ["Give Feedback…", "Settings…", "Quit OpenCapture"])
     s.remaining = 4
     s.pastedShelf = Shelf(text: "Why?")
     let titles = s.widgetMenu().items.map(\.title)
@@ -115,20 +115,11 @@ import Testing
     defer { panel.close() }
     panel.contentView?.layoutSubtreeIfNeeded()
     try await Task.sleep(nanoseconds: 80_000_000)
-    // Each menu is closed as soon as it opens.
+    // Which menu a click asks for. An open one runs an event loop of its own, and that ends the
+    // whole test run early, with no failure to see.
     var opened = [String]()
-    let watcher = NotificationCenter.default.addObserver(
-      forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil
-    ) { note in
-      MainActor.assumeIsolated {
-        guard let menu = note.object as? NSMenu else { return }
-        opened.append(menu.title)
-        RunLoop.main.perform(inModes: [.eventTracking, .common]) {
-          MainActor.assumeIsolated { menu.cancelTrackingWithoutAnimation() }
-        }
-      }
-    }
-    defer { NotificationCenter.default.removeObserver(watcher) }
+    panel.openMenu = { menu, _, _ in opened.append(menu.title) }
+    s.openInputMenu = { menu, _ in opened.append(menu.title) }
     func send(_ types: [NSEvent.EventType], _ x: CGFloat, _ y: CGFloat, _ flags: NSEvent.ModifierFlags = [])
       async throws
     {
@@ -143,7 +134,7 @@ import Testing
     }
     try await send([.rightMouseDown], size.width / 2, 21)
     try await send([.leftMouseDown], size.width / 2, 21, .control)
-    #expect(opened == ["OpenSpeech", "OpenSpeech"])
+    #expect(opened == ["OpenCapture", "OpenCapture"])
     // Up from the foot of the box: 10 of space, All settings, the line, Camera and Microphone.
     let right = (size.width + QuickSettings.width) / 2 - 40, foot = size.height - QuickSettings.height
     opened = []
@@ -158,7 +149,7 @@ import Testing
   /// The same take goes on, whatever happens to the microphone.
   @Test func aTakeGoesOnWithAnotherMicrophone() async throws {
     let folder = FileManager.default.temporaryDirectory
-      .appendingPathComponent("OpenSpeech-input-" + UUID().uuidString)
+      .appendingPathComponent("OpenCapture-input-" + UUID().uuidString)
     try Files.dir(folder)
     defer { try? Files.fm.removeItem(at: folder) }
     let recorder = Recorder(), take = folder.appendingPathComponent("take.wav")
