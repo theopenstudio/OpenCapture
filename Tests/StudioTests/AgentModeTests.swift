@@ -79,7 +79,7 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
   }
   private func drawn(_ rx: Double, _ ry: Double, from: Double, at center: CGPoint) throws -> LoopFinder.Loop {
     var finder = LoopFinder()
-    return try #require((0...60).lazy.compactMap { i -> LoopFinder.Loop? in
+    return try #require((0...60).compactMap { i -> LoopFinder.Loop? in
       let a = from + Double(i) / 60 * 2 * .pi
       return finder.add(
         CGPoint(x: (center.x + rx * cos(a)).rounded(), y: (center.y + ry * sin(a)).rounded()), at: Double(i) / 60)

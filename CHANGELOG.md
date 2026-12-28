@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.23.1
+
+- A circle in Magic Capture is round where it closes, on screen and in the saved picture. It closes as soon as you are almost back at the start, and that last part, about a twelfth of the way around, used to be a straight line.
+- The number of a circle sits on the line, and is larger.
+- A tall or wide picture is shown whole on its card in the Drive, instead of only its middle.
+- The number of pictures in a Magic Capture is under its card in the Drive, so it no longer covers the picture.
+
 ## 1.23.0
 
 - Record your screen with one shortcut. **⌥⌘2** records the whole display under the pointer at once, and finishes it when pressed again. **⌥⇧⌘2** does the same with your face. Both can be changed in **Settings → Shortcuts**.
