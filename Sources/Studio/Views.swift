@@ -40,6 +40,7 @@ struct StudioView: View {
       HStack(spacing: 0) {
         rail
         VStack(alignment: .leading, spacing: 0) {
+          UpdateBanner(s: s)
           if !s.message.isEmpty { banner }
           page.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .environment(\.searching, searching)

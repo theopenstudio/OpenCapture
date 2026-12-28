@@ -239,6 +239,16 @@ Only optional model downloads need internet access after installation. The app v
 - In **Settings → Profiles**, enable **Apply formatting by destination app**, click **Choose application…**, pick a style and click **Save**. You can use different styles for email, messaging, code, notes and AI prompts.
 - To change the app itself, open the Swift package in Xcode or your preferred editor. The [command parser and cleanup prompts](Sources/DictationCore/Formatting.swift) are a starting point for changes with your AI coding assistant.
 
+## Updates
+
+OpenSpeech never looks for new versions online. To update a download, quit OpenSpeech and drag the new app to **Applications**. If you build it yourself, `Scripts/install.py` can leave the new version ready while you work:
+
+- **Update ready, restart** appears in the menu bar panel, at the top of the window and in the right-click menu of the icon. OpenSpeech closes, changes to the new version and opens again. Quitting changes to it too, and it is there the next time you open it.
+- It is not offered while you dictate, record, transcribe, snap, film or record a demo, while a model downloads, or while you have typed something that is not saved.
+- OpenSpeech looks in `~/Library/Application Support/Stilltype/Update` every 10 seconds. It accepts only a higher version of itself that is complete and signed by the same identity as the installed app, so permissions stay.
+- The two versions change places in one step of the file system. If macOS refuses, nothing changes and OpenSpeech says so.
+- The version before stays in that folder until the new one has loaded its models, and is then removed.
+
 ## Troubleshooting
 
 | Symptom | What to do |
@@ -308,7 +318,9 @@ python3 Scripts/fixtures.py "$PWD/Verification"
 swift test -c release --scratch-path "$PWD/.cache/build"
 ```
 
-Each build is about 2 GB. After installing one in `/Applications`, run `python3 Scripts/clean.py` to remove the other copies and build output. It keeps the downloaded models. Add `--dry-run` to see the list first.
+To build and install in one go, run `python3 Scripts/install.py`. Add `--app` with a path to install a build you already have. If OpenSpeech is closed, it is replaced at once. If it is open, the new version waits and OpenSpeech offers [**Update ready, restart**](#updates). Only a higher version than the installed one can wait.
+
+Each build is about 2 GB. After installing one, run `python3 Scripts/clean.py` to remove the other copies and build output. It keeps the downloaded models. Add `--dry-run` to see the list first.
 
 The builder verifies the runtime archive and model files, collects the required dylibs, compiles the worker supervisor, generates the icon, and signs and verifies the app. By default it signs with a self-signed identity that it creates on first use in `~/.config/openspeech-signing`, in its own keychain. macOS ties Accessibility approval to the signature, so reusing this identity keeps shortcuts working across builds. Keep that folder private and back it up: losing it means approving the app once more. Set `--identity` to another code-signing identity, or to `-` for an ad-hoc build. Xcode can open Package.swift. Use the packaging command to produce a standalone app with weights and runtime.
 

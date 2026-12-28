@@ -25,6 +25,7 @@ import SwiftUI
   static let snapTag = 72
   static let iconTip = "OpenSpeech: everything you captured, newest first"
   static let menuTips = [
+    UpdateWords.menu: UpdateWords.tip,
     "Open OpenSpeech": "Open the OpenSpeech window",
     "Start / finish dictation": "Dictate hands-free, or finish and insert the words",
     "Snap": "Take a picture or video of the screen",
@@ -39,6 +40,7 @@ import SwiftUI
     let menu = NSMenu()
     menu.autoenablesItems = false
     for (name, action, key) in [
+      (UpdateWords.menu, #selector(restartToUpdate), ""),
       ("Open OpenSpeech", #selector(openStudio), ""),
       ("Start / finish dictation", #selector(toggle), ""),
       ("Snap", #selector(snap), ""),
@@ -55,6 +57,7 @@ import SwiftUI
       menu.addItem(entry)
     }
     menu.item(withTitle: "Snap")?.tag = Self.snapTag
+    menu.item(withTitle: UpdateWords.menu)?.isHidden = true
     menu.item(withTitle: "Undo Last Paste")?.isHidden = true
     menu.item(withTitle: "Bring Back Last Prompt")?.isHidden = true
     return menu
@@ -94,7 +97,10 @@ import SwiftUI
     menu.addItem(entry)
     menu.delegate = self
   }
-  func menuNeedsUpdate(_ menu: NSMenu) { refreshRecents(in: menu) }
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    refreshRecents(in: menu)
+    menu.item(withTitle: UpdateWords.menu)?.isHidden = studio.offersUpdate == nil
+  }
   func menuWillOpen(_ menu: NSMenu) { usage.menu(open: true) }
   func menuDidClose(_ menu: NSMenu) { usage.menu(open: false) }
   /// The icon and the menu follow what the app is doing.
@@ -293,6 +299,7 @@ import SwiftUI
     studio.launch()
     cameraShelf = CameraShelf(studio: studio)
     studio.startSetup(returning: returning)
+    studio.beginUpdates()
     item.isVisible = studio.showsMenuIcon
     presentHUD(true)
     NotificationCenter.default.addObserver(
@@ -425,6 +432,7 @@ import SwiftUI
   }
   @objc func toggle() { studio.act(.toggle) }
   @objc func recall() { studio.act(.recall) }
+  @objc func restartToUpdate() { studio.restartToUpdate() }
   @objc func quit() { NSApp.terminate(nil) }
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
   {
@@ -443,6 +451,7 @@ import SwiftUI
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     Task {
       await studio.shutdown()
+      await studio.updates.finish()
       sender.reply(toApplicationShouldTerminate: true)
     }
     return .terminateLater

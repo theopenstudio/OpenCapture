@@ -26,7 +26,7 @@ struct Vocabulary: View {
           HStack(spacing: 12) {
             field("You say", "Spoken form", $spoken)
             field("It writes", "Written form or expansion", $written)
-          }
+          }.unsaved("dictionary", !(spoken + written).isEmpty, s)
           HStack(spacing: 8) {
             Picker("Type", selection: $category) { ForEach(kinds, id: \.self) { Text($0) } }
               .font(.words).fixedSize()

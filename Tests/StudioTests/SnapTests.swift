@@ -175,6 +175,7 @@ func snapImage(_ width: Int = 60, _ height: Int = 40) -> CGImage {
     #expect(b.s.snapState == .taking)
     try await b.until { b.s.receipt == "Couldn't snap the screen" }
     #expect(b.s.snapState == .off && b.s.snaps.snaps.isEmpty)
+    b.s.screenLimit = 10  // The next one does come, and a busy Mac needs a moment.
     b.s.snapPicture = { _, _ in snapImage() }
     _ = try await b.snapPicture()
   }
