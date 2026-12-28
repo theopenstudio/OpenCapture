@@ -184,6 +184,22 @@ enum FeatureCatalog {
       intents: ["circle", "draw on screen", "highlight something", "green line", "numbered pictures"],
       since: "1.9.0", icon: .symbol("lasso"), destination: .settings, section: "General"),
     Feature(
+      slug: "capture-session", topic: .magic, title: "Take pictures and videos while you talk",
+      summary:
+        "Hold {magic}, tap Space and let go. Keep talking. Press ⌃⇧A for an area, ⌃⇧W for the window under the pointer or ⌃⇧S for the whole screen. Add ⌘ for a video. When you finish, it is all one prompt.",
+      highlights: [
+        "Everything you capture is lined up above the recording pill. Rest the pointer on one to see it large.",
+        "Click to choose several, then **Paste**, **Copy** or drag them into any app. Recording goes on.",
+        "To finish a video, press its keys again or click the red time in the pill.",
+        "Pictures and videos are saved in the **Drive** at once, also if you cancel.",
+        "Click **captured** in the pill to fold the pictures away.",
+      ],
+      intents: [
+        "session", "several screenshots", "record screen while talking", "working space",
+        "screenshot of a window", "walkthrough",
+      ],
+      since: "1.20.0", icon: .symbol("rectangle.stack"), destination: .drive),
+    Feature(
       slug: "edit-prompt", topic: .magic, title: "Edit a prompt before you paste",
       summary:
         "While you record hands-free with Magic Capture, click the wand to finish and open the prompt above the Dock. Change the words or remove a picture. Then click a text box and press {paste}.",

@@ -245,6 +245,28 @@ import Testing
     #expect(s.snaps.snaps.allSatisfy { exists($0.url) })
     #expect(try temporary(b).isEmpty)
   }
+  @Test func picturesOnTheirWayArriveInTheDraft() async throws {
+    let b = try bench(), s = b.s
+    defer { b.end() }
+    func slow() async throws -> CGImage {
+      try await Task.sleep(nanoseconds: 400_000_000)
+      return snapImage()
+    }
+    s.snapPicture = { _, _ in try await slow() }
+    s.takePicture = { _ in try await slow() }
+    try await start(b, 3.2)
+    s.capture(.screen)
+    try circle(b)
+    s.act(.cancel)
+    s.saveDraft()
+    // The next one starts at once, with a folder of its own.
+    s.agentGesture(.lock)
+    try await b.until { s.drafts.drafts.first?.pictures.count == 2 }
+    let draft = try #require(s.drafts.drafts.first)
+    #expect(draft.pictures.allSatisfy { exists(s.drafts.picture($0.number, draft)) })
+    #expect(s.captured.isEmpty && s.snaps.snaps.count == 1)
+    s.discard()
+  }
   @Test func quittingInTheMiddleOfAVideoKeepsEverything() async throws {
     let b = try bench(), s = b.s
     defer { b.end() }
@@ -255,7 +277,8 @@ import Testing
     await s.shutdown()
     let draft = try #require(s.drafts.drafts.first)
     #expect(s.drafts.drafts.count == 1 && draft.kind == .magic && draft.reason == .leftOpen)
-    #expect(draft.pictures.map(\.number) == [1, 2] && b.film.stopped == 1)
+    #expect(draft.pictures.map(\.number) == [1, 2])
+    #expect(b.film.stopped == 1)
     #expect(s.snaps.snaps.count == 2 && s.snaps.snaps.allSatisfy { exists($0.url) })
     #expect(try temporary(b).isEmpty)
   }
@@ -317,7 +340,7 @@ import Testing
     let error: Error? = await withCheckedContinuation { next in
       queue.async { movie.finish { next.resume(returning: $0) } }
     }
-    #expect(error == nil)
+    #expect(error == nil, "\(String(describing: error))")
   }
 
   // MARK: Keys

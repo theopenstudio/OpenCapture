@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.20.0
+
+- Capture while you talk. A hands-free Magic Capture (hold ⌃⌥ and tap Space) is now a session: it goes on listening while you circle things, take pictures and record videos. **⌃⇧A** takes an area, **⌃⇧W** the window under the pointer and **⌃⇧S** the whole screen. Add **⌘** for a video, and press the same keys again to finish it. ⇧⌘2 works too. These keys belong to OpenSpeech only while a session runs.
+- See what you captured, in order, in a working space above the recording pill. Rest the pointer on one to see it large. Click to choose several, then paste them, copy them or drag them into any app, while the recording goes on. Click **captured** in the pill to fold the space away.
+- Pictures and videos are saved in the Drive the moment they are made, and are part of the prompt when you finish. Cancelling, quitting or a crash keeps them. After a crash, a Magic Capture in Drafts now has its pictures too.
+- Fix videos with your face in them, which could fail to be saved after two seconds on macOS 27.2.
+- Fix a circle that was lost when a Magic Capture was cancelled while macOS was still taking its picture.
+
 ## 1.19.0
 
 - Show **Update ready, restart** when a newer version is ready on this Mac, in the menu bar panel, at the top of the window and in the right-click menu. OpenSpeech closes, changes to the new version in one step and opens again. Quitting changes to it too. Nothing is offered while you dictate, record, film or have words that are not saved. OpenSpeech checks that the new version is complete and signed like the one you have, so permissions stay. It downloads nothing.

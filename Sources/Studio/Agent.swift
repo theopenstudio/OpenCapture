@@ -448,14 +448,17 @@ extension Studio {
       area: ScreenPicture.area(loop.bounds, in: screen), screen: screen, display: display,
       scale: scale, circle: loop.points, hidden: trail.windows + ownWindows())
     let take = takePicture, limit = screenLimit, session = sessionID
+    // Known from the start, so one that is slow never lands in the next take's folder.
+    if takeFolder == nil { takeFolder = try? shelfFolder.make() }
+    let folder = takeFolder
     captured.append(Captured(number: number, kind: .circle, start: start))
     pictures.append(
       Task {
         do {
           let image = try await screenAnswer(within: limit) { try await take(request) }
           try Task.checkCancellation()
-          if self.takeFolder == nil { self.takeFolder = try self.shelfFolder.make() }
-          let url = self.takeFolder!.appendingPathComponent("\(number).png")
+          guard let folder else { throw Issue("The picture has no place to go.") }
+          let url = folder.appendingPathComponent("\(number).png")
           try ScreenPicture.save(image, to: url)
           let shot = Shot(
             number: number, url: url, start: start, end: end,

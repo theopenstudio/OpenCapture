@@ -119,6 +119,8 @@ enum Page: String, CaseIterable {
   @Published var spaceFolded = false { didSet { if spaceFolded != oldValue { onHUD(true) } } }
   @Published var sessionNote: String? { didSet { if spaceFolded, sessionNote != oldValue { onHUD(true) } } }
   @Published var sessionPasting = false
+  /// The sound that has a `TakeRecord` beside it.
+  var recorded: URL?
   var sessionID = UUID(), dropped = Set<Int>(), sessionNoteUntil = 0.0
   /// The video being recorded for the session, by its number.
   var sessionFilm: (number: Int, session: UUID, start: Double)?, filmed = [Int: Shot]()
@@ -1205,8 +1207,6 @@ enum Page: String, CaseIterable {
     let taken = pictures, folder = takeFolder, earlier = draftWork
     pictures = []
     takeFolder = nil
-    // One that is still being taken would arrive in the next take's folder.
-    taken.forEach { $0.cancel() }
     draftWork = Task {
       await earlier?.value
       var shots = [Shot]()

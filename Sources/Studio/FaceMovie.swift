@@ -93,6 +93,8 @@ final class FaceMovie: @unchecked Sendable {
         AVVideoCompressionPropertiesKey: [
           AVVideoAverageBitRateKey: max(1_000_000, width * height * 4),
           AVVideoExpectedSourceFrameRateKey: 30,
+          // Out of order and never quite on time, frames break a file written in parts.
+          AVVideoAllowFrameReorderingKey: false,
           AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
         ],
       ])

@@ -57,7 +57,9 @@ extension Studio {
   }
   /// The working space goes. What was captured is in the prompt, the Drive or the draft.
   func endSession() {
-    if let file { TakeRecord.remove(beside: file) }
+    // The sound may have moved on already, so its place is remembered.
+    if let recorded { TakeRecord.remove(beside: recorded) }
+    recorded = nil
     startSession()
   }
   /// Every way a take can end comes past here first, so picking stops and a video is saved.
@@ -186,6 +188,7 @@ extension Studio {
     }
     TakeRecord(app: capturedApp, bundle: capturedBundle, folder: takeFolder?.path, pictures: pictures)
       .write(beside: file)
+    recorded = file
   }
 
   // MARK: The working space
