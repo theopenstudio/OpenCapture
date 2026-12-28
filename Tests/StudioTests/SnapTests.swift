@@ -25,6 +25,8 @@ import Testing
     self.failed = failed
     self.sound = sound
   }
+  var safely = 0
+  func writeSafely() { safely += 1 }
   var face: FaceOverlay?
   func use(_ face: FaceOverlay?) { self.face = face }
   func stop() async throws {

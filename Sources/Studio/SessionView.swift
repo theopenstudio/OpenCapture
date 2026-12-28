@@ -1,0 +1,316 @@
+import AVFoundation
+import AppKit
+import DictationCore
+import SwiftUI
+
+/// Sizes of the working space, so the panel can be sized before it is drawn.
+@MainActor enum SpaceBox {
+  static let tile = CGSize(width: 113, height: 73), gap: CGFloat = 7, side: CGFloat = 16
+  /// Seven side by side. More scroll.
+  static let width = tile.width * 7 + gap * 6 + side * 2
+  static let height: CGFloat = 172, empty: CGFloat = 50
+  static let large = CGSize(width: 560, height: 342), foot: CGFloat = 42
+  /// Between the large one, the space and the pill.
+  static let apart: CGFloat = 8
+  static func size(_ s: Studio) -> NSSize {
+    let pill = WidgetSize.recording(s)
+    guard !s.spaceFolded else { return pill }
+    var height = pill.height + apart + (s.captured.isEmpty ? empty : Self.height)
+    if s.shownCapture != nil { height += apart + large.height + foot }
+    return NSSize(width: max(pill.width, width + 6), height: height)
+  }
+}
+extension Studio {
+  /// What the working space would say, while it is folded away.
+  var foldedNote: String? { inSession && spaceFolded ? sessionNote : nil }
+  /// The one under the pointer, once it can be shown.
+  var shownCapture: Captured? {
+    guard !spaceFolded, let largeCapture else { return nil }
+    return captured.first { $0.number == largeCapture && $0.url != nil }
+  }
+}
+
+/// What this session captured, in order, over the recording pill.
+struct CaptureSpace: View {
+  @ObservedObject var s: Studio
+  @ViewState private var leaving: DispatchWorkItem?
+
+  var body: some View {
+    VStack(spacing: SpaceBox.apart) {
+      if let shown = s.shownCapture {
+        large(shown).onHover { rest(on: $0 ? shown.number : nil) }
+      }
+      Group {
+        if s.captured.isEmpty { empty } else { full }
+      }.buttonStyle(.plain).frame(width: SpaceBox.width).onNight(16)
+    }
+  }
+  /// Large at once. Leaving waits a moment, so the pointer can go from the small one to the large one.
+  private func rest(on number: Int?) {
+    leaving?.cancel()
+    leaving = nil
+    if let number {
+      s.largeCapture = number
+      return
+    }
+    let work = DispatchWorkItem { [weak s] in s?.largeCapture = nil }
+    leaving = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.22, execute: work)
+  }
+
+  private var empty: some View {
+    HStack(spacing: 12) {
+      said("Circle something with the pointer, or take a picture")
+      Spacer(minLength: 0)
+      keys
+    }.padding(.horizontal, SpaceBox.side).frame(height: SpaceBox.empty)
+  }
+  private var full: some View {
+    VStack(spacing: 0) {
+      ScrollViewReader { scroll in
+        ScrollView(.horizontal, showsIndicators: false) {
+          HStack(spacing: SpaceBox.gap) {
+            ForEach(s.captured) { item in
+              CaptureTile(s: s, item: item) { rest(on: $0 ? item.number : nil) }.id(item.number)
+            }
+          }.padding(.horizontal, SpaceBox.side).padding(.vertical, 3)
+        }
+        .onChange(of: s.captured.last?.number) { _, last in
+          if let last { scroll.scrollTo(last, anchor: .trailing) }
+        }
+      }.frame(height: SpaceBox.tile.height + 28).padding(.top, 11)
+      Rectangle().fill(.white.opacity(0.1)).frame(height: 1).padding(.horizontal, SpaceBox.side)
+        .padding(.top, 8)
+      HStack(spacing: 8) {
+        let count = s.pickedFiles.count
+        let some = !s.picked.isEmpty
+        Button(some ? "Paste \(count)" : count > 1 ? "Paste all" : "Paste") { s.pasteCaptured() }
+          .buttonStyle(.pale).disabled(count == 0 || s.sessionPasting)
+          .tip("Paste into the text box you are in. Recording goes on.")
+        Button { s.copyCaptured(s.pickedFiles) } label: {
+          Text("Copy").font(.system(size: 12, weight: .semibold)).padding(.horizontal, 10)
+            .frame(height: PaleButton.height)
+            .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 7))
+            .contentShape(Rectangle())
+        }.disabled(count == 0).tip(some ? "Copy the chosen ones" : "Copy them all")
+        said("or drag them into any app").padding(.leading, 4)
+        Spacer(minLength: 0)
+        keys
+      }.padding(.horizontal, SpaceBox.side).frame(maxHeight: .infinity)
+    }.frame(height: SpaceBox.height)
+  }
+  private func said(_ usual: String) -> some View {
+    Text(s.sessionPasting ? "Pasting" : s.sessionNote ?? usual).font(.system(size: 12)).lineLimit(1)
+      .foregroundStyle(.white.opacity(s.sessionNote == nil ? 0.6 : 0.95))
+  }
+  private var keys: some View {
+    HStack(spacing: 14) {
+      key(.area, "Area", "viewfinder", "Drag an area")
+      key(.window, "Window", "macwindow", "The window under the pointer")
+      key(.screen, "Screen", "display", "The display the pointer is on")
+      Text("add ⌘ for video").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+    }.fixedSize()
+  }
+  private func key(_ pick: SessionShortcut.Pick, _ name: String, _ symbol: String, _ help: String)
+    -> some View
+  {
+    Button {
+      s.capture(pick, video: NSEvent.modifierFlags.contains(.command), byButton: true)
+    } label: {
+      HStack(spacing: 6) {
+        Image(systemName: symbol).font(.system(size: 12, weight: .medium))
+        Text(name).font(.system(size: 12, weight: .medium))
+        Text(SessionShortcut.key(pick).label).font(.system(size: 11, weight: .medium)).kerning(1)
+          .foregroundStyle(.white.opacity(0.65)).padding(.horizontal, 5).frame(height: 18)
+          .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 5))
+      }.frame(height: 26).contentShape(Rectangle())
+    }.tip(help + ". With ⌘ it is a video.").accessibilityLabel(name + " picture")
+  }
+
+  private func large(_ item: Captured) -> some View {
+    let place = (s.captured.firstIndex(of: item) ?? 0) + 1
+    return VStack(spacing: 0) {
+      CapturePicture(item: item, large: true)
+        .frame(width: SpaceBox.large.width - 2, height: SpaceBox.large.height - 1)
+        .background(.black.opacity(0.45)).clipped()
+        .overlay { CaptureGrip(files: { item.url.map { [$0] } ?? [] }) }
+      HStack(spacing: 8) {
+        Text(item.name + " at " + Captured.clock(item.start)).font(.system(size: 12.5, weight: .semibold))
+        Text("\(place) of \(s.captured.count)").font(.system(size: 12.5)).foregroundStyle(.white.opacity(0.6))
+        Spacer()
+        icon("square.on.square", "Copy") { if let url = item.url { s.copyCaptured([url]) } }
+        icon("trash", item.kind == .circle ? "Remove" : "Move to Trash") { s.dropCaptured(item.number) }
+      }.padding(.leading, 14).padding(.trailing, 8).frame(height: SpaceBox.foot)
+    }.buttonStyle(.plain).frame(width: SpaceBox.large.width)
+      .clipShape(RoundedRectangle(cornerRadius: 14)).onNight(14)
+      .accessibilityElement(children: .contain).accessibilityLabel("Large view")
+  }
+  private func icon(_ symbol: String, _ name: String, _ run: @escaping () -> Void) -> some View {
+    Button(action: run) {
+      Image(systemName: symbol).font(.system(size: 13)).foregroundStyle(.white.opacity(0.75))
+        .frame(width: 30, height: 30).contentShape(Rectangle())
+    }.tip(name).accessibilityLabel(name)
+  }
+}
+
+/// A small one with what it is and when it was made.
+private struct CaptureTile: View {
+  @ObservedObject var s: Studio
+  let item: Captured, hover: (Bool) -> Void
+  var body: some View {
+    let on = s.picked.contains(item.number), size = SpaceBox.tile
+    let filming = item.url == nil && item.video
+    VStack(spacing: 6) {
+      ZStack {
+        RoundedRectangle(cornerRadius: 8).fill(.white.opacity(0.07))
+        if item.url != nil {
+          CapturePicture(item: item, large: false)
+        } else if filming {
+          Image(systemName: "video.fill").font(.system(size: 15)).foregroundStyle(cancelRed)
+        } else {
+          ProgressView().controlSize(.small).scaleEffect(0.8)
+        }
+      }
+      .frame(width: size.width, height: size.height).clipShape(RoundedRectangle(cornerRadius: 8))
+      .overlay(
+        RoundedRectangle(cornerRadius: 8)
+          .strokeBorder(filming ? cancelRed.opacity(0.7) : .white.opacity(0.16)))
+      .overlay {
+        if on {
+          RoundedRectangle(cornerRadius: 10).stroke(paleFill, lineWidth: 1.75).padding(-2)
+        }
+      }
+      .overlay(alignment: .topTrailing) {
+        if on {
+          Image(systemName: "checkmark").font(.system(size: 8.5, weight: .bold)).foregroundStyle(paleInk)
+            .frame(width: 18, height: 18).background(paleFill, in: Circle()).padding(5)
+        }
+      }
+      .overlay {
+        if item.url != nil {
+          CaptureGrip(files: { s.dragged(item.number) }, began: { s.largeCapture = nil }) {
+            s.pick(item.number)
+          }
+        }
+      }
+      .onHover(perform: hover)
+      HStack(spacing: 4) {
+        Text(filming ? "Recording" : item.name).foregroundStyle(.white.opacity(0.95))
+        Spacer(minLength: 0)
+        Text(Captured.clock(item.start)).foregroundStyle(.white.opacity(0.55)).monospacedDigit()
+      }.font(.system(size: 11)).lineLimit(1).frame(width: size.width, height: 14)
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("\(filming ? "Recording a video" : item.name) at \(Captured.clock(item.start))")
+    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+    .accessibilityAction { if item.url != nil { s.pick(item.number) } }
+    .accessibilityAction(named: "Remove") { s.dropCaptured(item.number) }
+  }
+}
+
+/// The picture, or the first moment of a video. The large one plays, without sound.
+private struct CapturePicture: View {
+  let item: Captured, large: Bool
+  @ViewState private var image: NSImage?
+  private let snap: Snap?
+  init(item: Captured, large: Bool) {
+    (self.item, self.large) = (item, large)
+    snap = item.url.map { Snap(url: $0, kind: item.video ? .video : .picture, made: .distantPast) }
+    _image = ViewState(initialValue: snap.flatMap(SnapPictures.ready))
+  }
+  var body: some View {
+    ZStack {
+      if let image = snap.flatMap(SnapPictures.ready) ?? image {
+        Image(nsImage: image).resizable().interpolation(.high)
+          .aspectRatio(contentMode: large ? .fit : .fill)
+      }
+      if item.video {
+        if large, let url = item.url {
+          SilentVideo(url: url)
+        } else {
+          Image(systemName: "play.fill").font(.system(size: 12)).foregroundStyle(.white)
+            .frame(width: 26, height: 26).background(.black.opacity(0.55), in: Circle())
+        }
+      }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .task(id: item.url) { if let snap { image = await SnapPictures.load(snap) } }
+    .accessibilityHidden(true)
+  }
+}
+/// Without sound, because the microphone is listening.
+private struct SilentVideo: NSViewRepresentable {
+  let url: URL
+  final class Screen: NSView {
+    var loop: AVPlayerLooper?, player: AVQueuePlayer?
+    override func makeBackingLayer() -> CALayer { AVPlayerLayer() }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+  }
+  func makeNSView(context: Context) -> Screen {
+    let view = Screen()
+    view.wantsLayer = true
+    let player = AVQueuePlayer()
+    player.isMuted = true
+    player.preventsDisplaySleepDuringVideoPlayback = false
+    view.loop = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
+    view.player = player
+    (view.layer as? AVPlayerLayer)?.player = player
+    (view.layer as? AVPlayerLayer)?.videoGravity = .resizeAspect
+    player.play()
+    return view
+  }
+  func updateNSView(_ view: Screen, context: Context) {}
+  static func dismantleNSView(_ view: Screen, coordinator: ()) {
+    view.player?.pause()
+    view.loop?.disableLooping()
+  }
+}
+
+/// Takes the click and the drag. SwiftUI drags one file at a time, and this one takes several.
+struct CaptureGrip: NSViewRepresentable {
+  let files: () -> [URL]
+  var began: () -> Void = {}
+  var clicked: () -> Void = {}
+  func makeNSView(context: Context) -> GripView { GripView() }
+  func updateNSView(_ view: GripView, context: Context) {
+    (view.files, view.began, view.clicked) = (files, began, clicked)
+  }
+}
+final class GripView: NSView, NSDraggingSource {
+  var files: () -> [URL] = { [] }, began: () -> Void = {}, clicked: () -> Void = {}
+  private var from: NSPoint?
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+  override func mouseDown(with event: NSEvent) { from = event.locationInWindow }
+  override func mouseUp(with event: NSEvent) {
+    if from != nil { clicked() }
+    from = nil
+  }
+  override func mouseDragged(with event: NSEvent) {
+    guard let start = from,
+      hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y) > 4
+    else { return }
+    from = nil
+    let items = Self.items(files(), at: convert(event.locationInWindow, from: nil))
+    guard !items.isEmpty else { return }
+    began()
+    beginDraggingSession(with: items, event: event, source: self).draggingFormation = .stack
+  }
+  /// One item for each file, in the order they were made.
+  static func items(_ files: [URL], at point: NSPoint) -> [NSDraggingItem] {
+    files.enumerated().map { index, file in
+      let item = NSDraggingItem(pasteboardWriter: file as NSURL)
+      let picture = SnapPictures.now(file) ?? NSWorkspace.shared.icon(forFile: file.path)
+      let size = picture.size, fit = min(96 / max(size.width, 1), 72 / max(size.height, 1))
+      let step = CGFloat(index) * 5
+      item.setDraggingFrame(
+        NSRect(
+          x: point.x - 30 + step, y: point.y - 20 - step, width: size.width * fit,
+          height: size.height * fit), contents: picture)
+      return item
+    }
+  }
+  func draggingSession(
+    _ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext
+  ) -> NSDragOperation { .copy }
+  func ignoreModifierKeys(for session: NSDraggingSession) -> Bool { true }
+}

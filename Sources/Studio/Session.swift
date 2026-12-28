@@ -1,0 +1,276 @@
+import AppKit
+import DictationCore
+
+/// One thing captured while a Magic Capture runs: a circle, a picture or a video.
+struct Captured: Identifiable, Equatable {
+  enum Kind: Equatable {
+    case circle, area, window, screen
+    init(_ target: SnapTarget) {
+      switch target {
+      case .area: self = .area
+      case .window: self = .window
+      case .screen: self = .screen
+      }
+    }
+    var name: String {
+      switch self {
+      case .circle: return "Circled"
+      case .area: return "Area"
+      case .window: return "Window"
+      case .screen: return "Whole screen"
+      }
+    }
+  }
+  let number: Int, kind: Kind
+  var video = false
+  /// Seconds into the recording.
+  let start: Double
+  /// How long a video is.
+  var length = 0.0
+  /// Nil until the picture is there, or while the video is being recorded.
+  var url: URL?
+  var id: Int { number }
+  var name: String { video ? "Video, " + Self.clock(length) : kind.name }
+  static func clock(_ seconds: Double) -> String {
+    let whole = Int(seconds)
+    return String(format: "%d:%02d", whole / 60, whole % 60)
+  }
+}
+
+/// A hands-free Magic Capture is a session: it keeps listening while you circle things, take
+/// pictures and record videos. Everything is saved the moment it is made, and becomes part of the
+/// prompt when the session ends.
+extension Studio {
+  static let foldedKey = "captureSpaceFolded"
+  /// Hands-free and running, also while it is paused.
+  var inSession: Bool {
+    agentTake && recordingLocked && !cancelling && (phase == .recording || phase == .paused)
+  }
+  func startSession() {
+    sessionID = UUID()
+    captured = []
+    picked = []
+    dropped = []
+    filmed = [:]
+    largeCapture = nil
+    sessionNote = nil
+  }
+  /// The working space goes. What was captured is in the prompt, the Drive or the draft.
+  func endSession() {
+    if let file { TakeRecord.remove(beside: file) }
+    startSession()
+  }
+  /// Every way a take can end comes past here first, so picking stops and a video is saved.
+  func settleSession() {
+    guard agentTake else { return }
+    if snapState == .picking { snapPicker?.cancel() }
+    if snapState == .filming { finishSnap() }
+  }
+  func followSession() {
+    if sessionNote != nil, uptime >= sessionNoteUntil { sessionNote = nil }
+  }
+  func note(_ text: String, seconds: Double = 4) {
+    sessionNote = text
+    sessionNoteUntil = uptime + seconds
+  }
+
+  // MARK: Capture
+
+  /// A shortcut or a button. The same video key again finishes the video. A button is under the
+  /// pointer itself, so there the window still has to be pointed at.
+  func capture(_ pick: SessionShortcut.Pick, video: Bool = false, byButton: Bool = false) {
+    guard inSession, snapState != .picking, snapState != .saving else { return }
+    if snapState == .filming {
+      if video { return finishSnap() }
+      guard pick != .area else { return note("Finish the video to pick an area") }
+    }
+    guard screenAllowed() else {
+      note("Pictures and videos need Screen Recording", seconds: 8)
+      return permissions("Screen Recording")
+    }
+    guard let screen = pointerScreen() else { return note("No display to capture") }
+    switch pick {
+    case .screen: got(.screen(screen), video: video)
+    case .window:
+      if !byButton, let window = pointerWindow() { return got(.window(window.id, screen), video: video) }
+      if snapState == .filming { return note("Finish the video to pick a window") }
+      startSnap(video: video)
+    case .area: startSnap(video: video)
+    }
+  }
+  private func got(_ target: SnapTarget, video: Bool) {
+    if video { film(target) } else { takeForSession(target) }
+  }
+
+  /// Saved like any other snap, so it is in the Drive whatever happens to the session. Another one
+  /// can be taken while macOS is still working on this one.
+  func takeForSession(_ target: SnapTarget) {
+    let number = lastNumber + 1, start = recorder.elapsed, session = sessionID
+    lastNumber = number
+    captured.append(Captured(number: number, kind: .init(target), start: start))
+    onHUD(true)
+    let take = snapPicture, hidden = ownWindows() + trail.windows, limit = screenLimit
+    pictures.append(
+      Task {
+        do {
+          let image = try await screenAnswer(within: limit) { try await take(target, hidden) }
+          let snap = try self.snaps.add(image)
+          self.log(.snapTaken, outcome: snap.kind.rawValue)
+          let shot = Shot(
+            number: number, url: snap.url, start: start, end: start,
+            thumbnail: self.snaps.thumbnail(snap))
+          self.arrived(shot, in: session)
+          if session == self.sessionID, let missed = self.sayWhere(snap) { self.note(missed) }
+          return shot
+        } catch {
+          self.log(.snapFailed, errorCode: (error as NSError).code)
+          self.missing(number, in: session)
+          return nil
+        }
+      })
+  }
+  /// The film that was just started is number so and so of this session.
+  func sessionFilmStarted(_ target: SnapTarget) {
+    let number = lastNumber + 1, start = recorder.elapsed, session = sessionID
+    lastNumber = number
+    captured.append(Captured(number: number, kind: .init(target), video: true, start: start))
+    sessionFilm = (number, session, start)
+    pictures.append(
+      Task {
+        // Not a sleep that ends early when the task is cancelled: the video still has to arrive.
+        while self.sessionFilm?.number == number, self.sessionFilm?.session == session {
+          await withCheckedContinuation { done in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { done.resume() }
+          }
+        }
+        return self.filmed[number]
+      })
+  }
+  func sessionFilmEnded(_ snap: Snap?, seconds: Double) {
+    guard let film = sessionFilm else { return }
+    if let snap {
+      let shot = Shot(number: film.number, url: snap.url, start: film.start, end: film.start)
+      filmed[film.number] = shot
+      if film.session == sessionID, let at = captured.firstIndex(where: { $0.number == film.number }) {
+        captured[at].length = seconds
+      }
+      arrived(shot, in: film.session)
+      if film.session == sessionID, let missed = sayWhere(snap) { note(missed) }
+    } else {
+      missing(film.number, in: film.session)
+    }
+    sessionFilm = nil
+    onHUD(true)
+  }
+  func arrived(_ shot: Shot, in session: UUID) {
+    guard session == sessionID, let at = captured.firstIndex(where: { $0.number == shot.number })
+    else { return }
+    captured[at].url = shot.url
+    keepRecord()
+    onHUD(true)
+  }
+  func missing(_ number: Int, in session: UUID) {
+    guard session == sessionID, captured.contains(where: { $0.number == number }) else { return }
+    captured.removeAll { $0.number == number }
+    if inSession { note("macOS did not give this one. Try again.") }
+    onHUD(true)
+  }
+  /// What a crash would need to put the session back together.
+  func keepRecord() {
+    guard let file, phase != .idle else { return }
+    var pictures = captured.compactMap { item in
+      item.url.map { Draft.Picture(number: item.number, start: item.start, end: item.start, file: $0.path) }
+    }
+    if let film = sessionFilm, film.session == sessionID, let url = snapFile {
+      pictures.append(.init(number: film.number, start: film.start, end: film.start, file: url.path))
+    }
+    TakeRecord(app: capturedApp, bundle: capturedBundle, folder: takeFolder?.path, pictures: pictures)
+      .write(beside: file)
+  }
+
+  // MARK: The working space
+
+  func foldSpace(_ on: Bool) {
+    spaceFolded = on
+    largeCapture = nil
+    defaults.set(on, forKey: Self.foldedKey)
+  }
+  func pick(_ number: Int) {
+    if picked.contains(number) { picked.remove(number) } else { picked.insert(number) }
+  }
+  /// The chosen ones in the order they were made, or all of them when none is chosen.
+  var pickedFiles: [URL] {
+    let ready = captured.filter { $0.url != nil }
+    let chosen = ready.filter { picked.contains($0.number) }
+    return (chosen.isEmpty ? ready : chosen).compactMap(\.url)
+  }
+  /// What a drag that begins on this one takes along.
+  func dragged(_ number: Int) -> [URL] {
+    if picked.contains(number) { return pickedFiles }
+    return captured.first { $0.number == number }?.url.map { [$0] } ?? []
+  }
+  @discardableResult func copyCaptured(_ files: [URL]) -> Bool {
+    guard !files.isEmpty else { return false }
+    let items = files.map { file in
+      let item = NSPasteboardItem()
+      item.setString(file.absoluteString, forType: .fileURL)
+      // One picture also goes as a picture, for editors that know nothing of files.
+      if files.count == 1, file.pathExtension.lowercased() == "png", let png = try? Data(contentsOf: file) {
+        item.setData(png, forType: .png)
+      }
+      return item
+    }
+    promptBoard.clearContents()
+    let done = promptBoard.writeObjects(items)
+    note(!done ? "Could not copy" : files.count == 1 ? "Copied" : "Copied \(files.count)")
+    return done
+  }
+  /// Pastes into the app in front while the recording goes on.
+  func pasteCaptured() {
+    let files = pickedFiles
+    guard inSession, !files.isEmpty, !sessionPasting else { return }
+    sessionPasting = true
+    let session = sessionID
+    Task {
+      defer { sessionPasting = false }
+      await keysReleased()
+      guard let target = await waitForTarget() else {
+        if session == sessionID { note("Click in a text box first") }
+        return
+      }
+      let paths = PasteStyle.of(target.bundle) == .paths
+      let numbers = Array(files.indices)
+      let steps: [PasteStyle.Step] = numbers.flatMap { number -> [PasteStyle.Step] in
+        paths ? (number == 0 ? [] : [.text(" ")]) + [.path(number)] : [.picture(number)]
+      }
+      let done = await PromptPaste.run(
+        steps, style: paths ? .paths : .pictures,
+        files: Dictionary(uniqueKeysWithValues: numbers.map { ($0, files[$0]) }), target: target,
+        board: promptBoard, pixels: true)
+      guard session == sessionID else { return }
+      if done { picked = [] }
+      note(!done ? "Paste stopped" : files.count == 1 ? "Pasted" : "Pasted \(files.count)")
+    }
+  }
+  /// Out of the session and its prompt. A snap goes to the Trash, where it can be taken back.
+  func dropCaptured(_ number: Int) {
+    guard let item = captured.first(where: { $0.number == number }), let url = item.url else { return }
+    if let snap = snaps.snaps.first(where: { $0.id == url.path }) {
+      do { try snaps.toss(snap) } catch {
+        message = error.localizedDescription
+        return note("Could not move it to the Trash")
+      }
+      note(Self.tossed)
+    } else {
+      try? Files.fm.removeItem(at: url)
+      note("Removed")
+    }
+    dropped.insert(number)
+    picked.remove(number)
+    captured.removeAll { $0.number == number }
+    if item.kind == .circle { circles = max(0, circles - 1) }
+    if largeCapture == number { largeCapture = nil }
+    keepRecord()
+    onHUD(true)
+  }
+}

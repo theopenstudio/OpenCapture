@@ -336,7 +336,7 @@ import Testing
           try ScreenPicture.save(snapImage(400, 260), to: url)
           return Shot(number: number, url: url, start: 0, end: 1, thumbnail: NSImage())
         }
-        s.drafts.add(shots, to: draft.id)
+        s.drafts.add(shots, to: draft.id, from: b.folder)
       }
     }
     try await save(TrayView(s: s, usage: usage, scrolls: false, close: { _ in }), "34-tray")
@@ -400,7 +400,7 @@ import Testing
     let magic = try add(.magic, Self.speech, 10)
     let shot = folder.appendingPathComponent("shot.png")
     try ScreenPicture.save(snapImage(), to: shot)
-    s.drafts.add([Shot(number: 1, url: shot, start: 1, end: 1.5, thumbnail: NSImage())], to: magic.id)
+    s.drafts.add([Shot(number: 1, url: shot, start: 1, end: 1.5, thumbnail: NSImage())], to: magic.id, from: folder)
     s.salvage(try #require(s.drafts.drafts.first))
     try await wait { s.phase == .idle }
     #expect(s.drafts.drafts.isEmpty && s.shelf?.shots.count == 1 && s.showsShelf)

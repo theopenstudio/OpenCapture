@@ -3,7 +3,7 @@ import DictationCore
 
 /// What the widget shows. The views and the panel's size both follow this.
 enum WidgetShows {
-  case cancelling, asking, picking, filming, snapping, pasting, result, tossed, drafted, shelf, note, open, held,
+  case cancelling, asking, session, picking, filming, snapping, pasting, result, tossed, drafted, shelf, note, open, held,
     rest, receipt, recording, busy
 }
 
@@ -12,6 +12,7 @@ enum WidgetShows {
   static func shows(_ s: Studio) -> WidgetShows {
     if s.cancelling || s.snapAsks { return .cancelling }
     if s.asking { return .asking }
+    if s.inSession, s.snapState != .picking { return .session }
     switch s.snapState {
     case .picking: return .picking
     case .filming: return .filming
@@ -34,6 +35,19 @@ enum WidgetShows {
   /// The open widget leaves room above for the name of the icon under the pointer. With a held
   /// prompt it is wider, so the tray stays where it was and a click still lands on it.
   static func openWidth(held: Bool) -> CGFloat { held ? 380 : 260 }
+  /// The recording pill, and what it has to say above it.
+  static func recording(_ s: Studio) -> NSSize {
+    var size = NSSize(width: RecordingPill.width(s) + 8, height: pill + 6)
+    if let quiet = s.quietMicrophone {
+      size.width = max(size.width, QuietPill.width(quiet) + 8)
+      size.height += QuietPill.height + 6
+    }
+    for note in [s.foldedNote, s.snapState == .filming ? s.faceNote : nil].compactMap({ $0 }) {
+      size.width = max(size.width, FaceNotePill.width(note) + 8)
+      size.height += FaceNotePill.height + 6
+    }
+    return size
+  }
   static func of(_ s: Studio) -> NSSize {
     switch shows(s) {
     case .picking, .rest: return NSSize(width: 50, height: 24)
@@ -43,17 +57,8 @@ enum WidgetShows {
       return s.showsQuickSettings
         ? NSSize(width: max(width, QuickSettings.width + 6), height: QuickSettings.height + 48)
         : NSSize(width: width, height: 74)
-    case .filming, .recording:
-      var size = NSSize(width: RecordingPill.width(s) + 8, height: pill + 6)
-      if let quiet = s.quietMicrophone {
-        size.width = max(size.width, QuietPill.width(quiet) + 8)
-        size.height += QuietPill.height + 6
-      }
-      if shows(s) == .filming, let note = s.faceNote {
-        size.width = max(size.width, FaceNotePill.width(note) + 8)
-        size.height += FaceNotePill.height + 6
-      }
-      return size
+    case .filming, .recording: return recording(s)
+    case .session: return SpaceBox.size(s)
     case .snapping: return NSSize(width: 56, height: pill + 6)
     case .pasting: return NSSize(width: 130, height: pill + 6)
     case .shelf: return ShelfBox.size(s.shelf ?? Shelf())

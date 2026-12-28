@@ -113,7 +113,7 @@ private struct DraftCard: View {
           HStack(spacing: 8) {
             Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
               .frame(width: 84, height: 52).clipShape(RoundedRectangle(cornerRadius: 6))
-            Text(draft.pictures.count == 1 ? "1 circled picture" : "\(draft.pictures.count) circled pictures")
+            Text(draft.shows)
               .font(.system(size: 11.5)).opacity(0.8)
           }.accessibilityElement(children: .combine)
         }
