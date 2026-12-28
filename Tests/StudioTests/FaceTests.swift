@@ -189,7 +189,7 @@ struct FaceMovieTests {
   }
   private func folder() throws -> URL {
     let folder = FileManager.default.temporaryDirectory
-      .appendingPathComponent("OpenSpeech-face-" + UUID().uuidString)
+      .appendingPathComponent("OpenCapture-face-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     return folder
   }
@@ -224,7 +224,7 @@ struct FaceMovieTests {
       #expect(try await asset.loadTracks(withMediaType: .audio).count == 1)
       let length = try await asset.load(.duration).seconds
       #expect(length > 1.8 && length < 2.4, "\(length)")
-      if spot == .standard, let kept = ProcessInfo.processInfo.environment["OPENSPEECH_FACE_FRAME"] {
+      if spot == .standard, let kept = ProcessInfo.processInfo.environment["OPENCAPTURE_FACE_FRAME"] {
         try ScreenPicture.save(image, to: URL(fileURLWithPath: kept))
       }
     }

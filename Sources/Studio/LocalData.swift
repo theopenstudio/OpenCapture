@@ -38,7 +38,7 @@ struct DiagnosticLine: Codable {
 
 final class LocalDiagnostics: @unchecked Sendable {
   let directory: URL
-  private let queue = DispatchQueue(label: "local.openspeech.diagnostics", qos: .utility)
+  private let queue = DispatchQueue(label: "local.opencapture.diagnostics", qos: .utility)
   private let capacity: Int
   init(root: URL, capacity: Int = 512 * 1024) {
     directory = root.appendingPathComponent("Diagnostics", isDirectory: true)
@@ -71,7 +71,7 @@ final class LocalDiagnostics: @unchecked Sendable {
         try handle.seekToEnd()
         try handle.write(contentsOf: bytes)
       } catch {
-        NSLog("OpenSpeech could not write its local diagnostic log (%ld).", (error as NSError).code)
+        NSLog("OpenCapture could not write its local diagnostic log (%ld).", (error as NSError).code)
       }
     }
   }

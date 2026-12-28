@@ -56,8 +56,8 @@ func snapImage(_ width: Int = 60, _ height: Int = 40) -> CGImage {
 /// A Studio in its own folder, with nothing real behind it: no screen, no Trash, no clipboard.
 @MainActor final class SnapBench {
   let folder = FileManager.default.temporaryDirectory
-    .appendingPathComponent("OpenSpeech-snap-" + UUID().uuidString)
-  let board = NSPasteboard(name: .init("OpenSpeech-snap-" + UUID().uuidString))
+    .appendingPathComponent("OpenCapture-snap-" + UUID().uuidString)
+  let board = NSPasteboard(name: .init("OpenCapture-snap-" + UUID().uuidString))
   let picker = FakePicker(), film = FakeFilm(), s: Studio
   init() {
     s = Studio(root: folder)

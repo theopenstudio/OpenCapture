@@ -97,7 +97,7 @@ import Vision
     var next = given
     ids.forEach { next[$0] = nil }
     guard next.count != given.count else { return }
-    do { try write(next) } catch { NSLog("OpenSpeech could not update its names file.") }
+    do { try write(next) } catch { NSLog("OpenCapture could not update its names file.") }
   }
   private func write(_ next: [String: String]) throws {
     guard !locked else { throw Issue("The names file could not be read, so it was left as it is.") }
@@ -178,7 +178,7 @@ import Vision
 /// Reads the text in a picture, or in one frame of a video, with the reader built into macOS.
 /// What it reads is never logged.
 enum PictureText {
-  private static let queue = DispatchQueue(label: "local.openspeech.picture-text", qos: .utility)
+  private static let queue = DispatchQueue(label: "local.opencapture.picture-text", qos: .utility)
   static func name(_ url: URL, _ kind: Snap.Kind) async throws -> String? {
     let image = try await kind == .video ? frame(url) : picture(url)
     return try await withCheckedThrowingContinuation { done in

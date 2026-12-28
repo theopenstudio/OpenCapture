@@ -9,12 +9,12 @@ struct MenuTests {
   @MainActor @Test func quitUsesStandardCommandQ() throws {
     let delegate = AppDelegate(studio: Studio(root: temporaryFolder()))
     let menu = delegate.makeStatusMenu()
-    let quit = try #require(menu.item(withTitle: "Quit OpenSpeech"))
+    let quit = try #require(menu.item(withTitle: "Quit OpenCapture"))
     #expect(quit.keyEquivalent == "q")
     #expect(quit.keyEquivalentModifierMask == .command)
     #expect(quit.action == #selector(AppDelegate.quit))
     let applicationMenu = try #require(menu.copy() as? NSMenu)
-    #expect(applicationMenu.item(withTitle: "Quit OpenSpeech")?.keyEquivalent == "q")
+    #expect(applicationMenu.item(withTitle: "Quit OpenCapture")?.keyEquivalent == "q")
   }
 
   final class Board: ClipboardSink {
@@ -128,12 +128,12 @@ struct MenuTests {
     #expect(SetupView.plainKey(BindingKey(10)) == nil)
   }
 
-  /// Set OPENSPEECH_VIEW_CAPTURES to a folder to save pictures. Nothing appears on screen.
+  /// Set OPENCAPTURE_VIEW_CAPTURES to a folder to save pictures. Nothing appears on screen.
   @MainActor @Test(
-    .enabled(if: ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"] != nil))
+    .enabled(if: ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"] != nil))
   func captures() throws {
     let folder = URL(
-      fileURLWithPath: ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"]!)
+      fileURLWithPath: ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"]!)
     let studio = Studio(root: temporaryFolder())
     studio.ready = true
     studio.mic = true

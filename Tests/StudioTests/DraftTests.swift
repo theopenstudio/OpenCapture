@@ -267,11 +267,11 @@ import Testing
     #expect(host.fittingSize.height <= WidgetSize.of(b.s).height)
   }
   /// Pictures of every view with drafts in it. A `sample.mp4` in the folder stands in for a video.
-  @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"] != nil))
+  @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"] != nil))
   func pictures() async throws {
     let b = try bench(), s = b.s
     defer { b.end() }
-    let folder = URL(fileURLWithPath: ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"]!)
+    let folder = URL(fileURLWithPath: ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"]!)
     try Files.fm.createDirectory(at: folder, withIntermediateDirectories: true)
     func save(_ view: some View, _ name: String, dark: Bool = true, size: NSSize? = nil) async throws {
       let host = NSHostingView(rootView: view)
@@ -347,12 +347,12 @@ import Testing
 
   // MARK: With the real models
 
-  @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENSPEECH_TEST_APP"] != nil))
+  @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENCAPTURE_TEST_APP"] != nil))
   func draftsBecomeWordsAndPrompts() async throws {
     _ = NSApplication.shared
-    let app = URL(fileURLWithPath: ProcessInfo.processInfo.environment["OPENSPEECH_TEST_APP"]!)
-    let folder = Files.fm.temporaryDirectory.appendingPathComponent("OpenSpeech-drafts-" + UUID().uuidString)
-    let board = NSPasteboard(name: .init("OpenSpeech-drafts-" + UUID().uuidString))
+    let app = URL(fileURLWithPath: ProcessInfo.processInfo.environment["OPENCAPTURE_TEST_APP"]!)
+    let folder = Files.fm.temporaryDirectory.appendingPathComponent("OpenCapture-drafts-" + UUID().uuidString)
+    let board = NSPasteboard(name: .init("OpenCapture-drafts-" + UUID().uuidString))
     defer {
       board.releaseGlobally()
       try? Files.fm.removeItem(at: folder)

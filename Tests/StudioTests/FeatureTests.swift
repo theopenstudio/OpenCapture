@@ -54,15 +54,15 @@ import Testing
       + CaptureMode.allCases.map(\.feature) + Action.allCases.map(\.feature)
     for slug in slugs { #expect(FeatureCatalog.feature(slug) != nil, "\(slug)") }
   }
-  /// To write the file again: OPENSPEECH_WRITE_FEATURES=1 swift test --filter FeatureTests
+  /// To write the file again: OPENCAPTURE_WRITE_FEATURES=1 swift test --filter FeatureTests
   @Test func theFileInTheRepositoryIsUpToDate() throws {
     let made = FeatureCatalog.markdown()
-    if ProcessInfo.processInfo.environment["OPENSPEECH_WRITE_FEATURES"] == "1" {
+    if ProcessInfo.processInfo.environment["OPENCAPTURE_WRITE_FEATURES"] == "1" {
       try made.write(
         to: repository.appendingPathComponent("FEATURES.md"), atomically: true, encoding: .utf8)
     }
     let current = (try? text("FEATURES.md")) == made
-    #expect(current, "FEATURES.md is out of date. Run this test with OPENSPEECH_WRITE_FEATURES=1.")
+    #expect(current, "FEATURES.md is out of date. Run this test with OPENCAPTURE_WRITE_FEATURES=1.")
     for f in FeatureCatalog.all { #expect(made.contains("(#\(f.slug))")) }
   }
   @Test func searchFindsWhatPeopleType() {
@@ -297,7 +297,7 @@ import Testing
   private func capture(_ view: some View, _ size: NSSize, _ name: String, dark: Bool = false, wait: Double = 0.2)
     async throws
   {
-    guard let folder = ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"] else { return }
+    guard let folder = ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"] else { return }
     let host = NSHostingView(rootView: view.environment(\.controlActiveState, .key))
     let window = NSWindow(
       contentRect: NSRect(origin: NSPoint(x: -4000, y: -4000), size: size),
@@ -349,7 +349,7 @@ import Testing
     await writer.finishWriting()
     #expect(writer.status == .completed)
   }
-  @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"] != nil))
+  @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"] != nil))
   func captures() async throws {
     let d = DemoBench()
     defer { d.b.end() }

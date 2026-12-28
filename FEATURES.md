@@ -1,6 +1,6 @@
-# OpenSpeech features
+# OpenCapture features
 
-Everything OpenSpeech can do, and how. The same list is in the app under **Features**, with your own shortcuts in it. The keys below are the ones OpenSpeech starts with.
+Everything OpenCapture can do, and how. The same list is in the app under **Features**, with your own shortcuts in it. The keys below are the ones OpenCapture starts with.
 
 This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text there. [AGENTS.md](AGENTS.md#build-and-test) has the command that writes it again.
 
@@ -24,6 +24,7 @@ This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text th
 
 - [Show an AI what you mean](#magic-capture)
 - [Circle things while you talk](#circle-things)
+- [Take pictures and videos while you talk](#capture-session)
 - [Edit a prompt before you paste](#edit-prompt)
 - [Get your last prompt back](#bring-back)
 
@@ -56,7 +57,7 @@ This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text th
 - [Correct, approve and export dictations](#corrections)
 - [Keep the sound of your dictations](#retained-audio)
 
-**OpenSpeech**
+**OpenCapture**
 
 - [See your day at a glance](#home)
 - [Search everything from one place](#search)
@@ -68,6 +69,7 @@ This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text th
 - [Take the short tour again](#setup)
 - [Leave an idea or a problem](#feedback)
 - [See and delete what is stored](#storage)
+- [Update with one click](#update)
 - [See memory and processor use](#usage)
 - [Look up any feature](#features)
 - [Record a demo of a feature](#demos)
@@ -117,7 +119,7 @@ While you record hands-free, click **Pause** in the widget. Click **Resume** to 
 <a id="save-this"></a>
 ### Stop an accidental cancel
 
-Press Esc or click the x on a recording of 3 seconds or more, and OpenSpeech asks **Save this?** Choose **Keep going**, **Save draft** or **Discard**.
+Press Esc or click the x on a recording of 3 seconds or more, and OpenCapture asks **Save this?** Choose **Keep going**, **Save draft** or **Discard**.
 
 - If you do nothing for 5 seconds, it is saved as a draft.
 - Cancelling a screen video with its x asks the same.
@@ -215,6 +217,19 @@ Hold ⌃⌥ and draw a circle around something with the pointer. No clicking. Ea
 
 *New in 1.9.0*
 
+<a id="capture-session"></a>
+### Take pictures and videos while you talk
+
+Hold ⌃⌥, tap Space and let go. Keep talking. Press ⌃⇧A for an area, ⌃⇧W for the window under the pointer or ⌃⇧S for the whole screen. Add ⌘ for a video. When you finish, it is all one prompt.
+
+- Everything you capture is lined up above the recording pill. Rest the pointer on one to see it large.
+- Click to choose several, then **Paste**, **Copy** or drag them into any app. Recording goes on.
+- To finish a video, press its keys again or click the red time in the pill.
+- Pictures and videos are saved in the **Drive** at once, also if you cancel.
+- Click **captured** in the pill to fold the pictures away.
+
+*New in 1.21.0*
+
 <a id="edit-prompt"></a>
 ### Edit a prompt before you paste
 
@@ -232,7 +247,7 @@ While you record hands-free with Magic Capture, click the wand to finish and ope
 After a prompt is pasted, click **Bring back** on its card. Later, find it in the **Drive** or the menu bar and choose **Bring back**. It opens again, ready to edit or paste.
 
 - **Previous** on an open prompt shows the one you had before it.
-- Every prompt you made is in the **Drive**, also after OpenSpeech quits.
+- Every prompt you made is in the **Drive**, also after OpenCapture quits.
 
 *New in 1.9.1*
 
@@ -268,7 +283,7 @@ Under **Settings → Screen Snap**, press **Change…** to pick a folder for pic
 
 - **Reset** goes back. The standard folder is **Recordings/Snaps** in your home folder.
 - Changing folders moves and deletes nothing, and snaps in folders you chose before stay listed.
-- In a folder you choose, only files OpenSpeech saved there are listed, counted or tossed.
+- In a folder you choose, only files OpenCapture saved there are listed, counted or tossed.
 - If the folder is missing, such as on an unplugged drive, the snap goes to the standard folder and you are told.
 
 *New in 1.15.0*
@@ -281,7 +296,7 @@ Press ⇧⌘2, choose **Video**, then click **Camera off** to turn the camera on
 - It starts off and is remembered. The switch is also **Show my face in videos** in **Settings → Screen Snap**.
 - It works for an area, a window and the whole screen. In a window video the bubble sits inside the window.
 - The camera is on only while such a video is set up or recorded, and you are mirrored, as on screen.
-- Without a camera, or with it unplugged or not allowed, the screen is still recorded and OpenSpeech says so.
+- Without a camera, or with it unplugged or not allowed, the screen is still recorded and OpenCapture says so.
 - It needs **Camera** permission, asked when you first turn it on. The picture stays on this Mac.
 
 *New in 1.16.0*
@@ -358,7 +373,7 @@ Click in a text box and press ⌃⌘V. The last thing you said is pasted again, 
 Right-click the widget or the menu bar icon and choose **Undo Last Paste**. The words are taken out and what was there before comes back.
 
 - It is there for 5 seconds after a paste. Change that with **Time to undo** in **Settings → General**.
-- It only undoes when the text box is still as OpenSpeech left it.
+- It only undoes when the text box is still as OpenCapture left it.
 - Some apps cannot confirm a paste. There, use the app's own undo.
 
 *Since 1.6 or earlier*
@@ -368,7 +383,7 @@ Right-click the widget or the menu bar icon and choose **Undo Last Paste**. The 
 <a id="drive"></a>
 ### Find anything in your Drive
 
-Open **Drive** in the OpenSpeech window. Everything you said, circled, snapped and filmed is there, newest first. Search, or choose **Words**, **Magic Captures**, **Pictures**, **Videos** or **Pinned**. Click one to see it large.
+Open **Drive** in the OpenCapture window. Everything you said, circled, snapped and filmed is there, newest first. Search, or choose **Words**, **Magic Captures**, **Pictures**, **Videos** or **Pinned**. Click one to see it large.
 
 - Search by name, by what was said, the app, the kind or the day, such as **video December 27**.
 - Copy it, play it, show it in Finder, or drag it into another app. **Bring back** holds a Magic Capture again.
@@ -394,7 +409,7 @@ Open **Drive**. Each card has a short name. Words and Magic Captures are named f
 <a id="tray"></a>
 ### See everything you captured
 
-Click the OpenSpeech icon in the menu bar. Your words, pictures, videos and prompts are in one list, newest first. Click one to copy it.
+Click the OpenCapture icon in the menu bar. Your words, pictures, videos and prompts are in one list, newest first. Click one to copy it.
 
 - Drag a snap from the list into another app.
 - **Open the Drive…** shows the same things large, with a search.
@@ -425,7 +440,7 @@ Rest the pointer on the camera at the top of your screen. Pinned and recent snap
 <a id="drafts"></a>
 ### Rescue a lost recording
 
-Open **Drafts** in the menu bar tray or in the OpenSpeech window. Play the recording and see its picture or sound. Then choose **Turn into words**, **Turn into a prompt**, **Save the video** or **Delete**.
+Open **Drafts** in the menu bar tray or in the OpenCapture window. Play the recording and see its picture or sound. Then choose **Turn into words**, **Turn into a prompt**, **Save the video** or **Delete**.
 
 - Recordings of 3 seconds or more wait here when they were cancelled, had no words heard, failed, or were cut off by a quit or crash.
 - **Drafts** shows only when there are any.
@@ -466,12 +481,12 @@ Open **Settings → Words** and turn on **Keep the sound of dictations**. In **H
 
 *Since 1.6 or earlier*
 
-## OpenSpeech
+## OpenCapture
 
 <a id="home"></a>
 ### See your day at a glance
 
-Open the OpenSpeech window. **Home** shows what needs you, what is happening now, what you just captured, and today by the hour.
+Open the OpenCapture window. **Home** shows what needs you, what is happening now, what you just captured, and today by the hour.
 
 - **Needs you** holds permissions that are missing, drafts you can rescue, a prompt that waits to be pasted, and words worth adding to the dictionary.
 - Click **Speak**, **Magic Capture** or **Screen Snap** to start one. The keys next to them do the same from any app.
@@ -482,7 +497,7 @@ Open the OpenSpeech window. **Home** shows what needs you, what is happening now
 <a id="search"></a>
 ### Search everything from one place
 
-In the OpenSpeech window, press **⌘K** or click the search bar at the top. Type a word and press Return to open the first result.
+In the OpenCapture window, press **⌘K** or click the search bar at the top. Type a word and press Return to open the first result.
 
 - It finds captures, settings, features and pages.
 - Use the up and down arrows to choose another result. Press Esc to close it.
@@ -496,7 +511,7 @@ Rest the pointer on the small bar above the Dock. It opens with **Speech**, **Ma
 
 - The name and shortcut of each icon show above it.
 - Rest the pointer on any other button to read what it does.
-- It stays when you close the OpenSpeech window. Right-click it to quit.
+- It stays when you close the OpenCapture window. Right-click it to quit.
 
 *New in 1.10.0*
 
@@ -505,7 +520,7 @@ Rest the pointer on the small bar above the Dock. It opens with **Speech**, **Ma
 
 Open **Settings → Shortcuts**. Click the keys next to an action and press the new ones.
 
-- OpenSpeech tells you when two shortcuts would get in each other's way.
+- OpenCapture tells you when two shortcuts would get in each other's way.
 - **Restore default shortcuts** brings back the first ones.
 
 *Since 1.6 or earlier*
@@ -524,7 +539,7 @@ Rest the pointer on the widget and click **Settings**. Change the three shortcut
 
 Open **Settings** and pick a part on the left, or type what you are looking for in **Search settings**.
 
-- **General** shows the permissions OpenSpeech needs. Click **Allow** next to one that is missing.
+- **General** shows the permissions OpenCapture needs. Click **Allow** next to one that is missing.
 - The window is dark. Choose **Light** or **Match Mac** next to **Appearance** in **General**.
 - **Words**, **Magic Capture** and **Screen Snap** each have their own part. All keys are together in **Shortcuts**.
 - **Screen Recording** is only for Magic Capture pictures, snaps and demos.
@@ -556,7 +571,7 @@ Open **Settings → General** and click **Show me how it works**. You can try sp
 
 Rest the pointer on the widget and click the light bulb next to it. Type a note, or click **Speak** and say it. Press Return to save.
 
-- If you close the box, your words are kept until OpenSpeech quits.
+- If you close the box, your words are kept until OpenCapture quits.
 - The **Feedback** page lists every note. They stay on this Mac.
 
 *New in 1.11.0*
@@ -571,10 +586,22 @@ Open **Settings → Storage** to see how much space everything takes. Delete ret
 
 *Since 1.6 or earlier*
 
+<a id="update"></a>
+### Update with one click
+
+When a newer version is ready on this Mac, click **Update ready, restart** in the menu bar panel or at the top of the OpenCapture window. It closes and opens again as the new version.
+
+- The button waits until you are done. It is not there while you dictate, record, film, or have words that are not saved.
+- Quitting OpenCapture switches to the new version too. It is there the next time you open it.
+- Your settings, history, recordings and permissions stay as they are.
+- OpenCapture never looks online. The new version is one that you, or someone who builds it for you, put on this Mac.
+
+*New in 1.19.0*
+
 <a id="usage"></a>
 ### See memory and processor use
 
-Click the menu bar icon and look at **Usage** at the bottom. It shows what OpenSpeech and its cleanup model use now.
+Click the menu bar icon and look at **Usage** at the bottom. It shows what OpenCapture and its cleanup model use now.
 
 - The bars turn orange, then red, when use is high.
 
@@ -592,7 +619,7 @@ Open **Features** and search in your own words, or click the question mark next 
 
 Open a feature on the **Features** page and click **Record a demo**. Your whole screen is filmed while you show it. Click **Finish** at the top of the screen, and the clip is there.
 
-- The widget is in the video, and everything in OpenSpeech still works.
+- The widget is in the video, and everything in OpenCapture still works.
 - **Copy** the clip, drag it into another app, or click **Show in Finder**.
 - **Record again** replaces the clip. The old one goes to the Trash.
 - Clips stay on this Mac until you share them. It needs **Screen Recording** permission.

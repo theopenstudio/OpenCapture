@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print the feedback notes saved in OpenSpeech on this Mac, newest first.
+"""Print the feedback notes saved in OpenCapture on this Mac, newest first.
 
 The library file also holds dictations. Nothing from them is printed, and
 nothing is changed or sent anywhere.
@@ -26,7 +26,7 @@ def main():
     parser.add_argument("--days",type=float,help="only notes from the last DAYS days")
     parser.add_argument("--library",type=pathlib.Path,default=LIBRARY,help=argparse.SUPPRESS)
     options = parser.parse_args()
-    if not options.library.exists(): sys.exit("OpenSpeech has no saved library on this Mac.")
+    if not options.library.exists(): sys.exit("OpenCapture has no saved library on this Mac.")
     found = notes(json.loads(options.library.read_text()),options.days)
     if options.json: print(json.dumps(found,indent=2,ensure_ascii=False))
     elif not found: print("No feedback notes.")

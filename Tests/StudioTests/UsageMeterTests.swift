@@ -52,7 +52,7 @@ struct UsageMeterTests {
     let menu = delegate.makeStatusMenu()
     delegate.addUsageMeter(to: menu)
     #expect(menu.items.last?.view != nil)
-    #expect(menu.items.last(where: { $0.view == nil && !$0.isSeparatorItem })?.title == "Quit OpenSpeech")
+    #expect(menu.items.last(where: { $0.view == nil && !$0.isSeparatorItem })?.title == "Quit OpenCapture")
     #expect(menu.delegate === delegate)
   }
   @MainActor @Test func rendersEveryLevel() throws {

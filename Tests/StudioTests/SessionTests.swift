@@ -352,7 +352,7 @@ import Testing
   }
   /// The video of a session can be opened although nobody finished it.
   @Test func anUnfinishedVideoCanBeOpened() async throws {
-    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("OpenSpeech-film-" + UUID().uuidString)
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("OpenCapture-film-" + UUID().uuidString)
     try Files.dir(folder)
     defer { try? Files.fm.removeItem(at: folder) }
     let url = folder.appendingPathComponent("open.mp4"), copy = folder.appendingPathComponent("crashed.mp4")

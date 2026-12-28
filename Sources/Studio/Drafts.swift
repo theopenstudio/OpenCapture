@@ -196,7 +196,7 @@ enum DraftSound {
 }
 
 /// What a Magic Capture has besides its sound, written beside it while it records. Only read when
-/// OpenSpeech ended in the middle of one.
+/// OpenCapture ended in the middle of one.
 struct TakeRecord: Codable {
   var app = "", bundle = "", folder: String?, pictures = [Draft.Picture]()
   private static func place(_ sound: URL) -> URL {

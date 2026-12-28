@@ -1,12 +1,18 @@
 # Changelog
 
-## 1.20.0
+## 1.21.0
 
-- Capture while you talk. A hands-free Magic Capture (hold ⌃⌥ and tap Space) is now a session: it goes on listening while you circle things, take pictures and record videos. **⌃⇧A** takes an area, **⌃⇧W** the window under the pointer and **⌃⇧S** the whole screen. Add **⌘** for a video, and press the same keys again to finish it. ⇧⌘2 works too. These keys belong to OpenSpeech only while a session runs.
+- Capture while you talk. A hands-free Magic Capture (hold ⌃⌥ and tap Space) is now a session: it goes on listening while you circle things, take pictures and record videos. **⌃⇧A** takes an area, **⌃⇧W** the window under the pointer and **⌃⇧S** the whole screen. Add **⌘** for a video, and press the same keys again to finish it. ⇧⌘2 works too. These keys belong to OpenCapture only while a session runs.
 - See what you captured, in order, in a working space above the recording pill. Rest the pointer on one to see it large. Click to choose several, then paste them, copy them or drag them into any app, while the recording goes on. Click **captured** in the pill to fold the space away.
 - Pictures and videos are saved in the Drive the moment they are made, and are part of the prompt when you finish. Cancelling, quitting or a crash keeps them. After a crash, a Magic Capture in Drafts now has its pictures too.
-- Fix videos with your face in them, which could fail to be saved after two seconds on macOS 27.2.
+- Fix videos with your face in them, which could fail once they were longer than two seconds. macOS 27.2 gave up on writing the file (error -16341), and in a test on an Apple M3 Ultra that happened to about half of them.
 - Fix a circle that was lost when a Magic Capture was cancelled while macOS was still taking its picture.
+
+## 1.20.0
+
+- OpenSpeech is now **OpenCapture**, because it does more than speech: say it, circle it, snap it or film it. Settings, history, captures, shortcuts and permissions stay as they are.
+- A new icon, a pill that circles a point. It is in the Dock, the menu bar, the window and the widget.
+- `Scripts/install.py` replaces OpenSpeech with OpenCapture. OpenSpeech has to be closed this once. Later versions wait for **Update ready, restart** again.
 
 ## 1.19.0
 

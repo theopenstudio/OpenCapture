@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Tooltips for the widget, the menu bar tray, the camera shelf and the snap picker.
-/// macOS shows its own only in the app that is in front, and OpenSpeech rarely is.
+/// macOS shows its own only in the app that is in front, and OpenCapture rarely is.
 @MainActor final class Tips {
   static let shared = Tips()
   static let wait = 0.35, linger = 0.4

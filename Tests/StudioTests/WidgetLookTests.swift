@@ -5,7 +5,7 @@ import Testing
 
 @testable import Studio
 
-/// The panel's size in every state, and pictures of them when OPENSPEECH_VIEW_CAPTURES is set.
+/// The panel's size in every state, and pictures of them when OPENCAPTURE_VIEW_CAPTURES is set.
 @MainActor struct WidgetLookTests {
   private func picture(_ width: Int, _ height: Int) -> CGImage {
     let c = CGContext(
@@ -30,7 +30,7 @@ import Testing
   }
   /// Draws the widget at the panel's exact size on grey, at twice the points, so clipping shows.
   private func capture(_ s: Studio, _ name: String, tip: WidgetTip? = nil) throws {
-    guard let folder = ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"] else { return }
+    guard let folder = ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"] else { return }
     let size = WidgetSize.of(s)
     let host = NSHostingView(
       rootView: ZStack {
@@ -513,7 +513,7 @@ import Testing
   }
 
   @Test func theIconsReadAtEighteenPoints() throws {
-    guard let folder = ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"] else { return }
+    guard let folder = ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"] else { return }
     let view = HStack(spacing: 16) {
       ForEach(CaptureMode.allCases, id: \.self) { ModeIcon(mode: $0, size: 18) }
       TrayIcon()

@@ -12,7 +12,7 @@ enum NoteBox {
     return NSSize(width: width, height: 96 + CGFloat(lines) * 17)
   }
 }
-/// Leave an idea or a problem about OpenSpeech without opening its window.
+/// Leave an idea or a problem about OpenCapture without opening its window.
 struct NoteView: View {
   @ObservedObject var s: Studio
   @FocusState private var focused: Bool
@@ -40,7 +40,7 @@ struct NoteView: View {
             .frame(width: 22, height: 20).contentShape(Rectangle())
         }.tip("Close. What you wrote is kept.").accessibilityLabel("Close feedback")
       }.frame(height: 20)
-      TextField("What should change in OpenSpeech?", text: $s.noteDraft, axis: .vertical)
+      TextField("What should change in OpenCapture?", text: $s.noteDraft, axis: .vertical)
         .textFieldStyle(.plain).font(.system(size: 13)).lineLimit(1...NoteBox.maxLines)
         .focused($focused).onSubmit { s.saveNote() }.onExitCommand { s.closeNote() }
         .frame(maxWidth: .infinity, alignment: .leading).accessibilityLabel("Feedback note")

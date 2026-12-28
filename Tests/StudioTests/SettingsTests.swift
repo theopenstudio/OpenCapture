@@ -81,7 +81,7 @@ import Testing
     #expect(try JSONDecoder().decode(Preferences.self, from: data).appearance == .light)
   }
 
-  @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"] != nil))
+  @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"] != nil))
   func pictures() async throws {
     let b = SnapBench(), s = b.s
     defer { b.end() }
@@ -91,7 +91,7 @@ import Testing
       .deletingLastPathComponent()
     s.models = try Files.catalog(repository.appendingPathComponent("Resources"))
     s.library.preferences.model = s.models[0].id
-    s.library.terms = [Term("open speech", "OpenSpeech", "Name"), Term("my site", "https://example.com/a/long/address", "Expansion")]
+    s.library.terms = [Term("open capture", "OpenCapture", "Name"), Term("my site", "https://example.com/a/long/address", "Expansion")]
     s.library.feedback = [FeedbackNote(category: "Idea", text: "Let me sort the Drive by size.", version: "1.0")]
     s.page = .settings
     for part in SettingsSection.allCases {
