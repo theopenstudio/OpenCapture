@@ -9,7 +9,7 @@ struct KeptPrompt: Codable {
     var file: String?
   }
   var id: UUID, made: Date, take: UUID?, text: String, pictures: [Picture]
-  /// Nil in records from before 1.24.0.
+  /// Nil in records from before 1.25.0.
   var pinned: Bool?
 }
 

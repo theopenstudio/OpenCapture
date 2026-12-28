@@ -228,7 +228,7 @@ Click in the text box of an AI app. Hold ⌃⌥, talk, and circle things on scre
 
 Hold ⌃⌥ and draw a circle around something with the pointer. No clicking. Each circle gets a number and becomes a picture next to the words you were saying.
 
-- A green line follows the pointer, so you see what you draw.
+- A green line follows the pointer, so you see what you draw. Come back near the start and the circle closes by itself.
 - Pictures need **Screen Recording**. Without it, your words are still kept.
 - Pictures are private to you on this Mac and are kept in the **Drive**. Old Magic Captures that are not pinned go to the Trash.
 
@@ -445,7 +445,7 @@ Pictures, videos and Magic Captures that are not pinned stay for at most 7 days,
 - Only files OpenCapture made are cleared. One you renamed in Finder stays.
 - Something in use stays, such as a picture in a Magic Capture or a draft.
 
-*New in 1.24.0*
+*New in 1.25.0*
 
 <a id="capture-names"></a>
 ### Every capture has a name

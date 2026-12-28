@@ -49,6 +49,11 @@ enum DriveList {
   static func caption(_ item: Capture) -> String {
     let time = item.made.formatted(date: .omitted, time: .shortened)
     if case .words(let entry) = item, !entry.application.isEmpty { return "Words in \(entry.application), \(time)" }
+    // Under the picture, where the count covers nothing.
+    if case .prompt(let shelf, _) = item, shelf.shots.count > 1 {
+      let name = shelf.shots.contains(where: \.isVideo) ? "captures" : "pictures"
+      return "\(kind(item)), \(shelf.shots.count) \(name), \(time)"
+    }
     return "\(kind(item)), \(time)"
   }
   /// The day and the time in a sentence, such as "today at 13:38".
@@ -285,7 +290,7 @@ private struct HoldLine: View {
 }
 
 /// A picture or the first frame of a video, read off the main thread.
-private struct DriveImage: View {
+struct DriveImage: View {
   let url: URL, kind: Snap.Kind
   /// The whole picture in its own size, instead of a small one that fills its card.
   var large = false
@@ -295,6 +300,11 @@ private struct DriveImage: View {
     if !large { _image = ViewState(initialValue: SnapPictures.ready(snap)) }
   }
   private var snap: Snap { Snap(url: url, kind: kind, made: .distantPast) }
+  /// Fills the card unless that would cut away more than a quarter. A tall or wide one is shown whole.
+  static func fills(_ image: CGSize, _ card: CGSize) -> Bool {
+    let across = image.width * card.height, down = image.height * card.width
+    return min(across, down) >= max(across, down) * 0.75
+  }
   var body: some View {
     if large {
       Group {
@@ -310,7 +320,11 @@ private struct DriveImage: View {
     } else {
       raised.overlay {
         if let image {
-          Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+          GeometryReader { card in
+            Image(nsImage: image).resizable()
+              .aspectRatio(contentMode: Self.fills(image.size, card.size) ? .fill : .fit)
+              .frame(width: card.size.width, height: card.size.height)
+          }
         } else {
           Image(systemName: kind == .video ? "film" : "photo").foregroundStyle(muted)
         }
@@ -457,9 +471,7 @@ struct DriveCard: View {
     case .words: text
     case .prompt(let shelf, _):
       if let shot = shelf.shots.first {
-        DriveImage(shot.url, CaptureThumb.file(shot).kind).overlay(alignment: .bottomTrailing) {
-          if shelf.shots.count > 1 { DriveTag(text: "\(shelf.shots.count) pictures") }
-        }
+        DriveImage(shot.url, CaptureThumb.file(shot).kind)
       } else {
         text
       }

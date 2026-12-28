@@ -77,6 +77,56 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
     // The left edge at x 150 is 100 pixels in; rows count from the top.
     #expect(green(100, 200) && green(300, 200) && !green(200, 200) && !green(20, 20))
   }
+  private func drawn(_ rx: Double, _ ry: Double, from: Double, at center: CGPoint) throws -> LoopFinder.Loop {
+    var finder = LoopFinder()
+    return try #require((0...60).compactMap { i -> LoopFinder.Loop? in
+      let a = from + Double(i) / 60 * 2 * .pi
+      return finder.add(
+        CGPoint(x: (center.x + rx * cos(a)).rounded(), y: (center.y + ry * sin(a)).rounded()), at: Double(i) / 60)
+    }.first)
+  }
+  @Test func theSavedCircleIsRoundWhereItCloses() throws {
+    let area = CGRect(x: 100, y: 100, width: 320, height: 200)
+    for from in stride(from: 0.0, to: 6, by: 0.7) {
+      let loop = try drawn(80, 80, from: from, at: CGPoint(x: 260, y: 200))
+      let marked = NSBitmapImageRep(cgImage: try #require(
+        ScreenPicture.mark(picture(), circle: loop.points, area: area)))
+      let scale = Double(marked.pixelsWide) / 320
+      // All the way around, the line is where a circle is. Half of the gap was 2.7 points inside it.
+      for degree in 0..<360 {
+        let a = Double(degree) * .pi / 180
+        let x = Int((160 + 80 * cos(a)) * scale), y = marked.pixelsHigh - 1 - Int((100 + 80 * sin(a)) * scale)
+        let c = try #require(marked.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+        #expect(c.greenComponent > 0.6 && c.blueComponent < 0.5, "\(degree) of a circle from \(from)")
+      }
+    }
+  }
+  @Test func theNumberSitsOnTheLine() throws {
+    let screen = CGRect(x: -1600, y: 100, width: 1600, height: 1000)
+    for (rx, ry) in [(30.0, 30.0), (120, 60), (60, 160), (300, 200)] {
+      let loop = try drawn(rx, ry, from: 1, at: CGPoint(x: -800, y: 600))
+      let spot = PointerTrail.badge(loop, in: screen)
+      let near = try #require(loop.points.map { hypot($0.x - spot.x, $0.y - spot.y) }.min())
+      #expect(near < 1 && spot.x > -800 && spot.y > 600)
+    }
+    // At the corner of the screen all of it stays on the screen.
+    let corner = PointerTrail.badge(try drawn(60, 60, from: 1, at: CGPoint(x: -50, y: 1050)), in: screen)
+    let half = PointerTrail.badgeSize / 2
+    #expect(corner.x + half <= screen.maxX && corner.y + half <= screen.maxY)
+    guard let folder = ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"] else { return }
+    let c = try #require(CGContext(
+      data: nil, width: 1600, height: 640, bitsPerComponent: 8, bytesPerRow: 0,
+      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    c.setFillColor(CGColor(gray: 0.96, alpha: 1))
+    c.fill(CGRect(x: 0, y: 0, width: 1600, height: 640))
+    c.scaleBy(x: 2, y: 2)
+    let view = CGRect(x: 0, y: 0, width: 800, height: 320)
+    for (i, size) in [(80.0, 80.0), (110, 50), (50, 110)].enumerated() {
+      let loop = try drawn(size.0, size.1, from: Double(i) * 2, at: CGPoint(x: 140 + 260 * i, y: 160))
+      PointerTrail.ring(loop, [1, 2, 12][i], in: view, scale: 2).render(in: c)
+    }
+    try ScreenPicture.save(try #require(c.makeImage()), to: URL(fileURLWithPath: folder + "/circles.png"))
+  }
   /// A real screenshot. Runs only where the test runner may record the screen.
   @Test(.enabled(if: ScreenPicture.allowed))
   func realPictureShowsTheRightPlaceWithoutOurOwnWindows() async throws {

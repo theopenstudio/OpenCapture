@@ -202,6 +202,21 @@ import Testing
     let b = SnapBench(), s = b.s
     defer { b.end() }
     try WindowScene.fill(s)
+    // The Drive shows a tall and a wide picture whole.
+    for (title, w, h, minute) in [("Phone", 600.0, 1300.0, 20), ("Toolbar", 1800, 300, 21)] {
+      let image = NSImage(size: NSSize(width: w, height: h), flipped: false) { box in
+        NSColor.white.setFill()
+        box.fill()
+        NSColor.systemTeal.setStroke()
+        let edge = NSBezierPath(rect: box.insetBy(dx: 20, dy: 20))
+        edge.lineWidth = 20
+        edge.stroke()
+        (title as NSString).draw(at: NSPoint(x: 60, y: h / 2), withAttributes: [.font: NSFont.boldSystemFont(ofSize: 100)])
+        return true
+      }
+      _ = try WindowScene.snap(
+        s, try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil)), WindowScene.at(14, minute))
+    }
     for page in Page.allCases where page != .desk {
       s.page = page
       try await WindowScene.save(StudioView(s: s), "page-" + page.rawValue.lowercased())

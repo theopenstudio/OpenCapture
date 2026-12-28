@@ -127,7 +127,7 @@ public struct LoopFinder {
       let points = path[(i - 1)...].map(\.point)
       // Scrubbing back and forth returns to its start but encloses almost nothing.
       guard Self.area(points) >= box.width * box.height * 0.4 else { continue }
-      let loop = Loop(points: points, start: path[i - 1].time, end: time)
+      let loop = Loop(points: Self.closed(points), start: path[i - 1].time, end: time)
       path.removeAll()
       // Going around the same thing twice is one circle.
       if let last, loop.start - last.time < 0.8, Self.overlap(last.box, box) > 0.4 {
@@ -138,6 +138,67 @@ public struct LoopFinder {
       return loop
     }
     return nil
+  }
+  /// The loop with its last part drawn. A loop counts before the pointer is all the way back, and
+  /// a straight line over that gap would give it a flat side. This part goes on in the direction
+  /// of the hand and arrives in the direction the loop began.
+  static func closed(_ points: [CGPoint]) -> [CGPoint] {
+    guard let end = points.last, let begin = points.first else { return points }
+    let gap = hypot(begin.x - end.x, begin.y - end.y)
+    guard gap > 4 else { return points }
+    let step = max(gap / 2, 8)
+    let out = heading(points.reversed(), step), back = heading(points, step)
+    // A hand often ends beside where it began. The more it does, the more of both ends gives way,
+    // or the line would step sideways and leave a notch.
+    let beside = abs((out.x - back.x) * (begin.y - end.y) - (out.y - back.y) * (begin.x - end.x)) / 2
+    let kept = points[count(points, within: beside * 2)..<(points.count - count(points.reversed(), within: beside * 2))]
+    guard kept.count > 8 else { return points + bend(points, step) }
+    return kept + bend(Array(kept), step)
+  }
+  /// A curve from the end of a line to its beginning, without those two.
+  private static func bend(_ points: [CGPoint], _ step: CGFloat) -> [CGPoint] {
+    let from = points[points.count - 1], to = points[0]
+    let out = heading(points.reversed(), step), back = heading(points, step)
+    let gap = hypot(to.x - from.x, to.y - from.y), reach = gap * 0.35
+    let a = CGPoint(x: from.x - out.x * reach, y: from.y - out.y * reach)
+    let b = CGPoint(x: to.x - back.x * reach, y: to.y - back.y * reach)
+    let count = max(3, Int(gap / 4))
+    return (1..<count).map { i in
+      let t = CGFloat(i) / CGFloat(count), u = 1 - t
+      let p = u * u * u, q = 3 * u * u * t, r = 3 * u * t * t, s = t * t * t
+      return CGPoint(
+        x: p * from.x + q * a.x + r * b.x + s * to.x, y: p * from.y + q * a.y + r * b.y + s * to.y)
+    }
+  }
+  /// How many points at the start of a line are followed by another within this distance.
+  private static func count(_ points: [CGPoint], within distance: CGFloat) -> Int {
+    var left = distance, count = 0
+    for (a, b) in zip(points, points.dropFirst()) {
+      left -= hypot(b.x - a.x, b.y - a.y)
+      if left < 0 { break }
+      count += 1
+    }
+    return count
+  }
+  /// The direction a line sets off in, with its bend. Two places further on are used, because
+  /// the pointer gives whole points and the first few say little.
+  private static func heading(_ points: [CGPoint], _ step: CGFloat) -> CGPoint {
+    let near = along(points, step), far = along(points, step * 2), first = points[0]
+    let x = 4 * near.x - 3 * first.x - far.x, y = 4 * near.y - 3 * first.y - far.y
+    let length = hypot(x, y)
+    return length > 0 ? CGPoint(x: x / length, y: y / length) : .zero
+  }
+  /// The place this far along a line.
+  private static func along(_ points: [CGPoint], _ distance: CGFloat) -> CGPoint {
+    var left = distance
+    for (a, b) in zip(points, points.dropFirst()) {
+      let length = hypot(b.x - a.x, b.y - a.y)
+      if length >= left, length > 0 {
+        return CGPoint(x: a.x + (b.x - a.x) * left / length, y: a.y + (b.y - a.y) * left / length)
+      }
+      left -= length
+    }
+    return points[points.count - 1]
   }
   static func box(_ points: [CGPoint]) -> CGRect {
     guard let first = points.first else { return .zero }

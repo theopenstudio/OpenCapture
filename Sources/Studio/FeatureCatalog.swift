@@ -193,7 +193,7 @@ enum FeatureCatalog {
       summary:
         "Hold {magic} and draw a circle around something with the pointer. No clicking. Each circle gets a number and becomes a picture next to the words you were saying.",
       highlights: [
-        "A green line follows the pointer, so you see what you draw.",
+        "A green line follows the pointer, so you see what you draw. Come back near the start and the circle closes by itself.",
         "Pictures need **Screen Recording**. Without it, your words are still kept.",
         "Pictures are private to you on this Mac and are kept in the **Drive**. Old Magic Captures that are not pinned go to the Trash.",
       ],
@@ -418,7 +418,7 @@ enum FeatureCatalog {
         "Something in use stays, such as a picture in a Magic Capture or a draft.",
       ],
       intents: ["auto delete", "clean up old screenshots", "why is it in the Trash", "keep longer", "days left"],
-      since: "1.24.0", icon: .symbol("trash"), destination: .settings, section: "Storage"),
+      since: "1.25.0", icon: .symbol("trash"), destination: .settings, section: "Storage"),
     Feature(
       slug: "capture-names", topic: .find, title: "Every capture has a name",
       summary:

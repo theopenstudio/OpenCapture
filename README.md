@@ -55,7 +55,7 @@ To copy something you said earlier, click the menu bar icon. It opens on the las
 Magic Capture prepares a prompt for an AI agent from what you say and what you point at.
 
 1. **Hold ⌃⌥ and talk.** If you already dictate with ⌃⌥, Magic Capture uses ⌥⌘ instead. Change it under **Settings → Shortcuts**.
-2. **Circle things with the pointer.** No clicking. A green line follows the pointer, and each circle gets a number: *“make **this** bigger and move **this** to the left”*.
+2. **Circle things with the pointer.** No clicking. A green line follows the pointer. Come back near the start and the circle closes by itself and gets a number: *“make **this** bigger and move **this** to the left”*.
 3. **Let go.** Your words and pictures are pasted where your cursor is, so click the agent’s text box first. To get the prompt back afterwards, click **Bring back**, or use the menu bar or the Drive.
 
 Sometimes the prompt opens above the Dock and waits instead: when there is no text box, when no words were heard, when circles could not be pictured, during setup, or when **Paste when I let go** is off under **Settings → Magic Capture**. The wand in the recording pill also finishes and opens it, so you can add to it. Edit the words or remove a picture. OpenCapture remembers which word each picture belongs to and adds that when you paste. Then click a text box and press **⌃⌘V**. Every hold starts a new prompt at picture 1. If you had not pasted the one before, **Previous** shows it again. A waiting prompt folds away when you switch apps or start another recording.
@@ -156,7 +156,7 @@ The top of the page shows how much space it all takes, and **Show in Finder** sh
 
 ### How long captures stay
 
-> New in 1.24.0. **Captures from before this update leave 7 days after it, unless you pin them.**
+> New in 1.25.0. **Captures from before this update leave 7 days after it, unless you pin them.**
 
 Pictures, videos and Magic Captures that are not pinned stay for at most 7 days, the newest 50 of them, counted together. Older ones go to your Mac's Trash. Pinned ones always stay. Words and dictations are not part of this.
 
