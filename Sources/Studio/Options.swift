@@ -27,7 +27,7 @@ struct Options: View {
                 : "Turns on with Accessibility.")
             permission(
               "Screen Recording", s.screen,
-              "Optional. Take a picture of what you circle in agent mode, and nothing else.")
+              "Optional. Used for what you circle in Magic Capture and for the snaps you take.")
             Button("Show me how it works") { s.replaySetup() }.disabled(s.phase != .idle)
             Divider()
             Toggle("Show menu bar icon", isOn: Binding(get: { s.showsMenuIcon }, set: {
@@ -139,13 +139,13 @@ struct Options: View {
               }
               Divider()
             }
-            heading("Agent mode")
+            heading("Magic Capture")
             Toggle(
               "Talk and circle things for an AI agent",
               isOn: Binding(
                 get: { s.library.preferences.agentOff != true }, set: { s.setAgentMode($0) }))
             Text(
-              "Hold the keys, talk, and circle anything on screen. Let go, and your words and pictures wait above the Dock. \(s.pasteLabel) pastes them into Claude, ChatGPT or a coding agent."
+              "Hold the keys, talk, and circle anything on screen. \(s.pasteLabel) pastes a prompt that is waiting."
             ).font(.callout).foregroundStyle(.secondary)
             if s.library.preferences.agentOff != true {
               row("Hold to talk and circle", "Always a hold. Add Space for hands-free.") {
@@ -153,7 +153,19 @@ struct Options: View {
                   s.learningAgent ? "Press shortcut…" : s.agentShortcut?.label ?? "Assign"
                 ) { if s.learningAgent { s.stopLearning() } else { s.learnAgent() } }
               }
+              Toggle(
+                "Paste when I let go",
+                isOn: Binding(
+                  get: { s.magicPastes },
+                  set: {
+                    s.library.preferences.magicPaste = $0
+                    s.save()
+                  }))
+              Text("Pastes where your cursor is. With no text box, the prompt waits above the Dock.")
+                .font(.callout).foregroundStyle(.secondary)
             }
+            Divider()
+            snapSettings
             Divider()
             Button("Restore default shortcuts") {
               s.stopLearning()
@@ -161,6 +173,8 @@ struct Options: View {
               s.library.preferences.bindings = BindingKey.defaults
               s.library.preferences.agentBinding = nil
               s.library.preferences.agentOff = nil
+              s.library.preferences.snapBinding = nil
+              s.library.preferences.snapOff = nil
               s.updateAgentKey()
               s.save()
             }
@@ -209,6 +223,51 @@ struct Options: View {
         }.padding(2).frame(maxWidth: .infinity, alignment: .leading)
       }
     }.padding(24).onDisappear { s.stopLearning() }
+  }
+  @ViewBuilder private var snapSettings: some View {
+    heading("Screen Snap")
+    Toggle(
+      "Take pictures and videos of the screen",
+      isOn: Binding(get: { s.library.preferences.snapOff != true }, set: { s.setSnap($0) }))
+    if s.library.preferences.snapOff != true {
+      row("Snap the screen", "Press once. Press again to finish a video.") {
+        Button(s.learningSnap ? "Press shortcut…" : s.snapShortcut?.label ?? "Assign") {
+          if s.learningSnap { s.stopLearning() } else { s.learnSnap() }
+        }
+      }
+    }
+    Picker(
+      "Paste a snap by itself",
+      selection: Binding(
+        get: { s.library.preferences.snapPaste ?? .off },
+        set: {
+          s.library.preferences.snapPaste = $0
+          s.save()
+        })
+    ) {
+      Text("Off").tag(SnapPaste.off)
+      Text("Snap").tag(SnapPaste.snap)
+      Text("Path").tag(SnapPaste.path)
+    }.pickerStyle(.segmented)
+    Toggle(
+      "Record my voice in videos",
+      isOn: Binding(
+        get: { s.library.preferences.snapSound ?? true },
+        set: {
+          s.library.preferences.snapSound = $0
+          s.save()
+        }))
+    Toggle(
+      "Show snaps under the camera",
+      isOn: Binding(
+        get: { s.library.preferences.cameraShelf ?? true },
+        set: {
+          s.library.preferences.cameraShelf = $0
+          s.save()
+        }))
+    row("Snaps are saved in", (s.snaps.root.path as NSString).abbreviatingWithTildeInPath) {
+      Button("Show in Finder") { s.revealSnap(nil) }
+    }
   }
   func heading(_ text: String) -> some View { Text(text).font(.system(size: 22, design: .serif)) }
   func permission(_ name: String, _ enabled: Bool, _ reason: String) -> some View {

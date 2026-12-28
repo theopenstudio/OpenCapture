@@ -24,6 +24,24 @@ public enum AgentShortcut {
   }
 }
 
+/// The Screen Snap shortcut: modifiers and one key, pressed once.
+public enum SnapShortcut {
+  /// ⇧⌘2
+  public static let standard = BindingKey(12, 19)
+  /// Escape with a hold's keys cancels that hold, so it is taken too.
+  public static func isFree(
+    _ chord: BindingKey, _ bindings: [Action: BindingKey], agent: BindingKey?
+  ) -> Bool {
+    guard chord.key != nil, chord.mods != 0 else { return false }
+    var taken = Array(bindings.values)
+    if let start = bindings[.toggle] { taken.append(.init(start.mods, BindingKey.escape.key)) }
+    if let agent {
+      taken += [agent, AgentShortcut.lock(for: agent, bindings), .init(agent.mods, BindingKey.escape.key)]
+    }
+    return !taken.contains(chord)
+  }
+}
+
 /// Finds closed loops in the pointer's path. Points are in screen units, y in any direction.
 public struct LoopFinder {
   public struct Loop {

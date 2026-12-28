@@ -4,7 +4,7 @@ import DictationCore
 import SwiftUI
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate,
-  NSMenuDelegate
+  NSMenuDelegate, NSPopoverDelegate
 {
   let studio: Studio
   let usage = UsageMonitor()
@@ -14,14 +14,23 @@ import SwiftUI
   }
   var item: NSStatusItem!, window: NSWindow!, hud: NSPanel!
   private var dockFrame: NSRect?
+  var statusMenu: NSMenu?
+  private var cameraShelf: CameraShelf?
+  private var tray: NSPopover?
+  /// Who had the keyboard when the tray opened.
+  private var previousApp: NSRunningApplication?
+  private var outsideClicks: Any?
+  static let snapTag = 72
   func makeStatusMenu() -> NSMenu {
     let menu = NSMenu()
     menu.autoenablesItems = false
     for (name, action, key) in [
       ("Open OpenSpeech", #selector(openStudio), ""),
       ("Start / finish dictation", #selector(toggle), ""),
+      ("Snap", #selector(snap), ""),
       ("Paste Back", #selector(recall), ""),
       ("Bring Back Last Prompt", #selector(bringBack), ""),
+      ("Show Snaps in Finder", #selector(showSnaps), ""),
       ("Settings…", #selector(settings), ""),
       ("Undo Last Paste", #selector(undoLastPaste), ""),
       ("Quit OpenSpeech", #selector(quit), "q"),
@@ -30,6 +39,7 @@ import SwiftUI
       entry.target = self
       menu.addItem(entry)
     }
+    menu.item(withTitle: "Snap")?.tag = Self.snapTag
     menu.item(withTitle: "Undo Last Paste")?.isHidden = true
     menu.item(withTitle: "Bring Back Last Prompt")?.isHidden = true
     return menu
@@ -71,6 +81,109 @@ import SwiftUI
   func menuNeedsUpdate(_ menu: NSMenu) { refreshRecents(in: menu) }
   func menuWillOpen(_ menu: NSMenu) { usage.menu(open: true) }
   func menuDidClose(_ menu: NSMenu) { usage.menu(open: false) }
+  /// The icon and the menu follow what the app is doing.
+  func updateStatus() {
+    let filming = studio.snapState == .filming
+    if let item {
+      // While a video is recording the icon is there to stop it, even if it is usually hidden.
+      let visible = studio.showsMenuIcon || filming
+      if item.isVisible != visible { item.isVisible = visible }
+      item.button?.image = NSImage(
+        systemSymbolName: filming
+          ? "stop.circle.fill"
+          : studio.phase == .recording && !studio.cancelling ? "waveform.circle.fill" : "waveform",
+        accessibilityDescription: filming ? "Finish video" : "OpenSpeech")
+      item.button?.toolTip = filming ? "Finish the video" : "OpenSpeech"
+    }
+    statusMenu?.item(withTag: Self.snapTag)?.title = filming ? "Finish Video" : "Snap"
+    statusMenu?.item(withTitle: "Paste Back")?.isEnabled =
+      studio.shelf != nil || !studio.library.entries.isEmpty
+    statusMenu?.item(withTitle: "Bring Back Last Prompt")?.isHidden = studio.pastedShelf == nil
+    statusMenu?.item(withTitle: "Undo Last Paste")?.isHidden = studio.remaining == 0
+    // The snap shortcut works with the tray open. It should not be in the way.
+    if studio.snapState == .picking { closeTray(back: true) }
+  }
+  enum StatusClick: Equatable { case tray, menu, finishVideo }
+  static func click(secondary: Bool, filming: Bool) -> StatusClick {
+    secondary ? .menu : filming ? .finishVideo : .tray
+  }
+  @objc func statusClicked() {
+    let event = NSApp.currentEvent
+    let secondary =
+      event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true
+    switch Self.click(secondary: secondary, filming: studio.snapState == .filming) {
+    case .menu: showStatusMenu()
+    case .finishVideo: studio.finishSnap()
+    case .tray: tray?.isShown == true ? closeTray(back: true) : openTray()
+    }
+  }
+  private func showStatusMenu() {
+    closeTray(back: true)
+    // Set only for this click, so a left click stays the tray's.
+    item.menu = statusMenu
+    item.button?.performClick(nil)
+    item.menu = nil
+  }
+  private func openTray() {
+    guard let button = item.button else { return }
+    stopWatchingClicks()
+    studio.snaps.reload()
+    let front = NSWorkspace.shared.frontmostApplication
+    previousApp = front?.processIdentifier == getpid() ? nil : front
+    let popover = NSPopover()
+    popover.behavior = .transient
+    popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    popover.appearance = NSAppearance(named: .darkAqua)
+    popover.delegate = self
+    let view = TrayView(s: studio, usage: usage) { [weak self] back in self?.closeTray(back: back) }
+      .fixedSize()
+      .onGeometryChange(for: CGSize.self) { $0.size } action: { [weak popover] size in
+        popover?.contentSize = size
+      }
+    // Buttons answer the first click, although OpenSpeech is not the app in front.
+    let host = WidgetHost(rootView: view)
+    host.sizingOptions = []
+    host.frame.size = NSHostingView(rootView: view).fittingSize
+    let controller = NSViewController()
+    controller.view = host
+    popover.contentViewController = controller
+    popover.contentSize = host.frame.size
+    tray = popover
+    usage.menu(open: true)
+    popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    // A transient popover misses clicks in other apps while ours is not the active one.
+    outsideClicks = NSEvent.addGlobalMonitorForEvents(
+      matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+    ) { [weak self] _ in
+      MainActor.assumeIsolated {
+        // The keyboard goes where they clicked, not where it was.
+        self?.previousApp = nil
+        self?.closeTray(back: false)
+      }
+    }
+  }
+  /// `back` returns the keyboard to the app that had it, if clicking the tray took it.
+  private func closeTray(back: Bool) {
+    guard let tray, tray.isShown else { return }
+    if !back { previousApp = nil }
+    tray.performClose(nil)
+    if back, NSApp.isActive, window?.isKeyWindow != true { previousApp?.activate() }
+  }
+  private func stopWatchingClicks() {
+    if let outsideClicks { NSEvent.removeMonitor(outsideClicks) }
+    outsideClicks = nil
+  }
+  func popoverDidClose(_ notification: Notification) {
+    // One that was still fading out when the next opened is not ours to tidy.
+    guard notification.object as? NSPopover === tray else { return }
+    stopWatchingClicks()
+    tray = nil
+    usage.menu(open: false)
+    // Esc closes it without asking us. Do not keep the keyboard with no window to type in.
+    DispatchQueue.main.async { [weak self] in
+      if NSApp.isActive, NSApp.keyWindow == nil { self?.previousApp?.activate() }
+    }
+  }
   func applicationDidFinishLaunching(_ note: Notification) {
     guard hud == nil else { return }
     if let id = Bundle.main.bundleIdentifier,
@@ -87,7 +200,10 @@ import SwiftUI
     item.button?.image = NSImage(
       systemSymbolName: "waveform", accessibilityDescription: "OpenSpeech")
     let menu = makeStatusMenu()
-    item.menu = menu
+    statusMenu = menu
+    item.button?.target = self
+    item.button?.action = #selector(statusClicked)
+    item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
     let mainMenu = NSMenu()
     let appItem = NSMenuItem()
     let editItem = NSMenuItem()
@@ -140,26 +256,21 @@ import SwiftUI
     }
     studio.onHUD = { [weak self] show in self?.presentHUD(show) }
     studio.onDockCheck = { [weak self] in self?.followDock() }
-    studio.onMenu = { [weak self] in
-      guard let self else { return }
-      if self.item.isVisible != self.studio.showsMenuIcon { self.item.isVisible = self.studio.showsMenuIcon }
-      self.item.button?.image = NSImage(
-        systemSymbolName: self.studio.phase == .recording && !self.studio.cancelling
-          ? "waveform.circle.fill" : "waveform",
-        accessibilityDescription: "OpenSpeech")
-      self.item.menu?.item(withTitle: "Paste Back")?.isEnabled =
-        self.studio.shelf != nil || !self.studio.library.entries.isEmpty
-      self.item.menu?.item(withTitle: "Bring Back Last Prompt")?.isHidden =
-        self.studio.pastedShelf == nil
-      if let undo = self.item.menu?.item(withTitle: "Undo Last Paste") {
-        undo.isHidden = self.studio.remaining == 0
-      }
-    }
+    studio.onMenu = { [weak self] in self?.updateStatus() }
+    studio.snapPicker = SnapPicker()
+    studio.snapFilm = SnapFilm()
+    studio.snapPicture = SnapCapture.picture
     studio.ownWindows = { [weak self] in
-      self.map { [CGWindowID($0.hud.windowNumber)] } ?? []
+      guard let self else { return [] }
+      var windows = [CGWindowID(self.hud.windowNumber)] + (self.cameraShelf?.windows ?? [])
+      if let number = self.tray?.contentViewController?.view.window?.windowNumber, number > 0 {
+        windows.append(CGWindowID(number))
+      }
+      return windows
     }
     let returning = studio.defaults.bool(forKey: "hasOpenedStudio")
     studio.launch()
+    cameraShelf = CameraShelf(studio: studio)
     studio.startSetup(returning: returning)
     item.isVisible = studio.showsMenuIcon
     presentHUD(true)
@@ -222,39 +333,9 @@ import SwiftUI
     if Dock.frame() != dockFrame { reposition() }
   }
   func presentHUD(_ visible: Bool) {
-    let size: NSSize
-    if studio.phase == .idle, studio.pasting {
-      size = NSSize(width: 130, height: 42)
-    } else if studio.showsShelf, let shelf = studio.shelf {
-      size = ShelfBox.size(shelf)
-    } else if studio.phase == .idle, studio.receipt.isEmpty, studio.previewText.isEmpty,
-      studio.shelf != nil
-    {
-      size = NSSize(width: 190, height: 42)
-    } else if studio.phase == .idle, studio.receipt == Studio.promptPasted {
-      size = NSSize(width: 250, height: 42)
-    } else if studio.phase == .idle, !studio.previewText.isEmpty {
-      let lines = max(1, min(4, Int(ceil(Double(studio.previewText.count) / 43))))
-      size = NSSize(width: 330, height: CGFloat(70 + lines * 17))
-    } else if studio.phase == .idle, studio.receipt.isEmpty {
-      size =
-        studio.widgetHovered
-        ? NSSize(width: 134, height: 40) : NSSize(width: 54, height: 20)
-    } else if studio.phase == .idle && studio.receipt == "Pasted" {
-      size = NSSize(width: 96, height: 40)
-    } else if studio.cancelling {
-      size = NSSize(width: 252, height: 42)
-    } else if studio.asking {
-      size = TransformBox.size(studio.ask)
-    } else if studio.phase == .recording || studio.phase == .paused {
-      size = NSSize(
-        width: studio.agentTake
-          ? (studio.recordingLocked ? 294 : 258) : studio.recordingLocked ? 244 : 181, height: 42)
-    } else {
-      // Long receipts, such as what to do next, need more room.
-      let room = studio.phase == .idle ? max(240, CGFloat(studio.receipt.count) * 7 + 60) : 178
-      size = NSSize(width: room, height: 42)
-    }
+    // Out of the way while the person chooses what to snap.
+    if studio.snapState == .picking { return hud.orderOut(nil) }
+    let size = WidgetSize.of(studio)
     let screen =
       NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
       ?? NSScreen.main
@@ -264,7 +345,7 @@ import SwiftUI
         WidgetPlace.frame(
           size, screen: screen.frame, visible: screen.visibleFrame, dock: dockFrame), display: true)
     }
-    let typing = studio.asking && !studio.cancelling
+    let typing = studio.asking && !studio.cancelling || studio.adding
     // The shelf takes the keyboard only when its words are clicked.
     let editable = typing || studio.showsShelf
     if let panel = hud as? DockPanel, panel.takesTyping != editable {
@@ -283,6 +364,8 @@ import SwiftUI
     NSApp.activate(ignoringOtherApps: true)
   }
   @objc func bringBack() { studio.bringBack() }
+  @objc func snap() { studio.snap() }
+  @objc func showSnaps() { studio.revealSnap(nil) }
   @objc func undoLastPaste() { studio.undo() }
   @objc func copyRecent(_ sender: NSMenuItem) {
     if let id = sender.representedObject as? UUID { studio.copy(id) }

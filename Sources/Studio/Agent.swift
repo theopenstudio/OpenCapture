@@ -17,6 +17,10 @@ struct Shelf {
   var shared = false
   /// Circles were drawn without permission to take pictures.
   var missed = false
+  /// A circle has no picture because macOS did not give one.
+  var lost = false
+  /// It has reached an app. One that never did is not dropped for a newer prompt.
+  var pasted = false
   /// Nothing was heard. Holds the microphone's name, or "" when it is unknown.
   var unheard: String?
   var isEmpty: Bool {
@@ -302,15 +306,19 @@ enum ScreenPicture {
 }
 
 extension Studio {
-  var agentShortcut: BindingKey? {
+  var agentShortcut: BindingKey? { agentShortcut(beside: keys.bindings) }
+  /// Also answers for shortcuts that are about to be saved.
+  func agentShortcut(beside bindings: [Action: BindingKey]) -> BindingKey? {
     let prefs = library.preferences
     if prefs.agentOff == true { return nil }
-    if let own = prefs.agentBinding, AgentShortcut.isFree(own, keys.bindings) { return own }
-    return AgentShortcut.standard(beside: keys.bindings)
+    if let own = prefs.agentBinding, AgentShortcut.isFree(own, bindings) { return own }
+    return AgentShortcut.standard(beside: bindings)
   }
   var pasteLabel: String { keys.bindings[.recall]?.label ?? "⌃⌘V" }
+  /// Snap stays clear of the agent keys, so the two always change together.
   func updateAgentKey() {
     keys.agentKey = agentShortcut
+    keys.snapKey = snapShortcut
     objectWillChange.send()
   }
   func setAgentMode(_ on: Bool) {
@@ -334,12 +342,20 @@ extension Studio {
         self.message =
           chord.mods == 0
           ? "Include a modifier so ordinary typing stays available."
-          : "\(chord.label) overlaps another shortcut. Choose different keys for agent mode."
+          : "\(chord.label) overlaps another shortcut. Choose different keys for Magic Capture."
         return
       }
+      if let own = self.chosenSnap,
+        !SnapShortcut.isFree(own, self.keys.bindings, agent: chord)
+      {
+        self.message = "\(chord.label) overlaps Screen Snap's \(own.label). Choose different keys."
+        return
+      }
+      let snapped = self.snapShortcut != nil
       self.library.preferences.agentBinding = chord
       self.library.preferences.agentOff = nil
       self.updateAgentKey()
+      if snapped, self.snapShortcut == nil { self.message = Studio.snapNeedsKeys }
       self.save()
     }
   }
@@ -360,8 +376,12 @@ extension Studio {
         recordingLocked = true
         onHUD(true)
       }
-    case .finish: if active { finish() }
-    case .cancel: if active { cancel() }
+    case .finish:
+      forgetWaiting(.magic)
+      if active { finish() }
+    case .cancel:
+      forgetWaiting(.magic)
+      if active { cancel() }
     case .arm, .disarm: break
     }
   }
@@ -390,11 +410,11 @@ extension Studio {
     let request = ScreenPicture.Request(
       area: ScreenPicture.area(loop.bounds, in: screen), screen: screen, display: display,
       scale: scale, circle: loop.points, hidden: trail.windows + ownWindows())
-    let take = takePicture
+    let take = takePicture, limit = screenLimit
     pictures.append(
       Task {
         do {
-          let image = try await take(request)
+          let image = try await screenAnswer(within: limit) { try await take(request) }
           try Task.checkCancellation()
           if self.takeFolder == nil { self.takeFolder = try self.shelfFolder.make() }
           let url = self.takeFolder!.appendingPathComponent("\(number).png")
@@ -403,7 +423,10 @@ extension Studio {
             number: number, url: url, start: start, end: end,
             thumbnail: NSImage(cgImage: image, size: request.area.size))
         } catch {
-          if !Task.isCancelled { self.log(.pictureFailed, errorCode: (error as NSError).code) }
+          if !Task.isCancelled {
+            self.lostCircles = true
+            self.log(.pictureFailed, errorCode: (error as NSError).code)
+          }
           return nil
         }
       })
@@ -422,6 +445,7 @@ extension Studio {
     circles = 0
     lastNumber = 0
     missedCircles = false
+    lostCircles = false
     guard !keepingPictures, !running.isEmpty else { return }
     running.forEach { $0.cancel() }
     Task {
@@ -444,7 +468,8 @@ extension Studio {
       pastedShelf = shelf
     }
     shelf = Shelf(
-      text: marked, shots: shots, folder: takeFolder, missed: missedCircles, unheard: unheard)
+      text: marked, shots: shots, folder: takeFolder, missed: missedCircles,
+      lost: lostCircles, unheard: unheard)
     shelfOpen = true
   }
   func removeShot(_ number: Int) {
@@ -486,26 +511,26 @@ extension Studio {
     // Something new may be waiting already. Keep both.
     if let current = shelf, !current.isEmpty { pastedShelf = current }
     shelf = last
+    shelf?.pasted = false
+    clearResult()
     receipt = ""
     openShelf()
     onMenu()
   }
-  func pasteShelf() {
+  /// `orOpen` shows the prompt when there is nowhere to paste it, instead of a hint.
+  func pasteShelf(orOpen: Bool = false) {
     guard phase == .idle, !pasting, let waiting = shelf else { return }
     guard !waiting.isEmpty else { return clearShelf() }
     pasting = true
     receipt = ""
-    previewText = ""
+    clearResult()
     onHUD(true)  // Hands the keyboard back when the words were being edited.
     Task {
       await keysReleased()
-      var target: PromptTarget?
-      for attempt in 0..<4 where target == nil {
-        if attempt > 0 { try? await Task.sleep(nanoseconds: 100_000_000) }
-        target = promptTarget()
-      }
-      guard let target else {
-        pasting = false
+      guard let target = await waitForTarget() else {
+        pasteEnded()
+        guard phase == .idle else { return }
+        if orOpen { return openShelf() }
         shelfOpen = false
         toast("Click a text box, then \(pasteLabel)", "cursorarrow.click")
         return
@@ -519,15 +544,21 @@ extension Studio {
       shelfOpen = false
       log(.promptPasted, outcome: done ? "\(style)" : "stopped")
       if done {
+        // One that was already waiting goes on waiting.
+        let older = pastedShelf.flatMap { $0.pasted ? nil : $0 }
         pastedShelf = waiting
         pastedShelf?.shared = true
-        shelf = nil
-        toast(Self.promptPasted, "checkmark")
-        receiptUntil = uptime + 5
+        pastedShelf?.pasted = true
+        shelf = older
+        receipt = Self.promptPasted
+        receiptIcon = "checkmark"
+        shownPrompt = waiting
+        startCountdown(5)
       } else {
         shelf?.shared = true
         toast("Paste stopped · still held", "tray")
       }
+      pasteEnded()
     }
   }
   static let promptPasted = "Prompt pasted"

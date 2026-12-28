@@ -100,22 +100,30 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
       shown.close()
       ours.close()
     }
-    try await Task.sleep(nanoseconds: 250_000_000)
     let display = try #require(
       screen.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID)
     let started = ProcessInfo.processInfo.systemUptime
-    let image = try await ScreenPicture.take(
-      .init(
-        area: area, screen: screen.frame, display: display, scale: screen.backingScaleFactor,
-        circle: [], hidden: [CGWindowID(ours.windowNumber)]))
-    print("PICTURE", ProcessInfo.processInfo.systemUptime - started, "s")
-    let pixels = NSBitmapImageRep(cgImage: image), scale = Int(screen.backingScaleFactor)
-    #expect(image.width == 320 * scale && image.height == 200 * scale)
+    let scale = Int(screen.backingScaleFactor)
+    var pixels: NSBitmapImageRep?
     func red(_ x: Int, _ y: Int) -> Bool {
-      let c = pixels.colorAt(x: x * scale, y: y * scale)!.usingColorSpace(.sRGB)!
+      guard let c = pixels?.colorAt(x: x * scale, y: y * scale)?.usingColorSpace(.sRGB) else {
+        return false
+      }
       return c.redComponent > 0.8 && c.greenComponent < 0.4 && c.blueComponent < 0.4
     }
-    #expect(red(30, 180))  // Bottom left, counted from the top.
+    // A busy Mac can take a moment to put the panels on screen.
+    for _ in 0..<12 {
+      try await Task.sleep(nanoseconds: 250_000_000)
+      let image = try await ScreenPicture.take(
+        .init(
+          area: area, screen: screen.frame, display: display, scale: screen.backingScaleFactor,
+          circle: [], hidden: [CGWindowID(ours.windowNumber)]))
+      #expect(image.width == 320 * scale && image.height == 200 * scale)
+      pixels = NSBitmapImageRep(cgImage: image)
+      if red(30, 180) { break }
+    }
+    print("PICTURE", ProcessInfo.processInfo.systemUptime - started, "s")
+    #expect(pixels != nil && red(30, 180))  // Bottom left, counted from the top.
     #expect(!red(290, 20))  // Our own window is left out.
   }
   @Test func onlyOurOldFoldersAreDeleted() throws {
@@ -443,6 +451,8 @@ extension DesktopTests {
       s.keysReleased = {}
       s.destinationProvider = { nil }
       s.screenAllowed = { true }
+      // Nothing may reach a real app, and these takes are read from the shelf.
+      s.promptTarget = { nil }
       s.takePicture = { request in
         try await Task.sleep(nanoseconds: 80_000_000)
         return ScreenPicture.mark(picture(), circle: request.circle, area: request.area)!
@@ -487,6 +497,7 @@ extension DesktopTests {
         .deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("Verification/Audio")
       s.recorder.fixtureInput = audio.appendingPathComponent("dictation-2.wav")
+      s.library.preferences.magicPaste = false
 
       s.agentGesture(.start)
       #expect(s.agentTake && s.phase == .recording && s.openingMicrophone)
@@ -521,13 +532,15 @@ extension DesktopTests {
       // Dictating over the open prompt shows the recording at once, and the
       // prompt stays folded afterwards.
       s.gesture(.start)
-      #expect(s.phase == .recording && !s.showsShelf && panel.frame.height == 42)
+      #expect(s.phase == .recording && !s.showsShelf)
+      #expect(WidgetSize.shows(s) != .shelf && panel.frame.height == WidgetSize.of(s).height)
       try await snapshot("recording-over-shelf")
       try await waitFor { s.elapsed > 1.5 }
       s.gesture(.finish)
       try await waitFor { s.phase == .idle }
       s.dismissReceipt()
-      #expect(s.shelf?.text == shelf.text && !s.showsShelf && panel.frame.height == 42)
+      #expect(s.shelf?.text == shelf.text && !s.showsShelf)
+      #expect(WidgetSize.shows(s) != .shelf && panel.frame.height == WidgetSize.of(s).height)
 
       // A cancelled take adds nothing and removes only its own picture.
       s.agentGesture(.start)

@@ -20,6 +20,13 @@ struct Preferences: Codable {
   /// Chosen agent keys. Nil uses the first standard pair that is free.
   var agentBinding: BindingKey?
   var agentOff: Bool?
+  /// Nil means the standard choice, so older libraries keep opening.
+  var magicPaste: Bool?
+  var snapBinding: BindingKey?
+  var snapOff: Bool?
+  var snapPaste: SnapPaste?
+  var snapSound: Bool?
+  var cameraShelf: Bool?
 }
 struct Library: Codable {
   var feedback: [FeedbackNote]?
@@ -80,6 +87,9 @@ enum Page: String, CaseIterable {
   @Published var installing: String?
   @Published var learning: Action?
   @Published var learningAgent = false
+  @Published var learningSnap = false
+  /// This take's prompt opens to be added to instead of being pasted.
+  var keepsPrompt = false
   /// Agent mode: talk and circle things. The result waits on the shelf.
   @Published var agentTake = false
   @Published var circles = 0
@@ -88,6 +98,32 @@ enum Page: String, CaseIterable {
   @Published var shelfOpen = false
   @Published var pasting = false
   @Published var pastedShelf: Shelf?
+  // Screen Snap. See SnapMode.swift.
+  let snaps: SnapStore
+  @Published var snapState = SnapState.off { didSet { if snapState != oldValue { onMenu() } } }
+  @Published var snapSeconds = 0
+  /// The finished snap or pasted prompt on show in the widget. Words use `previewText`.
+  @Published var shownSnap: Snap?
+  @Published var shownPrompt: Shelf?
+  @Published var largeSnap = false { didSet { if largeSnap != oldValue { onHUD(true) } } }
+  /// The field for adding words to what is on show.
+  @Published var adding = false
+  @Published var addition = "" { didSet { if adding { onHUD(true) } } }
+  /// A local model is changing the words on show.
+  @Published var working = false
+  /// The change the card waits for, and how many still use the model.
+  var changeID: UUID?, changes = 0
+  /// What to record as soon as the paste is done.
+  var afterPaste: CaptureMode?
+  var quitting = false
+  @Published var showsQuickSettings = false { didSet { if showsQuickSettings != oldValue { onHUD(true) } } }
+  var snapPicker: SnapPicking?, snapFilm: SnapFilming?
+  var snapPicture: (SnapTarget, [CGWindowID]) async throws -> CGImage = { _, _ in
+    throw Issue("Pictures are not available.")
+  }
+  var snapFile: URL?, snapStarted: Double?, addAfterSnap = false, tossAfterSnap = false
+  var snapFilmRunning = false
+  var snapSound: Bool { (library.preferences.snapSound ?? true) && mic }
   @Published var screen = false
   @Published var setup: SetupStep?
   @Published var practiceText = ""
@@ -100,8 +136,12 @@ enum Page: String, CaseIterable {
   let trail = PointerTrail()
   var shelfFolder = ShelfFolder()
   var pictures = [Task<Shot?, Never>](), takeFolder: URL?, lastNumber = 0, missedCircles = false
+  /// macOS did not give a picture that was asked for.
+  var lostCircles = false
   var tracksPointer = false
   var screenAllowed: () -> Bool = { ScreenPicture.allowed }
+  /// How long to wait for macOS to hand over a picture.
+  var screenLimit = 10.0
   var takePicture: (ScreenPicture.Request) async throws -> CGImage = { try await ScreenPicture.take($0) }
   var ownWindows: () -> [CGWindowID] = { [] }
   var promptTarget: () -> PromptTarget? = { FrontApp() }
@@ -158,7 +198,13 @@ enum Page: String, CaseIterable {
   private var activePrefs = Preferences(), activeTerms = [Term](), activeExamples = [Entry]()
   private var generation = UUID()
   var uptime: Double { ProcessInfo.processInfo.systemUptime }
-  init(root: URL = Files.root, resources: URL = Files.resources, runtime: URL? = nil) {
+  init(
+    root: URL = Files.root, resources: URL = Files.resources, runtime: URL? = nil, snaps: URL? = nil
+  ) {
+    // A Studio on another library, as in tests, must not touch the person's snaps.
+    let folder = snaps
+      ?? (root == Files.root ? SnapStore.standardRoot : root.appendingPathComponent("Snaps"))
+    self.snaps = SnapStore(root: folder, pins: root.appendingPathComponent("SnapPins.json"))
     self.diagnostics = LocalDiagnostics(root: root)
     self.root = root
     self.resources = resources
@@ -208,7 +254,9 @@ enum Page: String, CaseIterable {
     keys.agentTake = { [weak self] in self?.agentTake ?? false }
     keys.onAgentHold = { [weak self] in self?.agentGesture($0) }
     keys.onAgentInterrupted = { [weak self] in self?.abandonAgentTake() }
-    keys.agentKey = agentShortcut
+    keys.onHoldInterrupted = { [weak self] in self?.abandonTake() }
+    keys.onSnap = { [weak self] in self?.snap() }
+    updateAgentKey()
     trail.onCircle = { [weak self] loop, screen in
       let id = screen.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID
       return self?.circled(
@@ -386,26 +434,36 @@ enum Page: String, CaseIterable {
       if let own = self.library.preferences.agentBinding, self.agentShortcut == own,
         !AgentShortcut.isFree(own, next)
       {
-        self.message = "\(binding.label) overlaps agent mode's \(own.label). Choose different keys."
+        self.message =
+          "\(binding.label) overlaps Magic Capture's \(own.label). Choose different keys."
         return
       }
-      let before = self.agentShortcut
+      if let own = self.chosenSnap,
+        !SnapShortcut.isFree(own, next, agent: self.agentShortcut(beside: next))
+      {
+        self.message = "\(binding.label) overlaps Screen Snap's \(own.label). Choose different keys."
+        return
+      }
+      let before = self.agentShortcut, snapped = self.snapShortcut != nil
       self.library.preferences.bindings = next
       self.keys.bindings = next
       self.updateAgentKey()
       if let before, before != self.agentShortcut {
         self.message =
-          self.agentShortcut.map { "Agent mode moved to \($0.label), so both can work." }
-          ?? "Agent mode needs its own keys now. Choose them below."
+          self.agentShortcut.map { "Magic Capture moved to \($0.label), so both can work." }
+          ?? "Magic Capture needs its own keys now. Choose them below."
+      } else if snapped, self.snapShortcut == nil {
+        self.message = Studio.snapNeedsKeys
       }
       self.save()
     }
   }
   func stopLearning() {
-    guard learning != nil || learningAgent || keys.learn != nil else { return }
+    guard learning != nil || learningAgent || learningSnap || keys.learn != nil else { return }
     keys.endLearn()
     learning = nil
     learningAgent = false
+    learningSnap = false
   }
   func gesture(_ effect: HoldEffect) {
     if cancelling {
@@ -420,10 +478,29 @@ enum Page: String, CaseIterable {
         begin()
       }
     case .lock: act(.lock)
-    case .finish: if !agentTake, phase == .recording || phase == .paused { finish() }
-    case .cancel: if !agentTake, phase == .recording || phase == .paused { cancel() }
+    case .finish:
+      forgetWaiting(.speech)
+      if !agentTake, phase == .recording || phase == .paused { finish() }
+    case .cancel:
+      forgetWaiting(.speech)
+      if !agentTake, phase == .recording || phase == .paused { cancel() }
     case .arm, .disarm: break
     }
+  }
+  /// The keys came up before the paste was done.
+  func forgetWaiting(_ mode: CaptureMode) {
+    if afterPaste == mode, !recordingLocked { afterPaste = nil }
+  }
+  func pasteEnded() {
+    pasting = false
+    guard let mode = afterPaste else { return }
+    afterPaste = nil
+    begin(agent: mode == .magic)
+  }
+  /// The dictation keys turned out to be the start of the Snap shortcut.
+  func abandonTake() {
+    guard !agentTake, phase == .recording, !recordingLocked, !cancelling else { return }
+    discardSilently()
   }
   func act(_ action: Action) {
     if cancelling {
@@ -531,10 +608,22 @@ enum Page: String, CaseIterable {
     ask = ""
     reshapeReady?.cancel()
     reshapeReady = nil
-    Task { await reshaper.stop() }
+    // The result card may be using the same model. It stops it when it is done.
+    if changes == 0 { Task { await reshaper.stop() } }
+  }
+  /// Called when the result card is done with the model.
+  func releaseReshaper() async {
+    changes -= 1
+    if changes == 0, reshapeReady == nil { await reshaper.stop() }
   }
   func begin(agent: Bool = false) {
-    guard !pasting else { return }
+    // A paste takes a few seconds when it has pictures. Keys still held then start the take.
+    guard !pasting else {
+      afterPaste = agent ? .magic : .speech
+      return
+    }
+    // A video may be using the microphone, and the widget shows one thing at a time.
+    guard snapState == .off else { return }
     guard ready, !warming else {
       log(.recordingFailed, outcome: warming ? "warming_models" : "models_unavailable")
       toast(warming ? "Warming local models" : "Open Settings to prepare models", "cpu")
@@ -588,7 +677,9 @@ enum Page: String, CaseIterable {
   private func captureContext() {
     stopLearning()
     notice = ""
-    previewText = ""
+    keepsPrompt = false
+    clearResult()
+    showsQuickSettings = false
     receipt = ""
     remaining = 0
     ticket = nil
@@ -746,6 +837,7 @@ enum Page: String, CaseIterable {
         guard !final.isEmpty else {
           file = nil
           sync()
+          if agent { deliverPrompt() }
           return
         }
         var e = Entry(
@@ -768,6 +860,7 @@ enum Page: String, CaseIterable {
         sync()
         guard let result else {
           log(.delivery, session: token, seconds: e.cleanSeconds, model: model, outcome: "shelf")
+          deliverPrompt()
           return
         }
         log(.delivery, session: token, seconds: e.cleanSeconds, model: model, outcome: delivery.lastReason.rawValue)
@@ -864,6 +957,7 @@ enum Page: String, CaseIterable {
     guard state.apply(.cancel) else { return }
     let receipt = discardReceipt
     discardReceipt = ("Cancelled", "xmark")
+    keepsPrompt = false
     endCountdown()
     endTransform()
     log(.cancelled, session: token)
@@ -941,8 +1035,12 @@ enum Page: String, CaseIterable {
     }
     return copied
   }
+  func forgetUndo() {
+    ticket = nil
+    remaining = 0
+  }
   func dismissReceipt() {
-    previewText = ""
+    clearResult()
     receipt = ""
     remaining = 0
     ticket = nil
@@ -956,7 +1054,7 @@ enum Page: String, CaseIterable {
       ok ? "Insertion undone" : "Text changed · undo expired", ok ? "arrow.uturn.backward" : "lock")
   }
   func toast(_ text: String, _ icon: String) {
-    previewText = ""
+    clearResult()
     previewFraction = 1
     receiptSpan = 3
     receipt = text
@@ -977,13 +1075,21 @@ enum Page: String, CaseIterable {
       elapsed = recorder.elapsed
       meter.add(recorder.power)
     }
+    if snapState == .filming, let snapStarted {
+      let seconds = Int(uptime - snapStarted)
+      if snapSeconds != seconds { snapSeconds = seconds }
+    }
     if phase == .idle && !receipt.isEmpty {
-      if !previewText.isEmpty {
+      if showsResult {
+        // It stays while the pointer is on it, or while words are being added.
+        if widgetHovered || adding || working {
+          receiptUntil = uptime + previewFraction * receiptSpan
+        }
         previewFraction = min(1, max(0, (receiptUntil - uptime) / receiptSpan))
       }
       if uptime >= receiptUntil {
         receipt = ""
-        previewText = ""
+        clearResult()
         onHUD(false)
         onMenu()
       }
@@ -1008,7 +1114,16 @@ enum Page: String, CaseIterable {
       }
     }
   }
+  /// A video that is being recorded is finished first, so the file is complete.
+  private func settleSnap() async {
+    quitting = true
+    snapPicker?.cancel()
+    if snapState == .filming { finishSnap() }
+    let limit = uptime + 16
+    while snapState != .off, uptime < limit { try? await Task.sleep(nanoseconds: 30_000_000) }
+  }
   func shutdown() async {
+    await settleSnap()
     timer?.invalidate()
     keys.stop()
     trail.stop()

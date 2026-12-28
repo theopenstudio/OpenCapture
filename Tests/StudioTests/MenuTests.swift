@@ -118,6 +118,16 @@ struct MenuTests {
       studio.page = page
       try save(StudioView(s: studio), NSSize(width: 930, height: 720), page.rawValue)
     }
+    for section in ["General", "Shortcuts", "Storage"] {
+      try save(
+        Options(s: studio, section: section).background(paper), NSSize(width: 750, height: 1250),
+        "settings-" + section.lowercased())
+    }
+    for step in SetupStep.allCases {
+      studio.setup = step
+      try save(SetupView(s: studio), NSSize(width: 930, height: 650), "setup-" + step.rawValue)
+    }
+    studio.setup = nil
     let long = studio.library.entries[1]
     try save(
       DictationRow(

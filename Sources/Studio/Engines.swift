@@ -192,6 +192,7 @@ actor CleanupEngine {
   }
   /// Runs the Reshape node on the model that `prepare` loaded.
   func reshape(_ text: String, request ask: String) throws -> String {
+    guard folder != nil else { throw Issue("The model is not loaded.") }
     let body = try JSONSerialization.data(withJSONObject: [
       "messages": [
         ["role": "system", "content": ReshapeNode.prompt],

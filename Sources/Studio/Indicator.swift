@@ -39,6 +39,7 @@ enum TransformBox {
 }
 final class WidgetHost<Content: View>: NSHostingView<Content> {
   var onHover: ((Bool) -> Void)?
+  private var inside = false
   private var tracking: NSTrackingArea?
   private var pendingExit: DispatchWorkItem?
   override func updateTrackingAreas() {
@@ -49,17 +50,22 @@ final class WidgetHost<Content: View>: NSHostingView<Content> {
       userInfo: nil)
     addTrackingArea(area)
     tracking = area
+    // A panel that shrinks away from the pointer gets no exit of its own.
+    if inside { leave() }
   }
   override func mouseEntered(with event: NSEvent) {
     pendingExit?.cancel()
+    inside = true
     onHover?(true)
   }
-  override func mouseExited(with event: NSEvent) {
+  override func mouseExited(with event: NSEvent) { leave() }
+  private func leave() {
     pendingExit?.cancel()
     let task = DispatchWorkItem { [weak self] in
       guard let self, let window = self.window, !window.frame.contains(NSEvent.mouseLocation) else {
         return
       }
+      self.inside = false
       self.onHover?(false)
     }
     pendingExit = task
@@ -72,7 +78,7 @@ final class WidgetHost<Content: View>: NSHostingView<Content> {
 
 let jade = Color(red: 0.75, green: 0.94, blue: 0.78)
 let night = Color(red: 0.075, green: 0.115, blue: 0.108)
-private let cancelRed = Color(red: 1, green: 0.42, blue: 0.40)
+let cancelRed = Color(red: 1, green: 0.42, blue: 0.40)
 
 /// Layered curves driven by measured signal energy. They are drawn with shape
 /// layers because redrawing a SwiftUI canvas every frame kept a CPU core busy.
@@ -155,128 +161,55 @@ final class RibbonView: NSView {
 }
 struct Indicator: View {
   @ObservedObject var s: Studio
+  /// Shows one icon's name without a pointer, for pictures of the widget.
+  var tip: WidgetTip? = nil
   var body: some View {
+    let shows = WidgetSize.shows(s)
     Group {
-      if s.cancelling {
-        cancelling
-      } else if s.asking {
-        TransformField(s: s)
-      } else if s.phase == .idle && s.pasting {
+      switch shows {
+      case .cancelling: cancelling
+      case .asking: TransformField(s: s)
+      case .picking: Color.clear.accessibilityHidden(true)
+      case .filming, .recording: RecordingPill(s: s).padding(.bottom, 3)
+      case .snapping:
+        pill {
+          ProgressView().controlSize(.small).scaleEffect(0.8).frame(width: 16, height: 16)
+            .accessibilityLabel("Saving the snap")
+        }.padding(.bottom, 3)
+      case .pasting:
         pill {
           ProgressView().controlSize(.small).scaleEffect(0.8).frame(width: 16, height: 16)
           Text("Pasting").font(.system(size: 12, weight: .medium))
-        }
-      } else if s.phase == .idle && s.receipt == Studio.promptPasted {
+        }.padding(.bottom, 3)
+      case .result: ResultCard(s: s)
+      case .tossed:
         pill {
-          Image(systemName: "checkmark").foregroundStyle(jade)
+          Image(systemName: "trash").foregroundStyle(jade)
           Text(s.receipt).font(.system(size: 12, weight: .medium))
-          Button("Bring back") { s.bringBack() }.font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(jade)
-        }
-      } else if s.phase == .idle && s.receipt.isEmpty && s.previewText.isEmpty && s.shelf != nil {
-        if s.shelfOpen { ShelfView(s: s) } else { heldPrompt }
-      } else if s.phase == .idle && !s.previewText.isEmpty {
-        preview
-      } else if s.phase == .idle && s.receipt.isEmpty && s.widgetHovered {
-        HStack(spacing: 0) {
-          Button {
-            s.act(.lock)
-          } label: {
-            HStack(spacing: 7) {
-              ZStack {
-                Circle().strokeBorder(.white.opacity(0.55), lineWidth: 1)
-                Circle().fill(Color(red: 1, green: 0.52, blue: 0.47)).padding(3)
-              }.frame(width: 14, height: 14)
-              Text("Record").font(.system(size: 12, weight: .semibold))
-                .lineLimit(1).fixedSize(horizontal: true, vertical: false)
-            }.frame(width: 81, height: 32).contentShape(Rectangle())
-          }.help("Start hands-free recording").accessibilityLabel("Record")
-          Rectangle().fill(.white.opacity(0.16)).frame(width: 1, height: 13)
-            .accessibilityHidden(true)
-          Button {
-            s.openFromWidget(.settings)
-          } label: {
-            Image(systemName: "gearshape").font(.system(size: 12, weight: .medium))
-              .foregroundStyle(.white.opacity(0.8)).frame(width: 32, height: 32)
-              .contentShape(Rectangle())
-          }.help("Settings").accessibilityLabel("Settings")
-        }.buttonStyle(.plain).padding(.horizontal, 4).fixedSize()
-          .background(night, in: Capsule())
-          .overlay(Capsule().strokeBorder(.white.opacity(0.17), lineWidth: 0.75)
-            .allowsHitTesting(false))
-      } else if s.phase == .idle && s.receipt.isEmpty {
-        Button {
-          s.act(.lock)
-        } label: {
-          HStack(spacing: 3) {
-            ForEach(0..<5) { i in
-              Capsule().fill(i == 2 ? jade.opacity(0.8) : .white.opacity(0.48)).frame(
-                width: 3, height: CGFloat([3, 5, 7, 5, 3][i]))
-            }
-          }.frame(width: 48, height: 12).background(night.opacity(0.9), in: Capsule()).overlay(
-            Capsule().stroke(.white.opacity(0.17), lineWidth: 0.75))
-        }.buttonStyle(.plain).help("Start hands-free dictation").accessibilityLabel(
-          "Start OpenSpeech dictation")
-      } else {
-        HStack(spacing: 9) {
-          if s.phase == .recording || s.phase == .paused {
-            if s.phase == .paused {
-              Image(systemName: "pause.fill").foregroundStyle(jade)
-            } else if s.openingMicrophone {
-              // Words are lost until the microphone is on, so do not look ready.
-              ProgressView().controlSize(.small).scaleEffect(0.7)
-                .frame(width: s.recordingLocked ? 56 : 70, height: 24)
-                .accessibilityLabel("Starting the microphone")
-            } else {
-              Ribbon(meter: s.meter).accessibilityHidden(true).frame(width: s.recordingLocked ? 56 : 70, height: 24)
-            }
-            if s.agentTake {
-              HStack(spacing: 4) {
-                Text("Agent").font(.system(size: 11, weight: .semibold))
-                if s.circles > 0 {
-                  Image(systemName: "photo").font(.system(size: 9, weight: .semibold))
-                  Text("\(s.circles)").font(.system(size: 11, weight: .bold)).monospacedDigit()
-                }
-              }.foregroundStyle(night).padding(.horizontal, 7).frame(height: 18)
-                .background(jade, in: Capsule()).fixedSize()
-                .accessibilityLabel("Agent mode, \(s.circles) pictures")
-            }
-            Text(String(format: "%d:%02d", s.elapsedSeconds / 60, s.elapsedSeconds % 60)).font(
-              .system(size: 11, weight: .medium, design: .monospaced)
-            ).foregroundStyle(.white.opacity(0.82))
-            if s.recordingLocked {
-              Button {
-                s.act(.pause)
-              } label: {
-                Image(systemName: s.phase == .paused ? "play.fill" : "pause.fill")
-              }.help(s.phase == .paused ? "Resume" : "Pause")
-              if !s.agentTake {
-                Button {
-                  s.transform()
-                } label: {
-                  Image(systemName: "wand.and.stars").font(.system(size: 13, weight: .semibold))
-                }.help("Transform: stop and say what to do with it").accessibilityLabel("Transform")
-              }
-              Button {
-                s.act(.toggle)
-              } label: {
-                Image(systemName: "checkmark.circle.fill").font(.system(size: 16)).foregroundStyle(
-                  jade)
-              }.help(s.agentTake ? "Finish" : "Finish and insert")
-            }
-            cancelButton
-          } else if s.phase == .transcribing || s.phase == .cleaning {
-            ProgressView().controlSize(.small).scaleEffect(0.8).frame(width: 16, height: 16)
-            Text(s.phase == .transcribing ? "Transcribing" : "Cleaning up").font(
-              .system(size: 12, weight: .medium))
-            cancelButton
-          } else {
-            Image(systemName: s.receiptIcon).foregroundStyle(jade)
-            Text(s.receipt).font(.system(size: 12, weight: .medium)).lineLimit(1)
-          }
-        }.buttonStyle(.plain).padding(.horizontal, 14).frame(height: 34).background(
-          night, in: Capsule()
-        ).overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 0.8))
+          Button("Undo") { s.undoToss() }.font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(jade).help("Bring the snap back")
+        }.padding(.bottom, 3)
+      case .shelf: ShelfView(s: s)
+      case .open:
+        VStack(spacing: 6) {
+          // Over the icons, which sit to the right while a prompt is held.
+          if s.showsQuickSettings { QuickSettings(s: s).offset(x: s.shelf == nil ? 0 : 53) }
+          OpenWidget(s: s, preset: tip)
+        }.padding(.bottom, 3)
+      case .held: heldPrompt.padding(.bottom, 3)
+      case .rest: resting.padding(.bottom, 4)
+      case .busy:
+        pill {
+          ProgressView().controlSize(.small).scaleEffect(0.8).frame(width: 16, height: 16)
+          Text(s.phase == .transcribing ? "Transcribing" : "Cleaning up").font(
+            .system(size: 12, weight: .medium))
+          CancelButton(s: s)
+        }.padding(.bottom, 3)
+      case .receipt:
+        pill {
+          Image(systemName: s.receiptIcon).foregroundStyle(jade)
+          Text(s.receipt).font(.system(size: 12, weight: .medium))
+        }.padding(.bottom, 3)
       }
     }.contextMenu {
       if s.remaining > 0 { Button("Undo Last Paste") { s.undo() } }
@@ -284,23 +217,37 @@ struct Indicator: View {
       Button("Settings…") { s.openFromWidget(.settings) }
       Button("Quit OpenSpeech") { NSApp.terminate(nil) }
     }.foregroundStyle(.white).preferredColorScheme(.dark).frame(
-      maxWidth: .infinity, maxHeight: .infinity)
+      maxWidth: .infinity, maxHeight: .infinity,
+      // The panel grows upward, so the widget stays at its foot.
+      alignment: shows == .shelf || shows == .asking ? .center : .bottom)
   }
   private func pill<T: View>(@ViewBuilder _ content: () -> T) -> some View {
     HStack(spacing: 9) { content() }.buttonStyle(.plain).lineLimit(1).fixedSize()
-      .padding(.horizontal, 14).frame(height: 34).background(night, in: Capsule())
+      .padding(.horizontal, 14).frame(height: 36).background(night, in: Capsule())
       .overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 0.8).allowsHitTesting(false))
   }
-  /// The folded shelf. It stays small until it is pasted or opened.
+  private var resting: some View {
+    Button {
+      s.act(.lock)
+    } label: {
+      HStack(spacing: 3) {
+        ForEach(0..<5) { i in
+          Capsule().fill(i == 2 ? jade.opacity(0.8) : .white.opacity(0.48)).frame(
+            width: 3, height: CGFloat([3, 5, 7, 5, 3][i]))
+        }
+      }.frame(width: 48, height: 12).background(night.opacity(0.9), in: Capsule()).overlay(
+        Capsule().stroke(.white.opacity(0.17), lineWidth: 0.75))
+    }.buttonStyle(.plain).help("Start hands-free dictation").accessibilityLabel(
+      "Start OpenSpeech dictation")
+  }
+  /// The folded shelf: only an icon with a dot until the pointer is on it.
   private var heldPrompt: some View {
     Button {
       s.openShelf()
     } label: {
-      pill {
-        Image(systemName: "tray.full.fill").font(.system(size: 12)).foregroundStyle(jade)
-        Text("Prompt held").font(.system(size: 12, weight: .medium))
-        Text(s.pasteLabel).font(.system(size: 11, weight: .semibold)).foregroundStyle(jade)
-      }.contentShape(Capsule())
+      TrayIcon(size: 16).heldDot().frame(width: 36, height: 24).background(night, in: Capsule())
+        .overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 0.8))
+        .contentShape(Capsule())
     }.buttonStyle(.plain).help("Open the held prompt. \(s.pasteLabel) pastes it.")
       .accessibilityLabel("Prompt held. \(s.pasteLabel) pastes it.")
   }
@@ -317,7 +264,7 @@ struct Indicator: View {
           .background(jade, in: Capsule()).contentShape(Capsule())
       }.help("Stop cancelling and keep what you said")
     }.buttonStyle(.plain).lineLimit(1).fixedSize()
-      .padding(.leading, 14).padding(.trailing, 5).frame(height: 34)
+      .padding(.leading, 14).padding(.trailing, 5).frame(height: 36)
       .background {
         ZStack(alignment: .leading) {
           night
@@ -329,8 +276,13 @@ struct Indicator: View {
       }
       .overlay(
         Capsule().stroke(.white.opacity(0.18), lineWidth: 0.8).allowsHitTesting(false))
+      .padding(.bottom, 3)
   }
-  private var cancelButton: some View {
+}
+
+private struct CancelButton: View {
+  let s: Studio
+  var body: some View {
     Button {
       s.act(.cancel)
     } label: {
@@ -339,41 +291,252 @@ struct Indicator: View {
         .foregroundStyle(cancelRed)
         .frame(width: 24, height: 28)
         .contentShape(Rectangle())
-    }.accessibilityLabel("Cancel dictation").help("Cancel · Esc")
+    }.buttonStyle(.plain).accessibilityLabel("Cancel dictation").help("Cancel · Esc")
   }
-  private var preview: some View {
-    VStack(alignment: .leading, spacing: 7) {
-      HStack {
-        Image(systemName: "text.alignleft").foregroundStyle(jade)
-        Text(s.receipt).font(.system(size: 11, weight: .semibold)).foregroundStyle(
-          .white.opacity(0.8))
-        Spacer()
-        Button {
-          s.copyPreview()
-        } label: {
-          Label("Copy", systemImage: "doc.on.doc").font(.system(size: 11, weight: .medium))
-        }.foregroundStyle(jade)
-        Button {
-          s.dismissReceipt()
-        } label: {
-          Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).frame(
-            width: 20, height: 20)
-        }.accessibilityLabel("Dismiss transcript")
-      }.buttonStyle(.plain)
-      ScrollView {
-        Text(s.previewText).font(.system(size: 13)).lineSpacing(2).frame(
-          maxWidth: .infinity, alignment: .leading)
-      }.frame(maxHeight: 76)
-      GeometryReader { box in
-        ZStack(alignment: .leading) {
-          Capsule().fill(.white.opacity(0.12))
-          Capsule().fill(jade.opacity(0.75)).frame(width: box.size.width * s.previewFraction)
+}
+
+/// The same pill for every recording: what it hears or films, for how long, and how to end it.
+struct RecordingPill: View {
+  @ObservedObject var s: Studio
+  private static let spacing: CGFloat = 8, leading: CGFloat = 13, trailing: CGFloat = 7
+  /// Each part has a set width, so the panel can be sized before it is drawn.
+  static func width(_ s: Studio) -> CGFloat {
+    let video = s.snapState == .filming, full = video || s.recordingLocked
+    var parts: [CGFloat] = [full ? 56 : 70, 18, 36]
+    if !video, s.agentTake, s.circles > 0 { parts.append(28) }
+    if full { parts += video ? [22, 22] : [20, 22, 22] }
+    parts.append(24)
+    return parts.reduce(leading + trailing, +) + CGFloat(parts.count - 1) * spacing
+  }
+  var body: some View {
+    let video = s.snapState == .filming, full = video || s.recordingLocked
+    let seconds = video ? s.snapSeconds : s.elapsedSeconds
+    let mode: CaptureMode = video ? .snap : s.agentTake ? .magic : .speech
+    HStack(spacing: Self.spacing) {
+      wave(video: video).frame(width: full ? 56 : 70, height: 24)
+      ModeIcon(mode: mode, size: 18).foregroundStyle(jade)
+        .accessibilityElement().accessibilityLabel(mode.rawValue)
+      if !video, s.agentTake, s.circles > 0 {
+        HStack(spacing: 3) {
+          Image(systemName: "photo").font(.system(size: 10, weight: .semibold))
+          Text("\(s.circles)").font(.system(size: 11, weight: .bold)).monospacedDigit()
+        }.foregroundStyle(jade).frame(width: 28)
+          .accessibilityElement().accessibilityLabel("\(s.circles) pictures")
+      }
+      Text(String(format: "%d:%02d", seconds / 60, seconds % 60))
+        .font(.system(size: 11, weight: .medium, design: .monospaced))
+        .foregroundStyle(.white.opacity(0.82)).lineLimit(1).frame(width: 36)
+      if full {
+        if !video {
+          button(s.phase == .paused ? "Resume" : "Pause", width: 20) {
+            s.act(.pause)
+          } label: {
+            Image(systemName: s.phase == .paused ? "play.fill" : "pause.fill")
+          }
         }
-      }.frame(height: 2)
-    }.padding(12).background(night, in: RoundedRectangle(cornerRadius: 16)).overlay(
-      RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.17))
-    ).padding(3)
+        button("Add a prompt", width: 22) {
+          wand(video: video)
+        } label: {
+          Image(systemName: "wand.and.stars").font(.system(size: 13, weight: .semibold))
+        }
+        button(video || s.agentTake ? "Finish" : "Finish and insert", width: 22) {
+          if video { s.finishSnap() } else { s.act(.toggle) }
+        } label: {
+          Image(systemName: "checkmark.circle.fill").font(.system(size: 16)).foregroundStyle(jade)
+        }
+      }
+      if video {
+        button("Cancel the video", width: 24) {
+          s.cancelSnap()
+        } label: {
+          Image(systemName: "xmark.circle.fill").font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(cancelRed)
+        }
+      } else {
+        CancelButton(s: s)
+      }
+    }.buttonStyle(.plain).padding(.leading, Self.leading).padding(.trailing, Self.trailing)
+      .frame(width: Self.width(s), height: 36).background(night, in: Capsule())
+      .overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 0.8).allowsHitTesting(false))
   }
+  @ViewBuilder private func wave(video: Bool) -> some View {
+    if !video, s.phase == .paused {
+      Image(systemName: "pause.fill").foregroundStyle(jade).accessibilityLabel("Paused")
+    } else if !video, s.openingMicrophone {
+      // Words are lost until the microphone is on, so do not look ready.
+      ProgressView().controlSize(.small).scaleEffect(0.7)
+        .accessibilityLabel("Starting the microphone")
+    } else {
+      Ribbon(meter: s.meter).accessibilityHidden(true)
+    }
+  }
+  private func wand(video: Bool) {
+    if video {
+      s.finishSnap(adding: true)
+    } else if s.agentTake {
+      s.addToMagic()
+    } else {
+      s.transform()
+    }
+  }
+  private func button<L: View>(
+    _ name: String, width: CGFloat, _ run: @escaping () -> Void, @ViewBuilder label: () -> L
+  ) -> some View {
+    Button(action: run) { label().frame(width: width, height: 28).contentShape(Rectangle()) }
+      .help(name).accessibilityLabel(name)
+  }
+}
+
+enum WidgetTip { case held, speech, magic, snap, settings }
+
+/// Icons only. The name and shortcut of the one under the pointer show above it.
+private struct OpenWidget: View {
+  @ObservedObject var s: Studio
+  var preset: WidgetTip?
+  @ViewState private var hovered: WidgetTip?
+  private static let button: CGFloat = 40
+  private var items: [WidgetTip] {
+    var items: [WidgetTip] = s.shelf == nil ? [.speech] : [.held, .speech]
+    if s.agentShortcut != nil { items.append(.magic) }
+    if s.library.preferences.snapOff != true { items.append(.snap) }
+    return items + [.settings]
+  }
+  private var width: CGFloat { CGFloat(items.count) * Self.button + 11 }
+  /// From the middle of the pill to the middle of an icon.
+  private func center(_ item: WidgetTip) -> CGFloat {
+    let index = CGFloat(items.firstIndex(of: item) ?? 0)
+    return -width / 2 + 5 + index * Self.button + Self.button / 2 + (item == .settings ? 1 : 0)
+  }
+  var body: some View {
+    let shift = s.shelf == nil ? 0 : -center(.held)
+    VStack(spacing: 6) {
+      if !s.showsQuickSettings {
+        let item = preset ?? hovered ?? (s.shelf == nil ? nil : .held)
+        ZStack {
+          if let item { name(item, at: shift + center(item)) }
+        }.frame(height: 26)
+      }
+      HStack(spacing: 0) {
+        ForEach(items, id: \.self) { item in
+          if item == .settings {
+            Rectangle().fill(.white.opacity(0.18)).frame(width: 1, height: 14)
+              .accessibilityHidden(true)
+          }
+          icon(item)
+        }
+      }.buttonStyle(.plain).padding(.horizontal, 5).frame(height: 36)
+        .background(night, in: Capsule())
+        .overlay(
+          Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 0.8).allowsHitTesting(false))
+        .offset(x: shift)
+    }.frame(width: WidgetSize.openWidth(held: s.shelf != nil))
+  }
+  private func words(_ item: WidgetTip) -> (name: String, keys: String) {
+    switch item {
+    case .held: return ("Prompt held", s.pasteLabel)
+    case .speech:
+      let label = s.keys.bindings[.toggle]?.label ?? ""
+      return ("Speech", label.isEmpty ? "" : (s.keys.usesHold ? "hold " : "tap ") + label)
+    case .magic: return ("Magic Capture", s.agentShortcut.map { "hold " + $0.label } ?? "")
+    case .snap: return ("Snap", s.snapShortcut.map { "press " + $0.label } ?? "")
+    case .settings: return ("Settings", "")
+    }
+  }
+  private func name(_ item: WidgetTip, at x: CGFloat) -> some View {
+    let (name, keys) = words(item)
+    func length(_ text: String, _ size: CGFloat) -> CGFloat {
+      (text as NSString).size(withAttributes: [
+        .font: NSFont.systemFont(ofSize: size, weight: .semibold)
+      ]).width.rounded(.up)
+    }
+    let wide = length(name, 12) + (keys.isEmpty ? 0 : length(keys, 11) + 8) + 22
+    let room = max(0, (WidgetSize.openWidth(held: s.shelf != nil) - wide) / 2 - 2)
+    return HStack(spacing: 8) {
+      Text(name).font(.system(size: 12, weight: .semibold))
+      if !keys.isEmpty {
+        Text(keys).font(.system(size: 11, weight: .semibold)).foregroundStyle(jade)
+      }
+    }.lineLimit(1).fixedSize().padding(.horizontal, 10).frame(height: 24)
+      .background(night, in: RoundedRectangle(cornerRadius: 9))
+      .overlay(RoundedRectangle(cornerRadius: 9).stroke(.white.opacity(0.18)))
+      .offset(x: min(room, max(-room, x))).allowsHitTesting(false).accessibilityHidden(true)
+  }
+  private func icon(_ item: WidgetTip) -> some View {
+    let (name, keys) = words(item)
+    let spoken = keys.isEmpty ? name : "\(name), \(keys)"
+    return Button {
+      switch item {
+      case .held: s.openShelf()
+      case .speech: s.act(.lock)
+      case .magic: s.agentGesture(.lock)
+      case .snap: s.snap()
+      case .settings:
+        if s.showsQuickSettings { s.stopLearning() }
+        s.showsQuickSettings.toggle()
+      }
+    } label: {
+      Group {
+        switch item {
+        case .held: TrayIcon().heldDot()
+        case .speech: ModeIcon(mode: .speech)
+        case .magic: ModeIcon(mode: .magic)
+        case .snap: ModeIcon(mode: .snap)
+        case .settings: SettingsIcon().foregroundStyle(.white.opacity(0.85))
+        }
+      }.frame(width: Self.button, height: 30)
+        .background(
+          .white.opacity((preset ?? hovered) == item ? 0.12 : 0), in: Capsule()
+        ).contentShape(Rectangle())
+    }.pointerWatched { inside in
+      if inside { hovered = item } else if hovered == item { hovered = nil }
+    }.help(spoken).accessibilityLabel(spoken)
+  }
+}
+
+extension View {
+  fileprivate func heldDot() -> some View {
+    overlay(alignment: .topTrailing) {
+      Circle().fill(jade).frame(width: 6, height: 6).offset(x: 3, y: -2)
+    }
+  }
+  /// Says when the pointer is on the view. The widget's app is rarely in front.
+  func pointerWatched(_ changed: @escaping (Bool) -> Void) -> some View {
+    background(PointerArea(changed: changed).accessibilityHidden(true))
+  }
+}
+private struct PointerArea: NSViewRepresentable {
+  let changed: (Bool) -> Void
+  func makeNSView(context: Context) -> PointerView { PointerView() }
+  func updateNSView(_ view: PointerView, context: Context) { view.changed = changed }
+}
+private final class PointerView: NSView {
+  var changed: (Bool) -> Void = { _ in }
+  private var area: NSTrackingArea?
+  private var inside = false
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+  override func updateTrackingAreas() {
+    if let area { removeTrackingArea(area) }
+    super.updateTrackingAreas()
+    let next = NSTrackingArea(
+      rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self,
+      userInfo: nil)
+    addTrackingArea(next)
+    area = next
+    // The panel resizes under the pointer, which sends no enter or exit.
+    DispatchQueue.main.async { [weak self] in self?.look() }
+  }
+  private func look() {
+    guard let window else { return report(false) }
+    let point = convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
+    report(bounds.contains(point))
+  }
+  private func report(_ now: Bool) {
+    guard now != inside else { return }
+    inside = now
+    changed(now)
+  }
+  override func mouseEntered(with event: NSEvent) { report(true) }
+  override func mouseExited(with event: NSEvent) { report(false) }
 }
 
 private struct TransformField: View {

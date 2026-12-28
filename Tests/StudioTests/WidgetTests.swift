@@ -100,7 +100,7 @@ extension DesktopTests {
       #expect(delegate.hud.frame.height == 20)
       snapshot("dormant")
       s.hoverWidget(true)
-      #expect(s.widgetHovered && delegate.hud.frame.width == 134)
+      #expect(s.widgetHovered && delegate.hud.frame.width == WidgetSize.openWidth(held: false))
       snapshot("hover")
       var opened: Page?
       s.onOpenStudio = { opened = $0 }

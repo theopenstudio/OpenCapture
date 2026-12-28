@@ -1,0 +1,229 @@
+import AppKit
+import DictationCore
+import SwiftUI
+import Testing
+
+@testable import Studio
+
+@MainActor struct TrayTests {
+  @Test func theHousingLiesBetweenTheTwoFreeAreas() throws {
+    // A display left of and below the first one.
+    let screen = NSRect(x: -1512, y: -300, width: 1512, height: 982)
+    let side = NSRect(x: 0, y: 950, width: 656, height: 32)
+    let housing = try #require(CameraPlace.housing(screen: screen, top: 32, left: side, right: side))
+    #expect(housing == NSRect(x: -856, y: 650, width: 200, height: 32))
+    #expect(CameraPlace.closed(screen: screen, housing: housing) == housing)
+    let open = CameraPlace.open(screen: screen, housing: housing, height: 180)
+    #expect(open == NSRect(x: -966, y: 502, width: 420, height: 180))
+    #expect(open.midX == housing.midX && open.maxY == screen.maxY)
+    #expect(CameraPlace.housing(screen: screen, top: 0, left: side, right: side) == nil)
+    #expect(CameraPlace.housing(screen: screen, top: 32, left: nil, right: side) == nil)
+  }
+  @Test func otherDisplaysGetAThinTabAtTheTopCentre() {
+    let screen = NSRect(x: -1920, y: 200, width: 1920, height: 1080)
+    let tab = CameraPlace.closed(screen: screen, housing: nil)
+    #expect(tab == NSRect(x: -1020, y: 1275, width: 120, height: 5))
+    let open = CameraPlace.open(screen: screen, housing: nil, height: 100)
+    #expect(open == NSRect(x: -1170, y: 1180, width: 420, height: 100))
+  }
+  @Test func theShelfShowsOnlyWhenItHasAPurpose() {
+    #expect(CameraPlace.shows(enabled: true, snapping: false, housing: true, snaps: false))
+    #expect(CameraPlace.shows(enabled: true, snapping: false, housing: false, snaps: true))
+    #expect(!CameraPlace.shows(enabled: true, snapping: false, housing: false, snaps: false))
+    #expect(!CameraPlace.shows(enabled: false, snapping: false, housing: true, snaps: true))
+    #expect(!CameraPlace.shows(enabled: true, snapping: true, housing: true, snaps: true))
+  }
+  @Test func theShelfClosesAMomentAfterThePointerLeavesButNotDuringADrag() {
+    var leave = ShelfLeave()
+    // Time, pointer inside, button down, and whether the shelf closes then.
+    let steps: [(Double, Bool, Bool, Bool)] = [
+      (1, false, false, false), (1.3, false, false, false), (2, false, true, false),
+      (2.1, false, false, false), (3, true, false, false), (3.1, false, false, false),
+      (3.5, false, false, true),
+    ]
+    for (now, inside, pressed, wants) in steps {
+      let closes = leave.closes(inside: inside, pressed: pressed, now: now)
+      #expect(closes == wants, "at \(now)")
+    }
+  }
+
+  private func snap(_ name: String, ago: Double = 0, pinned: Bool = false, now: Date) -> Snap {
+    Snap(
+      url: URL(fileURLWithPath: "/tmp/\(name).png"), kind: .picture,
+      made: now.addingTimeInterval(-ago), pinned: pinned)
+  }
+  @Test func listsPutPinsFirstAndStayShort() {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC")!
+    let now = Date(timeIntervalSince1970: 1_800_000_000 / 86_400 * 86_400 + 43_200)
+    var snaps = (0..<40).map { snap("new\($0)", ago: Double($0), now: now) }
+    snaps.append(snap("yesterday", ago: 86_400, now: now))
+    snaps.append(snap("kept", ago: 900_000, pinned: true, now: now))
+    let shelf = SnapList.shelf(snaps)
+    #expect(shelf.count == 12 && shelf.first?.id == "kept.png" && shelf[1].id == "new0.png")
+
+    let groups = SnapList.groups(snaps, now: now, calendar: calendar)
+    #expect(groups.map(\.title) == ["Pinned", "Today"])
+    #expect(groups[1].snaps.count == 30)
+    let few = SnapList.groups(
+      [snaps[0], snaps[40], snap("old", ago: 3 * 86_400, now: now)], now: now, calendar: calendar)
+    #expect(few.map(\.title).prefix(2) == ["Today", "Yesterday"] && few.count == 3)
+    #expect(SnapList.heading(pinned: 2, snaps: 5) == "2 pinned, then newest")
+  }
+  @Test func theTrayListsTheLastEightDictations() {
+    let entries = (0..<11).map { entry("Dictation \($0)") }
+    #expect(SnapList.words(entries).map(\.clean) == (0..<8).map { "Dictation \($0)" })
+  }
+  private func entry(_ text: String) -> Entry {
+    Entry(
+      raw: text, clean: text, model: "fixture", mode: .light, profile: .standard,
+      application: "Notes", seconds: 2, asrSeconds: 0.1, cleanSeconds: 0.1, dictionary: [],
+      instruction: "")
+  }
+
+  @Test func theIconOpensTheTrayTheMenuOrFinishesAVideo() {
+    #expect(AppDelegate.click(secondary: false, filming: false) == .tray)
+    #expect(AppDelegate.click(secondary: true, filming: false) == .menu)
+    #expect(AppDelegate.click(secondary: true, filming: true) == .menu)
+    #expect(AppDelegate.click(secondary: false, filming: true) == .finishVideo)
+  }
+  @Test func theMenuSnapsAndOpensTheFolder() async throws {
+    let b = SnapBench()
+    defer { b.end() }
+    let delegate = AppDelegate(studio: b.s)
+    let menu = delegate.makeStatusMenu()
+    delegate.statusMenu = menu
+    b.s.onMenu = { delegate.updateStatus() }
+    let snap = try #require(menu.item(withTitle: "Snap"))
+    #expect(snap.action == #selector(AppDelegate.snap))
+    #expect(menu.item(withTitle: "Show Snaps in Finder")?.action == #selector(AppDelegate.showSnaps))
+
+    delegate.snap()
+    #expect(b.s.snapState == .picking)
+    b.picker.choose(SnapChoice(target: b.anywhere, video: true))
+    try await b.until { b.s.snapFilmRunning }
+    #expect(snap.title == "Finish Video")
+    delegate.snap()
+    try await b.until { b.s.shownSnap != nil }
+    #expect(snap.title == "Snap" && b.film.stopped == 1)
+  }
+
+  /// A window that is never ordered in, so views lay out and load as they would on screen.
+  private func window(_ view: some View, _ size: NSSize) -> (NSWindow, NSView) {
+    let host = NSHostingView(rootView: view)
+    host.sizingOptions = []
+    let window = NSWindow(
+      contentRect: NSRect(origin: NSPoint(x: -5000, y: -5000), size: size), styleMask: .borderless,
+      backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.contentView = host
+    host.layoutSubtreeIfNeeded()
+    return (window, host)
+  }
+  @Test func theShelfAsksForItsHeightAndTheTrayListHasOne() async throws {
+    let b = SnapBench()
+    defer { b.end() }
+    _ = try b.s.snaps.add(snapImage())
+    // The shelf starts as a sliver and has to say how far to drop.
+    var height: CGFloat = 0
+    let drop = ShelfDrop(s: b.s, store: b.s.snaps, lip: 0, close: {})
+    let (sliver, _) = window(drop.measured { height = $0 }, NSSize(width: 420, height: 5))
+    defer { sliver.close() }
+    try await b.until { height > 100 && height < 200 }
+
+    // A scrolling list has no height of its own.
+    let usage = UsageMonitor()
+    var size = CGSize.zero
+    let view = TrayView(s: b.s, usage: usage, tab: .snaps, close: { _ in }).fixedSize()
+      .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+    let (tray, _) = window(view, NSSize(width: 340, height: 100))
+    defer { tray.close() }
+    try await b.until { size.width == 340 && size.height > 320 }
+  }
+
+  /// Set OPENSPEECH_VIEW_CAPTURES to a folder to save pictures. Nothing appears on screen.
+  @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"] != nil))
+  func captures() async throws {
+    let folder = URL(
+      fileURLWithPath: ProcessInfo.processInfo.environment["OPENSPEECH_VIEW_CAPTURES"]!)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let b = SnapBench()
+    defer { b.end() }
+    /// A window that is never ordered in, so views load their pictures as they would on screen.
+    func save(_ view: some View, _ name: String) async throws {
+      let host = NSHostingView(rootView: view)
+      let window = NSWindow(
+        contentRect: NSRect(x: -5000, y: -5000, width: 10, height: 10), styleMask: .borderless,
+        backing: .buffered, defer: false)
+      window.isReleasedWhenClosed = false
+      window.appearance = NSAppearance(named: .darkAqua)
+      window.alphaValue = 0
+      window.contentView = host
+      window.setContentSize(host.fittingSize)
+      host.layoutSubtreeIfNeeded()
+      try await Task.sleep(nanoseconds: 250_000_000)
+      window.setContentSize(host.fittingSize)
+      host.layoutSubtreeIfNeeded()
+      let image = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+      host.cacheDisplay(in: host.bounds, to: image)
+      try image.representation(using: .png, properties: [:])?.write(
+        to: folder.appendingPathComponent(name + ".png"))
+      window.close()
+    }
+    let desk = { (view: AnyView) in
+      view.padding([.horizontal, .bottom], 24).background(Color(red: 0.55, green: 0.65, blue: 0.66))
+    }
+    let shelf = { (lip: CGFloat, picked: String?) in
+      desk(
+        AnyView(
+          ShelfDrop(
+            s: b.s, store: b.s.snaps, lip: lip, scrolls: false, picked: picked, close: {})))
+    }
+    try await save(
+      desk(AnyView(ShelfTab(housing: false, open: {}).frame(width: 120, height: 5))), "shelf-tab")
+    try await save(shelf(0, nil), "shelf-empty")
+
+    let usage = UsageMonitor()
+    let tray = { (tab: TrayTab, picked: String?) in
+      TrayView(s: b.s, usage: usage, tab: tab, picked: picked, scrolls: false, close: { _ in })
+    }
+    try await save(tray(.snaps, nil), "tray-snaps-empty")
+    try await save(tray(.words, nil), "tray-words-empty")
+    try await save(tray(.prompts, nil), "tray-prompts-empty")
+
+    let colors: [(Int, Int)] = [(240, 150), (150, 200), (300, 120), (200, 130), (160, 100), (120, 90)]
+    var made = [Snap]()
+    for (index, size) in colors.enumerated() {
+      let url = try b.s.snaps.newFile(
+        index == 1 ? .video : .picture, now: Date().addingTimeInterval(Double(-index * 60)))
+      if index == 1 {
+        try Data("not a video".utf8).write(to: url)
+      } else {
+        try ScreenPicture.save(snapImage(size.0, size.1), to: url)
+      }
+      made.append(try b.s.snaps.added(url))
+    }
+    b.s.snaps.pin(made[2], true)
+    try b.s.snaps.toss(made[5])
+    try await save(shelf(0, nil), "shelf-open")
+    try await save(shelf(32, made[0].id), "shelf-open-housing-picked")
+
+    b.s.library.entries = [
+      entry("Can you send me the numbers for Thursday?"), entry("Let’s move the call to three."),
+      entry(String(repeating: "Remind me to check the slow day. ", count: 6)),
+    ]
+    let shots = (1...2).map {
+      Shot(
+        number: $0, url: b.folder, start: 0, end: 0,
+        thumbnail: NSImage(cgImage: snapImage(400, 260), size: .zero))
+    }
+    b.s.shelf = Shelf(
+      text: "Why is this bar [image 1] so much lower than the others [image 2]?", shots: shots)
+    b.s.pastedShelf = Shelf(
+      text: "Make this button [image 1] match the one above.", shots: [shots[0]])
+    try await save(tray(.snaps, made[0].id), "tray-snaps")
+    try await save(tray(.words, nil), "tray-words")
+    try await save(tray(.prompts, nil), "tray-prompts")
+  }
+}

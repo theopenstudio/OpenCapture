@@ -8,7 +8,15 @@
 
 [**Download OpenSpeech 1.6.6 for Mac · 1.98 GB ZIP**](https://github.com/theopenstudio/openspeech/releases/download/v1.6.6/OpenSpeech-1.6.6-macOS-arm64.zip) · [Setup](#first-dictation) · [Spoken commands](#spoken-commands) · [Model choices](#models-and-writing) · [Troubleshooting](#troubleshooting)
 
-![Record and Settings on hover](Verification/Widget/hover.png) → ![Live waveform and recording timer](Verification/Widget/waveform.png)
+OpenSpeech has three modes, each with its own shortcut and icon. Everything stays on your Mac.
+
+| Mode | Default | What you get |
+|---|---|---|
+| Speech | Hold ⌥⌘ | Your words, pasted |
+| [Magic Capture](#magic-capture-show-an-ai-what-you-mean) | Hold ⌃⌥ | Your words and what you circled, pasted when you let go |
+| [Screen Snap](#screen-snap) | Press ⇧⌘2 | A picture or video of the screen, saved, copied and ready to use |
+
+<img src="Verification/Widget/hover.png" width="190" alt="The widget with icons for Speech, Magic Capture, Snap and Settings"> <img src="Verification/Widget/waveform.png" width="266" alt="A live waveform, the recording time, and buttons to pause, add a prompt, finish or cancel">
 
 ## Will it run on my Mac?
 
@@ -36,18 +44,19 @@ The tested machine was an M3 Ultra Mac Studio with 96 GB of unified memory. The 
 
 To try **Paste Back**, click a different text field and press **Control + Command + V**. The latest transcript goes at the new caret or replaces the selection. A saved correction takes precedence.
 
-To copy something you said earlier, click the menu bar icon. Your last three dictations are listed under **Paste Back**. Click one to copy it, or rest the pointer on it to read the full text. **See History…** opens the rest.
+To copy something you said earlier, click the menu bar icon and choose **Words**. Click a dictation to copy it. The same tray holds your **Snaps** and **Prompts**, and the other commands. Right-click the icon for a plain menu.
 
-## Show an AI what you mean
+## Magic Capture: show an AI what you mean
 
-> New in 1.9.0. The 1.6.6 download above does not include it yet, so [build from source](#build-and-verify) to use it.
+> New in 1.9.0 as agent mode, and renamed in 1.10.0, when it started pasting on release. The 1.6.6 download above does not include it yet, so [build from source](#build-and-verify) to use it.
 
-Agent mode prepares a prompt for an AI agent from what you say and what you point at.
+Magic Capture prepares a prompt for an AI agent from what you say and what you point at.
 
-1. **Hold ⌃⌥ and talk.** If you already dictate with ⌃⌥, agent mode uses ⌥⌘ instead. Change it under **Settings → Shortcuts**.
+1. **Hold ⌃⌥ and talk.** If you already dictate with ⌃⌥, Magic Capture uses ⌥⌘ instead. Change it under **Settings → Shortcuts**.
 2. **Circle things with the pointer.** No clicking. A green line follows the pointer, and each circle gets a number: *“make **this** bigger and move **this** to the left”*.
-3. **Let go.** Your words and pictures wait above the Dock. Edit the words or remove a picture. OpenSpeech remembers which word each picture belongs to and adds that when you paste. Every hold starts a new prompt at picture 1. If you had not pasted the one before, **Previous** shows it again. The prompt folds away when you switch apps or start another recording.
-4. **Click the agent’s text box and press ⌃⌘V.** To get the prompt back after pasting, click **Bring back**, or use the menu bar.
+3. **Let go.** Your words and pictures are pasted where your cursor is, so click the agent’s text box first. To get the prompt back afterwards, click **Bring back**, or use the menu bar.
+
+Sometimes the prompt opens above the Dock and waits instead: when there is no text box, when no words were heard, when circles could not be pictured, during setup, or when **Paste when I let go** is off under **Settings → Shortcuts**. The wand in the recording pill also finishes and opens it, so you can add to it. Edit the words or remove a picture. OpenSpeech remembers which word each picture belongs to and adds that when you paste. Then click a text box and press **⌃⌘V**. Every hold starts a new prompt at picture 1. If you had not pasted the one before, **Previous** shows it again. A waiting prompt folds away when you switch apps or start another recording.
 
 How the pictures arrive depends on the app:
 
@@ -59,9 +68,29 @@ How the pictures arrive depends on the app:
 
 These paste orders were checked by hand on 27 December 2026 with the Claude and ChatGPT apps, Claude Code 2.1.358 and Codex CLI 0.180.0. **Copy** puts the words and links on the clipboard for any other case.
 
-Pictures need **Screen Recording** permission. Without it, agent mode still keeps your words. If no words were heard, the shelf says so and names the microphone macOS is using. OpenSpeech takes a picture only when you close a circle in agent mode. Pictures are saved in `~/.openspeech/shelf`, readable only by you, and deleted after 24 hours, or when you clear a prompt you have not copied or pasted. OpenSpeech uploads nothing. The app you paste into may.
+Pictures need **Screen Recording** permission. Without it, Magic Capture still keeps your words. If no words were heard, the prompt says so and names the microphone macOS is using. OpenSpeech takes a picture of the screen only when you close a circle in Magic Capture or take a [snap](#screen-snap). Pictures are saved in `~/.openspeech/shelf`, readable only by you, and deleted after 24 hours, or when you clear a prompt you have not copied or pasted. Snaps are separate and stay until you toss them. OpenSpeech uploads nothing. The app you paste into may.
 
 If a window or the clipboard changes while pasting, OpenSpeech stops and keeps the prompt.
+
+## Screen Snap
+
+<img src="Verification/Widget/snap.png" width="326" alt="A finished snap with buttons for Copy, Path, Pin and Toss">
+
+> New in 1.10.0. The 1.6.6 download above does not include it yet, so [build from source](#build-and-verify) to use it.
+
+1. **Press ⇧⌘2.** The screen darkens slightly. If another shortcut already uses those keys, choose others under **Settings → Shortcuts**.
+2. **Pick.** Drag an area, click a window, or press Return for the whole screen. A bar switches between **Picture** and **Video**. Esc gives up.
+3. **Picture** is taken when you let go. **Video** records until you press ⇧⌘2 again or click the checkmark, with your voice if **Record my voice in videos** is on. A cancelled video goes to the Trash.
+4. **Use it.** The snap is copied, and a result card appears in the widget with **Copy**, **Path**, **Pin** and **Toss**. Rest on it for a large picture, or drag it into any app. The wand takes your words and pastes them with the snap as a prompt.
+
+The picker, the widget and the camera shelf are never in the picture. The OpenSpeech window is, when it is open where you snap. Screen Snap needs **Screen Recording** permission.
+
+- **Where snaps go.** Ordinary PNG and MP4 files in `~/Recordings/Snaps`, named without spaces. The folder is the record, so changes you make in Finder show up. Nothing is deleted on a timer. **Toss** moves a file to the Trash and can be undone.
+- **Under the camera.** Rest the pointer on the camera housing to drop down pinned and recent snaps. A display without one gets a thin tab at the top center, shown only while there are snaps.
+- **Menu bar.** Click the icon for a tray with your snaps, words and prompts.
+- **Settings.** Under **Settings → Shortcuts**, turn Screen Snap off, change its shortcut, choose whether a snap is pasted by itself (**Off**, **Snap** or **Path**; terminals always get the path), record your voice or not, hide the shelf under the camera, and open the folder.
+
+Not there yet: pausing a video, recording sound from other apps, and recording several screens at once.
 
 ## Shortcuts and widget
 
@@ -72,14 +101,15 @@ If a window or the clipboard changes while pasting, OpenSpeech stops and keeps t
 | Finish locked recording | ⌥ ⌘ tap | Recording or paused |
 | Pause or resume | Widget controls | Hands-free recording or paused |
 | Cancel | Esc | Recording, paused, transcribing, or cleaning |
-| Agent mode | Hold ⌃ ⌥, or ⌥ ⌘ if dictation uses ⌃ ⌥ | [Talk and circle](#show-an-ai-what-you-mean). Add Space for hands-free. |
-| Paste Back | ⌃ ⌘ V | Idle. Pastes a waiting agent prompt first, if there is one. |
+| Magic Capture | Hold ⌃ ⌥, or ⌥ ⌘ if dictation uses ⌃ ⌥ | [Talk and circle](#magic-capture-show-an-ai-what-you-mean). Add Space for hands-free. |
+| Screen Snap | ⇧ ⌘ 2 | Press to [snap](#screen-snap), and again to finish a video. Ignored during a dictation. |
+| Paste Back | ⌃ ⌘ V | Idle. Pastes a waiting Magic Capture prompt first, if there is one. |
 
 **Settings → Shortcuts** records replacement chords and also offers tap-to-toggle. The default hold has a 65 ms arming interval to filter ordinary Option–Command shortcuts. Another key, an extra modifier or a pointer gesture disarms a pending hold. Once recording starts, ordinary typing passes through, including Space, Return, Backspace and Tab. Escape cancels the active dictation, with five seconds to keep it. Pause and resume can be assigned a shortcut with a modifier; by default, use the widget buttons.
 
 For hands-free dictation, press Space while holding ⌥⌘, then release all three keys. Keep speaking and tap ⌥⌘ again or click the checkmark to finish.
 
-The dormant widget sits above the Dock across Spaces, and follows the Dock when it moves to another display. During capture it expands into a live audio waveform with elapsed time. Hover over the dormant widget for Record and Settings. The gear opens Settings, which includes permissions and shortcuts. These controls retract when the pointer leaves. Clicking Record starts a hands-free take. Pause, Resume and Finish are available during a hands-free take. Click the red × or press Esc to cancel the active take while recording, paused, transcribing or cleaning up. The widget then shows **Cancelling** and fills over five seconds. Click **Keep this recording** before it is full to carry on: a recording resumes hands-free, and a take already being processed is inserted as usual. The same countdown appears when the microphone disconnects or transcription fails; keeping the take then transcribes what was captured. If that second try also fails, the take ends with **Couldn't transcribe this recording** instead of counting down again. A take with no speech in it ends at once with **No speech heard**, since there is nothing to keep. Takes under two seconds are discarded at once. Pressing the dictation shortcut during the countdown drops the cancelled take at once and starts a new recording. Esc remains available alongside any custom cancel shortcut. Closing the studio window leaves the widget and global shortcuts running. In OpenSpeech 1.6.2 or later, press **Command-Q** while the studio window is active to quit the app. Use **Settings → General → Show menu bar icon** to hide or restore the status item. The widget gear and reopening OpenSpeech from Applications both open the studio. Right-click the widget for Settings, Quit and an active Undo Last Paste action.
+The dormant widget sits above the Dock across Spaces, and follows the Dock when it moves to another display. During capture it expands into a live audio waveform with elapsed time. Rest the pointer on the dormant widget to open it: Speech, Magic Capture, Snap and Settings, shown as icons, with a word and the shortcut above the one you point at. Settings opens a small box with the shortcuts and the two paste choices, and **All settings…** for the rest. The controls retract when the pointer leaves. Clicking Speech starts a hands-free take. Pause, Resume and Finish are available during a hands-free take. Click the red × or press Esc to cancel the active take while recording, paused, transcribing or cleaning up. The widget then shows **Cancelling** and fills over five seconds. Click **Keep this recording** before it is full to carry on: a recording resumes hands-free, and a take already being processed is inserted as usual. The same countdown appears when the microphone disconnects or transcription fails; keeping the take then transcribes what was captured. If that second try also fails, the take ends with **Couldn't transcribe this recording** instead of counting down again. A take with no speech in it ends at once with **No speech heard**, since there is nothing to keep. Takes under two seconds are discarded at once. Pressing the dictation shortcut during the countdown drops the cancelled take at once and starts a new recording. Esc remains available alongside any custom cancel shortcut. Closing the studio window leaves the widget and global shortcuts running. In OpenSpeech 1.6.2 or later, press **Command-Q** while the studio window is active to quit the app. Use **Settings → General → Show menu bar icon** to hide or restore the status item. **All settings…** in the widget and reopening OpenSpeech from Applications both open the studio. Right-click the widget for Settings, Quit and an active Undo Last Paste action.
 
 ## Spoken commands
 
@@ -165,7 +195,7 @@ Only optional model downloads need internet access after installation. The app v
 | No speech is detected | Check **System Settings → Sound → Input**. Speak and confirm the input meter moves. Verify the app’s Microphone permission. |
 | A preview appears instead of a paste | Click an editable field and press **⌃⌘V**. If the app cannot verify the field, use **Copy** and paste manually. Some web editors expose limited accessibility information. |
 | A model won’t load | Check free space and open **Settings → Models → Retry model preparation** if shown. For a failed optional download, reconnect and retry or select bundled Utter. Verbatim can run with speech recognition alone. |
-| You closed the window or hid the menu icon | Hover above the Dock and click the gear, or reopen OpenSpeech from Applications. Right-click the widget to quit. |
+| You closed the window or hid the menu icon | Hover above the Dock and open Settings, or reopen OpenSpeech from Applications. Right-click the widget to quit. |
 
 ## Insertion and undo
 
@@ -175,7 +205,9 @@ If OpenSpeech finds no usable input field at delivery time, it opens a six-secon
 
 A confirmed paste flashes **Pasted** for under a second. If OpenSpeech sends native Paste without an accessible receipt, it flashes **Paste sent** and leaves the transcript available on the clipboard. If the selected field changes during the write itself, delivery can fall back to the clipboard. Check the field before using **⌃⌘V** to avoid inserting the same text twice.
 
-![Clipboard fallback with a copy button and a countdown bar](Verification/Widget/fallback.png) Automatic insertion support depends on the target app’s macOS Accessibility implementation.
+<img src="Verification/Widget/fallback.png" width="326" alt="Words copied to the clipboard, with a copy button and a countdown bar">
+
+Automatic insertion support depends on the target app’s macOS Accessibility implementation.
 
 Undo targets the recorded field and inserted span. It checks the deadline, focus, expected full text and selection and restores replaced text where applicable. It never sends a global Command–Z. Choose **Undo Last Paste** from the menu bar or right-click the widget. The default window is five seconds. Adjust it from zero to 30 seconds in **Settings → General**.
 
@@ -189,7 +221,7 @@ Local files are under `~/Library/Application Support/Stilltype/`. Library.json s
 
 ## Memory and CPU use
 
-The bottom of the menu bar menu shows what OpenSpeech and its cleanup model are using now, plus the peak memory since launch. Readings are taken every five seconds, or every second while the menu is open. They stay on your Mac and are not saved.
+The bottom of the menu bar tray and menu shows what OpenSpeech and its cleanup model are using now, plus the peak memory since launch. Readings are taken every five seconds, or every second while either is open. They stay on your Mac and are not saved.
 
 | Meter | Green | Orange | Red |
 |---|---|---|---|

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.10.0
+
+- Add **Screen Snap**. Press **⇧⌘2**, then drag an area, click a window or press Return for the whole screen, as a picture or a video. Snaps are saved as ordinary files in `~/Recordings/Snaps`, copied, and shown in the widget with Copy, Path, Pin and Toss. Toss moves a file to the Trash and can be undone.
+- Rename agent mode to **Magic Capture**.
+- Magic Capture now pastes as soon as you let go. The prompt still opens above the Dock when there is no text box, when no words were heard, when circles could not be pictured, during setup, or when **Paste when I let go** is off.
+- Show the widget as icons for Speech, Magic Capture, Snap and Settings, with one recording pill and one result card for all three.
+- Keep pinned and recent snaps under the camera, and open a tray of snaps, words and prompts from the menu bar icon. Right-click opens the plain menu.
+- Keep a prompt that was waiting when the next one is pasted. It used to be replaced.
+- Start recording as soon as a paste is done when you are already holding the keys. That hold used to be ignored.
+- Open the prompt, and say so, when macOS gave no picture for a circle.
+- Stop waiting when macOS never answers a request for a picture. A Magic Capture prompt could hang on it before.
+
 ## 1.9.2
 
 - Show the recording as soon as you start one while a prompt is open, and keep that prompt folded afterwards. It used to open again by itself.
