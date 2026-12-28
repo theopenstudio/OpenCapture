@@ -191,11 +191,14 @@ import Testing
     try FileManager.default.removeItem(at: pictures)
     let file = try b.s.snaps.newFile(.video)
     try Data(count: 1_000_000).write(to: file)
-    let moving = Task { await b.s.snaps.place(file, .video) }
-    await Task.yield()
-    _ = try b.s.snaps.add(snapImage())
-    #expect(b.s.snaps.missed != nil)
-    let placed = await moving.value
+    var taken = false
+    b.s.snaps.whileMoving = {
+      _ = try? b.s.snaps.add(snapImage())
+      #expect(b.s.snaps.missed != nil)
+      taken = true
+    }
+    let placed = await b.s.snaps.place(file, .video)
+    #expect(taken)
     #expect(placed.deletingLastPathComponent().path == videos.path && b.s.snaps.missed == nil)
   }
   @Test func inASessionTheKeysPutThingsIntoIt() async throws {

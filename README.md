@@ -364,6 +364,8 @@ python3 Scripts/fixtures.py "$PWD/Verification"
 swift test -c release --scratch-path "$PWD/.cache/build"
 ```
 
+GitHub runs the Swift and Python tests on every pull request. Its Mac is a small virtual machine, so a few tests are turned off there, each with its reason. They run on your Mac.
+
 To build and install in one go, run `python3 Scripts/install.py`. Add `--app` with a path to install a build you already have. If OpenCapture is closed, it is replaced at once. If it is open, the new version waits and OpenCapture offers [**Update ready, restart**](#updates). Only a higher version than the installed one can wait.
 
 Each build is about 2 GB. After installing one, run `python3 Scripts/clean.py` to remove the other copies and build output. It keeps the downloaded models. Add `--dry-run` to see the list first.

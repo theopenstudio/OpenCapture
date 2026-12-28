@@ -66,7 +66,8 @@ func titledPage(_ heading: String) -> CGImage {
     await names.worker?.value
   }
 
-  @Test func picturesAndVideosAreNamedFromTheirText() async throws {
+  @Test(.disabled(if: onGitHub, "Accurate text recognition fails on GitHub's virtual Mac"))
+  func picturesAndVideosAreNamedFromTheirText() async throws {
     let b = SnapBench()
     defer { b.end() }
     let picture = try b.s.snaps.add(titledPage("Quarterly revenue"))
@@ -182,7 +183,8 @@ func titledPage(_ heading: String) -> CGImage {
     #expect(b.s.names.name(.snap(try #require(b.s.snaps.snaps.first))) == "Mine")
   }
 
-  @Test func aMagicCaptureWithoutWordsIsNamedFromItsFirstPicture() async throws {
+  @Test(.disabled(if: onGitHub, "Accurate text recognition fails on GitHub's virtual Mac"))
+  func aMagicCaptureWithoutWordsIsNamedFromItsFirstPicture() async throws {
     let b = SnapBench()
     defer { b.end() }
     let folder = try b.s.shelfFolder.make()
