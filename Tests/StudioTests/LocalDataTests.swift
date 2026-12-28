@@ -62,4 +62,13 @@ import Testing
     try log.clear()
     #expect(log.recent().isEmpty && StorageUsage.measure(root: root, resources: root).logs == 0)
   }
+  /// A Studio without a folder uses the real one, and a test would write into someone's history.
+  @Test func noTestUsesThePersonsOwnFolder() throws {
+    let tests = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    let bare = "Studio" + "()"
+    for file in try FileManager.default.contentsOfDirectory(at: tests, includingPropertiesForKeys: nil)
+    where file.pathExtension == "swift" {
+      #expect(try !String(contentsOf: file, encoding: .utf8).contains(bare), "\(file.lastPathComponent)")
+    }
+  }
 }

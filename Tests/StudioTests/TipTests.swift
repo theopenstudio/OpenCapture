@@ -75,7 +75,7 @@ import Testing
     #expect(!panel.isVisible)
   }
   @Test func everyMenuCommandHasATip() {
-    let menu = AppDelegate(studio: Studio()).makeStatusMenu()
+    let menu = AppDelegate(studio: Studio(root: temporaryFolder())).makeStatusMenu()
     #expect(menu.items.allSatisfy { $0.toolTip?.isEmpty == false })
   }
   /// macOS shows `.help` only in the app in front, which OpenSpeech rarely is.

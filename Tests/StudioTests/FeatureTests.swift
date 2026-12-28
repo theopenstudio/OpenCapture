@@ -45,7 +45,7 @@ import Testing
       #expect(!f.inWindow || f.destination != nil, "\(f.slug)")
       if let section = f.section {
         #expect(f.destination == .settings)
-        #expect(Options(s: Studio()).sections.contains(section), "\(f.slug): \(section)")
+        #expect(Options(s: Studio(root: temporaryFolder())).sections.contains(section), "\(f.slug): \(section)")
       }
     }
   }
