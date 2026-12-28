@@ -227,7 +227,7 @@ struct ShelfTab: View {
     }
     .contentShape(Rectangle())
     .onTapGesture(perform: open)
-    .help("Show your snaps")
+    .tip("Show your snaps")
     .accessibilityElement()
     .accessibilityLabel("Snap shelf")
     .accessibilityAddTraits(.isButton)
@@ -269,11 +269,11 @@ struct ShelfDrop: View {
         Button("Show in Finder") {
           close()
           s.revealSnap(nil)
-        }.help("Open the folder your snaps are in")
+        }.tip("Open the folder your snaps are in")
         Button("Snap") {
           close()
           s.snap()
-        }.fontWeight(.bold).help("Take a picture or video of the screen")
+        }.fontWeight(.bold).tip("Take a picture or video of the screen")
           .accessibilityLabel("New snap")
       }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(jade)
       if snaps.isEmpty {
@@ -286,7 +286,7 @@ struct ShelfDrop: View {
       }
       if let snap = snaps.first(where: { $0.id == picked }) {
         SnapThumb(snap: snap, size: CGSize(width: 392, height: 150), fit: true)
-          .id(snap.id).dragsSnap(snap).help("Drag it into another app")
+          .id(snap.id).dragsSnap(snap).tip("Drag it into another app")
           .accessibilityLabel(SnapList.label(snap))
         HStack {
           Text("Drag it anywhere.").font(.system(size: 11)).foregroundStyle(.white.opacity(0.62))
@@ -311,10 +311,10 @@ struct ShelfDrop: View {
         }
         .frame(width: 96)
         .contentShape(Rectangle())
-        .onHover { if $0 { picked = snap.id } }
+        .pointerWatched { if $0 { picked = snap.id } }
         .onTapGesture { picked = snap.id }
         .dragsSnap(snap)
-        .help("Drag it into another app")
+        .tip("Drag it into another app")
         .accessibilityElement()
         .accessibilityLabel(SnapList.label(snap))
         .accessibilityAddTraits(.isButton)

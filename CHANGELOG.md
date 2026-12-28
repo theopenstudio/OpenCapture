@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.0
+
+- Open the menu bar tray on the last thing you captured, with words, pictures, videos and prompts in one list, newest first. One click shows only one kind or only pinned snaps, and **Clear filter** shows everything again. Click anything to copy it.
+- Show tooltips in the widget, the menu bar tray, the camera shelf and the snap picker. macOS hides an app's own tooltips while another app is in front, so they never appeared there.
+
 ## 1.11.0
 
 - Add a **feedback** circle next to the widget. Rest the pointer on the widget, choose the light bulb, and type or say an idea or a problem. Notes go to the Feedback page and stay on this Mac.

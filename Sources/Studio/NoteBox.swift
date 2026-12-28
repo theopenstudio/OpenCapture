@@ -29,7 +29,8 @@ struct NoteView: View {
               .padding(.horizontal, 9).frame(height: 20)
               .background(chosen ? jade : .white.opacity(0.1), in: Capsule())
               .contentShape(Capsule())
-          }.accessibilityAddTraits(chosen ? .isSelected : [])
+          }.tip(name == "Idea" ? "Something you would like" : "Something that is wrong")
+            .accessibilityAddTraits(chosen ? .isSelected : [])
         }
         Spacer()
         Button {
@@ -37,7 +38,7 @@ struct NoteView: View {
         } label: {
           Image(systemName: "xmark").font(.system(size: 9, weight: .semibold))
             .frame(width: 22, height: 20).contentShape(Rectangle())
-        }.help("Close. What you wrote is kept.").accessibilityLabel("Close feedback")
+        }.tip("Close. What you wrote is kept.").accessibilityLabel("Close feedback")
       }.frame(height: 20)
       TextField("What should change in OpenSpeech?", text: $s.noteDraft, axis: .vertical)
         .textFieldStyle(.plain).font(.system(size: 13)).lineLimit(1...NoteBox.maxLines)
@@ -51,10 +52,10 @@ struct NoteView: View {
             ModeIcon(mode: .speech, size: 15)
             Text("Speak")
           }.foregroundStyle(jade).contentShape(Rectangle())
-        }.help("Say it instead of typing")
+        }.tip("Say it instead of typing")
         Spacer()
         Text("↩ save · esc close").font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.5))
-        Button("Save") { s.saveNote() }.foregroundStyle(jade)
+        Button("Save") { s.saveNote() }.foregroundStyle(jade).tip("Save it on the Feedback page")
           .disabled(s.noteDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
       }.font(.system(size: 11.5, weight: .semibold)).frame(height: 18)
     }.buttonStyle(.plain).padding(.horizontal, 14).padding(.vertical, 11)

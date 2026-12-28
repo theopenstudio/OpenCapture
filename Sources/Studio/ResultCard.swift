@@ -9,20 +9,29 @@ struct SnapActions: View {
   @ObservedObject var store: SnapStore
   let snap: Snap
   var compact: Bool
-  init(s: Studio, snap: Snap, compact: Bool = false) {
+  /// Told what was copied, where no result card says so.
+  var copied: (String) -> Void
+  init(
+    s: Studio, snap: Snap, compact: Bool = false, copied: @escaping (String) -> Void = { _ in }
+  ) {
     self.s = s
     store = s.snaps
     self.snap = snap
     self.compact = compact
+    self.copied = copied
   }
   private var pinned: Bool { store.snaps.first { $0.id == snap.id }?.pinned ?? snap.pinned }
   var body: some View {
     HStack(spacing: 3) {
-      action("Copy", "doc.on.doc", "Copy the snap") { s.copySnap(snap) }
-      action("Path", "link", "Copy where the file is") { s.copyPath(snap) }
+      action("Copy", "doc.on.doc", "Copy the snap") {
+        if s.copySnap(snap) { copied("Copied") }
+      }
+      action("Path", "link", "Copy where the file is") {
+        if s.copyPath(snap) { copied("Path copied") }
+      }
       action(
         pinned ? "Pinned" : "Pin", pinned ? "pin.fill" : "pin",
-        pinned ? "Unpin" : "Keep it at the top", on: pinned
+        pinned ? "Unpin" : "Pin it, to find it fast", on: pinned
       ) { s.pinSnap(snap, !pinned) }
       action("Toss", "trash", "Move to the Trash", color: cancelRed) { s.tossSnap(snap) }
     }.buttonStyle(.plain)
@@ -40,7 +49,7 @@ struct SnapActions: View {
         .frame(width: compact ? 26 : nil, height: compact ? 26 : 30)
         .background(on ? jade : .white.opacity(0.09), in: RoundedRectangle(cornerRadius: 8))
         .contentShape(Rectangle())
-    }.help(help).accessibilityLabel(word == "Pinned" ? "Unpin" : word)
+    }.tip(help).accessibilityLabel(word == "Pinned" ? "Unpin" : word)
   }
 }
 extension View {
@@ -188,27 +197,27 @@ struct ResultCard: View {
       Spacer(minLength: 4)
       if s.shownPrompt != nil {
         Button("Bring back") { s.bringBack() }.font(.system(size: 12, weight: .semibold))
-          .foregroundStyle(jade).frame(height: 24).help("Open this prompt again")
+          .foregroundStyle(jade).frame(height: 24).tip("Open this prompt again")
       } else {
         Button {
           if s.adding { s.closeWords() } else { s.addWords() }
         } label: {
           Image(systemName: "wand.and.stars").font(.system(size: 13, weight: .semibold))
             .frame(width: 24, height: 24).contentShape(Rectangle())
-        }.foregroundStyle(jade).help("Add a prompt").accessibilityLabel("Add a prompt")
+        }.foregroundStyle(jade).tip("Add a prompt").accessibilityLabel("Add a prompt")
           .disabled(s.working)
       }
       // A snap has its own Copy below.
       if s.shownSnap == nil && s.shownPrompt == nil {
         Button("Copy") { s.copyPreview() }.font(.system(size: 12, weight: .semibold))
-          .foregroundStyle(jade).frame(height: 24).help("Copy the words")
+          .foregroundStyle(jade).frame(height: 24).tip("Copy the words")
       }
       Button {
         s.dismissReceipt()
       } label: {
         Image(systemName: "xmark").font(.system(size: 10, weight: .semibold))
           .frame(width: 24, height: 24).contentShape(Rectangle())
-      }.help("Close").accessibilityLabel("Close")
+      }.tip("Close").accessibilityLabel("Close")
     }.buttonStyle(.plain).frame(height: ResultBox.header)
   }
   private func shots(_ shots: [Shot]) -> some View {
@@ -289,7 +298,7 @@ private struct SnapBody: View {
       }.contentShape(Rectangle()).dragsSnap(snap)
       .accessibilityElement()
       .accessibilityLabel(snap.kind == .video ? "Video snap" : "Picture snap")
-      .help("Drag it into another app")
+      .tip("Drag it into another app")
   }
 }
 
@@ -311,7 +320,7 @@ private struct PromptField: View {
       .overlay(
         RoundedRectangle(cornerRadius: 9).stroke(focused ? jade : .white.opacity(0.18))
           .allowsHitTesting(false))
-      .accessibilityLabel(prompt).help("Return to use it, Esc to close")
+      .accessibilityLabel(prompt).tip("Return to use it, Esc to close")
       .onAppear { DispatchQueue.main.async { focused = true } }
   }
 }

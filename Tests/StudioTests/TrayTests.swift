@@ -62,17 +62,41 @@ import Testing
     let shelf = SnapList.shelf(snaps)
     #expect(shelf.count == 12 && shelf.first?.id == "kept.png" && shelf[1].id == "new0.png")
 
-    let groups = SnapList.groups(snaps, now: now, calendar: calendar)
-    #expect(groups.map(\.title) == ["Pinned", "Today"])
-    #expect(groups[1].snaps.count == 30)
-    let few = SnapList.groups(
-      [snaps[0], snaps[40], snap("old", ago: 3 * 86_400, now: now)], now: now, calendar: calendar)
-    #expect(few.map(\.title).prefix(2) == ["Today", "Yesterday"] && few.count == 3)
+    #expect(SnapList.caption(snaps[40].made, now: now, calendar: calendar) == "Yesterday")
     #expect(SnapList.heading(pinned: 2, snaps: 5) == "2 pinned, then newest")
   }
-  @Test func theTrayListsTheLastEightDictations() {
-    let entries = (0..<11).map { entry("Dictation \($0)") }
-    #expect(SnapList.words(entries).map(\.clean) == (0..<8).map { "Dictation \($0)" })
+  @Test func theTrayMixesEveryCaptureNewestFirst() throws {
+    let now = Date()
+    var words = [entry("newest words"), entry("spoken for the prompt"), entry("old words")]
+    for (index, ago) in [10.0, 21, 400].enumerated() {
+      words[index].date = now.addingTimeInterval(-ago)
+    }
+    var video = snap("film", ago: 5, now: now)
+    video = Snap(url: video.url, kind: .video, made: video.made)
+    let snaps = [video, snap("shot", ago: 15, now: now), snap("kept", ago: 900, pinned: true, now: now)]
+    var held = Shelf(text: "spoken for the prompt")
+    (held.made, held.take) = (now.addingTimeInterval(-20), words[1].id)
+    let list = { (filter: CaptureFilter?) in
+      CaptureList.make(entries: words, snaps: snaps, held: held, last: Shelf(), filter: filter)
+        .map(\.id)
+    }
+    // The prompt's words are not listed a second time, and an empty prompt not at all.
+    let all = ["film.png", words[0].id.uuidString, "shot.png", held.id.uuidString,
+      words[2].id.uuidString, "kept.png"]
+    #expect(list(nil) == all)
+    #expect(list(.words) == [all[1], all[4]])
+    #expect(list(.pictures) == ["shot.png", "kept.png"])
+    #expect(list(.videos) == ["film.png"])
+    #expect(list(.prompts) == [all[3]])
+    #expect(list(.pinned) == ["kept.png"])
+  }
+  @Test func aFilterReachesPastTheNewestHundred() {
+    let now = Date()
+    let snaps = (0..<150).map { snap("new\($0)", ago: Double($0), now: now) }
+      + [snap("kept", ago: 9_000, pinned: true, now: now)]
+    let list = { CaptureList.make(entries: [], snaps: snaps, held: nil, last: nil, filter: $0) }
+    #expect(list(nil).count == 100 && list(nil).first?.id == "new0.png")
+    #expect(list(.pinned).map(\.id) == ["kept.png"])
   }
   private func entry(_ text: String) -> Entry {
     Entry(
@@ -135,7 +159,7 @@ import Testing
     // A scrolling list has no height of its own.
     let usage = UsageMonitor()
     var size = CGSize.zero
-    let view = TrayView(s: b.s, usage: usage, tab: .snaps, close: { _ in }).fixedSize()
+    let view = TrayView(s: b.s, usage: usage, close: { _ in }).fixedSize()
       .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
     let (tray, _) = window(view, NSSize(width: 340, height: 100))
     defer { tray.close() }
@@ -185,12 +209,15 @@ import Testing
     try await save(shelf(0, nil), "shelf-empty")
 
     let usage = UsageMonitor()
-    let tray = { (tab: TrayTab, picked: String?) in
-      TrayView(s: b.s, usage: usage, tab: tab, picked: picked, scrolls: false, close: { _ in })
+    let tray = { (filter: CaptureFilter?, picked: String?) in
+      TrayView(
+        s: b.s, usage: usage, filter: filter, picked: picked, scrolls: false, close: { _ in })
     }
-    try await save(tray(.snaps, nil), "tray-snaps-empty")
-    try await save(tray(.words, nil), "tray-words-empty")
-    try await save(tray(.prompts, nil), "tray-prompts-empty")
+    try await save(tray(nil, nil), "tray-empty")
+    try await save(tray(.videos, nil), "tray-videos-empty")
+    for (index, text) in ["Finish", "Copy where the file is", String(repeating: "Long words ", count: 9)]
+      .enumerated()
+    { try await save(desk(AnyView(TipView(text: text).padding(.top, 24))), "tip-\(index)") }
 
     let colors: [(Int, Int)] = [(240, 150), (150, 200), (300, 120), (200, 130), (160, 100), (120, 90)]
     var made = [Snap]()
@@ -222,8 +249,10 @@ import Testing
       text: "Why is this bar [image 1] so much lower than the others [image 2]?", shots: shots)
     b.s.pastedShelf = Shelf(
       text: "Make this button [image 1] match the one above.", shots: [shots[0]])
-    try await save(tray(.snaps, made[0].id), "tray-snaps")
-    try await save(tray(.words, nil), "tray-words")
-    try await save(tray(.prompts, nil), "tray-prompts")
+    try await save(tray(nil, made[0].id), "tray-prompt-newest")
+    try await save(tray(.pictures, made[2].id), "tray-pictures")
+    try await save(tray(.pinned, nil), "tray-pinned")
+    b.s.shelf?.made = Date().addingTimeInterval(-90)
+    try await save(tray(nil, b.s.shelf?.id.uuidString), "tray-words-newest")
   }
 }

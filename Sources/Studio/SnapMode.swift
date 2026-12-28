@@ -195,11 +195,16 @@ extension Studio {
     promptBoard.clearContents()
     return promptBoard.writeObjects([item])
   }
-  func copySnap(_ snap: Snap) { say(put(snap) ? "Copied" : "Could not copy", snap) }
-  func copyPath(_ snap: Snap) {
+  @discardableResult func copySnap(_ snap: Snap) -> Bool {
+    let done = put(snap)
+    say(done ? "Copied" : "Could not copy", snap)
+    return done
+  }
+  @discardableResult func copyPath(_ snap: Snap) -> Bool {
     promptBoard.clearContents()
     let done = promptBoard.setString(snap.url.path, forType: .string)
     say(done ? "Path copied" : "Could not copy", snap)
+    return done
   }
   /// Keeps the snap on show. From the camera shelf or the menu bar there is nothing to update.
   private func say(_ text: String, _ snap: Snap) {
