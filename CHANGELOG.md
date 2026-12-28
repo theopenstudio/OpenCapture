@@ -7,6 +7,9 @@
 - Magic Capture now pastes as soon as you let go. The prompt still opens above the Dock when there is no text box, when no words were heard, when circles could not be pictured, during setup, or when **Paste when I let go** is off.
 - Show the widget as icons for Speech, Magic Capture, Snap and Settings, with one recording pill and one result card for all three.
 - Keep pinned and recent snaps under the camera, and open a tray of snaps, words and prompts from the menu bar icon. Right-click opens the plain menu.
+- Keep a prompt that was waiting when the next one is pasted. It used to be replaced.
+- Start recording as soon as a paste is done when you are already holding the keys. That hold used to be ignored.
+- Open the prompt, and say so, when macOS gave no picture for a circle.
 - Stop waiting when macOS never answers a request for a picture. A Magic Capture prompt could hang on it before.
 
 ## 1.9.2
