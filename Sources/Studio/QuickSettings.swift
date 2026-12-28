@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The few settings worth changing from the widget, in a box right above it.
 struct QuickSettings: View {
-  static let width: CGFloat = 268, height: CGFloat = 262
+  static let width: CGFloat = 268, height: CGFloat = 331
   @ObservedObject var s: Studio
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -38,6 +38,9 @@ struct QuickSettings: View {
         choices
       }.frame(height: 30)
       divider
+      input(.microphone, s.inputName(.microphone), "Choose the microphone")
+      input(.camera, s.library.preferences.snapFace == true ? s.inputName(.camera) : "Off", "Your face in videos, and the camera for it")
+      divider
       Button("All settings…") {
         close()
         s.openFromWidget(.settings)
@@ -70,6 +73,23 @@ struct QuickSettings: View {
   }
   private var divider: some View {
     Rectangle().fill(.white.opacity(0.16)).frame(height: 1).padding(.vertical, 4)
+  }
+  private func input(_ kind: InputKind, _ name: String, _ tip: String) -> some View {
+    HStack(spacing: 9) {
+      Image(systemName: kind.icon).font(.system(size: 13, weight: .medium)).frame(width: 17)
+        .foregroundStyle(.white.opacity(0.85))
+      Text(kind.rawValue)
+      Spacer()
+      InputButton(s: s, kind: kind) {
+        HStack(spacing: 5) {
+          Text(name.isEmpty ? "None" : name).lineLimit(1).truncationMode(.middle)
+          Image(systemName: "chevron.up.chevron.down").font(.system(size: 8.5, weight: .bold))
+            .foregroundStyle(.white.opacity(0.65))
+        }.font(.system(size: 12, weight: .semibold)).padding(.horizontal, 9).frame(minHeight: 22)
+          .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 7))
+          .contentShape(Rectangle())
+      }.tip(tip)
+    }.frame(height: 30)
   }
   private func shortcut(
     _ mode: CaptureMode, record: Bool = false, label: String?, learning: Bool,

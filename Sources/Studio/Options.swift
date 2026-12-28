@@ -164,6 +164,11 @@ struct Options: View {
             s.save()
           }))
     }
+    SettingGroup("Sound") {
+      SettingRow("Microphone to use", "For dictation, Magic Capture and videos. Also a right-click on the widget") {
+        input(.microphone)
+      }
+    }
     SettingGroup("Permissions") {
       permission("Microphone", s.mic, "To hear you")
       permission("Accessibility", s.access, "To put words where your cursor is")
@@ -187,6 +192,15 @@ struct Options: View {
           .accessibilityLabel("Show me how it works")
       }
     }
+  }
+  private func input(_ kind: InputKind) -> some View {
+    let name = s.inputName(kind)
+    return InputButton(s: s, kind: kind) {
+      HStack(spacing: 6) {
+        Text(name.isEmpty ? "None" : name).lineLimit(1).truncationMode(.middle)
+        Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold))
+      }
+    }.buttonStyle(.quiet).frame(maxWidth: 260, alignment: .trailing).onAppear { s.refreshInputs() }
   }
   private func undoStep(_ icon: String, _ name: String, _ value: Int) -> some View {
     Button {
@@ -386,11 +400,12 @@ struct Options: View {
     }
     SettingGroup("Videos") {
       SettingSwitch(
-        "Record my voice in videos", "With the microphone your Mac uses",
+        "Record my voice in videos", "With the microphone chosen in General",
         isOn: saved({ $0.snapSound ?? true }, { $0.snapSound = $1 }))
       SettingSwitch(
-        "Show my face in videos", "In a round bubble you can drag",
+        "Show my face in videos", "In a round bubble you can drag. The two record shortcuts decide for themselves",
         isOn: Binding(get: { preferences.snapFace == true }, set: { s.setFace($0) }))
+      SettingRow("Camera to use", "For your face in videos. Also a right-click on the widget") { input(.camera) }
     }
     SettingGroup("Where they go") {
       snapFolder("Pictures are saved in", .picture)

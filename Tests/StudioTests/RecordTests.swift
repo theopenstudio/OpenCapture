@@ -64,11 +64,14 @@ import Testing
     #expect(!camera.on && camera.starts == 1 && !b.s.filmsFace)
     b.s.record()
     try await finished(b)
-    // The plain key follows the setting.
+    // Picking Video + face once turns the setting on. The plain key still means no face.
     b.s.library.preferences.snapFace = true
     b.s.dismissReceipt()
     try await recording(b)
-    #expect(camera.on && b.s.filmsFace)
+    #expect(!camera.on && camera.starts == 1 && !b.s.filmsFace)
+    b.s.record()
+    try await finished(b)
+    #expect(b.s.library.preferences.snapFace == true)
   }
   @Test func theCameraIsAskedBeforeTheVideoAndNeverBlocksIt() async throws {
     for answer in [true, false] {

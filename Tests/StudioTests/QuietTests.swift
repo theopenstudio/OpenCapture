@@ -97,7 +97,7 @@ import Testing
       let words = NSHostingView(
         rootView: Text(QuietPill.words(name)).font(.system(size: 11.5)).fontWeight(.medium))
       let button = NSHostingView(
-        rootView: Text("Sound Settings").font(.system(size: 11.5)).fontWeight(.semibold))
+        rootView: Text(QuietPill.button).font(.system(size: 11.5)).fontWeight(.semibold))
       #expect(
         words.fittingSize.width + button.fittingSize.width + 26 + 15 + 16
           <= QuietPill.width(name) + 0.5)

@@ -21,7 +21,7 @@ extension Studio {
     guard !quitting else { return false }
     let always = library.preferences.snapFace == true
     return snapState == .picking && pickingVideo && always
-      || snapState == .filming && filmsFace && (always || faceOnce)
+      || snapState == .filming && filmsFace && (faceAsked ?? always)
   }
 
   /// Turns the camera and the bubble on or off to fit what is happening now.
@@ -46,6 +46,13 @@ extension Studio {
         showFace()
         return true
       })
+  }
+
+  /// Another camera was chosen. A video that is recording keeps the one it has.
+  func restartFace() {
+    guard snapState == .picking, faceRun != nil else { return }
+    stopFace()
+    syncFace()
   }
 
   private func stopFace() {

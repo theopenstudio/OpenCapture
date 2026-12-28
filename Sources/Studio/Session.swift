@@ -103,7 +103,7 @@ extension Studio {
   /// A shortcut or a button. The same video key again finishes the video. A button is under the
   /// pointer itself, so there the window still has to be pointed at.
   func capture(
-    _ pick: SessionShortcut.Pick, video: Bool = false, byButton: Bool = false, face: Bool = false
+    _ pick: SessionShortcut.Pick, video: Bool = false, byButton: Bool = false, face: Bool? = nil
   ) {
     guard inSession, snapState != .picking, snapState != .saving else { return }
     if snapState == .filming {
@@ -124,7 +124,7 @@ extension Studio {
     case .area: startSnap(video: video)
     }
   }
-  private func got(_ target: SnapTarget, video: Bool, face: Bool = false) {
+  private func got(_ target: SnapTarget, video: Bool, face: Bool? = nil) {
     if video { film(target, face: face) } else { takeForSession(target) }
   }
 

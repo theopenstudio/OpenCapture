@@ -43,6 +43,7 @@ struct SettingPlace: Identifiable {
   var words = ""
   var id: String { section.rawValue + "/" + title }
   static let all: [SettingPlace] = [
+    .init(title: "Microphone to use", section: .general, words: "sound input device mic headset choose change"),
     .init(title: "Microphone", section: .general, words: "permission allow enable"),
     .init(title: "Accessibility", section: .general, words: "permission allow enable paste insert"),
     .init(title: "Keyboard", section: .general, words: "permission shortcuts do not work"),
@@ -75,6 +76,7 @@ struct SettingPlace: Identifiable {
     .init(title: "Paste a snap by itself", section: .snap, words: "path automatic"),
     .init(title: "Record my voice in videos", section: .snap, words: "sound microphone"),
     .init(title: "Show my face in videos", section: .snap, words: "camera webcam bubble"),
+    .init(title: "Camera to use", section: .snap, words: "webcam device face choose change"),
     .init(title: "Show snaps under the camera", section: .snap, words: "notch shelf"),
     .init(title: "Pictures are saved in", section: .snap, words: "folder location change"),
     .init(title: "Videos are saved in", section: .snap, words: "folder location change"),

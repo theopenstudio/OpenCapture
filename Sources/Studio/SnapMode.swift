@@ -163,12 +163,12 @@ extension Studio {
       toast(text, "exclamationmark.circle")
     }
   }
-  func film(_ target: SnapTarget, face: Bool = false) {
+  func film(_ target: SnapTarget, face: Bool? = nil) {
     guard let snapFilm else { return snapFailed(Issue("Video is not available.")) }
     let session = inSession
     if session { sessionFilmStarted(target) }
-    faceOnce = face
-    filmsFace = face || library.preferences.snapFace == true
+    faceAsked = face
+    filmsFace = face ?? (library.preferences.snapFace == true)
     faceArea = filmsFace ? faceRect(target) : nil
     faceNote = nil
     snapState = .filming
@@ -287,7 +287,7 @@ extension Studio {
     addAfterSnap = false
     snapFate = .keep
     filmsFace = false
-    faceOnce = false
+    faceAsked = nil
     faceNote = nil
     filmNote = nil
     faceArea = nil
