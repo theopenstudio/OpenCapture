@@ -99,6 +99,68 @@ struct AgentTests {
       #expect(box.width > rx * 1.7 && box.height > ry * 1.7)
     }
   }
+  /// The loop is found before the pointer is back, so the last part has to be drawn round.
+  @Test func aCircleIsRoundWhereItCloses() throws {
+    for (rx, ry) in [(30.0, 30.0), (100, 100), (160, 70), (70, 160), (400, 300)] {
+      for from in stride(from: 0.0, to: 360, by: 30) {
+        for way in [1.0, -1] {
+          var finder = LoopFinder(), found: LoopFinder.Loop?
+          for i in 0...60 where found == nil {
+            let angle = from * .pi / 180 + way * Double(i) / 60 * 2.1 * .pi
+            // Whole points, as the pointer gives them.
+            found = finder.add(
+              CGPoint(x: (700 + rx * cos(angle)).rounded(), y: (500 + ry * sin(angle)).rounded()),
+              at: Double(i) / 60)
+          }
+          let points = try #require(found).points
+          // How far the drawn line, straight between its points, is from the real circle.
+          var worst = 0.0
+          for (a, b) in zip(points, points.dropFirst() + points.prefix(1)) {
+            let x = ((a.x + b.x) / 2 - 700) / rx, y = ((a.y + b.y) / 2 - 500) / ry
+            worst = max(worst, abs(hypot(x, y) - 1) * min(rx, ry))
+          }
+          // A long oval may give way a little at its tip. A straight side is off by 3 to 13.
+          #expect(worst <= (rx == ry ? 1.2 : 3), "\(rx) by \(ry) from \(from), off by \(worst)")
+        }
+      }
+    }
+  }
+  /// Ending a little inside or outside the start must not leave a notch.
+  @Test func aCircleThatEndsBesideItsStartHasNoNotch() throws {
+    for drift in [-0.12, -0.06, 0.06, 0.12] {
+      for from in stride(from: 0.0, to: 360, by: 30) {
+        var finder = LoopFinder(), found: LoopFinder.Loop?
+        for i in 0...70 where found == nil {
+          let part = Double(i) / 60, angle = from * .pi / 180 + part * 2 * .pi, r = 100 * (1 + drift * part)
+          found = finder.add(CGPoint(x: 700 + r * cos(angle), y: 500 + r * sin(angle)), at: part)
+        }
+        let p = try #require(found).points
+        for i in p.indices {
+          let a = p[i], b = p[(i + 1) % p.count], c = p[(i + 2) % p.count]
+          // Below zero, the line turns away from the inside.
+          let turn = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x)
+          #expect(turn > -0.5, "\(drift) from \(from), at \(b)")
+        }
+      }
+    }
+  }
+  /// A hand is not a compass, and a box is not a circle. Closing never adds a spike.
+  @Test func closingStaysNearWhatWasDrawn() throws {
+    var sides = [CGPoint]()
+    for i in 0..<20 { sides.append(CGPoint(x: 10 * i, y: 0)) }
+    for i in 0..<20 { sides.append(CGPoint(x: 200, y: 6 * i)) }
+    for i in 0..<20 { sides.append(CGPoint(x: 200 - 10 * i, y: 120)) }
+    for i in 0..<20 { sides.append(CGPoint(x: 0, y: 120 - 6 * i)) }
+    for shift in [0, 10, 19] {
+      var finder = LoopFinder(), found: LoopFinder.Loop?
+      let path = sides[shift...] + sides + sides
+      for (i, p) in path.enumerated() where found == nil {
+        found = finder.add(CGPoint(x: p.x + Double(i % 3), y: p.y + Double(i % 2)), at: Double(i) / 60)
+      }
+      let box = try #require(found).bounds
+      #expect(CGRect(x: -14, y: -14, width: 230, height: 150).contains(box), "\(box)")
+    }
+  }
   @Test func goingAroundTwiceIsOnePictureAndTwoPlacesAreTwo() {
     var finder = LoopFinder()
     #expect(circle(&finder, CGPoint(x: 400, y: 400), 90, 60, turns: 2.1, seconds: 1.8).count == 1)

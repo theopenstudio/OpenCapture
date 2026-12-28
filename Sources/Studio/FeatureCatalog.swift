@@ -193,7 +193,7 @@ enum FeatureCatalog {
       summary:
         "Hold {magic} and draw a circle around something with the pointer. No clicking. Each circle gets a number and becomes a picture next to the words you were saying.",
       highlights: [
-        "A green line follows the pointer, so you see what you draw.",
+        "A green line follows the pointer, so you see what you draw. Come back near the start and the circle closes by itself.",
         "Pictures need **Screen Recording**. Without it, your words are still kept.",
         "Pictures are private to you on this Mac and are kept in the **Drive** until you delete them.",
       ],
