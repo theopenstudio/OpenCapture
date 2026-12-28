@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.24.0
+
+- A new icon: one shape that speaks and points, with a point at its top left and waves leaving it. It is in the Dock, the menu bar, the window and the widget.
+
 ## 1.23.1
 
 - A circle in Magic Capture is round where it closes, on screen and in the saved picture. It closes as soon as you are almost back at the start, and that last part, about a twelfth of the way around, used to be a straight line.
