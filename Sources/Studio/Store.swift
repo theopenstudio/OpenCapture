@@ -95,6 +95,10 @@ enum Page: String, CaseIterable {
   @Published var ready = false
   @Published var warming = false
   @Published var installing: String?
+  /// A newer version that is ready. See Updates.swift.
+  let updates: Updates
+  /// Fields in the window with text that is not saved yet.
+  @Published var unsaved = Set<String>()
   @Published var learning: Action?
   @Published var learningAgent = false
   @Published var learningSnap = false
@@ -271,7 +275,8 @@ enum Page: String, CaseIterable {
   private var generation = UUID()
   var uptime: Double { ProcessInfo.processInfo.systemUptime }
   init(
-    root: URL = Files.root, resources: URL = Files.resources, runtime: URL? = nil, snaps: URL? = nil
+    root: URL = Files.root, resources: URL = Files.resources, runtime: URL? = nil, snaps: URL? = nil,
+    app: URL = Bundle.main.bundleURL
   ) {
     // A Studio on another library, as in tests, must not touch the person's snaps.
     let folder = snaps
@@ -286,6 +291,7 @@ enum Page: String, CaseIterable {
     self.drafts = DraftStore(root: root.appendingPathComponent("Drafts", isDirectory: true))
     self.demos = DemoStore(root: root.appendingPathComponent("Demos"))
     self.diagnostics = LocalDiagnostics(root: root)
+    self.updates = Updates(root: root, app: app)
     self.root = root
     self.resources = resources
     self.runtime =

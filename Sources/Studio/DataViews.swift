@@ -104,7 +104,7 @@ struct FeedbackPage: View {
         TextEditor(text: $draft).font(.body).padding(7).frame(minHeight: 90)
           .background(.background, in: RoundedRectangle(cornerRadius: 7))
           .overlay(RoundedRectangle(cornerRadius: 7).stroke(.secondary.opacity(0.25)))
-          .accessibilityLabel("Feedback note")
+          .accessibilityLabel("Feedback note").unsaved("feedback", !draft.isEmpty, s)
         HStack {
           Button("Save feedback") { if s.note(draft, category: category) { draft = "" } }
             .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.count > 4000)

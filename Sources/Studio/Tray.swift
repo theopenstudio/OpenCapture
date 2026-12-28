@@ -72,6 +72,7 @@ struct TrayView: View {
       entries: s.library.entries, snaps: store.snaps, held: s.shelf, last: s.pastedShelf,
       kept: prompts.prompts, filter: filter)
     VStack(alignment: .leading, spacing: 8) {
+      UpdateRow(s: s)
       if !drafts.drafts.isEmpty || showsDrafts { draftsRow }
       if !showsDrafts {
         filters

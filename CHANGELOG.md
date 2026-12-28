@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.18.0
+
+- Show **Update ready, restart** when a newer version is ready on this Mac, in the menu bar panel, at the top of the window and in the right-click menu. OpenSpeech closes, changes to the new version in one step and opens again. Quitting changes to it too. Nothing is offered while you dictate, record, film or have words that are not saved. OpenSpeech checks that the new version is complete and signed like the one you have, so permissions stay. It downloads nothing.
+- Add `Scripts/install.py`, which builds and installs. When OpenSpeech is open it leaves the new version waiting for the button instead of asking you to quit. The version before is kept until the new one has started well.
+
 ## 1.17.0
 
 - Every capture in the Drive has a short name. Words and Magic Captures are named from what you said. Pictures and videos are named from the largest text in them, read on your Mac, and are called **Picture** or **Video** with the time when there is none. Names show on the card, on the large view and in the menu bar list, and search finds them.

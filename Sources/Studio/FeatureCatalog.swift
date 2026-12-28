@@ -520,6 +520,18 @@ enum FeatureCatalog {
       since: first, icon: .symbol("internaldrive"), destination: .settings, section: "Storage",
       inWindow: true),
     Feature(
+      slug: "update", topic: .app, title: "Update with one click",
+      summary:
+        "When a newer version is ready on this Mac, click **Update ready, restart** in the menu bar panel or at the top of the OpenSpeech window. It closes and opens again as the new version.",
+      highlights: [
+        "The button waits until you are done. It is not there while you dictate, record, film, or have words that are not saved.",
+        "Quitting OpenSpeech switches to the new version too. It is there the next time you open it.",
+        "Your settings, history, recordings and permissions stay as they are.",
+        "OpenSpeech never looks online. The new version is one that you, or someone who builds it for you, put on this Mac.",
+      ],
+      intents: ["new version", "restart", "update OpenSpeech", "upgrade", "install"],
+      since: "1.18.0", icon: .symbol("arrow.triangle.2.circlepath")),
+    Feature(
       slug: "usage", topic: .app, title: "See memory and processor use",
       summary:
         "Click the menu bar icon and look at **Usage** at the bottom. It shows what OpenSpeech and its cleanup model use now.",

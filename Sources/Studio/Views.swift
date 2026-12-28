@@ -114,6 +114,7 @@ struct StudioView: View {
           }
         }.padding(.horizontal, 30).padding(.top, 24).padding(.bottom, 18)
         Divider()
+        UpdateBanner(s: s)
         if !s.message.isEmpty {
           HStack {
             Image(systemName: "info.circle")
@@ -405,6 +406,7 @@ private struct EntryDetail: View {
     label("Correction")
     TextEditor(text: $draft).font(.body).frame(minHeight: 62).padding(5).overlay(
       RoundedRectangle(cornerRadius: 5).stroke(rule))
+      .unsaved("correction", draft != (entry.correction ?? entry.clean), s)
     HStack {
       Button("Save correction") {
         edit {
@@ -460,7 +462,7 @@ private struct Vocabulary: View {
             TextField("Spoken form", text: $spoken)
             Image(systemName: "arrow.right")
             TextField("Written form or expansion", text: $written)
-          }.textFieldStyle(.roundedBorder)
+          }.textFieldStyle(.roundedBorder).unsaved("dictionary", !(spoken + written).isEmpty, s)
           HStack {
             Picker("Type", selection: $category) { ForEach(kinds, id: \.self) { Text($0) } }
               .fixedSize()

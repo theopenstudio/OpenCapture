@@ -3,17 +3,42 @@
 
 Removes the app copies, build output and old install backups that building and
 installing leave behind. Keeps the downloaded models and runtime, so the next
-build needs no network, and never touches settings, recordings or history.
+build needs no network, and never touches settings, recordings or history. A
+newer version that waits for a restart stays, and so does the version before it.
 """
-import argparse, pathlib, re, shutil, subprocess, sys
+import argparse, os, pathlib, plistlib, re, shutil, subprocess, sys
 
 BUNDLE = "local.stilltype.studio"
 INSTALLED = pathlib.Path("/Applications/OpenSpeech.app")
+# Where Scripts/install.py leaves a version for the open app. See Sources/Studio/Updates.swift.
+UPDATE = pathlib.Path.home()/"Library/Application Support/Stilltype/Update"
 LSREGISTER = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 BUILDERS = re.compile(r"(^|/)(swift-build|swift-test|swift-package|swift-frontend|swiftc|swiftpm-testing-helper|xctest)( |$)|build-app\.py")
 
 def output(*args):
     return subprocess.run([str(v) for v in args],capture_output=True,text=True,errors="replace").stdout
+
+def info(app):
+    try: return plistlib.loads((app/"Contents/Info.plist").read_bytes())
+    except (OSError,plistlib.InvalidFileException): return {}
+
+def version(app): return info(app).get("CFBundleShortVersionString","")
+
+def newer(one,other):
+    return [int(v) for v in re.findall(r"\d+",one)]>[int(v) for v in re.findall(r"\d+",other)]
+
+def running(pid):
+    try: os.kill(int(pid),0)
+    except (ValueError,ProcessLookupError): return False
+    except PermissionError: pass
+    return True
+
+def leftovers(update,installed):
+    """What an install left in the update folder. Never a newer version that waits there."""
+    waiting = update/"OpenSpeech.app"
+    found = [v for v in update.glob(".arriving-*") if not running(v.name.split("-")[1])]
+    if waiting.exists() and version(waiting) and not newer(version(waiting),version(installed)): found.append(waiting)
+    return found
 
 def targets(repo,applications,temporary,commands):
     """Everything to delete. `commands` is the running command lines, used to
@@ -50,7 +75,7 @@ def main():
     commands = output("ps","-axww","-o","command=")
     if not dry and any(BUILDERS.search(line) and str(repo) in line for line in commands.splitlines()):
         sys.exit("A build or test is running in this folder. Run this again when it is done.")
-    found, total = targets(repo,pathlib.Path.home()/"Applications",pathlib.Path("/private/tmp"),commands), 0
+    found, total = targets(repo,pathlib.Path.home()/"Applications",pathlib.Path("/private/tmp"),commands)+leftovers(UPDATE,INSTALLED), 0
     for path in found:
         gb = size(path); total += gb
         print(f"{'Would remove' if dry else 'Removing'} {gb:6.2f} GB  {path}")
@@ -58,7 +83,9 @@ def main():
         if any(line.startswith(f"{path}/") for line in commands.splitlines()):
             sys.exit(f"Something is running from {path}. Quit it, then run this again.")
         shutil.rmtree(path) if path.is_dir() else path.unlink()
-    others = registered()
+    for path, why in [(UPDATE/"OpenSpeech.app","waits for a restart of OpenSpeech"),(UPDATE/"Old/OpenSpeech.app","goes when the new version has started well")]:
+        if path.exists() and path not in found: print(f"Keeping {version(path)}, which {why}: {path}")
+    others = {v for v in registered() if UPDATE not in v.parents or not v.exists()}
     for path in sorted(others):
         if path.exists():
             real = path.resolve()
