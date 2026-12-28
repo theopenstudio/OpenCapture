@@ -246,50 +246,21 @@ struct BrandMark: View {
     Mark().frame(width: height * Mark.shape, height: height).accessibilityHidden(true)
   }
 }
-/// One shape that speaks and points: a point at its top left, and waves leaving it, cut out.
+/// One shape that speaks and points: a round body with a point at its top left.
 /// `Scripts/icon.swift` draws the same shape for the app icon.
 struct Mark: Shape {
   /// Width for each point of height.
-  static let shape = box.width / box.height
-  private static let outline: CGPath = {
-    let path = CGMutablePath()
-    path.move(to: CGPoint(x: 30, y: 5))
-    path.addCurve(
-      to: CGPoint(x: 268, y: 22), control1: CGPoint(x: 118, y: 10), control2: CGPoint(x: 190, y: 22))
-    path.addCurve(
-      to: CGPoint(x: 506, y: 264), control1: CGPoint(x: 404, y: 22), control2: CGPoint(x: 506, y: 128))
-    path.addCurve(
-      to: CGPoint(x: 264, y: 506), control1: CGPoint(x: 506, y: 400), control2: CGPoint(x: 400, y: 506))
-    path.addCurve(
-      to: CGPoint(x: 22, y: 268), control1: CGPoint(x: 128, y: 506), control2: CGPoint(x: 22, y: 404))
-    path.addCurve(
-      to: CGPoint(x: 5, y: 30), control1: CGPoint(x: 22, y: 190), control2: CGPoint(x: 10, y: 118))
-    path.addCurve(
-      to: CGPoint(x: 30, y: 5), control1: CGPoint(x: 4, y: 12), control2: CGPoint(x: 12, y: 4))
-    path.closeSubpath()
-    return path
-  }()
-  private static let box = outline.boundingBoxOfPath
-  /// The outline without its waves. Each wave is a ring around a center beyond the point.
-  private static func cut(_ waves: [(radius: CGFloat, width: CGFloat)]) -> CGPath {
-    waves.reduce(outline) { left, wave in
-      let ring = CGPath(
-        ellipseIn: CGRect(
-          x: -10 - wave.radius, y: -10 - wave.radius, width: wave.radius * 2,
-          height: wave.radius * 2), transform: nil)
-      return left.subtracting(
-        ring.copy(strokingWithWidth: wave.width, lineCap: .butt, lineJoin: .miter, miterLimit: 10))
-    }
-  }
-  private static let twoWaves = cut([(222, 46), (396, 38)])
-  private static let oneWave = cut([(250, 64)])
+  static let shape: CGFloat = 1
   func path(in rect: CGRect) -> Path {
-    let scale = min(rect.width / Self.box.width, rect.height / Self.box.height)
-    // Under about 14 points two waves run together, so the mark has one.
-    let cut = Self.box.height * scale < 13 ? Self.oneWave : Self.twoWaves
-    return Path(cut).applying(
-      CGAffineTransform(translationX: rect.midX, y: rect.midY).scaledBy(x: scale, y: scale)
-        .translatedBy(x: -Self.box.midX, y: -Self.box.midY))
+    let radius = min(rect.width, rect.height) / 2
+    let center = CGPoint(x: rect.midX, y: rect.midY)
+    var mark = Path()
+    mark.move(to: CGPoint(x: center.x - radius, y: center.y - radius))
+    mark.addLine(to: CGPoint(x: center.x, y: center.y - radius))
+    mark.addRelativeArc(
+      center: center, radius: radius, startAngle: .degrees(-90), delta: .degrees(270))
+    mark.closeSubpath()
+    return mark
   }
   /// For the menu bar, which colors it.
   @MainActor static let menuIcon: NSImage = {
