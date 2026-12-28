@@ -10,7 +10,8 @@ extension DesktopTests {
   /// Uses the two real models and the muted fixture player, like WidgetTests.
   @MainActor struct CancelTests {
     /// A Bluetooth mode change stops the engine and can change the sample rate.
-    @Test func recordingContinuesWhenTheAudioRouteChanges() async throws {
+    @Test(.disabled(if: onGitHub, "Measures real time too closely for GitHub's virtual Mac"))
+    func recordingContinuesWhenTheAudioRouteChanges() async throws {
       let audio = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("Verification/Audio/dictation-2.wav")

@@ -35,6 +35,8 @@ struct SnapFolders: Codable, Equatable {
   /// The standard folder.
   let root: URL
   private(set) var folders = SnapFolders()
+  /// Runs while a file is being moved. A test takes a picture here, so the two always overlap.
+  var whileMoving: () -> Void = {}
   /// The chosen folder the last new snap could not go into.
   private(set) var missed: URL?
   private let pinsFile: URL, foldersFile: URL
@@ -180,7 +182,9 @@ struct SnapFolders: Codable, Equatable {
     let target = Self.free(file.deletingPathExtension().lastPathComponent, file.pathExtension, in: chosen)
     do {
       // Off the main thread: another drive means copying the whole file.
-      try await Task.detached { try Self.move(file, to: target) }.value
+      let moving = Task.detached { try Self.move(file, to: target) }
+      whileMoving()
+      try await moving.value
       // A picture taken while the file was moving may have said otherwise.
       missed = nil
       return target
