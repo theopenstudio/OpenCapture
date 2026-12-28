@@ -249,26 +249,46 @@ enum ScreenPicture {
     for (screen, _, line) in panels { line.path = Self.path(points, screen.frame.origin) }
     CATransaction.commit()
   }
-  private func show(_ loop: LoopFinder.Loop, _ number: Int, _ panel: NSPanel, _ screen: NSScreen) {
-    let holder = CALayer()
-    let ring = Self.line(scale: screen.backingScaleFactor)
-    let path = Self.path(loop.points, screen.frame.origin).mutableCopy()!
+  /// Where the number sits: on the line, at its upper right, and always on the screen.
+  static func badge(_ loop: LoopFinder.Loop, in screen: CGRect) -> CGPoint {
+    let box = loop.bounds
+    let spot = loop.points.max {
+      ($0.x - box.minX) / box.width + ($0.y - box.minY) / box.height
+        < ($1.x - box.minX) / box.width + ($1.y - box.minY) / box.height
+    } ?? CGPoint(x: box.maxX, y: box.maxY)
+    let edge = badgeSize / 2 + 2
+    return CGPoint(
+      x: min(max(spot.x, screen.minX + edge), screen.maxX - edge),
+      y: min(max(spot.y, screen.minY + edge), screen.maxY - edge))
+  }
+  static let badgeSize: CGFloat = 26
+  /// The closed line with its number.
+  static func ring(_ loop: LoopFinder.Loop, _ number: Int, in screen: CGRect, scale: CGFloat) -> CALayer {
+    let holder = CALayer(), ring = line(scale: scale)
+    let path = path(loop.points, screen.origin).mutableCopy()!
     path.closeSubpath()
     ring.path = path
-    let badge = CATextLayer()
-    badge.string = NSAttributedString(
-      string: "\(number)",
-      attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .bold), .foregroundColor: NSColor.black])
-    badge.alignmentMode = .center
-    badge.contentsScale = screen.backingScaleFactor
-    badge.backgroundColor = Self.green.cgColor
-    badge.cornerRadius = 11
-    let corner = CGPoint(
-      x: min(loop.bounds.maxX - screen.frame.minX, screen.frame.width - 24),
-      y: min(loop.bounds.maxY - screen.frame.minY, screen.frame.height - 24))
-    badge.frame = CGRect(x: corner.x - 6, y: corner.y - 10, width: 22, height: 19)
+    let font = NSFont.monospacedDigitSystemFont(ofSize: 16, weight: .bold)
+    let label = NSAttributedString(
+      string: "\(number)", attributes: [.font: font, .foregroundColor: NSColor.black])
+    let size = label.size(), width = max(badgeSize, ceil(size.width) + 14)
+    let center = badge(loop, in: screen), badge = CALayer(), text = CATextLayer()
+    badge.backgroundColor = green.cgColor
+    badge.cornerRadius = badgeSize / 2
+    badge.frame = CGRect(
+      x: center.x - screen.minX - width / 2, y: center.y - screen.minY - badgeSize / 2, width: width,
+      height: badgeSize)
+    text.string = label
+    text.alignmentMode = .center
+    text.contentsScale = scale
+    text.frame = CGRect(x: 0, y: (badgeSize - ceil(size.height)) / 2, width: width, height: ceil(size.height))
+    badge.addSublayer(text)
     holder.addSublayer(ring)
     holder.addSublayer(badge)
+    return holder
+  }
+  private func show(_ loop: LoopFinder.Loop, _ number: Int, _ panel: NSPanel, _ screen: NSScreen) {
+    let holder = Self.ring(loop, number, in: screen.frame, scale: screen.backingScaleFactor)
     panel.contentView?.layer?.addSublayer(holder)
     let fade = CABasicAnimation(keyPath: "opacity")
     fade.fromValue = 1

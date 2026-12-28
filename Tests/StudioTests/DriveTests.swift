@@ -30,6 +30,15 @@ import Testing
   }
   private func exists(_ url: URL?) -> Bool { url.map { Files.fm.fileExists(atPath: $0.path) } ?? false }
 
+  @Test func aTallOrWidePictureIsShownWhole() {
+    let card = CGSize(width: 240, height: 140)
+    for (w, h) in [(1600.0, 1000.0), (1920, 1080), (640, 400), (1024, 768)] {
+      #expect(DriveImage.fills(CGSize(width: w, height: h), card))
+    }
+    for (w, h) in [(600.0, 1400.0), (1000, 1000), (2400, 300)] {
+      #expect(!DriveImage.fills(CGSize(width: w, height: h), card))
+    }
+  }
   @Test func aMagicCaptureIsKeptForGood() throws {
     let b = SnapBench()
     defer { b.end() }
@@ -182,6 +191,15 @@ import Testing
     let said = entry("Hello", app: "Mail"), time = said.date.formatted(date: .omitted, time: .shortened)
     #expect(DriveList.caption(.words(said)) == "Words in Mail, \(time)")
     #expect(DriveList.caption(.words(entry("Hello"))).hasPrefix("Words, "))
+    // The count is in the caption, so it covers nothing of the picture.
+    func shelf(_ files: [String]) -> Capture {
+      .prompt(Shelf(text: "Look", shots: files.enumerated().map {
+        Shot(number: $0 + 1, url: URL(fileURLWithPath: "/tmp/" + $1), start: 0, end: 1)
+      }), held: false)
+    }
+    #expect(DriveList.caption(shelf(["1.png"])).hasPrefix("Magic Capture, ") && !DriveList.caption(shelf(["1.png"])).contains("picture"))
+    #expect(DriveList.caption(shelf(["1.png", "2.png"])).hasPrefix("Magic Capture, 2 pictures, "))
+    #expect(DriveList.caption(shelf(["1.png", "2.mp4"])).hasPrefix("Magic Capture, 2 captures, "))
     #expect(DriveList.when(said.date) == "today at \(time)")
     let now = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 27, hour: 12))!
     let day = { (count: Double) in DriveList.when(now.addingTimeInterval(-count * 24 * 3600), now: now) }
