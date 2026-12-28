@@ -320,6 +320,8 @@ final class SnapPickerView: NSView {
     if from == nil { point(at: nil) }
   }
   override func mouseMoved(with event: NSEvent) {
+    // Another app coming to the front takes the keyboard, and with it Esc and Return.
+    if !unseen, window?.isKeyWindow == false { window?.makeKey() }
     point(at: global(event))
     setCursor()
   }

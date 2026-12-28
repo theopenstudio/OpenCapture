@@ -108,6 +108,12 @@ import Testing
     s.showsQuickSettings = true
     size(s, 380, QuickSettings.height + 48)
     try capture(s, "22-held-settings")
+    s.receipt = ""
+    s.showsQuickSettings = false
+    s.widgetHovered = false
+    s.shelf = Shelf(text: "Make this red", lost: true)
+    s.shelfOpen = true
+    try capture(s, "26-circle-without-picture")
   }
 
   @Test func recordingLooksTheSameInEveryMode() throws {

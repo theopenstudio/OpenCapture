@@ -15,10 +15,12 @@ import Testing
   /// Real key routing and timing, with a stand-in for the recorder and the picker.
   private final class Bench {
     let keys = Keys()
-    var phase = Phase.idle, agentTake = false, log = [String]()
+    var phase = Phase.idle, agentTake = false, log = [String](), clock = 0.0
     init(snap: BindingKey) {
       keys.agentKey = .init(3)
       keys.snapKey = snap
+      // A busy Mac must not make a quick press look slow.
+      keys.now = { [unowned self] in clock }
       keys.phase = { [unowned self] in phase }
       keys.agentTake = { [unowned self] in agentTake }
       keys.onHold = { [unowned self] in handle("dictate", $0) }
@@ -26,6 +28,10 @@ import Testing
       keys.onAgentInterrupted = { [unowned self] in
         log.append("interrupted")
         (phase, agentTake) = (.idle, false)
+      }
+      keys.onHoldInterrupted = { [unowned self] in
+        log.append("hold interrupted")
+        phase = .idle
       }
       keys.onAction = { [unowned self] in log.append("action \($0)") }
       keys.onSnap = { [unowned self] in log.append("snap") }
@@ -50,6 +56,19 @@ import Testing
     #expect(b.log == ["snap"])
     // The key alone, or with other modifiers, belongs to the app in front.
     #expect(!keys.route(.down(19, 8, false)) && !keys.route(.up(19)))
+  }
+  /// ⌥⌘S starts with the dictation keys. Pressed slowly, dictation has begun by then.
+  @Test func aSnapChordWithTheDictationKeysTakesOver() async throws {
+    let b = Bench(snap: BindingKey(10, 1)), keys = b.keys
+    _ = keys.route(.flags(10))
+    for _ in 0..<300 where b.phase == .idle { try await pause(10) }
+    #expect(b.phase == .recording)
+    b.clock = 0.4
+    #expect(keys.route(.down(1, 10, false)) && keys.route(.up(1)))
+    _ = keys.route(.flags(0))
+    for _ in 0..<300 where !b.log.contains("snap") { try await pause(10) }
+    #expect(Array(b.log.prefix(3)) == ["dictate start", "hold interrupted", "snap"])
+    #expect(b.phase == .idle && b.log.filter { $0 == "snap" }.count == 1)
   }
   @Test func theSnapChordDoesNothingWhileAShortcutIsLearned() async throws {
     let b = Bench(snap: usual)
@@ -77,7 +96,7 @@ import Testing
       try await pause()
       // Swallowed during a take, and the take goes on until the keys are let go.
       b.keys.snapKey = .init(mods, 1)
-      try await pause(1000)
+      b.clock += 1.1
       snap(.init(mods, 1))
       try await release()
       #expect(b.log == ["\(name) start", "\(name) finish"])

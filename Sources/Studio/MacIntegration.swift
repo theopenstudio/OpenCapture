@@ -291,6 +291,7 @@ extension BindingKey {
 }
 final class Keys {
   private(set) var port: CFMachPort?
+  var now: () -> Double = { ProcessInfo.processInfo.systemUptime }
   private var source: CFRunLoopSource?
   private var router = ShortcutRouter()
   var hold = HoldShortcut()
@@ -304,6 +305,9 @@ final class Keys {
   var onAgentHold: (HoldEffect) -> Void = { _ in }
   /// Another key followed the agent keys at once, so they belonged to another app.
   var onAgentInterrupted: () -> Void = {}
+  /// The dictation keys turned out to be the start of the Snap shortcut.
+  var onHoldInterrupted: () -> Void = {}
+  private var holdStarted = 0.0
   private var agentHold = HoldShortcut(), agentPending: DispatchWorkItem?, agentStarted = 0.0
   /// Screen Snap is a single press. Its key stays ours until it comes up.
   var snapKey: BindingKey?
@@ -415,7 +419,7 @@ final class Keys {
       if effect == .arm {
         let work = DispatchWorkItem { [weak self] in
           guard let self, let action = self.agentHold.fire() else { return }
-          self.agentStarted = ProcessInfo.processInfo.systemUptime
+          self.agentStarted = self.now()
           self.onAgentHold(action)
         }
         agentPending = work
@@ -424,7 +428,7 @@ final class Keys {
         DispatchQueue.main.async { self.onAgentHold(effect) }
       }
     } else if !consumed, case .down(_, _, false) = input, agentTake(), !locked(),
-      ProcessInfo.processInfo.systemUptime - agentStarted < 1
+      now() - agentStarted < 1
     {
       DispatchQueue.main.async { self.onAgentInterrupted() }
     }
@@ -443,10 +447,11 @@ final class Keys {
       snapHeld = key
       passBy(input)
       guard phase() == .idle else {
-        // Agent keys that turned out to start this shortcut give way to it.
-        if agentTake(), !locked(), ProcessInfo.processInfo.systemUptime - agentStarted < 1 {
+        // Hold keys that turned out to start this shortcut give way to it.
+        let agent = agentTake()
+        if !locked(), agent || usesHold, now() - (agent ? agentStarted : holdStarted) < 1 {
           DispatchQueue.main.async {
-            self.onAgentInterrupted()
+            if agent { self.onAgentInterrupted() } else { self.onHoldInterrupted() }
             self.onSnap()
           }
         }
@@ -482,7 +487,7 @@ final class Keys {
     {
       agentPending?.cancel()
     }
-    _ = router.handle(input, time: ProcessInfo.processInfo.systemUptime, phase: phase(), bindings: [:])
+    _ = router.handle(input, time: now(), phase: phase(), bindings: [:])
   }
   /// Applies one keyboard event to the shortcuts. True means it was ours to swallow.
   func route(_ input: KeyEvent) -> Bool {
@@ -499,6 +504,7 @@ final class Keys {
         if effect == .arm {
           let work = DispatchWorkItem { [weak self] in
             guard let self, let action = self.hold.fire() else { return }
+            self.holdStarted = self.now()
             self.onHold(action)
           }
           pending = work
@@ -512,7 +518,7 @@ final class Keys {
     }
     if routeAgent(input) { return true }
     let (action, consume) = router.handle(
-      input, time: ProcessInfo.processInfo.systemUptime, phase: phase(),
+      input, time: now(), phase: phase(),
       bindings: regular)
     if let action { DispatchQueue.main.async { self.onAction(action) } }
     return consume

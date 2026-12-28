@@ -56,7 +56,8 @@ extension Studio {
   func deliverPrompt() {
     let wanted = keepsPrompt
     keepsPrompt = false
-    guard magicPastes, !wanted, setup == nil, let shelf, shelf.unheard == nil, !shelf.missed
+    guard magicPastes, !wanted, setup == nil, let shelf, shelf.unheard == nil, !shelf.missed,
+      !shelf.lost
     else { return }
     pasteShelf(orOpen: true)
   }

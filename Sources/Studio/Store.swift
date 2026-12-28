@@ -111,6 +111,11 @@ enum Page: String, CaseIterable {
   @Published var addition = "" { didSet { if adding { onHUD(true) } } }
   /// A local model is changing the words on show.
   @Published var working = false
+  /// The change the card waits for, and how many still use the model.
+  var changeID: UUID?, changes = 0
+  /// What to record as soon as the paste is done.
+  var afterPaste: CaptureMode?
+  var quitting = false
   @Published var showsQuickSettings = false { didSet { if showsQuickSettings != oldValue { onHUD(true) } } }
   var snapPicker: SnapPicking?, snapFilm: SnapFilming?
   var snapPicture: (SnapTarget, [CGWindowID]) async throws -> CGImage = { _, _ in
@@ -131,6 +136,8 @@ enum Page: String, CaseIterable {
   let trail = PointerTrail()
   var shelfFolder = ShelfFolder()
   var pictures = [Task<Shot?, Never>](), takeFolder: URL?, lastNumber = 0, missedCircles = false
+  /// macOS did not give a picture that was asked for.
+  var lostCircles = false
   var tracksPointer = false
   var screenAllowed: () -> Bool = { ScreenPicture.allowed }
   /// How long to wait for macOS to hand over a picture.
@@ -247,6 +254,7 @@ enum Page: String, CaseIterable {
     keys.agentTake = { [weak self] in self?.agentTake ?? false }
     keys.onAgentHold = { [weak self] in self?.agentGesture($0) }
     keys.onAgentInterrupted = { [weak self] in self?.abandonAgentTake() }
+    keys.onHoldInterrupted = { [weak self] in self?.abandonTake() }
     keys.onSnap = { [weak self] in self?.snap() }
     updateAgentKey()
     trail.onCircle = { [weak self] loop, screen in
@@ -470,10 +478,29 @@ enum Page: String, CaseIterable {
         begin()
       }
     case .lock: act(.lock)
-    case .finish: if !agentTake, phase == .recording || phase == .paused { finish() }
-    case .cancel: if !agentTake, phase == .recording || phase == .paused { cancel() }
+    case .finish:
+      forgetWaiting(.speech)
+      if !agentTake, phase == .recording || phase == .paused { finish() }
+    case .cancel:
+      forgetWaiting(.speech)
+      if !agentTake, phase == .recording || phase == .paused { cancel() }
     case .arm, .disarm: break
     }
+  }
+  /// The keys came up before the paste was done.
+  func forgetWaiting(_ mode: CaptureMode) {
+    if afterPaste == mode, !recordingLocked { afterPaste = nil }
+  }
+  func pasteEnded() {
+    pasting = false
+    guard let mode = afterPaste else { return }
+    afterPaste = nil
+    begin(agent: mode == .magic)
+  }
+  /// The dictation keys turned out to be the start of the Snap shortcut.
+  func abandonTake() {
+    guard !agentTake, phase == .recording, !recordingLocked, !cancelling else { return }
+    discardSilently()
   }
   func act(_ action: Action) {
     if cancelling {
@@ -581,11 +608,22 @@ enum Page: String, CaseIterable {
     ask = ""
     reshapeReady?.cancel()
     reshapeReady = nil
-    Task { await reshaper.stop() }
+    // The result card may be using the same model. It stops it when it is done.
+    if changes == 0 { Task { await reshaper.stop() } }
+  }
+  /// Called when the result card is done with the model.
+  func releaseReshaper() async {
+    changes -= 1
+    if changes == 0, reshapeReady == nil { await reshaper.stop() }
   }
   func begin(agent: Bool = false) {
+    // A paste takes a few seconds when it has pictures. Keys still held then start the take.
+    guard !pasting else {
+      afterPaste = agent ? .magic : .speech
+      return
+    }
     // A video may be using the microphone, and the widget shows one thing at a time.
-    guard !pasting, snapState == .off else { return }
+    guard snapState == .off else { return }
     guard ready, !warming else {
       log(.recordingFailed, outcome: warming ? "warming_models" : "models_unavailable")
       toast(warming ? "Warming local models" : "Open Settings to prepare models", "cpu")
@@ -1076,7 +1114,16 @@ enum Page: String, CaseIterable {
       }
     }
   }
+  /// A video that is being recorded is finished first, so the file is complete.
+  private func settleSnap() async {
+    quitting = true
+    snapPicker?.cancel()
+    if snapState == .filming { finishSnap() }
+    let limit = uptime + 16
+    while snapState != .off, uptime < limit { try? await Task.sleep(nanoseconds: 30_000_000) }
+  }
   func shutdown() async {
+    await settleSnap()
     timer?.invalidate()
     keys.stop()
     trail.stop()

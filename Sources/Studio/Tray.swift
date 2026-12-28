@@ -227,10 +227,10 @@ struct TrayView: View {
       if s.pastedShelf != nil { Divider() }
     }
     if let last = s.pastedShelf {
-      prompt("Last pasted", last) {
+      prompt(last.pasted ? "Last pasted" : "Before that", last) {
         link("Bring back", "Hold it again") {
-          close(true)
-          s.bringBack()
+          // Coming back to the other app would fold it again.
+          leave { s.bringBack() }
         }
         link("Copy", "Copy it") {
           _ = s.clipboard.put(PromptText.withLinks(last.text, files: last.files))
@@ -269,8 +269,7 @@ struct TrayView: View {
   private var footer: some View {
     HStack(spacing: 14) {
       Button {
-        close(true)
-        s.snap()
+        leave { s.snap() }
       } label: {
         HStack(spacing: 5) {
           ModeIcon(mode: .snap, size: 13)

@@ -16,7 +16,7 @@ enum ShelfBox {
     NSSize(
       width: width,
       height: 92 + CGFloat(lines(shelf.words)) * 17 + (shelf.shots.isEmpty ? 0 : 66)
-        + (shelf.missed ? 34 : 0) + (shelf.unheard == nil ? 0 : 34))
+        + (shelf.missed ? 34 : 0) + (shelf.lost ? 34 : 0) + (shelf.unheard == nil ? 0 : 34))
   }
 }
 /// The prompt waiting to be pasted: words that can be edited, and the pictures.
@@ -61,6 +61,10 @@ struct ShelfView: View {
           Button("Sound Settings") { s.openSoundSettings() }.fontWeight(.semibold)
             .foregroundStyle(jade).fixedSize()
         }.font(.system(size: 11.5)).frame(height: 24)
+      }
+      if shelf.lost {
+        Text("A circle has no picture. macOS did not give one.").foregroundStyle(.orange)
+          .font(.system(size: 11.5)).frame(height: 24)
       }
       if shelf.missed {
         HStack {

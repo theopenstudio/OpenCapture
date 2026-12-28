@@ -176,6 +176,96 @@ func snapImage(_ width: Int = 60, _ height: Int = 40) -> CGImage {
     b.s.snapPicture = { _, _ in snapImage() }
     _ = try await b.snapPicture()
   }
+  /// Quitting in the middle of a video still leaves a complete file.
+  @Test func quittingFinishesTheVideo() async throws {
+    let b = SnapBench()
+    defer { b.end() }
+    b.film.slow = true
+    b.s.library.preferences.snapPaste = .snap
+    b.s.snap()
+    b.picker.choose(SnapChoice(target: b.anywhere, video: true))
+    #expect(b.s.snapState == .filming)
+    await b.s.shutdown()
+    #expect(b.film.stopped == 1 && b.s.snapState == .off)
+    #expect(b.s.snaps.snaps.map(\.kind) == [.video])
+  }
+  @Test func aPromptThatWasWaitingStillWaitsAfterTheNextOnePastes() async throws {
+    let b = SnapBench()
+    defer { b.end() }
+    b.s.putOnShelf("First", words: [], shots: [])
+    b.s.foldShelf()
+    let target = FakeTarget("com.example.chat", b.board)
+    b.s.promptTarget = { target }
+    b.s.putOnShelf("Second", words: [], shots: [])
+    b.s.deliverPrompt()
+    try await b.until { b.s.shownPrompt != nil }
+    #expect(target.got == ["Second"] && b.s.pastedShelf?.text == "Second")
+    #expect(b.s.shelf?.text == "First" && !b.s.shelfOpen)
+    // Once it has been pasted too, nothing waits.
+    b.s.pasteShelf()
+    try await b.until { target.got.count == 2 && !b.s.pasting }
+    #expect(target.got.last == "First" && b.s.shelf == nil)
+  }
+  @Test func aCircleWithoutItsPictureOpensThePrompt() async throws {
+    let b = SnapBench()
+    defer { b.end() }
+    let target = FakeTarget("com.example.chat", b.board)
+    b.s.promptTarget = { target }
+    b.s.screenLimit = 0.05
+    b.s.takePicture = { _ in throw Issue("No") }
+    b.s.agentTake = true
+    b.s.phase = .recording
+    var finder = LoopFinder(), found: LoopFinder.Loop?
+    for i in 0...60 where found == nil {
+      let a = Double(i) / 40 * 2.1 * .pi
+      found = finder.add(CGPoint(x: 300 + 70 * cos(a), y: 300 + 45 * sin(a)), at: Double(i) * 0.02)
+    }
+    let loop = try #require(found)
+    #expect(
+      b.s.circled(
+        loop, screen: CGRect(x: 0, y: 0, width: 800, height: 600), display: 1, scale: 1) == 1)
+    let shots = await b.s.collectPictures()
+    b.s.phase = .idle
+    b.s.putOnShelf("Make this red", words: [], shots: shots)
+    b.s.endAgentTake(keepingPictures: true)
+    b.s.deliverPrompt()
+    #expect(b.s.shelf?.lost == true && b.s.showsShelf && !b.s.pasting && target.got.isEmpty)
+    b.s.putOnShelf("Next", words: [], shots: [])
+    #expect(b.s.shelf?.lost == false)
+  }
+  /// Keys held during a paste start the take when it is done, and not if they came up.
+  @Test func holdingTheKeysDuringAPasteIsRemembered() async throws {
+    let b = SnapBench()
+    defer { b.end() }
+    b.s.pasting = true
+    b.s.gesture(.start)
+    #expect(b.s.afterPaste == .speech && b.s.phase == .idle)
+    b.s.gesture(.finish)
+    #expect(b.s.afterPaste == nil)
+    b.s.agentGesture(.start)
+    #expect(b.s.afterPaste == .magic)
+    b.s.pasteEnded()
+    #expect(b.s.afterPaste == nil && !b.s.pasting)
+  }
+  @Test func tossingAnotherSnapKeepsTheCardAndItsWords() async throws {
+    let b = SnapBench()
+    defer { b.end() }
+    let first = try await b.snapPicture()
+    b.s.dismissReceipt()
+    let second = try await b.snapPicture()
+    b.s.addWords()
+    b.s.addition = "Make it blue"
+    b.s.tossSnap(first)
+    #expect(b.s.snaps.snaps.map(\.id) == [second.id])
+    #expect(b.s.shownSnap?.id == second.id && b.s.adding && b.s.addition == "Make it blue")
+  }
+  /// The model can be stopped under a change, for example when a dictation ends.
+  @Test func aModelThatIsGoneIsAnErrorNotACrash() async {
+    let engine = CleanupEngine()
+    await #expect(throws: (any Error).self) {
+      _ = try await engine.reshape("Hello", request: "Shorter")
+    }
+  }
   @Test func pinsSurviveARestartAndTossUndoes() async throws {
     let b = SnapBench()
     defer { b.end() }

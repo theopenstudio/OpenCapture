@@ -83,7 +83,7 @@ If a window or the clipboard changes while pasting, OpenSpeech stops and keeps t
 3. **Picture** is taken when you let go. **Video** records until you press ⇧⌘2 again or click the checkmark, with your voice if **Record my voice in videos** is on. A cancelled video goes to the Trash.
 4. **Use it.** The snap is copied, and a result card appears in the widget with **Copy**, **Path**, **Pin** and **Toss**. Rest on it for a large picture, or drag it into any app. The wand takes your words and pastes them with the snap as a prompt.
 
-The picker, OpenSpeech’s own windows and the widget are never in the picture. Screen Snap needs **Screen Recording** permission.
+The picker, the widget and the camera shelf are never in the picture. The OpenSpeech window is, when it is open where you snap. Screen Snap needs **Screen Recording** permission.
 
 - **Where snaps go.** Ordinary PNG and MP4 files in `~/Recordings/Snaps`, named without spaces. The folder is the record, so changes you make in Finder show up. Nothing is deleted on a timer. **Toss** moves a file to the Trash and can be undone.
 - **Under the camera.** Rest the pointer on the camera housing to drop down pinned and recent snaps. A display without one gets a thin tab at the top center, shown only while there are snaps.

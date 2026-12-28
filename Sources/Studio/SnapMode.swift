@@ -14,6 +14,8 @@ extension Studio {
     largeSnap = false
     adding = false
     addition = ""
+    working = false
+    changeID = nil
   }
   /// The shortcut and the button: start, give up picking, or finish a video.
   func snap() {
@@ -143,7 +145,7 @@ extension Studio {
     show(snap, copied ? "Copied to clipboard" : "Saved")
     if add { return addWords() }
     let paste = library.preferences.snapPaste ?? .off
-    guard paste != .off else { return }
+    guard paste != .off, !quitting else { return }
     Task {
       await keysReleased()
       guard shownSnap?.id == snap.id, let target = await waitForTarget() else { return }
@@ -151,6 +153,8 @@ extension Studio {
         guard await PromptPaste.run(
           [.text(snap.url.path)], style: .paths, files: [:], target: target, board: promptBoard)
         else { return }
+        // A very large picture is not kept during a paste, so put it back here.
+        if promptBoard.string(forType: .string) == snap.url.path { put(snap) }
       } else {
         guard target.isCurrent() else { return }
         target.paste()
@@ -212,7 +216,8 @@ extension Studio {
     do {
       try snaps.toss(snap)
       if shownSnap?.id == snap.id { clearResult() }
-      guard phase == .idle, snapState == .off else { return }
+      // Another result stays on show, with what was typed in it.
+      guard phase == .idle, snapState == .off, !showsResult else { return }
       toast(Self.tossed, "trash")
       receiptUntil = uptime + 5
     } catch {
@@ -225,6 +230,7 @@ extension Studio {
       toast("It is no longer in the Trash", "trash")
       return
     }
+    guard !adding else { return }
     show(snaps.snaps.first { $0.id == snap.id } ?? snap, "Back again")
   }
   static let tossed = "Moved to Trash"
@@ -277,6 +283,9 @@ extension Studio {
     adding = false
     addition = ""
     working = true
+    let change = UUID()
+    changeID = change
+    changes += 1
     onHUD(true)
     Task {
       var changed: String?
@@ -285,9 +294,11 @@ extension Studio {
         changed = try await reshaper.reshape(text, request: request)
         log(.transformed)
       } catch { log(.transformFailed, errorCode: (error as NSError).code) }
-      await reshaper.stop()
-      working = false
+      await releaseReshaper()
       // A new recording may have started meanwhile. It owns the widget now.
+      guard changeID == change else { return }
+      changeID = nil
+      working = false
       guard phase == .idle, previewText == text else { return }
       if let changed, !changed.isEmpty, clipboard.put(changed) {
         previewText = changed

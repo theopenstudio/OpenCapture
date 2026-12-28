@@ -47,7 +47,7 @@ Letting go pastes the prompt where the cursor is, like dictation. The prompt ope
 3. A picture is taken when you let go. A video starts, with your voice if "Record my voice in videos" is on. ⇧⌘2 or Done ends it.
 4. The result appears in the widget. Rest on it for a large picture. Drag it into any app.
 
-The picker, OpenSpeech's own windows and the widget are never in the picture.
+The picker, the widget and the camera shelf are never in the picture. The OpenSpeech window is an ordinary window, so it is.
 
 **Storage.** `~/Recordings/Snaps/`, ordinary PNG and MP4 files named without spaces. The folder is the record, so changes made in Finder are respected. Nothing is deleted on a timer. Toss moves a file to the Trash and can be undone. Cancelling a video tosses it the same way.
 

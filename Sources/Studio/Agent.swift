@@ -17,6 +17,10 @@ struct Shelf {
   var shared = false
   /// Circles were drawn without permission to take pictures.
   var missed = false
+  /// A circle has no picture because macOS did not give one.
+  var lost = false
+  /// It has reached an app. One that never did is not dropped for a newer prompt.
+  var pasted = false
   /// Nothing was heard. Holds the microphone's name, or "" when it is unknown.
   var unheard: String?
   var isEmpty: Bool {
@@ -372,8 +376,12 @@ extension Studio {
         recordingLocked = true
         onHUD(true)
       }
-    case .finish: if active { finish() }
-    case .cancel: if active { cancel() }
+    case .finish:
+      forgetWaiting(.magic)
+      if active { finish() }
+    case .cancel:
+      forgetWaiting(.magic)
+      if active { cancel() }
     case .arm, .disarm: break
     }
   }
@@ -415,7 +423,10 @@ extension Studio {
             number: number, url: url, start: start, end: end,
             thumbnail: NSImage(cgImage: image, size: request.area.size))
         } catch {
-          if !Task.isCancelled { self.log(.pictureFailed, errorCode: (error as NSError).code) }
+          if !Task.isCancelled {
+            self.lostCircles = true
+            self.log(.pictureFailed, errorCode: (error as NSError).code)
+          }
           return nil
         }
       })
@@ -434,6 +445,7 @@ extension Studio {
     circles = 0
     lastNumber = 0
     missedCircles = false
+    lostCircles = false
     guard !keepingPictures, !running.isEmpty else { return }
     running.forEach { $0.cancel() }
     Task {
@@ -456,7 +468,8 @@ extension Studio {
       pastedShelf = shelf
     }
     shelf = Shelf(
-      text: marked, shots: shots, folder: takeFolder, missed: missedCircles, unheard: unheard)
+      text: marked, shots: shots, folder: takeFolder, missed: missedCircles,
+      lost: lostCircles, unheard: unheard)
     shelfOpen = true
   }
   func removeShot(_ number: Int) {
@@ -498,6 +511,7 @@ extension Studio {
     // Something new may be waiting already. Keep both.
     if let current = shelf, !current.isEmpty { pastedShelf = current }
     shelf = last
+    shelf?.pasted = false
     clearResult()
     receipt = ""
     openShelf()
@@ -514,7 +528,8 @@ extension Studio {
     Task {
       await keysReleased()
       guard let target = await waitForTarget() else {
-        pasting = false
+        pasteEnded()
+        guard phase == .idle else { return }
         if orOpen { return openShelf() }
         shelfOpen = false
         toast("Click a text box, then \(pasteLabel)", "cursorarrow.click")
@@ -529,9 +544,12 @@ extension Studio {
       shelfOpen = false
       log(.promptPasted, outcome: done ? "\(style)" : "stopped")
       if done {
+        // One that was already waiting goes on waiting.
+        let older = pastedShelf.flatMap { $0.pasted ? nil : $0 }
         pastedShelf = waiting
         pastedShelf?.shared = true
-        shelf = nil
+        pastedShelf?.pasted = true
+        shelf = older
         receipt = Self.promptPasted
         receiptIcon = "checkmark"
         shownPrompt = waiting
@@ -540,6 +558,7 @@ extension Studio {
         shelf?.shared = true
         toast("Paste stopped · still held", "tray")
       }
+      pasteEnded()
     }
   }
   static let promptPasted = "Prompt pasted"
