@@ -18,8 +18,10 @@ extension Studio {
   static let faceless = "Recording without your camera"
 
   private var wantsFace: Bool {
-    guard !quitting, library.preferences.snapFace == true else { return false }
-    return snapState == .picking && pickingVideo || snapState == .filming && filmsFace
+    guard !quitting else { return false }
+    let always = library.preferences.snapFace == true
+    return snapState == .picking && pickingVideo && always
+      || snapState == .filming && filmsFace && (faceAsked ?? always)
   }
 
   /// Turns the camera and the bubble on or off to fit what is happening now.
@@ -130,7 +132,7 @@ extension Studio {
 
   /// The switch, here and in Settings. Turning it on is the only time the camera is asked for.
   func setFace(_ on: Bool) {
-    let picking = snapState == .picking
+    let picking = snapState == .picking, remembers = remembersPick
     func keep(_ value: Bool) {
       library.preferences.snapFace = value ? true : nil
       self.save()
@@ -145,7 +147,10 @@ extension Studio {
       Task {
         let allowed = await askCamera()
         if allowed { keep(true) }
-        if picking { startSnap(video: true) }
+        if picking {
+          startSnap(video: true)
+          remembersPick = remembers
+        }
       }
     default:
       if picking { closePicker() }
@@ -156,7 +161,7 @@ extension Studio {
     }
   }
 
-  private func closePicker() {
+  func closePicker() {
     snapState = .off
     pickingVideo = false
     snapPicker?.cancel()

@@ -426,7 +426,10 @@ import SwiftUI
     NSApp.activate(ignoringOtherApps: true)
   }
   @objc func bringBack() { studio.bringBack() }
-  @objc func snap() { studio.snap() }
+  @objc func snap() {
+    // While filming this item reads Finish Video.
+    if studio.snapState == .filming { studio.finishSnap() } else { studio.snap() }
+  }
   @objc func showSnaps() { studio.revealSnap(nil) }
   @objc func undoLastPaste() { studio.undo() }
   @objc func copyRecent(_ sender: NSMenuItem) {

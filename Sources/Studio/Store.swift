@@ -29,6 +29,10 @@ struct Preferences: Codable {
   /// Your face in screen videos, and where the bubble was left.
   var snapFace: Bool?
   var snapFaceSpot: FaceSpot?
+  var recordBinding: BindingKey?
+  var recordFaceBinding: BindingKey?
+  /// The picker opens on video, as it was last used.
+  var snapVideo: Bool?
   /// Nil uses the ones the Mac uses.
   var microphone: InputDevice?
   var camera: InputDevice?
@@ -109,7 +113,7 @@ enum Page: String, CaseIterable {
   @Published var unsaved = Set<String>()
   @Published var learning: Action?
   @Published var learningAgent = false
-  @Published var learningSnap = false
+  @Published var learningPress: PressShortcut?
   /// This take's prompt opens to be added to instead of being pasted.
   var keepsPrompt = false
   /// Agent mode: talk and circle things. The result waits on the shelf.
@@ -207,6 +211,12 @@ enum Page: String, CaseIterable {
   }
   var snapFile: URL?, snapStarted: Double?, addAfterSnap = false
   var snapFilmRunning = false, filmSeconds = 0.0
+  /// Pictures taken during a video that macOS is still working on.
+  var filmPictures = [UUID: Task<Void, Never>]()
+  @Published var filmNote: String?
+  var filmNoteUntil = 0.0
+  /// The camera is being asked for before a recording, and what is picked is remembered.
+  var askingToRecord = false, remembersPick = false
   // Your face in the video. See FaceMode.swift.
   var faceSource: FaceSource?
   let faceFeed = FaceFeed()
@@ -219,6 +229,8 @@ enum Page: String, CaseIterable {
   var pickingVideo = false
   /// This video is being made with your face in it.
   @Published var filmsFace = false
+  /// What the record keys said about your face, for this video only. Nil follows the setting.
+  var faceAsked: Bool?
   /// Why this video has no face, although one was asked for.
   @Published var faceNote: String?
   var snapSound: Bool { (library.preferences.snapSound ?? true) && mic }
@@ -387,6 +399,7 @@ enum Page: String, CaseIterable {
     keys.onAgentInterrupted = { [weak self] in self?.abandonAgentTake() }
     keys.onHoldInterrupted = { [weak self] in self?.abandonTake() }
     keys.onSnap = { [weak self] in self?.snap() }
+    keys.onRecord = { [weak self] in self?.record(face: $0) }
     keys.sessionOn = { [weak self] in self?.inSession ?? false }
     keys.onSession = { [weak self] in self?.capture($0, video: $1) }
     spaceFolded = defaults.bool(forKey: Self.foldedKey)
@@ -580,13 +593,11 @@ enum Page: String, CaseIterable {
           "\(binding.label) overlaps Magic Capture's \(own.label). Choose different keys."
         return
       }
-      if let own = self.chosenSnap,
-        !SnapShortcut.isFree(own, next, agent: self.agentShortcut(beside: next))
-      {
-        self.message = "\(binding.label) overlaps Screen Snap's \(own.label). Choose different keys."
+      if let clash = self.pressClash(binding, next, agent: self.agentShortcut(beside: next)) {
+        self.message = clash
         return
       }
-      let before = self.agentShortcut, snapped = self.snapShortcut != nil
+      let before = self.agentShortcut, pressed = self.pressShortcuts
       self.library.preferences.bindings = next
       self.keys.bindings = next
       self.updateAgentKey()
@@ -594,18 +605,18 @@ enum Page: String, CaseIterable {
         self.message =
           self.agentShortcut.map { "Magic Capture moved to \($0.label), so both can work." }
           ?? "Magic Capture needs its own keys now. Choose them below."
-      } else if snapped, self.snapShortcut == nil {
-        self.message = Studio.snapNeedsKeys
+      } else if let lost = self.lostKeys(since: pressed) {
+        self.message = lost
       }
       self.save()
     }
   }
   func stopLearning() {
-    guard learning != nil || learningAgent || learningSnap || keys.learn != nil else { return }
+    guard learning != nil || learningAgent || learningPress != nil || keys.learn != nil else { return }
     keys.endLearn()
     learning = nil
     learningAgent = false
-    learningSnap = false
+    learningPress = nil
   }
   func gesture(_ effect: HoldEffect) {
     if cancelling {
@@ -1427,6 +1438,7 @@ enum Page: String, CaseIterable {
   }
   func shutdown() async {
     await settleSnap()
+    for picture in filmPictures.values { await picture.value }
     await settleDemo()
     faceSource?.stop()
     timer?.invalidate()

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.23.0
+
+- Record your screen with one shortcut. **⌥⌘2** records the whole display under the pointer at once, and finishes it when pressed again. **⌥⇧⌘2** does the same with your face. Both can be changed in **Settings → Shortcuts**.
+- While a video records, **⇧⌘2** now takes a picture and the video goes on. It used to finish the video. The recording pill has a camera button that does the same.
+- The picker shows **Picture**, **Video** and **Video + face** side by side, and opens on the one you used last. Press **P**, **V**, or **C** or **F**.
+- During a hands-free Magic Capture, the record keys add a video of the display to it.
+
 ## 1.22.0
 
 - Choose the microphone and camera on the widget. Right-click it, at any moment, and open **Microphone** or **Camera**. Both are also in the small Settings box of the widget, and in **Settings** as **Microphone to use** and **Camera to use**. **Same as Mac** is the standard choice, and your Mac's own sound input is never changed.

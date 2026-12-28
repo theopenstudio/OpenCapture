@@ -16,7 +16,7 @@ OpenCapture has three ways to capture, each with its own shortcut and icon. Ever
 |---|---|---|
 | Speech | Hold ⌥⌘ | Your words, pasted |
 | [Magic Capture](#magic-capture-show-an-ai-what-you-mean) | Hold ⌃⌥ | Your words and what you circled, pasted when you let go |
-| [Screen Snap](#screen-snap) | Press ⇧⌘2 | A picture or video of the screen, saved, copied and ready to use |
+| [Screen Snap](#screen-snap) | Press ⇧⌘2, or ⌥⌘2 to record at once | A picture or video of the screen, saved, copied and ready to use |
 
 [FEATURES.md](FEATURES.md) lists everything OpenCapture can do. The **Features** page in the app has the same list with your own shortcuts, and can record a demo of any of them.
 
@@ -86,7 +86,7 @@ Go hands-free and Magic Capture becomes a session. Hold ⌃⌥, tap Space and le
 | ⌃⇧W | The window under the pointer | A video of it |
 | ⌃⇧S | The display the pointer is on | A video of it |
 
-Press the video keys again, or click the red time in the pill, to finish a video. You can take pictures while one runs. ⇧⌘2 opens the usual picker and adds to the session too. OpenCapture has these keys only while a session runs, and a shortcut you chose for something else keeps its meaning. A letter means the key in its place on a US keyboard.
+Press the video keys again, or click the red time in the pill, to finish a video. You can take pictures while one runs. ⇧⌘2 opens the usual picker and adds to the session too, and while a video runs it takes a picture of the display under the pointer. ⌥⌘2 records that display into the session, and ⌥⇧⌘2 does it with your face. OpenCapture has these keys only while a session runs, and a shortcut you chose for something else keeps its meaning. A letter means the key in its place on a US keyboard.
 
 The **working space** above the pill shows everything in the order you made it, with the time. Rest the pointer on one to see it large; a video plays without sound. Click to choose several. **Paste** puts them in the text box you are in, **Copy** puts them on the clipboard, and you can drag them into any app. Recording goes on. The trash button takes one out of the prompt: a snap goes to the Trash. Click **captured** in the pill to fold the space away.
 
@@ -97,19 +97,23 @@ Finish with the checkmark or by tapping ⌃⌥, and the words, pictures and vide
 <img src="Verification/Widget/snap.png" width="374" alt="A finished snap with buttons for Add a prompt, Path, Pin, Toss and Copy">
 
 1. **Press ⇧⌘2.** The screen darkens slightly. If another shortcut already uses those keys, choose others under **Settings → Shortcuts**.
-2. **Pick.** Drag an area, click a window, or press Return for the whole screen. A bar switches between **Picture** and **Video**. Esc gives up.
-3. **Picture** is taken when you let go. **Video** records until you press ⇧⌘2 again or click the checkmark, with your voice if **Record my voice in videos** is on, and [your face](#your-face-in-a-video) if the camera is. The × asks whether to [save it](#cancelled-and-lost-recordings). Esc is left to the app you are filming.
+2. **Pick.** Drag an area, click a window, or press Return for the whole screen. A bar offers **Picture** (P), **Video** (V) and **Video + face** (C or F), and opens on the one you used last. Esc gives up.
+3. **Picture** is taken when you let go. **Video** records until you press ⌥⌘2 or click the checkmark, with your voice if **Record my voice in videos** is on. **Video + face** adds [your face](#your-face-in-a-video). The × asks whether to [save it](#cancelled-and-lost-recordings). Esc is left to the app you are filming.
 4. **Use it.** The snap is copied, and a small card appears above the Dock with **Copy**. Rest the pointer on it to open it: the picture, **Add a prompt**, and icons for **Path**, **Pin** and **Toss**. Rest on the picture to see it large, or drag it into any app. **Add a prompt** takes your words and pastes them with the snap.
+
+**Record at once.** Press **⌥⌘2** and the whole display under the pointer is recorded, with no picker. Press it again to finish. **⌥⇧⌘2** does the same with your face. **⌥⌘2** is always without it, whatever **Show my face in videos** says. Either one finishes a video that runs, however it was started. If macOS has not asked about the camera yet, it asks before the video starts. Without the camera, the screen is still recorded.
+
+**A picture while you record.** Press ⇧⌘2, or click the camera in the recording pill. A picture of the display under the pointer is saved and the video goes on. **Picture saved** shows over the pill. Take as many as you like.
 
 The picker, the widget and the camera shelf are never in the picture. The OpenCapture window is, when it is open where you snap. Screen Snap needs **Screen Recording** permission.
 
-- <a id="your-face-in-a-video"></a>**Your face in a video.** Off by default. Choose **Video** in the picker and click **Camera off** (or press C) to turn it on, or use **Show my face in videos** in **Settings → Screen Snap**. You appear, mirrored, in a round bubble you can drag while recording. The video draws you itself from your camera, so it works for areas, windows and the whole screen, and the bubble on screen is left out of it. The camera runs only while such a video is set up or recorded. Without a camera, or with it refused, busy or unplugged, the screen is still recorded and OpenCapture says so. It needs **Camera** permission, asked when you first turn it on, and nothing leaves your Mac.
+- <a id="your-face-in-a-video"></a>**Your face in a video.** Off by default. Choose **Video + face** in the picker (or press C or F), press ⌥⇧⌘2 for one video, or use **Show my face in videos** in **Settings → Screen Snap**. You appear, mirrored, in a round bubble you can drag while recording. The video draws you itself from your camera, so it works for areas, windows and the whole screen, and the bubble on screen is left out of it. The camera runs only while such a video is set up or recorded. Without a camera, or with it refused, busy or unplugged, the screen is still recorded and OpenCapture says so. It needs **Camera** permission, asked when you first turn it on, and nothing leaves your Mac.
 - **Where snaps go.** Ordinary PNG and MP4 files, named without spaces, in `~/Recordings/Snaps` unless you choose another folder. The folders are the record, so changes you make in Finder show up. Nothing is deleted on a timer. **Toss** moves a file to the Trash and can be undone.
 - **Your own folders.** Under **Settings → Screen Snap**, **Change…** picks a folder for pictures, and another for videos if you want them apart. **Reset** goes back. Changing folders moves, copies and deletes no file, and snaps in folders you chose before stay listed. A chosen folder may hold other things: only files OpenCapture saved there are listed, counted or tossed. It knows them by a mark on the file (the `app.openspeech.snap` extended attribute), so a renamed file stays listed, while one moved by a tool or service that drops the mark does not. In `~/Recordings/Snaps` every PNG and MP4 is listed, as before.
 - **When a folder is not there.** If a chosen folder is missing or cannot be written, such as an unplugged drive, the snap is saved in `~/Recordings/Snaps` and the card says so. A video is always recorded there first and moved when it is complete.
 - **Under the camera.** Rest the pointer on the camera housing to drop down pinned and recent snaps. A display without one gets a thin tab at the top center, shown only while there are snaps.
 - **Menu bar.** Click the icon for everything you captured, newest first. Click a snap to copy it, or drag it out. **Pinned** shows only the snaps you pinned.
-- **Settings.** Under **Settings → Screen Snap**, turn Screen Snap off, change its shortcut, choose whether a snap is pasted by itself (**Off**, **Snap** or **Path**; terminals always get the path), record your voice or not, show your face or not, hide the shelf under the camera, choose where pictures and videos are saved, and open the folder.
+- **Settings.** Under **Settings → Screen Snap**, turn Screen Snap off, change its three shortcuts (snap, record and record with face), choose whether a snap is pasted by itself (**Off**, **Snap** or **Path**; terminals always get the path), record your voice or not, show your face or not, hide the shelf under the camera, choose where pictures and videos are saved, and open the folder.
 
 Not there yet: pausing a video, recording sound from other apps, and recording several screens at once.
 
@@ -159,7 +163,9 @@ The top of the page shows how much space it all takes, and **Show in Finder** sh
 | Pause or resume | Widget controls | Hands-free recording or paused |
 | Cancel | Esc | Recording, paused, transcribing, or cleaning |
 | Magic Capture | Hold ⌃ ⌥, or ⌥ ⌘ if dictation uses ⌃ ⌥ | [Talk and circle](#magic-capture-show-an-ai-what-you-mean). Add Space for hands-free. |
-| Screen Snap | ⇧ ⌘ 2 | Press to [snap](#screen-snap), and again to finish a video. Ignored during a dictation. |
+| Screen Snap | ⇧ ⌘ 2 | Press to [snap](#screen-snap). While a video records it takes a picture. Ignored during a dictation. |
+| Record the screen | ⌥ ⌘ 2 | Press to record the whole display, and again to finish. Ignored during a dictation. |
+| Record with your face | ⌥ ⇧ ⌘ 2 | The same, with your face |
 | Capture in a session | ⌃ ⇧ A, W or S, with ⌘ for video | Only during a [hands-free Magic Capture](#capture-while-you-talk) |
 | Paste Back | ⌃ ⌘ V | Idle. Pastes a waiting Magic Capture prompt first, if there is one. |
 

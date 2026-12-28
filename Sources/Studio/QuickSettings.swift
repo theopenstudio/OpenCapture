@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The few settings worth changing from the widget, in a box right above it.
 struct QuickSettings: View {
-  static let width: CGFloat = 268, height: CGFloat = 301
+  static let width: CGFloat = 268, height: CGFloat = 331
   @ObservedObject var s: Studio
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -22,6 +22,10 @@ struct QuickSettings: View {
       ) { s.learn(.toggle) }
       shortcut(.magic, label: s.agentShortcut?.label, learning: s.learningAgent) { s.learnAgent() }
       shortcut(.snap, label: s.snapShortcut?.label, learning: s.learningSnap) { s.learnSnap() }
+      shortcut(
+        .snap, record: true, label: s.pressShortcuts[.record]?.label,
+        learning: s.learningPress == .record
+      ) { s.learnPress(.record) }
       divider
       HStack(spacing: 8) {
         Text("Paste Magic Capture when I let go").lineLimit(2)
@@ -88,19 +92,23 @@ struct QuickSettings: View {
     }.frame(height: 30)
   }
   private func shortcut(
-    _ mode: CaptureMode, label: String?, learning: Bool, _ learn: @escaping () -> Void
+    _ mode: CaptureMode, record: Bool = false, label: String?, learning: Bool,
+    _ learn: @escaping () -> Void
   ) -> some View {
-    HStack(spacing: 9) {
-      ModeIcon(mode: mode, size: 17).foregroundStyle(.white.opacity(0.85))
-      Text(mode.rawValue)
+    let title = record ? PressShortcut.record.title : mode.rawValue
+    return HStack(spacing: 9) {
+      Group {
+        if record { Image(systemName: "video") } else { ModeIcon(mode: mode, size: 17) }
+      }.frame(width: 17).foregroundStyle(.white.opacity(0.85))
+      Text(title)
       Spacer()
       Button(action: learn) {
         Text(learning ? "Press keys…" : label ?? "Off").font(.system(size: 12, weight: .semibold))
           .lineLimit(1).padding(.horizontal, 9).frame(minWidth: 68, minHeight: 22)
           .background(.white.opacity(learning ? 0.22 : 0.1), in: RoundedRectangle(cornerRadius: 7))
           .contentShape(Rectangle())
-      }.tip("Change the \(mode.rawValue) shortcut")
-        .accessibilityLabel("\(mode.rawValue) shortcut, \(label ?? "off"). Change")
+      }.tip("Change the \(title) shortcut")
+        .accessibilityLabel("\(title) shortcut, \(label ?? "off"). Change")
     }.frame(height: 30)
   }
   private var choices: some View {

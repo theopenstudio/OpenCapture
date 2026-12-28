@@ -351,7 +351,10 @@ extension Studio {
   /// Snap stays clear of the agent keys, so the two always change together.
   func updateAgentKey() {
     keys.agentKey = agentShortcut
-    keys.snapKey = snapShortcut
+    let presses = pressShortcuts
+    keys.snapKey = presses[.snap]
+    keys.recordKey = presses[.record]
+    keys.recordFaceKey = presses[.recordFace]
     objectWillChange.send()
   }
   func setAgentMode(_ on: Bool) {
@@ -378,17 +381,15 @@ extension Studio {
           : "\(chord.label) overlaps another shortcut. Choose different keys for Magic Capture."
         return
       }
-      if let own = self.chosenSnap,
-        !SnapShortcut.isFree(own, self.keys.bindings, agent: chord)
-      {
-        self.message = "\(chord.label) overlaps Screen Snap's \(own.label). Choose different keys."
+      if let clash = self.pressClash(chord, self.keys.bindings, agent: chord) {
+        self.message = clash
         return
       }
-      let snapped = self.snapShortcut != nil
+      let pressed = self.pressShortcuts
       self.library.preferences.agentBinding = chord
       self.library.preferences.agentOff = nil
       self.updateAgentKey()
-      if snapped, self.snapShortcut == nil { self.message = Studio.snapNeedsKeys }
+      if let lost = self.lostKeys(since: pressed) { self.message = lost }
       self.save()
     }
   }

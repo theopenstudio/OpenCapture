@@ -312,7 +312,11 @@ final class Keys {
   /// Screen Snap is a single press. Its key stays ours until it comes up.
   var snapKey: BindingKey?
   var onSnap: () -> Void = {}
+  /// The record keys work the same way. `onRecord` is told whether your face was asked for.
+  var recordKey: BindingKey?, recordFaceKey: BindingKey?
+  var onRecord: (Bool) -> Void = { _ in }
   private var snapHeld: Int?
+  private var pressKeys: [BindingKey] { [snapKey, recordKey, recordFaceKey].compactMap { $0 } }
   /// A hands-free Magic Capture is running, with keys of its own for pictures and videos.
   var sessionOn: () -> Bool = { false }
   var onSession: (SessionShortcut.Pick, Bool) -> Void = { _, _ in }
@@ -445,21 +449,28 @@ final class Keys {
       }
       let chord = BindingKey(mods, key), inSession = learn == nil && sessionOn()
       if inSession,
-        let wanted = SessionShortcut.match(chord, taken: Array(bindings.values) + [snapKey].compactMap { $0 })
+        let wanted = SessionShortcut.match(chord, taken: Array(bindings.values) + pressKeys)
       {
         snapHeld = key
         passBy(input)
         DispatchQueue.main.async { self.onSession(wanted.pick, wanted.video) }
         return true
       }
-      guard learn == nil, snapKey == chord else {
+      let press: (() -> Void)? =
+        learn != nil
+        ? nil
+        : chord == snapKey
+          ? { self.onSnap() }
+          : chord == recordKey
+            ? { self.onRecord(false) } : chord == recordFaceKey ? { self.onRecord(true) } : nil
+      guard let press else {
         if key == snapHeld { snapHeld = nil }  // Its release was never seen.
         return false
       }
       snapHeld = key
       passBy(input)
       if inSession {
-        DispatchQueue.main.async { self.onSnap() }
+        DispatchQueue.main.async { press() }
         return true
       }
       guard phase() == .idle else {
@@ -468,12 +479,12 @@ final class Keys {
         if !locked(), agent || usesHold, now() - (agent ? agentStarted : holdStarted) < 1 {
           DispatchQueue.main.async {
             if agent { self.onAgentInterrupted() } else { self.onHoldInterrupted() }
-            self.onSnap()
+            press()
           }
         }
         return true
       }
-      DispatchQueue.main.async { self.onSnap() }
+      DispatchQueue.main.async { press() }
       return true
     case .up(let key):
       guard key == snapHeld else { return false }
@@ -554,7 +565,7 @@ final class Keys {
     systemChords.register(
       SecureInputChords.needed(
         phase: phase(), holding: usesHold, bindings: bindings, agent: agentKey, snap: snapKey,
-        session: sessionOn()))
+        record: [recordKey, recordFaceKey].compactMap { $0 }, session: sessionOn()))
   }
   func stop() {
     systemChords.register([])

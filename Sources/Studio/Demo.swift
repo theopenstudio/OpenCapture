@@ -189,7 +189,10 @@ extension Studio {
   }
   /// The keys in use now, for the texts of the catalog.
   var featureKeys: [String: String] {
-    FeatureCatalog.keys(keys.bindings, magic: agentShortcut, snap: snapShortcut)
+    let presses = pressShortcuts
+    return FeatureCatalog.keys(
+      keys.bindings, magic: agentShortcut, snap: presses[.snap], record: presses[.record],
+      recordFace: presses[.recordFace])
   }
 }
 

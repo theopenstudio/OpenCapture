@@ -128,6 +128,9 @@ struct SnapWindow: Equatable {
 
   func setCamera(_ on: Bool) { bar.set(camera: on) }
 
+  /// One of the three choices in the bar. Picture leaves your camera setting as it is.
+  func setChoice(_ choice: SnapBarChoice) { bar.pick(choice) }
+
   /// The pointer's display is taken whole, whichever panel has the keyboard.
   func chooseScreen(else fallback: NSScreen) {
     let pointer = mouse()
@@ -191,10 +194,44 @@ private final class SnapPanel: NSPanel {
   override var canBecomeMain: Bool { false }
 }
 
+/// What the bar of the picker offers, side by side.
+enum SnapBarChoice: CaseIterable {
+  case picture, video, videoWithFace
+  var name: String {
+    switch self {
+    case .picture: return "Picture"
+    case .video: return "Video"
+    case .videoWithFace: return "Video + face"
+    }
+  }
+  var help: String {
+    switch self {
+    case .picture: return "Take a picture (P)"
+    case .video: return "Record a video (V)"
+    case .videoWithFace: return "Record a video with your face in it (C or F)"
+    }
+  }
+  init?(key: String) {
+    switch key {
+    case "p": self = .picture
+    case "v": self = .video
+    case "c", "f": self = .videoWithFace
+    default: return nil
+    }
+  }
+}
+
 @MainActor final class SnapBarModel: ObservableObject {
   @Published var video = false
   @Published var camera = false
   var changed: (@MainActor (Bool, Bool) -> Void)?
+  var choice: SnapBarChoice { !video ? .picture : camera ? .videoWithFace : .video }
+  func pick(_ next: SnapBarChoice) {
+    let film = next != .picture, face = film ? next == .videoWithFace : camera
+    guard film != video || face != camera else { return }
+    (video, camera) = (film, face)
+    changed?(video, camera)
+  }
   func set(video on: Bool) {
     guard video != on else { return }
     video = on
@@ -216,12 +253,10 @@ private struct SnapBar: View {
   var body: some View {
     HStack(spacing: 12) {
       HStack(spacing: 2) {
-        part("Picture", video: false, help: "Take a picture (P)")
-        part("Video", video: true, help: "Record a video (V)")
+        ForEach(SnapBarChoice.allCases, id: \.self) { part($0) }
       }
       .padding(2)
       .background(Capsule().fill(.white.opacity(0.1)))
-      if model.video { cameraSwitch }
       Text("Drag an area, click a window, or press Return for the whole screen")
         .font(.system(size: 12))
         .foregroundStyle(.white)
@@ -232,37 +267,12 @@ private struct SnapBar: View {
     .fixedSize()
   }
 
-  private var cameraSwitch: some View {
-    let on = model.camera
+  private func part(_ choice: SnapBarChoice) -> some View {
+    let on = model.choice == choice
     return Button {
-      model.set(camera: !on)
+      model.pick(choice)
     } label: {
-      HStack(spacing: 5) {
-        Image(systemName: on ? "video.fill" : "video.slash")
-        Text(on ? "Camera on" : "Camera off")
-      }
-      .font(.system(size: 12, weight: .semibold))
-      .foregroundStyle(on ? snapDark : .white)
-      .padding(.horizontal, 12).padding(.vertical, 5)
-      .background(
-        Capsule().fill(
-          on
-            ? Color(.sRGB, red: snapGreen.red, green: snapGreen.green, blue: snapGreen.blue)
-            : .white.opacity(0.1)))
-      .contentShape(Capsule())
-    }
-    .buttonStyle(.plain)
-    .accessibilityLabel("Show my face")
-    .accessibilityValue(on ? "On" : "Off")
-    .tip("Your face in a bubble in the video (C)")
-  }
-
-  private func part(_ name: String, video: Bool, help: String) -> some View {
-    let on = model.video == video
-    return Button {
-      model.set(video: video)
-    } label: {
-      Text(name)
+      Text(choice.name)
         .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(on ? snapDark : .white)
         .padding(.horizontal, 12).padding(.vertical, 5)
@@ -274,9 +284,9 @@ private struct SnapBar: View {
         .contentShape(Capsule())
     }
     .buttonStyle(.plain)
-    .accessibilityLabel(name)
+    .accessibilityLabel(choice.name)
     .accessibilityAddTraits(on ? .isSelected : [])
-    .tip(help)
+    .tip(choice.help)
   }
 }
 
@@ -318,7 +328,7 @@ final class SnapPickerView: NSView {
     setAccessibilityRole(.group)
     setAccessibilityLabel("Pick what to snap")
     setAccessibilityHelp(
-      "Drag an area, click a window, or press Return for the whole screen. V switches to video. Escape closes this."
+      "Drag an area, click a window, or press Return for the whole screen. V picks video, C video with your face. Escape closes this."
     )
   }
   required init?(coder: NSCoder) { nil }
@@ -419,11 +429,11 @@ final class SnapPickerView: NSView {
     case 53: picker?.cancel()
     case 36, 76: picker?.chooseScreen(else: screen)
     default:
-      switch event.charactersIgnoringModifiers?.lowercased() {
-      case "v": picker.map { $0.setVideo(!$0.video) }
-      case "p": picker?.setVideo(false)
-      case "c": picker.map { if $0.video { $0.setCamera(!$0.camera) } }
-      default: break  // No beep.
+      // Any other key does nothing, without a beep.
+      if let key = event.charactersIgnoringModifiers?.lowercased(),
+        let choice = SnapBarChoice(key: key)
+      {
+        picker?.setChoice(choice)
       }
     }
   }

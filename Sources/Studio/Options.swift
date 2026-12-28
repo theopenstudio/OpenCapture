@@ -271,8 +271,9 @@ struct Options: View {
       ) { if preferences.agentOff != true { magicKeys } }
       SettingRow(
         "Screen Snap",
-        preferences.snapOff != true ? "Press once. Press again to finish a video" : "Turned off under Screen Snap"
+        preferences.snapOff != true ? "Press once. While a video runs it takes a picture" : "Turned off under Screen Snap"
       ) { if preferences.snapOff != true { snapKeys } }
+      if preferences.snapOff != true { recordRows }
     }
     SettingGroup("Start over") {
       SettingRow("Restore default shortcuts", "Also turns Magic Capture and Screen Snap on") {
@@ -282,7 +283,7 @@ struct Options: View {
           s.library.preferences.bindings = BindingKey.defaults
           s.library.preferences.agentBinding = nil
           s.library.preferences.agentOff = nil
-          s.library.preferences.snapBinding = nil
+          for press in PressShortcut.allCases { s.library.preferences[keysOf: press] = nil }
           s.library.preferences.snapOff = nil
           s.updateAgentKey()
           s.save()
@@ -295,9 +296,21 @@ struct Options: View {
       if s.learningAgent { s.stopLearning() } else { s.learnAgent() }
     }
   }
-  private var snapKeys: some View {
-    KeyButton(name: "Screen Snap", keys: s.snapShortcut?.label, learning: s.learningSnap) {
-      if s.learningSnap { s.stopLearning() } else { s.learnSnap() }
+  private var snapKeys: some View { pressKeys(.snap) }
+  private func pressKeys(_ press: PressShortcut) -> some View {
+    let learning = s.learningPress == press
+    return KeyButton(name: press.title, keys: s.pressShortcuts[press]?.label, learning: learning) {
+      if learning { s.stopLearning() } else { s.learnPress(press) }
+    }
+  }
+  private var recordRows: some View {
+    Group {
+      SettingRow(PressShortcut.record.title, "The whole display at once. Press again to finish") {
+        pressKeys(.record)
+      }
+      SettingRow(PressShortcut.recordFace.title, "The same, with your face for that video") {
+        pressKeys(.recordFace)
+      }
     }
   }
 
@@ -373,7 +386,8 @@ struct Options: View {
         "Screen Snap", "Take pictures and videos of the screen",
         isOn: Binding(get: { on }, set: { s.setSnap($0) }))
       if on {
-        SettingRow("Snap the screen", "Press once. Press again to finish a video") { snapKeys }
+        SettingRow("Snap the screen", "Press once. While a video runs it takes a picture") { snapKeys }
+        recordRows
       }
       SettingRow("Paste a snap by itself", "The snap, or the path to its file") {
         Choices(
@@ -389,7 +403,7 @@ struct Options: View {
         "Record my voice in videos", "With the microphone chosen in General",
         isOn: saved({ $0.snapSound ?? true }, { $0.snapSound = $1 }))
       SettingSwitch(
-        "Show my face in videos", "In a round bubble you can drag",
+        "Show my face in videos", "In a round bubble you can drag. The two record shortcuts decide for themselves",
         isOn: Binding(get: { preferences.snapFace == true }, set: { s.setFace($0) }))
       SettingRow("Camera to use", "For your face in videos. Also a right-click on the widget") { input(.camera) }
     }

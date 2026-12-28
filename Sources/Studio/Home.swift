@@ -432,7 +432,7 @@ private struct NowCard: View {
             Button("Save draft") { s.saveDraft() }.buttonStyle(.look(.quiet, small: true))
             Button("Discard") { s.discard() }.buttonStyle(.look(.danger, small: true))
           } else {
-            Button("Finish") { s.snap() }.buttonStyle(.look(.main, small: true))
+            Button("Finish") { s.finishSnap() }.buttonStyle(.look(.main, small: true))
             Button("Cancel") { s.cancelSnap() }.buttonStyle(.look(.quiet, small: true))
           }
         }

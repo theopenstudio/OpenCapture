@@ -32,6 +32,8 @@ This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text th
 **Screen Snap**
 
 - [Take a picture of your screen](#snap-picture)
+- [Record your screen with one shortcut](#snap-record)
+- [Take a picture while you record](#snap-during-video)
 - [Film your screen with your voice](#snap-video)
 - [Choose where snaps are saved](#snap-folder)
 - [Show your face in a video](#snap-face)
@@ -279,10 +281,32 @@ Press ⇧⌘2. Drag an area, click a window, or press Return for the whole scree
 
 *New in 1.10.0*
 
+<a id="snap-record"></a>
+### Record your screen with one shortcut
+
+Press ⌥⌘2 and the whole display under the pointer is recorded at once. Press ⌥⌘2 again to finish.
+
+- Press ⌥⇧⌘2 to record with your face. ⌥⌘2 is always without it, whatever **Show my face in videos** says.
+- Either of the two finishes a video that runs, however it was started.
+- During a hands-free Magic Capture the video becomes part of it.
+- Change both under **Settings → Shortcuts**.
+
+*New in 1.23.0*
+
+<a id="snap-during-video"></a>
+### Take a picture while you record
+
+While a video records, press ⇧⌘2 or click the camera in the pill. A picture of the display under the pointer is saved, and the video goes on.
+
+- Take as many as you like. Each one is an ordinary snap.
+- **Picture saved** shows over the pill.
+
+*New in 1.23.0*
+
 <a id="snap-video"></a>
 ### Film your screen with your voice
 
-Press ⇧⌘2, choose **Video**, and pick an area, a window or the whole screen. Press ⇧⌘2 again or click the checkmark to finish.
+Press ⇧⌘2, choose **Video**, and pick an area, a window or the whole screen. Press ⌥⌘2 or click the checkmark to finish.
 
 - Turn your voice off with **Record my voice in videos** in **Settings → Screen Snap**.
 - The wand finishes the video and lets you add a prompt to it.
@@ -305,9 +329,10 @@ Under **Settings → Screen Snap**, press **Change…** to pick a folder for pic
 <a id="snap-face"></a>
 ### Show your face in a video
 
-Press ⇧⌘2, choose **Video**, then click **Camera off** to turn the camera on. Your face appears in a round bubble. Drag it where you want it, also while recording.
+Press ⇧⌘2 and choose **Video + face**. Your face appears in a round bubble. Drag it where you want it, also while recording.
 
-- It starts off and is remembered. The switch is also **Show my face in videos** in **Settings → Screen Snap**.
+- Your choice is remembered. **Video** turns it off again, and the switch is also **Show my face in videos** in **Settings → Screen Snap**.
+- ⌥⇧⌘2 records the screen with your face for one video only.
 - It works for an area, a window and the whole screen. In a window video the bubble sits inside the window.
 - The camera is on only while such a video is set up or recorded, and you are mirrored, as on screen.
 - Without a camera, or with it unplugged or not allowed, the screen is still recorded and OpenCapture says so.

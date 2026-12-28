@@ -242,10 +242,10 @@ import Testing
     b.s.discard()
     try await b.until { b.s.receipt == Studio.tossed }
     #expect(b.s.drafts.drafts.isEmpty && b.s.snaps.snaps.count == 1)
-    // The shortcut finishes the video, whatever was asked.
+    // The record keys finish the video, whatever was asked.
     try await film(b)
     b.s.cancelSnap()
-    b.s.snap()
+    b.s.record()
     try await b.until { b.s.shownSnap != nil }
     #expect(b.s.snaps.snaps.count == 2 && !b.s.snapAsks)
     // Quitting during the question.
