@@ -532,13 +532,15 @@ extension DesktopTests {
       // Dictating over the open prompt shows the recording at once, and the
       // prompt stays folded afterwards.
       s.gesture(.start)
-      #expect(s.phase == .recording && !s.showsShelf && panel.frame.height == 42)
+      #expect(s.phase == .recording && !s.showsShelf)
+      #expect(WidgetSize.shows(s) != .shelf && panel.frame.height == WidgetSize.of(s).height)
       try await snapshot("recording-over-shelf")
       try await waitFor { s.elapsed > 1.5 }
       s.gesture(.finish)
       try await waitFor { s.phase == .idle }
       s.dismissReceipt()
-      #expect(s.shelf?.text == shelf.text && !s.showsShelf && panel.frame.height == 42)
+      #expect(s.shelf?.text == shelf.text && !s.showsShelf)
+      #expect(WidgetSize.shows(s) != .shelf && panel.frame.height == WidgetSize.of(s).height)
 
       // A cancelled take adds nothing and removes only its own picture.
       s.agentGesture(.start)
