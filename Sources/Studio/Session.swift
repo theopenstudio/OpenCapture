@@ -258,6 +258,8 @@ extension Studio {
   func pasteCaptured() {
     let files = pickedFiles
     guard inSession, !files.isEmpty, !sessionPasting else { return }
+    // In the tour nothing goes into another app.
+    if tourShowing { return note("Not pasted during the tour") }
     sessionPasting = true
     let session = sessionID
     Task {

@@ -207,7 +207,7 @@ extension Studio {
     panel.hasShadow = false
     panel.ignoresMouseEvents = true
     panel.hidesOnDeactivate = false
-    panel.level = .statusBar
+    panel.level = TourLevel.line
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
     panel.contentView = view
     return panel

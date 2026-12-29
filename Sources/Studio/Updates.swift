@@ -179,7 +179,7 @@ extension Studio {
     let blank = noteDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     return phase != .idle || !jobs.isEmpty || openingMicrophone || cancelling || asking || pasting || afterPaste != nil
       || snapState != .off || snapAsks || demo != nil || adding || working || changes > 0
-      || noting || !blank || !unsaved.isEmpty || installing != nil || setup != nil
+      || noting || !blank || !unsaved.isEmpty || installing != nil || setup != nil || touring
       // A waiting prompt is only safe when it is also in the Drive.
       || shelf != nil && !keepsPrompts
   }

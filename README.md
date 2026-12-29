@@ -40,7 +40,7 @@ The tested machine was an M3 Ultra Mac Studio with 96 GB of unified memory. The 
 
 1. **Install the app.** Download the ZIP above. If you’re on the releases page, choose **OpenCapture-1.25.1-macOS-arm64.zip** under Assets. The two “Source code” archives are for developers. Double-click the ZIP, drag the app to **Applications**, then open that copy.
 2. **Handle the first launch.** The app is signed with our own certificate and is not notarized by Apple. If macOS says it can’t verify the developer, first confirm that you downloaded the official release and trust it. After attempting to open the app, go to **System Settings → Privacy & Security → Open Anyway** and confirm. This applies to the unverified-developer prompt only. [Apple’s guide](https://support.apple.com/en-us/102445)
-3. **Follow the short setup.** It asks for the two permissions below, then lets you try the shortcuts.
+3. **Follow the short setup.** It asks for the two permissions below, then starts [the guided tour](#the-guided-tour).
 4. **Allow the microphone.** Click **Allow** when asked. In OpenCapture, open **Settings → General** to check all three permission rows. If you missed a prompt, click **Allow** beside the relevant row.
 5. **Enable Accessibility** for OpenCapture under **System Settings → Privacy & Security**. On macOS 27, the pane may be called **Device Control and Data Access**. This lets OpenCapture listen for shortcuts, identify the selected text and insert the result. If **Keyboard** still shows **Allow**, click it and allow **Input Monitoring** if prompted. Reopen OpenCapture if macOS asks. [Apple’s permission guide](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac)
 6. **Wait until Home says “Ready to dictate.”** Parakeet and Utter load automatically. You can skip the Models tab. The packaged app needs no account, API key, Terminal commands, Xcode, Python or separate model server.
@@ -49,6 +49,22 @@ The tested machine was an M3 Ultra Mac Studio with 96 GB of unified memory. The 
 To try **Paste Back**, click a different text field and press **Control + Command + V**. The latest transcript goes at the new caret or replaces the selection. A saved correction takes precedence.
 
 To copy something you said earlier, click the menu bar icon. It opens on the last thing you captured, with everything before it below: words, pictures, videos and prompts, newest first. Click one to copy it. Click **Words**, **Pictures**, **Videos**, **Prompts** or **Pinned** to see only those, and **Clear filter** to see everything again. **Open the Drive…** shows [all of it](#drive-everything-you-captured), large and with a search. Right-click the icon for a plain menu.
+
+### The guided tour
+
+A tour of about a minute and a half that you take by doing. It dims the screen, puts a spotlight on the one thing that matters, and shows your own shortcuts as keys that light up while you hold them. Everything happens in a small practice window with a text box and a picture of a cup. The real widget and the real snap picker work as usual.
+
+1. **Talk.** Hold the dictation shortcut, speak and let go. The words land in the practice box.
+2. **Or use the bar.** Click **Speech** on the widget, speak, then click the checkmark.
+3. **Take a picture.** Press the snap shortcut and drag over the cup.
+4. **Show what you mean.** Talk, hold the highlight key and circle the cup.
+5. **Paste it again.** Press the paste back shortcut.
+
+Each step goes on by itself once it worked, and the last card closes by itself. **Show me** draws the step without pressing keys or recording. **Skip** leaves a step out, and **End tour** or **Esc** ends the tour. While a take is running, Esc cancels the take as usual. A step whose shortcut is empty is left out, and a step that needs a permission offers **Allow**.
+
+Nothing you practice is pasted into another app. Practice dictations are kept in History like any other. If you end the tour while recording, the take follows the usual rules and goes to Drafts. The dim layer and the cards are not in your snaps or videos, and an update waits until the tour is over. After 3 minutes with nothing happening, the tour ends.
+
+New users get it right after the permissions. If you already use OpenCapture, it asks once, and **Not now** is remembered. Start it any time with **Settings → General → Show me how it works**.
 
 ## Highlight: show an AI what you mean
 
@@ -68,7 +84,7 @@ Highlighting is a switch inside a recording. In a dictation it makes a prompt fo
 
 A prompt with pictures is called a Magic Capture where it is kept. Before the switch there was, it had a shortcut of its own. That one still works: hold ⌃⌥, or ⌥⌘ if you dictate with ⌃⌥, and highlighting is on from beginning to end. Change it or turn it off under **Speech with highlighting** in **Settings → Shortcuts**.
 
-Sometimes the prompt opens above the Dock and waits instead: when there is no text box, when no words were heard, when circles could not be pictured, during setup, or when **Paste when I let go** is off under **Settings → Highlight**. The wand in the recording pill also finishes and opens it, so you can add to it. Edit the words or remove a picture. OpenCapture remembers which word each picture belongs to and adds that when you paste. Then click a text box and press **⌃⌘V**. Every recording starts a new prompt at picture 1. If you had not pasted the one before, **Previous** shows it again. A waiting prompt folds away when you switch apps or start another recording.
+Sometimes the prompt opens above the Dock and waits instead: when there is no text box, when no words were heard, when circles could not be pictured, or when **Paste when I let go** is off under **Settings → Highlight**. The wand in the recording pill also finishes and opens it, so you can add to it. Edit the words or remove a picture. OpenCapture remembers which word each picture belongs to and adds that when you paste. Then click a text box and press **⌃⌘V**. Every recording starts a new prompt at picture 1. If you had not pasted the one before, **Previous** shows it again. A waiting prompt folds away when you switch apps or start another recording.
 
 How the pictures arrive depends on the app:
 

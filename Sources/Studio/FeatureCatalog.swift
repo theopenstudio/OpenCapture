@@ -647,11 +647,14 @@ enum FeatureCatalog {
       intents: ["download model", "Gemma", "Qwen", "use less memory", "offline"],
       since: first, icon: .symbol("cpu"), destination: .settings, section: "Models", inWindow: true),
     Feature(
-      slug: "setup", topic: .app, title: "Take the short tour again",
+      slug: "setup", topic: .app, title: "Take the guided tour again",
       summary:
-        "Open **Settings → General** and click **Show me how it works**. You can try speaking and circling right there.",
-      highlights: ["Words you practice with are not pasted anywhere."],
-      intents: ["tutorial", "onboarding", "practice", "how does it work"],
+        "Open **Settings → General** and click **Show me how it works**. A spotlight leads you through speaking, snapping and circling, and you try each one.",
+      highlights: [
+        "Words you practice with are not pasted anywhere.",
+        "**Esc** or **End tour** ends it. It also closes by itself.",
+      ],
+      intents: ["tutorial", "onboarding", "practice", "how does it work", "walkthrough"],
       since: "1.9.0", icon: .symbol("graduationcap"), destination: .settings, section: "General",
       inWindow: true),
     Feature(

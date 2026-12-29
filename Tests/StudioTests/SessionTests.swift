@@ -205,6 +205,11 @@ import Testing
     s.pasteCaptured()
     try await run(b) { !s.sessionPasting }
     #expect(other.got == ["nothing", "nothing"])
+    // In the tour nothing goes into another app.
+    s.tour = Tour(s.tourFacts, at: 0, from: nil)
+    s.pasteCaptured()
+    #expect(!s.sessionPasting && other.got.count == 2)
+    s.tour = nil
     s.discard()
   }
   @Test func removedOnesStayOutOfThePrompt() async throws {

@@ -312,10 +312,33 @@ enum Page: String, CaseIterable {
   var onStepAside: () -> Void = {}
   @Published var screen = false
   @Published var setup: SetupStep?
-  @Published var practiceText = ""
-  /// The prompt that was waiting before setup, while a practice one takes its place.
-  var waitingShelf: Shelf?, practicedPrompt = false
+  /// The guided tour. See Tour.swift.
+  var tour: Tour? {
+    willSet {
+      // It ticks all the time. Views only need to hear of what they show.
+      if newValue?.step != tour?.step || newValue?.worked != tour?.worked
+        || newValue?.offersSkip != tour?.offersSkip
+      { objectWillChange.send() }
+    }
+  }
+  @Published var tourAsking = false
+  /// Another app is in front, or macOS is asking for a permission.
+  @Published var tourAside = false
+  @Published var practice = TourPractice()
+  @Published var tourHint = ""
+  /// When "Show me" started.
+  @Published var demoStarted: Double?
   @Published var heldModifiers = 0
+  /// The key of a shortcut that is not a modifier is down.
+  @Published var heldKey = false
+  /// The Mac's Reduce Motion, so the spotlight jumps and "Show me" holds still.
+  var reducesMotion = false
+  var tourAsked = 0.0, tourAllowing: TourNeed?
+  /// The take that runs began in the tour.
+  private var practiceTake = false
+  /// The windows of the tour follow what it is doing.
+  var onTour: () -> Void = {}
+  var onTourActivate: () -> Void = {}
   var showsShelf: Bool {
     phase == .idle && !pasting && receipt.isEmpty && previewText.isEmpty && shelf != nil && shelfOpen
   }
@@ -801,6 +824,7 @@ enum Page: String, CaseIterable {
     }
     if action == .recall {
       guard phase == .idle, !pasting, !delivering else { return }
+      if tourShowing { return tourPaste() }
       if shelf != nil {
         pasteShelf()
         return
@@ -907,7 +931,7 @@ enum Page: String, CaseIterable {
   /// to give than words for the app in front, or that is waiting for an answer: those use what
   /// the next take would need too.
   private func letGo() -> Bool {
-    guard let job = front, !job.agent, job.draft == nil, !(takesNote && noting), setup == nil,
+    guard let job = front, !job.agent, job.draft == nil, !(takesNote && noting), !job.practice,
       !cancelling, !asking, reshapeReady == nil, state.handOver()
     else { return false }
     job.place = .aside
@@ -948,6 +972,7 @@ enum Page: String, CaseIterable {
       return
     }
     captureContext()
+    practiceTake = tourShowing
     let path = root.appendingPathComponent("Temporary/\(UUID().uuidString).wav")
     file = path
     beginHighlight(agent: agent)
@@ -1103,6 +1128,9 @@ enum Page: String, CaseIterable {
       id: state.id, path: path, seconds: elapsed, prefs: activePrefs, terms: activeTerms,
       examples: activeExamples, app: capturedApp, bundle: capturedBundle, heard: recorder.peak,
       microphone: recorder.microphone, agent: agentTake, draft: salvaging, sendFrom: returnTo)
+    job.practice = salvaging == nil && (practiceTake || tourShowing)
+    job.handsFree = recordingLocked
+    practiceTake = false
     front = job
     process(job)
   }
@@ -1208,8 +1236,8 @@ enum Page: String, CaseIterable {
         cleanSeconds += uptime - started
       }
       // Practice and words for the feedback box never go aside, so these stay true.
-      let practice = isFront && setup != nil && !agent && job.draft == nil && NSApp.isActive
-      let forNote = isFront && takesNote && noting
+      let practice = job.practice
+      let forNote = !practice && isFront && takesNote && noting
       let inserts = !agent && !practice && !forNote
       // A cancel pressed while the model was working still applies, and two pastes at once
       // would mix.
@@ -1223,9 +1251,10 @@ enum Page: String, CaseIterable {
         if inserts, job.draft == nil { target = try await currentDestination() }
       } while mustWait()
       guard !Task.isCancelled else { return }
-      if practice {
-        practiceText = final
+      if practice, tour != nil {
         complete(job)
+        if agent { endAgentTake(keepingPictures: false) }
+        practiceSpoke(final, shots: shots, handsFree: job.handsFree)
         sync()
         return
       }
@@ -1244,12 +1273,14 @@ enum Page: String, CaseIterable {
           final, words: words, shots: shots, unheard: raw.isEmpty ? job.microphone ?? "" : nil,
           take: token)
         endAgentTake(keepingPictures: true)
+        // The tour ended before these words came. They are kept, and go into no app.
+        if practice { keepsPrompt = true }
         guard !final.isEmpty else {
           sync()
           deliverPrompt()
           return
         }
-      } else {
+      } else if !practice {
         job.step = .delivering
         let (delivery, clipboard, now) = (delivery, clipboard, uptime)
         let countdown = isFront ? prefs.undoSeconds : 0
@@ -1289,6 +1320,11 @@ enum Page: String, CaseIterable {
       if shown {
         notice = detail ?? ""
         sync()
+      }
+      if practice, !agent {
+        sync()
+        toast("Saved in History", "clock")
+        return
       }
       guard let result else {
         log(.delivery, session: token, seconds: e.cleanSeconds, model: model, outcome: "shelf")
@@ -1618,6 +1654,7 @@ enum Page: String, CaseIterable {
     }
     followSession()
     followClearing()
+    tickTour()
     if snapState == .filming, let snapStarted {
       let seconds = Int(uptime - snapStarted)
       if snapSeconds != seconds { snapSeconds = seconds }
@@ -1662,7 +1699,7 @@ enum Page: String, CaseIterable {
         drafts.removeOld()
         if let pastedShelf, let folder = pastedShelf.folder,
           !Files.fm.fileExists(atPath: folder.path) { self.pastedShelf = nil }
-        shelfFolder.removeOld(keeping: [shelf?.folder, waitingShelf?.folder, takeFolder].compactMap { $0 })
+        shelfFolder.removeOld(keeping: [shelf?.folder, takeFolder].compactMap { $0 })
       }
     }
   }
