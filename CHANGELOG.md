@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.29.0
+
+- A recording follows you to another display. Start one with **⌥⌘2** or **⌥⇧⌘2**, or of a whole display in a Magic Capture session. Rest the pointer on another display for a moment and the same video goes on there, with your face if it was in it. It stays one file, in the size it started with. A display you picked yourself with **⇧⌘2** stays the one you picked.
+- See what is being recorded. Rest the pointer on the recording pill and a small live picture opens above it. Click it or press **⌃⌥⌘2** to keep it open, and again to hide it. It is not in the video. The keys are ours only while a video records, and you can change them under **Settings → Shortcuts**.
+- Read what you said in a video. Your words are written down on this Mac just after the video is saved, so saving never waits for them. They are on the card above the Dock, and in the Drive under the large video, where you can copy them. Search finds a video by them.
+- A video remembers where your pointer was, on which display, and where you clicked. **With times and pointer** copies every line you said with its time and that place, for an agent that cannot watch a video. Never which keys you pressed.
+- The pointer, clicks and words are kept with the video file on this Mac, and go with it to Drafts, another folder or the Trash. Turn it off with **Keep what you pointed at and said** under **Settings → Screen Snap**.
+- The local diagnostics note how long a change of display and writing down the words took. Numbers only.
+
 ## 1.28.0
 
 - Hold to record. Hold **⌥⌘2** and your screen and voice are recorded until you let go. Tap it and the recording keeps going until you press it again, as before. **⌥⇧⌘2** works the same, with your face.

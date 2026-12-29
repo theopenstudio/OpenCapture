@@ -344,8 +344,20 @@ enum SnapState { case off, picking, taking, filming, saving }
   func writeSafely()
   /// The next recording says how long its start took.
   func timed(_ tell: @escaping @MainActor (FilmTiming) -> Void)
+  /// Small pictures of what is recorded, now and in the next recordings, until it is told nil.
+  func look(_ show: (@MainActor (CGImage) -> Void)?)
+  /// The next recording may go to another display with `move`.
+  func mayMove()
+  /// Goes on in the same file with another display, fitted into the size it began with. When it
+  /// throws, the recording goes on as it was.
+  func move(to screen: NSScreen, hidden: [CGWindowID]) async throws
 }
 extension SnapFilming {
+  func look(_ show: (@MainActor (CGImage) -> Void)?) {}
+  func mayMove() {}
+  func move(to screen: NSScreen, hidden: [CGWindowID]) async throws {
+    throw Issue("This recording stays on its display.")
+  }
   func timed(_ tell: @escaping @MainActor (FilmTiming) -> Void) {}
   func writeSafely() {}
   func use(_ face: FaceOverlay?) {}

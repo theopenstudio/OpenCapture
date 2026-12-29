@@ -281,6 +281,12 @@ import SwiftUI
     let film = SnapFilm()
     film.microphone = { [weak studio] in studio?.library.preferences.microphone?.id }
     studio.snapFilm = film
+    studio.watchClicks = { tell in
+      let monitor = NSEvent.addGlobalMonitorForEvents(
+        matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+      ) { tell(NSEvent.mouseLocation, $0.buttonNumber) }
+      return { monitor.map(NSEvent.removeMonitor) }
+    }
     let faceCamera = FaceCamera()
     faceCamera.chosen = { [weak studio] in studio?.library.preferences.camera?.id }
     studio.faceSource = faceCamera
@@ -307,6 +313,7 @@ import SwiftUI
     }
     let returning = studio.defaults.bool(forKey: "hasOpenedStudio")
     studio.launch()
+    ScreenContent.shared.changed = { [weak film] in film?.windowsChanged() }
     ScreenContent.shared.follow { [weak studio] in studio?.screenAllowed() == true }
     cameraShelf = CameraShelf(studio: studio)
     studio.startSetup(returning: returning)

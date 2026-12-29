@@ -53,7 +53,7 @@ private func screenPicture() -> CVPixelBuffer {
     $0.fill(CGRect(x: 0, y: 0, width: 640, height: 360))
   }
 }
-private func facePicture() -> CVPixelBuffer {
+func facePicture() -> CVPixelBuffer {
   picture(320, 180) {
     $0.setFillColor(CGColor(red: 0, green: 1, blue: 0, alpha: 1))
     $0.fill(CGRect(x: 0, y: 0, width: 320, height: 180))

@@ -35,6 +35,8 @@ This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text th
 - [Take a picture of your screen](#snap-picture)
 - [Record your screen with one shortcut](#snap-record)
 - [Take a picture while you record](#snap-during-video)
+- [See what is being recorded](#snap-preview)
+- [Read what you said in a video](#snap-said)
 - [Film your screen with your voice](#snap-video)
 - [Choose where snaps are saved](#snap-folder)
 - [Show your face in a video](#snap-face)
@@ -303,6 +305,7 @@ Hold ⌥⌘2 and the whole display under the pointer is recorded until you let g
 - While you hold, press Space to lock the recording. Let go and use your hands, then press ⌥⌘2 to finish.
 - Esc while you hold cancels it. After 3 seconds it asks first.
 - ⌥⇧⌘2 works the same and adds your face, which joins as soon as the camera is ready. ⌥⌘2 is always without it, whatever **Show my face in videos** says.
+- Move the pointer to another display and rest it there, and the same video goes on with that display.
 - Either of the two finishes a video that runs, however it was started.
 - During a hands-free Magic Capture the video becomes part of it.
 - Change both under **Settings → Shortcuts**.
@@ -318,6 +321,30 @@ While a video records, press ⇧⌘2 or click the camera in the pill. A picture 
 - **Picture saved** shows over the pill.
 
 *New in 1.23.0*
+
+<a id="snap-preview"></a>
+### See what is being recorded
+
+While a video records, rest the pointer on the pill. A small live picture of the video opens above it, and closes when you leave.
+
+- Click the picture, or press ⌃⌥⌘2, to keep it open. Do it again to hide it.
+- Next time it is as you left it.
+- It is never in the video, and nothing is drawn for it while it is hidden.
+
+*New in 1.29.0*
+
+<a id="snap-said"></a>
+### Read what you said in a video
+
+Your words are written down on this Mac just after a video is saved. They are on its card above the Dock, and under the video in the Drive.
+
+- **Copy words** copies the text. **With times and pointer** adds when you said each line, on which display your pointer was and where, for an agent that cannot watch the video.
+- Search in the Drive finds a video by what you said in it.
+- The words, the pointer and your clicks are kept with the video file and are gone when it is. Never which keys you pressed.
+- Words need **Record my voice in videos**. During a Magic Capture they are in the prompt already.
+- Turn it off with **Keep what you pointed at and said** in **Settings → Screen Snap**.
+
+*New in 1.29.0*
 
 <a id="snap-video"></a>
 ### Film your screen with your voice

@@ -34,6 +34,11 @@ struct Preferences: Codable {
   /// Talk and send. Nil keys are the standard ones, nil Return is on.
   var sendBinding: BindingKey?
   var sendReturn: Bool?
+  var previewBinding: BindingKey?
+  /// The live preview stays open while a video records.
+  var filmPreview: Bool?
+  /// Where the pointer was and what was said, kept with each video. Nil is on.
+  var filmNotes: Bool?
   /// The picker opens on video, as it was last used.
   var snapVideo: Bool?
   /// Nil uses the ones the Mac uses.
@@ -95,6 +100,10 @@ enum Page: String, CaseIterable {
   let diagnostics: LocalDiagnostics
   var canChangeData: Bool { phase == .idle && !lockedLibrary }
   @Published var widgetHovered = false
+  /// The pointer rests on the recording pill, so the preview shows.
+  @Published var previewNear = false
+  let filmPicture = FilmPicture()
+  var previewWait: DispatchWorkItem?, previewRuns = false
   @Published var recordingLocked = false
   @Published var previewText = ""
   @Published var previewFraction = 1.0
@@ -141,6 +150,7 @@ enum Page: String, CaseIterable {
   var sessionID = UUID(), dropped = Set<Int>(), sessionNoteUntil = 0.0
   /// The video being recorded for the session, by its number.
   var sessionFilm: SessionFilm?
+  var screens: () -> [NSScreen] = { NSScreen.screens }
   var pointerScreen: () -> NSScreen? = {
     NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
   }
@@ -166,7 +176,7 @@ enum Page: String, CaseIterable {
   /// Every Magic Capture. See Prompts.swift.
   let prompts: PromptStore
   /// What each capture is called. See Names.swift.
-  let names: CaptureNames
+  let names: CaptureNames, filmWords: FilmWords
   // Old captures go to the Trash. See Clearing.swift.
   @Published var holdLedger: HoldLedger?
   /// When the next run is due. Nil until the running app begins.
@@ -230,8 +240,16 @@ enum Page: String, CaseIterable {
   var filmID = UUID(), heldFilm: UUID?
   /// When its key was pressed, to know how long the start takes.
   var filmPressed: Double?
+  /// Which display a video shows, when it follows the pointer.
+  var filmDisplay: DisplayFollower?, displayMove: Task<Void, Never>?, faceHeld = false
   /// The key is held while macOS asks for the camera.
   var heldQuestion = false, cameraQuestion: UUID?
+  /// Where the pointer is while a video records, and when its first picture was. See FilmWords.swift.
+  var pointerLog: PointerLog?, filmZero: Double?, filmSound = false
+  var pointerPlace: () -> CGPoint = { NSEvent.mouseLocation }
+  /// Tells of every click until the returned closure is called. Never of keys.
+  var watchClicks: (@escaping (CGPoint, Int) -> Void) -> () -> Void = { _ in {} }
+  var stopClicks: () -> Void = {}
   /// Pictures taken during a video that macOS is still working on.
   var filmPictures = [UUID: Task<Void, Never>]()
   @Published var filmNote: String?
@@ -328,6 +346,7 @@ enum Page: String, CaseIterable {
     guard widgetHovered != hover else { return }
     if hover { refreshInputs() }
     widgetHovered = hover
+    hoverPreview(hover && snapState == .filming)
     if phase == .idle && receipt.isEmpty { onHUD(true) }
   }
   func openFromWidget(_ page: Page) {
@@ -368,6 +387,7 @@ enum Page: String, CaseIterable {
         ? ShelfFolder() : ShelfFolder(root: root.appendingPathComponent("shelf", isDirectory: true)))
     let names = CaptureNames(root: root)
     self.names = names
+    self.filmWords = FilmWords(root: root)
     // A cleared one keeps its name, in case it is put back.
     prompts.forgot = { id, cleared in if !cleared { names.forget([id.uuidString]) } }
     self.drafts = DraftStore(root: root.appendingPathComponent("Drafts", isDirectory: true))
@@ -383,6 +403,16 @@ enum Page: String, CaseIterable {
     names.busy = { [weak self] in
       guard let self else { return true }
       return self.phase != .idle || self.snapState != .off || self.demo != nil || self.openingMicrophone
+    }
+    filmWords.busy = names.busy
+    filmWords.ready = { [weak self] in self?.ready == true }
+    let speech = speech
+    filmWords.hear = { try await speech.transcribe($0).words }
+    filmWords.done = { [weak self] url, seconds, problem in
+      guard let self else { return }
+      self.log(.filmWords, seconds: seconds, errorCode: problem.map { ($0 as NSError).code })
+      // The card has room for them now.
+      if self.shownSnap?.url == url { self.onHUD(true) }
     }
   }
   func launch(interactive: Bool = true) {
@@ -431,6 +461,8 @@ enum Page: String, CaseIterable {
     keys.onRecordHold = { [weak self] in self?.recordHeld($0) }
     keys.onSend = { [weak self] in self?.talkAndSend() }
     keys.onSendUp = { [weak self] in self?.sendKeysUp(after: $0, started: $1) }
+    keys.filming = { [weak self] in self?.snapState == .filming }
+    keys.onPreview = { [weak self] in self?.togglePreview() }
     keys.sessionOn = { [weak self] in self?.inSession ?? false }
     keys.onSession = { [weak self] in self?.capture($0, video: $1) }
     spaceFolded = defaults.bool(forKey: Self.foldedKey)
@@ -528,7 +560,7 @@ enum Page: String, CaseIterable {
         } else {
           await cleanup.stop()
         }
-        if generation == stamp { ready = true; log(.modelsReady, model: selected?.name) }
+        if generation == stamp { ready = true; log(.modelsReady, model: selected?.name); wantWords() }
       } catch { log(.modelFailure, errorCode: (error as NSError).code); message = error.localizedDescription }
     }
   }
@@ -1427,6 +1459,8 @@ enum Page: String, CaseIterable {
       let seconds = Int(uptime - snapStarted)
       if snapSeconds != seconds { snapSeconds = seconds }
       followFace()
+      followDisplay()
+      notePointer()
     }
     tickDemo()
     if phase == .idle && !receipt.isEmpty {

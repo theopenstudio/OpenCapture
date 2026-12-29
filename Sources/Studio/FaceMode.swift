@@ -80,6 +80,8 @@ extension Studio {
   /// The video follows while you drag.
   func moveFace(_ spot: FaceSpot, done: Bool) {
     faceFeed.spot = spot
+    // The bubble stays on its display while it is dragged.
+    faceHeld = !done
     guard done else { return }
     library.preferences.snapFaceSpot = spot
     save()

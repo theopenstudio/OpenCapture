@@ -8,8 +8,8 @@ enum FeatureTopic: String, CaseIterable {
 enum FeatureIcon: Equatable { case symbol(String), mode(CaptureMode) }
 
 /// One thing OpenCapture can do, in the words people read. Shortcuts can be changed, so texts
-/// name them as `{dictate}`, `{lock}`, `{magic}`, `{snap}`, `{record}`, `{recordFace}`, `{paste}` and
-/// `{cancel}`.
+/// name them as `{dictate}`, `{lock}`, `{magic}`, `{snap}`, `{record}`, `{recordFace}`,
+/// `{preview}`, `{send}`, `{paste}` and `{cancel}`.
 struct Feature: Identifiable {
   /// Permanent. Links, demo files and the switches below use it.
   let slug: String
@@ -271,6 +271,7 @@ enum FeatureCatalog {
         "While you hold, press Space to lock the recording. Let go and use your hands, then press {record} to finish.",
         "Esc while you hold cancels it. After 3 seconds it asks first.",
         "{recordFace} works the same and adds your face, which joins as soon as the camera is ready. {record} is always without it, whatever **Show my face in videos** says.",
+        "Move the pointer to another display and rest it there, and the same video goes on with that display.",
         "Either of the two finishes a video that runs, however it was started.",
         "During a hands-free Magic Capture the video becomes part of it.",
         "Change both under **Settings → Shortcuts**.",
@@ -291,6 +292,33 @@ enum FeatureCatalog {
       ],
       intents: ["screenshot while recording", "photo during video", "picture in a recording"],
       since: "1.23.0", icon: .symbol("camera"), destination: .settings, section: "Screen Snap"),
+    Feature(
+      slug: "snap-preview", topic: .snap, title: "See what is being recorded",
+      summary:
+        "While a video records, rest the pointer on the pill. A small live picture of the video opens above it, and closes when you leave.",
+      highlights: [
+        "Click the picture, or press {preview}, to keep it open. Do it again to hide it.",
+        "Next time it is as you left it.",
+        "It is never in the video, and nothing is drawn for it while it is hidden.",
+      ],
+      intents: ["live preview", "what am I recording", "check my face", "monitor the recording"],
+      since: "1.29.0", icon: .symbol("eye"), destination: .settings, section: "Screen Snap"),
+    Feature(
+      slug: "snap-said", topic: .snap, title: "Read what you said in a video",
+      summary:
+        "Your words are written down on this Mac just after a video is saved. They are on its card above the Dock, and under the video in the Drive.",
+      highlights: [
+        "**Copy words** copies the text. **With times and pointer** adds when you said each line, on which display your pointer was and where, for an agent that cannot watch the video.",
+        "Search in the Drive finds a video by what you said in it.",
+        "The words, the pointer and your clicks are kept with the video file and are gone when it is. Never which keys you pressed.",
+        "Words need **Record my voice in videos**. During a Magic Capture they are in the prompt already.",
+        "Turn it off with **Keep what you pointed at and said** in **Settings → Screen Snap**.",
+      ],
+      intents: [
+        "transcript of a video", "copy the words of a recording", "where was my mouse", "pointer position",
+        "video to text",
+      ],
+      since: "1.29.0", icon: .symbol("text.quote"), destination: .settings, section: "Screen Snap"),
     Feature(
       slug: "snap-video", topic: .snap, title: "Film your screen with your voice",
       summary:
@@ -671,7 +699,7 @@ enum FeatureCatalog {
   // MARK: Shortcuts in the text
 
   static let tokens = [
-    "dictate", "lock", "magic", "snap", "record", "recordFace", "send", "paste", "cancel",
+    "dictate", "lock", "magic", "snap", "record", "recordFace", "preview", "send", "paste", "cancel",
   ]
   /// Bold marks stay. `**` is Markdown for both the page and the file.
   static func fill(_ text: String, _ keys: [String: String]) -> String {
@@ -679,7 +707,7 @@ enum FeatureCatalog {
   }
   static func keys(
     _ bindings: [Action: BindingKey], magic: BindingKey?, snap: BindingKey?, record: BindingKey?,
-    recordFace: BindingKey?, send: BindingKey?
+    recordFace: BindingKey?, preview: BindingKey?, send: BindingKey?
   ) -> [String: String] {
     func name(_ action: Action, _ otherwise: String) -> String {
       bindings[action]?.label ?? otherwise
@@ -690,6 +718,7 @@ enum FeatureCatalog {
       "magic": magic?.label ?? "the Magic Capture keys", "snap": snap?.label ?? "the Snap keys",
       "record": record?.label ?? "the record keys",
       "send": send?.label ?? "the Talk and send keys",
+      "preview": preview?.label ?? "the preview keys",
       "recordFace": recordFace?.label ?? "the keys that record with your face",
     ]
   }
@@ -697,7 +726,8 @@ enum FeatureCatalog {
     keys(
       BindingKey.defaults, magic: AgentShortcut.standard(beside: BindingKey.defaults),
       snap: SnapShortcut.standard, record: PressShortcut.record.standard,
-      recordFace: PressShortcut.recordFace.standard, send: SendShortcut.standard)
+      recordFace: PressShortcut.recordFace.standard,
+      preview: PressShortcut.preview.standard, send: SendShortcut.standard)
   }
 
   // MARK: Search

@@ -321,6 +321,9 @@ struct Options: View {
       SettingRow(PressShortcut.recordFace.title, "The same, with your face for that video") {
         pressKeys(.recordFace)
       }
+      SettingRow(PressShortcut.preview.title, "Show or hide what is being recorded. Only while a video records") {
+        pressKeys(.preview)
+      }
     }
   }
 
@@ -415,6 +418,10 @@ struct Options: View {
       SettingSwitch(
         "Show my face in videos", "In a round bubble you can drag. The two record shortcuts decide for themselves",
         isOn: Binding(get: { preferences.snapFace == true }, set: { s.setFace($0) }))
+      SettingSwitch(
+        "Keep what you pointed at and said",
+        "With each video, on this Mac: where the pointer was, your clicks and your words. Never which keys you press",
+        isOn: saved({ $0.filmNotes ?? true }, { $0.filmNotes = $1 }))
       SettingRow("Camera to use", "For your face in videos. Also a right-click on the widget") { input(.camera) }
     }
     SettingGroup("Where they go") {
