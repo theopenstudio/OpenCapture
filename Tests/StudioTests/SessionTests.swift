@@ -238,7 +238,9 @@ import Testing
     let b = try bench(), s = b.s
     defer { b.end() }
     try await start(b)
-    #expect(!s.showsStack && WidgetSize.of(s).height == 48)
+    // Highlighting is on and nothing is circled, so the pill says what to do.
+    #expect(!s.showsStack && s.circlePrompt != nil)
+    #expect(WidgetSize.of(s).height == 48 + SmallNote.height + 6)
     s.note("Hello")
     #expect(WidgetSize.of(s).height == 86 && s.foldedNote == "Hello")
     s.discard()

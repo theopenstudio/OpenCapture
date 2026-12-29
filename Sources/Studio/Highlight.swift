@@ -294,7 +294,7 @@ extension Studio {
   /// With highlighting switched on and nothing circled yet, the pill says what to do.
   var circlePrompt: String? {
     guard phase == .recording || phase == .paused, !cancelling, !takesNote, highlights,
-      captured.isEmpty, circles == 0, !missedCircles, snapState != .picking
+      captured.isEmpty, circles == 0, !missedCircles, sessionNote == nil, snapState != .picking
     else { return nil }
     let picture = highlightShortcut.map { " · \(HighlightHint.picture($0.label)) picture" }
     return "Draw a circle around something" + (picture ?? "")
