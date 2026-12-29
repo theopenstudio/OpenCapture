@@ -3,8 +3,8 @@ import CoreGraphics
 /// The key that highlights while it is held during a recording. Only modifiers, so holding it
 /// types nothing.
 public enum HighlightShortcut {
-  /// ⌃
-  public static let standard = BindingKey(1)
+  /// ⇧
+  public static let standard = BindingKey(4)
   /// The modifiers of the keys that start, lock and finish a recording. Those are down already
   /// while somebody holds them to talk.
   public static func recording(_ bindings: [Action: BindingKey]) -> Int {
@@ -13,9 +13,9 @@ public enum HighlightShortcut {
   public static func isFree(_ key: BindingKey, _ bindings: [Action: BindingKey]) -> Bool {
     key.key == nil && key.mods != 0 && key.mods & recording(bindings) == 0
   }
-  /// The person's own key, or else ⌃, or the first modifier the recording keys leave free.
+  /// The person's own key, or else ⇧, or the first modifier the recording keys leave free.
   public static func resolve(chosen: BindingKey?, bindings: [Action: BindingKey]) -> BindingKey? {
-    ([chosen, standard].compactMap { $0 } + [4, 2, 8, 16].map { BindingKey($0) })
+    ([chosen, standard].compactMap { $0 } + [1, 2, 8, 16].map { BindingKey($0) })
       .first { isFree($0, bindings) }
   }
 }
@@ -41,8 +41,8 @@ public struct HighlightHold {
         counts = recording
       }
       mods = next
-    // ⌃C and ⌃click are for the app in front, until the key comes up.
-    case .down(_, _, false): if was, !keeps { spent = true }
+    // Typing, ⇧ and an arrow or ⇧click are for the app in front, until the key comes up.
+    case .down: if was, !keeps { spent = true }
     case .pointer: if was { spent = true }
     case .down, .up: break
     }
@@ -90,13 +90,14 @@ public struct HighlightNote {
     from = start
     return shows
   }
-  /// Just below the pointer, or above it at the foot of the display. Always whole on the display.
-  /// y goes up.
+  /// A tip just below and to the right of the pointer, clear of the arrow and of what it points
+  /// at. At the right or the foot of the display it goes to the other side. Always whole on the
+  /// display. y goes up.
   public static func place(_ size: CGSize, pointer: CGPoint, screen: CGRect) -> CGRect {
-    let edge: CGFloat = 8, below: CGFloat = 26, above: CGFloat = 14
-    var y = pointer.y - below - size.height
-    if y < screen.minY + edge { y = pointer.y + above }
-    let x = pointer.x - size.width / 2
+    let edge: CGFloat = 4, right: CGFloat = 12, below: CGFloat = 18, beyond: CGFloat = 8
+    var x = pointer.x + right, y = pointer.y - below - size.height
+    if x + size.width > screen.maxX - edge { x = pointer.x - beyond - size.width }
+    if y < screen.minY + edge { y = pointer.y + beyond }
     return CGRect(
       x: max(screen.minX + edge, min(x, screen.maxX - edge - size.width)),
       y: max(screen.minY + edge, min(y, screen.maxY - edge - size.height)),

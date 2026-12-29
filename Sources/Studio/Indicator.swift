@@ -619,9 +619,7 @@ private struct OpenWidget: View {
     case .snap: return Tip("Screen", keys: s.pressShortcuts[.record]?.label)
     case .settings: return Tip("Settings")
     case .highlight:
-      return s.highlightOn
-        ? Tip("Highlight is on")
-        : Tip("Highlight", keys: s.highlightShortcut?.label, hold: true)
+      return s.highlightTip
     }
   }
   private func name(_ item: WidgetTip, at x: CGFloat) -> some View {
@@ -640,7 +638,7 @@ private struct OpenWidget: View {
       case .settings:
         if s.showsQuickSettings { s.stopLearning() }
         s.showsQuickSettings.toggle()
-      case .highlight: s.toggleHighlight()
+      case .highlight: s.clickHighlight()
       }
     } label: {
       Group {
