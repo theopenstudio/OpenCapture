@@ -69,5 +69,5 @@ Merge it first. Then, from `site/`, with access to the Vercel project `opencaptu
 
     vercel deploy --prod
 
-A merge does not publish by itself. `vercel.json` holds the forwarding, the `www` redirect and the
-caching. `.vercelignore` keeps the tests, tools and notes off the site.
+A merge does not publish by itself. `vercel.json` holds the forwarding and the caching. The
+`www` redirect is set on the domain in the Vercel project. `.vercelignore` keeps the tests, tools and notes off the site.

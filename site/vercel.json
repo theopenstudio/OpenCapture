@@ -4,14 +4,6 @@
   "buildCommand": null,
   "installCommand": null,
   "outputDirectory": ".",
-  "redirects": [
-    {
-      "source": "/:path*",
-      "has": [{ "type": "host", "value": "www.opencapture.io" }],
-      "destination": "https://opencapture.io/:path*",
-      "permanent": true
-    }
-  ],
   "rewrites": [
     { "source": "/ingest/static/:path(.*)", "destination": "https://us-assets.i.posthog.com/static/:path*" },
     { "source": "/ingest/array/:path(.*)", "destination": "https://us-assets.i.posthog.com/array/:path*" },
