@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory(dir=dest.parent,prefix=".opencapture-build-") a
     run("iconutil","-c","icns",iconset,"-o",resources/"OpenCapture.icns")
     with (contents/"Info.plist").open("wb") as f:
         plistlib.dump(dict(CFBundleName="OpenCapture",CFBundleDisplayName="OpenCapture",CFBundleExecutable="OpenCapture",
-            CFBundleIdentifier="local.stilltype.studio",CFBundleShortVersionString="1.31.0",CFBundleVersion="55",
+            CFBundleIdentifier="local.stilltype.studio",CFBundleShortVersionString="1.31.3",CFBundleVersion="58",
             CFBundlePackageType="APPL",CFBundleIconFile="OpenCapture",LSMinimumSystemVersion="15.0",LSUIElement=True,
             NSHighResolutionCapable=True,NSMicrophoneUsageDescription="Record your dictation locally while the recording indicator is visible.",
             NSCameraUsageDescription="Show your face in a screen video when you turn the camera on. The picture stays on this Mac.",
