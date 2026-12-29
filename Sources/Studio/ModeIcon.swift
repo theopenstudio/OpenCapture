@@ -7,44 +7,88 @@ enum CaptureMode: String, CaseIterable {
 struct ModeIcon: View {
   let mode: CaptureMode
   var size: CGFloat = 18
+  /// For places that have room for a square only: the eyes are made as wide as it, no wider.
+  var square = false
+  /// The eyes shut.
+  var closed = false
+  /// The eyes are wider than high, 28 by 20. The others are square.
+  var frame: CGSize {
+    guard mode == .snap else { return CGSize(width: size, height: size) }
+    let width = square ? size : size * 1.5
+    return CGSize(width: width, height: width * 20 / 28)
+  }
   var body: some View {
     ZStack {
       switch mode {
       case .speech:
-        Drawing(box: 20, draw: Self.mouth).stroke(style: line(20))
+        Drawing(box: 20, draw: Self.talking).stroke(style: line)
       case .magic:
         Drawing(box: 20, draw: Self.pointer).fill()
-        Drawing(box: 20, draw: Self.pointer).stroke(style: line(20))
+        Drawing(box: 20, draw: Self.pointer).stroke(style: line)
         Drawing(box: 20, draw: Self.sparkles).fill()
       case .snap:
-        Drawing(box: 16, draw: Self.viewfinder).stroke(style: line(16))
+        Drawing(box: 28, high: 20, draw: Self.brows).stroke(style: line)
+        if closed {
+          Drawing(box: 28, high: 20, draw: Self.shut).stroke(style: line)
+        } else {
+          Drawing(box: 28, high: 20, draw: Self.eyes).stroke(style: line)
+          Drawing(box: 28, high: 20, draw: Self.pupils).fill()
+        }
       }
-    }.frame(width: size, height: size).accessibilityHidden(true)
+    }.frame(width: frame.width, height: frame.height)
+      // The others keep their square, so a row of them stays level.
+      .frame(height: square ? size : nil).accessibilityHidden(true)
   }
-  /// The mockup's line is 1.5 in 20. It never gets thinner than 1.3 points, so it stays readable.
-  private func line(_ box: CGFloat) -> StrokeStyle {
-    StrokeStyle(
-      lineWidth: max(1.3, size * 1.5 / 20 * (box == 16 ? 1.1 : 1)), lineCap: .round,
-      lineJoin: .round)
+  /// One line weight for all three: 1.5 in 20, never thinner than 1.3 points, so it stays readable.
+  private var line: StrokeStyle {
+    let high = mode == .snap ? frame.height : size
+    return StrokeStyle(lineWidth: max(1.3, high * 1.5 / 20), lineCap: .round, lineJoin: .round)
   }
-  /// A talking mouth, open, with two sound waves rising from it.
-  nonisolated private static func mouth(_ p: inout Path) {
-    p.move(2.5, 13.4)
-    p.curve(4.6, 11.5, 6.5, 10.5, 8, 10.5)
-    p.curve(8.8, 10.5, 9.4, 10.8, 10, 11.2)
-    p.curve(10.6, 10.8, 11.2, 10.5, 12, 10.5)
-    p.curve(13.5, 10.5, 15.4, 11.5, 17.5, 13.4)
-    p.curve(15.4, 16.6, 12.8, 18.2, 10, 18.2)
-    p.curve(7.2, 18.2, 4.6, 16.6, 2.5, 13.4)
-    p.closeSubpath()
-    p.move(5, 13.4)
-    p.curve(6.8, 12.6, 13.2, 12.6, 15, 13.4)
-    p.curve(13.2, 16.6, 6.8, 16.6, 5, 13.4)
-    p.closeSubpath()
-    p.move(7.5, 7.4)
-    p.quad(10, 5.3, 12.5, 7.4)
-    p.move(5.3, 4.5)
-    p.quad(10, 0.8, 14.7, 4.5)
+  /// What you say: a face from the side, close up. Nose and upper lip, then lower lip and chin,
+  /// with the mouth open between them and two sound waves leaving it.
+  nonisolated private static func talking(_ p: inout Path) {
+    p.move(3.6, 1.5)
+    p.curve(5.4, 4.6, 12.2, 6, 11.8, 8.6)
+    p.curve(11.6, 10, 9.6, 9.8, 8.6, 9.6)
+    p.quad(10.6, 11.6, 7, 11.4)
+    p.move(7, 14.6)
+    p.quad(10.4, 14.2, 9, 15.8)
+    p.curve(10.6, 17.4, 9, 18.8, 6.6, 18.5)
+    p.line(2.4, 17.6)
+    for (radius, half) in [(3.8, 34.0), (7.6, 38)] {
+      let center = CGPoint(x: 10, y: 13), angle = Angle.degrees(half).radians
+      p.move(center.x + radius * cos(angle), center.y - radius * sin(angle))
+      p.addArc(
+        center: center, radius: radius, startAngle: .degrees(-half), endAngle: .degrees(half),
+        clockwise: false)
+    }
+  }
+  /// What you see: a face zoomed in on its eyes.
+  nonisolated private static func brows(_ p: inout Path) {
+    p.move(2.4, 5.4)
+    p.quad(6.8, 1.8, 11.6, 4.4)
+    p.move(25.6, 5.4)
+    p.quad(21.2, 1.8, 16.4, 4.4)
+  }
+  nonisolated private static func eyes(_ p: inout Path) {
+    for x in [7.2, 20.8] as [CGFloat] {
+      let y: CGFloat = 11.8
+      p.move(x - 5.2, y)
+      p.curve(x - 2.808, y - 5.848, x + 2.808, y - 5.848, x + 5.2, y)
+      p.curve(x + 2.808, y + 5.848, x - 2.808, y + 5.848, x - 5.2, y)
+      p.closeSubpath()
+    }
+  }
+  nonisolated private static func pupils(_ p: inout Path) {
+    for x in [7.6, 21.2] as [CGFloat] {
+      p.addEllipse(in: CGRect(x: x - 2.1, y: 11.6 - 2.1, width: 4.2, height: 4.2))
+    }
+  }
+  nonisolated private static func shut(_ p: inout Path) {
+    p.move(2.5, 10.8)
+    p.quad(7.2, 14.75, 11.9, 10.8)
+    p.move(16.1, 10.8)
+    p.quad(20.8, 14.75, 25.5, 10.8)
   }
   nonisolated private static func pointer(_ p: inout Path) {
     p.move(7.6, 7.6)
@@ -62,17 +106,6 @@ struct ModeIcon: View {
       p.quad(x, y, x, y - q)
       p.closeSubpath()
     }
-  }
-  nonisolated private static func viewfinder(_ p: inout Path) {
-    for corner in [
-      [(2.0, 5.0), (2.0, 2.0), (5.0, 2.0)], [(11, 2), (14, 2), (14, 5)],
-      [(14, 11), (14, 14), (11, 14)], [(5, 14), (2, 14), (2, 11)],
-    ] {
-      p.move(corner[0].0, corner[0].1)
-      p.line(corner[1].0, corner[1].1)
-      p.line(corner[2].0, corner[2].1)
-    }
-    p.addEllipse(in: CGRect(x: 6.2, y: 6.2, width: 3.6, height: 3.6))
   }
 }
 /// The widget's settings: two sliders.
@@ -115,16 +148,18 @@ struct TrayIcon: View {
       .accessibilityHidden(true)
   }
 }
-/// A path drawn in a square of `box` units, scaled to the space it gets.
+/// A path drawn in a box of `box` units wide, square unless `high` says otherwise, scaled to the
+/// space it gets.
 private struct Drawing: Shape {
   let box: CGFloat
+  var high: CGFloat? = nil
   let draw: @Sendable (inout Path) -> Void
   func path(in rect: CGRect) -> Path {
     var path = Path()
     draw(&path)
     return path.applying(
       CGAffineTransform(translationX: rect.minX, y: rect.minY)
-        .scaledBy(x: rect.width / box, y: rect.height / box))
+        .scaledBy(x: rect.width / box, y: rect.height / (high ?? box)))
   }
 }
 extension Path {

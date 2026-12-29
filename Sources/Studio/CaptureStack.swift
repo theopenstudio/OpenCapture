@@ -46,8 +46,11 @@ extension Studio {
     largeCapture = nil
   }
   /// What the camera in the pill does, with the two taps that do the same.
-  var cameraTip: String {
-    highlightShortcut.map { "Take a picture · tap \($0.label) twice" } ?? "Take a picture"
+  var cameraTip: Tip {
+    guard let key = highlightShortcut?.label else { return Tip("Take a picture") }
+    // One cap for each tap. A longer key would read as one chord, so it is spelled out.
+    return key.count == 1
+      ? Tip("Take a picture", keys: key + key) : Tip("Take a picture · tap \(key) twice")
   }
 }
 

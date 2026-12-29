@@ -10,7 +10,21 @@ struct HighlightCircle: View {
   @ObservedObject var s: Studio
   let size: CGFloat
   var lit = false
+  /// Off where the widget already shows the name itself.
+  var tips = true
   static let small: CGFloat = 36, gap: CGFloat = 6
+  private var tip: Tip {
+    guard s.recordsNow else { return Tip(s.highlightClick) }
+    return s.highlightOn || s.highlightHeld
+      ? Tip("Stop highlighting")
+      : Tip("Highlight", keys: s.highlightShortcut?.label, hold: true)
+  }
+  private struct Named: ViewModifier {
+    let tip: Tip?
+    func body(content: Content) -> some View {
+      if let tip { content.tip(tip) } else { content }
+    }
+  }
   var body: some View {
     let on = s.highlightOn || s.highlightHeld, records = s.recordsNow
     let circle = Button {
@@ -23,10 +37,10 @@ struct HighlightCircle: View {
         .background(on ? highlightGreen : night, in: Circle())
         .overlay(Circle().strokeBorder(.white.opacity(on ? 0.35 : 0.17)))
         .contentShape(Circle())
-    }.buttonStyle(.plain)
-    // At rest the name above the open bar is the tip.
+    }.buttonStyle(.plain).modifier(Named(tip: tips ? tip : nil))
+    // At rest a click starts a recording, so it is named for that.
     if records {
-      circle.tip(s.highlightClick).accessibilityLabel("Highlight")
+      circle.accessibilityLabel("Highlight")
         .accessibilityValue(on ? "On" : "Off").accessibilityAddTraits(.isToggle)
     } else {
       circle.accessibilityLabel(s.highlightClick)
@@ -255,5 +269,11 @@ struct HighlightHint: View {
   /// One key, two uses. A chosen pair of keys is not written twice.
   static func picture(_ key: String) -> String { key.count == 1 ? key + key : key + " twice" }
   static func text(_ key: String) -> String { "\(key) highlight · \(picture(key)) picture" }
-  var body: some View { TipView(text: Self.text(key)) }
+  /// Its own, smaller than a tooltip: it follows the pointer over what the person is doing.
+  var body: some View {
+    Text(Self.text(key)).font(.system(size: 11, weight: .medium)).foregroundStyle(.white)
+      .lineLimit(1).fixedSize().padding(.horizontal, 8).frame(height: 24)
+      .onNight(7)
+      .environment(\.colorScheme, .dark)
+  }
 }
