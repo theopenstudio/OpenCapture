@@ -210,7 +210,7 @@ struct Indicator: View {
       case .picking: Color.clear.accessibilityHidden(true)
       case .filming, .recording, .session:
         VStack(spacing: 6) {
-          if shows == .session, !s.spaceFolded { CaptureSpace(s: s).padding(.bottom, SpaceBox.apart - 6) }
+          if shows == .session, s.spaceOpen { CaptureSpace(s: s).padding(.bottom, SpaceBox.apart - 6) }
           if let note = s.foldedNote { FaceNotePill(note: note, icon: "info.circle") }
           if s.snapState == .filming, let note = s.faceNote { FaceNotePill(note: note) }
           if s.snapState == .filming, let note = s.filmNote {
@@ -324,8 +324,9 @@ private struct CancelButton: View {
 /// The same pill for every recording: what it hears or films, for how long, and how to end it.
 struct RecordingPill: View {
   @ObservedObject var s: Studio
+  @Environment(\.accessibilityReduceMotion) private var still
   static let spacing: CGFloat = 10, leading: CGFloat = 14, trailing: CGFloat = 7, button: CGFloat = 28
-  private static let icon: CGFloat = 18, wave: CGFloat = 56, time: CGFloat = 38
+  private static let wave: CGFloat = 56, time: CGFloat = 38
   private static func pictures(_ count: Int) -> String { count == 1 ? "1 picture" : "\(count) pictures" }
   /// The chip that counts circled pictures.
   static func chip(_ count: Int) -> CGFloat {
@@ -338,45 +339,44 @@ struct RecordingPill: View {
     (captures(count) as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 11.5)])
       .width.rounded(.up) + 15
   }
-  /// How long the video of a session runs, and the button that finishes it.
-  static let film: CGFloat = 74
+  /// A video that began with Screen, before its voice became a recording of its own.
+  private static func isVideo(_ s: Studio) -> Bool { s.snapState == .filming && s.phase == .idle }
+  /// One without sound records nothing but the screen.
+  private static func hasVoice(_ s: Studio) -> Bool { !isVideo(s) || s.filmVoice != nil || s.filmSound }
+  private static func showsSpace(_ s: Studio) -> Bool {
+    s.inSession && (s.highlights || s.captured.contains { !$0.video || $0.url != nil })
+  }
+  /// The room it takes at most. It grows to the left when the screen is added, so that its buttons
+  /// stay where they are and a second tap lands on the same one.
+  static func room(_ s: Studio) -> CGFloat {
+    width(s) + (s.canMoveEyes && !s.eyesOpen ? RecordingIcon.size + RecordingIcon.gap : 0)
+  }
   /// Each part has a set width, so the panel can be sized before it is drawn.
   static func width(_ s: Studio) -> CGFloat {
-    let session = s.inSession, filming = s.snapState == .filming
-    let video = filming && !session, full = video || s.recordingLocked
-    var parts = [icon, wave, time]
-    if filming, s.filmsFace { parts.append(16) }
-    if session {
-      if filming { parts.append(film) }
+    let video = isVideo(s), full = video || s.recordingLocked
+    var parts = [RecordingIcon.width(voice: hasVoice(s), eyes: s.eyesOpen), wave, time]
+    if s.snapState == .filming, s.filmsFace { parts.append(16) }
+    if showsSpace(s) {
       parts.append(spaceChip(s.captured.count))
     } else if !video, s.agentTake, s.circles > 0 {
       parts.append(chip(s.circles))
     }
-    let buttons: CGFloat = full ? 4 : 1
+    let buttons: CGFloat = (full ? 4 : 1) + (s.canMoveEyes ? 1 : 0)
     return parts.reduce(leading + trailing, +) + CGFloat(parts.count - 1) * spacing + 6
       + buttons * button
   }
-  /// The middle of Cancel, from the left of the pill.
+  /// The middle of Cancel, from the left of a pill in the middle of its room.
   static func cancelCenter(_ s: Studio) -> CGFloat {
-    let after: CGFloat = s.snapState == .filming || s.recordingLocked ? 1 : 0  // Finish
-    return width(s) - trailing - button * (after + 0.5)
+    let after: CGFloat = isVideo(s) || s.recordingLocked ? 1 : 0  // Finish
+    return (room(s) + width(s)) / 2 - trailing - button * (after + 0.5)
   }
   var body: some View {
-    let session = s.inSession, filming = s.snapState == .filming
-    let video = filming && !session, full = video || s.recordingLocked
+    let video = Self.isVideo(s), full = video || s.recordingLocked, eyes = s.eyesOpen
     let seconds = video ? s.snapSeconds : s.elapsedSeconds
     HStack(spacing: 6) {
       HStack(spacing: Self.spacing) {
-        Group {
-          if video {
-            Image(systemName: "video").font(.system(size: 13, weight: .medium))
-          } else {
-            ModeIcon(mode: .speech, size: 17)
-          }
-        }.frame(width: Self.icon)
-          .tip(video ? "Recording the screen" : "Recording speech")
-          .accessibilityElement().accessibilityLabel(video ? "Screen" : "Speech")
-        if filming, s.filmsFace {
+        RecordingIcon(voice: Self.hasVoice(s), eyes: eyes)
+        if s.snapState == .filming, s.filmsFace {
           Image(systemName: "person.crop.circle").font(.system(size: 13, weight: .medium))
             .frame(width: 16).tip("Your camera is on")
             .accessibilityElement().accessibilityLabel("Your camera is on")
@@ -385,13 +385,12 @@ struct RecordingPill: View {
           // Words are lost until sound arrives, so there is no line and no time yet.
           MicrophoneStarting().frame(width: Self.wave + Self.spacing + Self.time, height: 22)
         } else {
-          wave(video: video).frame(width: Self.wave, height: 22)
+          wave(eyes: eyes).frame(width: Self.wave, height: 22)
           Text(String(format: "%d:%02d", seconds / 60, seconds % 60))
             .font(.system(size: 13, weight: .medium)).monospacedDigit()
             .lineLimit(1).minimumScaleFactor(0.7).frame(width: Self.time)
         }
-        if session {
-          if filming { filmChip }
+        if Self.showsSpace(s) {
           spaceButton
         } else if !video, s.agentTake, s.circles > 0 {
           Text(Self.pictures(s.circles)).font(.system(size: 11.5)).lineLimit(1)
@@ -403,6 +402,7 @@ struct RecordingPill: View {
         }
       }
       HStack(spacing: 0) {
+        if s.canMoveEyes { eyesButton(eyes) }
         if full {
           button("Add a prompt", "wand.and.stars") { wand(video: video) }
           if video {
@@ -421,37 +421,37 @@ struct RecordingPill: View {
       }.foregroundStyle(.white.opacity(0.92))
     }.buttonStyle(.plain).padding(.leading, Self.leading).padding(.trailing, Self.trailing)
       .frame(width: Self.width(s), height: WidgetSize.pill).onNightPill()
+      .frame(width: Self.room(s), alignment: .trailing)
+      .animation(still ? nil : .easeOut(duration: 0.18), value: eyes)
+  }
+  private func eyesButton(_ on: Bool) -> some View {
+    Button {
+      s.toggleEyes()
+    } label: {
+      ModeIcon(mode: .snap, size: 16).frame(width: Self.button - 3, height: 26)
+        .background(.white.opacity(on ? 0.2 : 0), in: RoundedRectangle(cornerRadius: 8))
+        .frame(width: Self.button, height: 34).contentShape(Rectangle())
+    }.tip(on ? "Stop the screen. Your voice goes on." : "Add the screen")
+      .accessibilityLabel("Screen").accessibilityValue(on ? "On" : "Off").accessibilityAddTraits(.isToggle)
   }
   private var spaceButton: some View {
     let count = s.captured.count
     return Button {
-      s.foldSpace(!s.spaceFolded)
+      s.foldSpace(s.spaceOpen)
     } label: {
       Text(Self.captures(count)).font(.system(size: 11.5)).monospacedDigit().lineLimit(1)
         .foregroundStyle(.white.opacity(0.92))
         .frame(width: Self.spaceChip(count), height: 20)
-        .background(.white.opacity(s.spaceFolded ? 0.1 : 0.18), in: RoundedRectangle(cornerRadius: 6))
+        .background(.white.opacity(s.spaceOpen ? 0.18 : 0.1), in: RoundedRectangle(cornerRadius: 6))
         .contentShape(Rectangle())
-    }.tip(s.spaceFolded ? "Show what you captured" : "Fold it away. It goes on capturing.")
-      .accessibilityLabel(s.spaceFolded ? "Show captures, \(count)" : "Hide captures, \(count)")
+    }.tip(s.spaceOpen ? "Fold it away. It goes on capturing." : "Show what you captured")
+      .accessibilityLabel(s.spaceOpen ? "Hide captures, \(count)" : "Show captures, \(count)")
   }
-  private var filmChip: some View {
-    Button {
-      s.finishSnap()
-    } label: {
-      HStack(spacing: 6) {
-        Image(systemName: "stop.fill").font(.system(size: 9))
-        Text(Captured.clock(Double(s.snapSeconds))).font(.system(size: 11.5, weight: .medium)).monospacedDigit()
-      }.foregroundStyle(cancelRed).frame(width: Self.film, height: 20)
-        .background(cancelRed.opacity(0.16), in: RoundedRectangle(cornerRadius: 6))
-        .contentShape(Rectangle())
-    }.tip("Finish the video. Recording your voice goes on.").accessibilityLabel("Finish the video")
-  }
-  @ViewBuilder private func wave(video: Bool) -> some View {
-    if !video, s.phase == .paused {
+  @ViewBuilder private func wave(eyes: Bool) -> some View {
+    if s.phase == .paused {
       Image(systemName: "pause.fill").foregroundStyle(waitAmber).accessibilityLabel("Paused")
     } else {
-      Wave(meter: s.meter, color: video ? cancelRed : jade).accessibilityHidden(true)
+      Wave(meter: s.meter, color: eyes ? cancelRed : jade).accessibilityHidden(true)
     }
   }
   private func wand(video: Bool) {

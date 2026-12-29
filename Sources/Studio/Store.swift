@@ -153,13 +153,21 @@ enum Page: String, CaseIterable {
   @Published var picked = Set<Int>()
   @Published var largeCapture: Int? { didSet { if largeCapture != oldValue { onHUD(true) } } }
   @Published var spaceFolded = false { didSet { if spaceFolded != oldValue { onHUD(true) } } }
-  @Published var sessionNote: String? { didSet { if spaceFolded, sessionNote != oldValue { onHUD(true) } } }
+  @Published var sessionNote: String? { didSet { if !spaceOpen, sessionNote != oldValue { onHUD(true) } } }
+  /// The working space was asked for in a recording that would keep it folded.
+  @Published var spaceWanted = false { didSet { if spaceWanted != oldValue { onHUD(true) } } }
   @Published var sessionPasting = false
   /// The sound that has a `TakeRecord` beside it.
   var recorded: URL?
   var sessionID = UUID(), dropped = Set<Int>(), sessionNoteUntil = 0.0
   /// The video being recorded for the session, by its number.
   var sessionFilm: SessionFilm?
+  // The screen as a part of a recording. See Eyes.swift.
+  /// They open as soon as they can: the part before is being saved, or the recording is paused.
+  @Published var eyesWaiting: Eyes?
+  /// What the video that is being recorded shows.
+  var filmed: Eyes?
+  @Published var filmVoice: FilmVoice?
   var screens: () -> [NSScreen] = { NSScreen.screens }
   var pointerScreen: () -> NSScreen? = {
     NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
@@ -169,7 +177,7 @@ enum Page: String, CaseIterable {
     return SnapWindow.all().first { $0.rect.contains(place) }
   }
   @Published var openingMicrophone = false
-  private var keepsMicrophoneReady = false
+  private(set) var recordsForReal = false
   /// The connected microphones and cameras. See Inputs.swift.
   @Published var inputs = InputDevices()
   var openInputMenu: (NSMenu, NSView) -> Void = {
@@ -212,6 +220,7 @@ enum Page: String, CaseIterable {
       followPointer()
       // After whoever ended it has said what became of it.
       if snapState == .off, afterPaste != nil { DispatchQueue.main.async { self.startWaiting() } }
+      if snapState == .off, eyesWaiting != nil { DispatchQueue.main.async { self.followEyes() } }
     }
   }
   @Published var snapSeconds = 0
@@ -277,6 +286,7 @@ enum Page: String, CaseIterable {
   var faceSource: FaceSource?
   let faceFeed = FaceFeed()
   var cameraAccess: () -> AVAuthorizationStatus = { AVCaptureDevice.authorizationStatus(for: .video) }
+  var askPermission: ((String) -> Void)?
   var askCamera: () async -> Bool = { await AVCaptureDevice.requestAccess(for: .video) }
   /// Shows the bubble, or hides it with nil. Says which window it is.
   var onFace: (FaceBubbleShows?) -> CGWindowID? = { _ in nil }
@@ -508,7 +518,7 @@ enum Page: String, CaseIterable {
         scale: screen.backingScaleFactor)
     }
     tracksPointer = interactive
-    keepsMicrophoneReady = interactive
+    recordsForReal = interactive
     recorder.choose(library.preferences.microphone?.id)
     recorder.onFailure = { [weak self] reason in Task { @MainActor in self?.failRecording(reason) }
     }
@@ -627,7 +637,7 @@ enum Page: String, CaseIterable {
     // This runs every 1.2 seconds. Publish only real changes, or every view redraws.
     let hasMic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
     if mic != hasMic { mic = hasMic }
-    recorder.standBy(keepsMicrophoneReady && hasMic)
+    recorder.standBy(recordsForReal && hasMic)
     let granted = AXIsProcessTrusted()
     if granted && !access {
       AXField.prepareAccessibility(for: NSWorkspace.shared.frontmostApplication)
@@ -641,7 +651,9 @@ enum Page: String, CaseIterable {
     if !keysReady { stopLearning() }
     if previous != [mic, access, keysReady] { log(.permissionsChanged) }
   }
+  /// Opens the right page of System Settings. Tests stand in for that.
   func permissions(_ kind: String) {
+    if let askPermission { return askPermission(kind) }
     switch kind {
     case "Microphone":
       if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
@@ -847,6 +859,7 @@ enum Page: String, CaseIterable {
           log(.resumed, session: state.id)
         }
         sync()
+        if state.phase == .paused { restEyes() } else { followEyes() }
       } catch { failRecording(error.localizedDescription) }
     case .cancel: cancel()
     case .recall: break
@@ -962,7 +975,24 @@ enum Page: String, CaseIterable {
     sync()
     onHUD(true)
   }
-  private func microphoneOpened(_ token: UUID, after started: Double, _ error: Error?) {
+  /// The voice of a video goes on as a recording of its own. It was there from the start of the
+  /// video, so nothing is missing and the time goes on.
+  func takeVoice(_ voice: FilmVoice) {
+    captureContext(keepingWave: true)
+    takesNote = false
+    noting = false
+    shelfOpen = false
+    file = voice.file
+    recordingLocked = true
+    beginHighlight(agent: false)
+    _ = state.apply(.toggle)
+    voice.take = state.id
+    openingMicrophone = recorder.opening
+    elapsed = recorder.elapsed
+    log(.recordingStarted, session: state.id, outcome: "screen")
+    sync()
+  }
+  func microphoneOpened(_ token: UUID, after started: Double, _ error: Error?) {
     guard state.id == token else { return }
     openingMicrophone = false
     guard let error else {
@@ -994,7 +1024,7 @@ enum Page: String, CaseIterable {
     quietMicrophone = quiet
     onHUD(true)
   }
-  private func captureContext() {
+  private func captureContext(keepingWave: Bool = false) {
     stopLearning()
     notice = ""
     keepsPrompt = false
@@ -1005,7 +1035,7 @@ enum Page: String, CaseIterable {
     ticket = nil
     salvaging = nil
     elapsed = 0
-    meter.reset()
+    if !keepingWave { meter.reset() }
     let app = NSWorkspace.shared.frontmostApplication
     capturedApp = app?.localizedName ?? ""
     capturedBundle = app?.bundleIdentifier ?? ""
@@ -1084,7 +1114,7 @@ enum Page: String, CaseIterable {
     settleSession()
     if !fixture, recorder.opening, recorder.elapsed == 0 {
       // Let go before the microphone was on. There is nothing to transcribe.
-      discardReceipt = ("Microphone was still starting", "mic.slash")
+      discardReceipt = (hasCaptures ? "No sound yet · the video is in the Drive" : "Microphone was still starting", "mic.slash")
       discard()
       return
     }
@@ -1387,6 +1417,7 @@ enum Page: String, CaseIterable {
         if ended { throw Issue("The recording was interrupted.") }
         if !wasPaused { try recorder.resume() }
         sync()
+        followEyes()
       } catch {
         // The microphone is gone, so transcribe what was captured.
         finish()
@@ -1507,6 +1538,10 @@ enum Page: String, CaseIterable {
       captureEnded = true
       startCancelling("Recording interrupted", "mic.slash", .interrupted)
       recorder.stop()
+    } else if filmVoice?.seconds == nil {
+      // The video goes on, with its own sound.
+      dropVoice()
+      onHUD(true)
     }
   }
   func sync() {

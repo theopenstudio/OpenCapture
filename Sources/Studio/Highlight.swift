@@ -83,7 +83,7 @@ extension Studio {
     explainHighlight()
   }
   private func explainHighlight() {
-    guard highlights, snapState == .filming, !inSession, highlight.oneWindow else { return }
+    guard highlights, snapState == .filming, phase == .idle, highlight.oneWindow else { return }
     pictureNote("The line can't be in a video of one window", icon: "macwindow")
   }
   func beginHighlight(agent: Bool) {

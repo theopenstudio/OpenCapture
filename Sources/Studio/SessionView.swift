@@ -14,18 +14,18 @@ import SwiftUI
   static let apart: CGFloat = 8
   static func size(_ s: Studio) -> NSSize {
     let pill = WidgetSize.recording(s)
-    guard !s.spaceFolded else { return pill }
+    guard s.spaceOpen else { return pill }
     var height = pill.height + apart + (s.captured.isEmpty ? empty : Self.height)
     if s.shownCapture != nil { height += apart + large.height + foot }
     return NSSize(width: max(pill.width, width + 6), height: height)
   }
 }
 extension Studio {
-  /// What the working space would say, while it is folded away.
-  var foldedNote: String? { inSession && spaceFolded ? sessionNote : nil }
+  /// What the working space would say, while it is not there.
+  var foldedNote: String? { speaking && !spaceOpen ? sessionNote : nil }
   /// The one under the pointer, once it can be shown.
   var shownCapture: Captured? {
-    guard !spaceFolded, let largeCapture else { return nil }
+    guard spaceOpen, let largeCapture else { return nil }
     return captured.first { $0.number == largeCapture && $0.url != nil }
   }
 }

@@ -72,6 +72,8 @@ extension Studio {
     dropped = []
     largeCapture = nil
     sessionNote = nil
+    eyesWaiting = nil
+    spaceWanted = false
   }
   /// The working space goes. What was captured is in the prompt, the Drive or the draft.
   func endSession() {
@@ -83,6 +85,7 @@ extension Studio {
   /// Every way a take can end comes past here first, so picking stops and a video is saved.
   func settleSession() {
     (highlight.byAgent, highlight.whole) = (false, false)
+    eyesWaiting = nil
     guard agentTake else { return }
     if snapState == .picking { snapPicker?.cancel() }
     if snapState == .filming { finishSnap() }
@@ -108,9 +111,11 @@ extension Studio {
   func capture(
     _ pick: SessionShortcut.Pick, video: Bool = false, byButton: Bool = false, face: Bool? = nil
   ) {
-    guard inSession, snapState != .picking, snapState != .saving else { return }
+    guard speaking, !takesNote else { return }
+    if video, pick == .screen { return toggleEyes(Eyes(face: face)) }
+    guard snapState != .picking, snapState != .saving else { return }
     if snapState == .filming {
-      if video { return finishSnap() }
+      if video { return closeEyes() }
       guard pick != .area else { return note("Finish the video to pick an area") }
     }
     guard screenAllowed() else {
@@ -161,8 +166,8 @@ extension Studio {
       })
   }
   /// The film that was just started is number so and so of this session.
-  func sessionFilmStarted(_ target: SnapTarget) {
-    let number = lastNumber + 1, start = recorder.elapsed, session = sessionID
+  func sessionFilmStarted(_ target: SnapTarget, at time: Double? = nil) {
+    let number = lastNumber + 1, start = time ?? recorder.elapsed, session = sessionID
     lastNumber = number
     captured.append(Captured(number: number, kind: .init(target), video: true, start: start))
     let film = SessionFilm(number: number, session: session, start: start)
@@ -186,7 +191,11 @@ extension Studio {
       missing(film.number, in: film.session, failed: failed)
     }
     sessionFilm = nil
-    if film.session == sessionID { keepRecord() }
+    if film.session == sessionID {
+      // Nothing is left of it, so the next part is the first again.
+      if captured.isEmpty, dropped.isEmpty { lastNumber = 0 }
+      keepRecord()
+    }
     onHUD(true)
     startWaiting()
   }
@@ -199,13 +208,23 @@ extension Studio {
   }
   func missing(_ number: Int, in session: UUID, failed: Bool = true) {
     guard session == sessionID, captured.contains(where: { $0.number == number }) else { return }
+    let video = captured.contains { $0.number == number && $0.video }
     captured.removeAll { $0.number == number }
-    if inSession, failed { note("macOS did not give this one. Try again.") }
+    // Without anything else in it these are ordinary words again.
+    followHighlight()
+    if speaking, failed {
+      note(video ? "The screen could not be recorded. Your voice goes on." : "macOS did not give this one. Try again.")
+    }
     onHUD(true)
   }
   /// What a crash would need to put the session back together.
   func keepRecord() {
     guard let file, phase != .idle else { return }
+    if captured.isEmpty, sessionFilm?.session != sessionID {
+      TakeRecord.remove(beside: file)
+      recorded = nil
+      return
+    }
     var pictures = captured.compactMap { item in
       item.url.map { Draft.Picture(number: item.number, start: item.start, end: item.start, file: $0.path) }
     }
@@ -219,8 +238,14 @@ extension Studio {
 
   // MARK: The working space
 
+  /// Highlighting, circles and pictures open it. Eyes alone leave it folded until it is asked for.
+  var spaceOpen: Bool {
+    inSession && !spaceFolded
+      && (spaceWanted || highlightOn || highlight.whole || captured.contains { !$0.video })
+  }
   func foldSpace(_ on: Bool) {
     spaceFolded = on
+    spaceWanted = !on
     largeCapture = nil
     defaults.set(on, forKey: Self.foldedKey)
   }

@@ -24,7 +24,7 @@ extension Studio {
     switch snapState {
     case .off: startSnap()
     case .picking: snapPicker?.cancel()
-    case .filming: if inSession { capture(.screen) } else { pictureWhileFilming() }
+    case .filming: if speaking { capture(.screen) } else { pictureWhileFilming() }
     case .taking, .saving: break
     }
   }
@@ -54,28 +54,31 @@ extension Studio {
     case .cancel: cancelSnap()
     case .lock:
       let keys = pressShortcuts[filmsFace && faceAsked == true ? .recordFace : .record]
-      let how = keys.map { "Locked · \($0.label) finishes" } ?? "Locked"
-      if inSession { note(how) } else { pictureNote(how, icon: "lock") }
+      let how = keys.map { "Locked · \($0.label) " + (speaking ? "stops the screen" : "finishes") } ?? "Locked"
+      if speaking { note(how) } else { pictureNote(how, icon: "lock") }
     }
   }
-  /// The record keys: the display under the pointer at once, and again to finish. `face` puts you
-  /// in this one video and leaves the setting alone.
+  /// The record keys: the display under the pointer at once, and again to finish. In a recording of
+  /// your voice they add the screen and take it away. `face` puts you in this one video and leaves
+  /// the setting alone.
   func record(face: Bool = false) {
+    if phase != .idle, eyesOpen { return closeEyes() }
     switch snapState {
     case .filming: return finishSnap()
+    case .saving where speaking: return openEyes(Eyes(face: face))
     case .taking, .saving: return
     case .off, .picking: break
     }
-    guard phase == .idle || inSession, !pasting, !askingToRecord, !quitting else { return }
+    guard phase == .idle || speaking, !pasting, !askingToRecord, !quitting else { return }
     stopLearning()
     if snapState == .picking {
       closePicker()
       followPointer()
     }
-    guard mayCapture() else { return }
-    guard face, cameraAccess() == .notDetermined else { return recordScreen(face: face) }
+    guard speaking || mayCapture() else { return }
+    guard face, !speaking || screenAllowed(), cameraAccess() == .notDetermined else { return recordScreen(face: face) }
     // Ask before the video starts, or its first seconds would have no face.
-    let session = inSession, id = sessionID
+    let session = speaking, id = sessionID
     let question = UUID()
     askingToRecord = true
     cameraQuestion = question
@@ -87,7 +90,7 @@ extension Studio {
       let holding = heldQuestion
       heldQuestion = false
       // Without the camera it records the screen alone, and says so.
-      guard !quitting, inSession == session, !session || sessionID == id, snapState == .off
+      guard !quitting, speaking == session, !session || sessionID == id, snapState == .off
       else { return }
       // The time it took to answer is not the app's.
       filmPressed = uptime
@@ -96,7 +99,7 @@ extension Studio {
     }
   }
   private func recordScreen(face: Bool) {
-    if inSession { return capture(.screen, video: true, face: face) }
+    if speaking { return openEyes(Eyes(face: face)) }
     guard phase == .idle, !pasting else { return }
     clearForCapture()
     guard let screen = pointerScreen() else { return toast("No display to capture", "video.slash") }
@@ -205,12 +208,13 @@ extension Studio {
     }
   }
   /// The line is in a video. In a session it belongs to the prompt instead.
-  private var hiddenInFilm: [CGWindowID] { ownWindows() + (inSession ? trail.windows : []) }
+  private var hiddenInFilm: [CGWindowID] { ownWindows() + (phase == .idle ? [] : trail.windows) }
   /// `follows` goes along when the pointer moves to another display.
   func film(_ target: SnapTarget, face: Bool? = nil, follows: Bool = false) {
     guard let snapFilm else { return snapFailed(Issue("Video is not available.")) }
-    let session = inSession
+    let session = speaking
     if session { sessionFilmStarted(target) }
+    filmed = Eyes(target: target, face: face, follows: follows)
     highlight.oneWindow = false
     if case .window = target { highlight.oneWindow = true }
     faceAsked = face
@@ -233,7 +237,10 @@ extension Studio {
     startNotes(target)
     snapSeconds = 0
     // The wave of a session shows its own microphone, which goes on.
-    if !session { meter.reset() }
+    if !session {
+      meter.reset()
+      startVoice()
+    }
     onHUD(true)
     Task {
       do {
@@ -245,7 +252,7 @@ extension Studio {
         snapFilm.timed { [weak self] in self?.filmBegan($0, pressed: pressed) }
         try await snapFilm.start(
           target, to: url, sound: filmSound, hidden: hiddenInFilm,
-          level: { [weak self] in if !session { self?.meter.add($0) } },
+          level: { [weak self] in if self?.phase == .idle { self?.meter.add($0) } },
           failed: { [weak self] in self?.filmingStopped($0) })
         snapStarted = uptime
         snapFilmRunning = true
@@ -295,6 +302,7 @@ extension Studio {
     guard snapState == .filming else { return }
     addAfterSnap = adding
     endQuestion()
+    endVoice()
     snapState = .saving
     syncPreview()
     if snapFilmRunning { Task { await saveFilm() } }
@@ -363,17 +371,24 @@ extension Studio {
     guard snapState == .filming else { return }
     message = error.localizedDescription
     finishSnap()
+    if speaking { note("The screen stopped. Your voice goes on.", seconds: 6) }
   }
   private func snapFailed(_ error: Error) {
     log(.snapFailed, errorCode: (error as NSError).code)
     message = error.localizedDescription
-    let session = sessionFilm != nil
+    let session = sessionFilm != nil, tossed = snapFate == .toss, saved = !session && rescueVoice()
     endSnap()
     snaps.reload()
-    if session { return sessionFilmEnded(nil, seconds: 0) }
+    if session { return sessionFilmEnded(nil, seconds: 0, failed: !tossed) }
+    if saved {
+      toast("The video failed · your voice is in Drafts", "exclamationmark.circle")
+      return offerDrafts()
+    }
     toast("Couldn't snap the screen", "exclamationmark.circle")
   }
   private func endSnap() {
+    dropVoice()
+    filmed = nil
     snapState = .off
     previewWait?.cancel()
     previewNear = false
