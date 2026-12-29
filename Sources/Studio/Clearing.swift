@@ -103,7 +103,7 @@ extension Studio {
     return used.contains { $0 == folder || $0.hasPrefix(folder + "/") }
   }
   private func isHeld(_ prompt: UUID) -> Bool {
-    [shelf, pastedShelf, waitingShelf].contains { $0?.id == prompt }
+    [shelf, pastedShelf].contains { $0?.id == prompt }
   }
   /// What the Magic Captures that stay use from outside their own folder.
   private func borrowed(_ staying: [Shelf]) -> Set<String> {
@@ -133,7 +133,7 @@ extension Studio {
   }
   /// Files and folders that something other than a kept Magic Capture uses right now.
   private func holdInUse() -> Set<String> {
-    var urls = [shelf, pastedShelf, waitingShelf, shownPrompt].compactMap { $0 }
+    var urls = [shelf, pastedShelf, shownPrompt].compactMap { $0 }
       .flatMap { $0.shots.map(\.url) + [$0.folder].compactMap { $0 } }
     urls += drafts.drafts.flatMap { draft in
       draft.pictures.compactMap { $0.file.map { URL(fileURLWithPath: $0) } }
@@ -237,7 +237,7 @@ extension Studio {
   var mayClear: Bool {
     canChangeData && jobs.isEmpty && !openingMicrophone && !cancelling && !asking && !pasting && !sessionPasting
       && afterPaste == nil && snapState == .off && !quitting && !updates.restarting && demo == nil
-      && setup == nil
+      && setup == nil && !touring
   }
   /// Only the running app calls this. It first runs when things have settled.
   func beginClearing(after seconds: Double = 60, now: Date = Date()) {

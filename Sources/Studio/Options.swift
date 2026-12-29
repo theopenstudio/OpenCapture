@@ -193,8 +193,8 @@ struct Options: View {
       }
     }
     SettingGroup("Help") {
-      SettingRow("Show me how it works", "The short tour from the first day") {
-        Button("Start") { s.replaySetup() }.buttonStyle(.quiet).disabled(s.phase != .idle)
+      SettingRow("Show me how it works", "A guided tour, about a minute and a half") {
+        Button("Start") { s.replaySetup() }.buttonStyle(.quiet).disabled(!s.mayStartTour)
           .accessibilityLabel("Show me how it works")
       }
     }

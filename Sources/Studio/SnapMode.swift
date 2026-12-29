@@ -416,6 +416,8 @@ extension Studio {
     let alone = (copied ? "Copied" : "Saved") + " · without your camera"
     show(snap, sayWhere(snap) ?? (faceless ? alone : title))
     if add { return addWords() }
+    // In the tour nothing is pasted by itself.
+    if tourShowing { return practiceSnapped(snaps.thumbnail(snap)) }
     let paste = library.preferences.snapPaste ?? .off
     guard paste != .off, !quitting else { return }
     Task {

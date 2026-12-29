@@ -122,10 +122,10 @@ struct MenuTests {
     #expect(HistoryList.cleaner(e) == "No model, Verbatim")
   }
 
-  /// Setup draws the held keys one by one, and the other key without them.
-  @MainActor @Test func setupDrawsEachKeyOnce() {
-    #expect(SetupView.plainKey(BindingKey(3, 49)) == "Space" && SetupView.plainKey(BindingKey(16, 53)) == "Esc")
-    #expect(SetupView.plainKey(BindingKey(10)) == nil)
+  /// The tour draws the held keys one by one, and the other key without them.
+  @MainActor @Test func theTourDrawsEachKeyOnce() {
+    #expect(TourKeys.plainKey(BindingKey(3, 49)) == "Space" && TourKeys.plainKey(BindingKey(16, 53)) == "Esc")
+    #expect(TourKeys.plainKey(BindingKey(10)) == nil)
   }
 
   /// Set OPENCAPTURE_VIEW_CAPTURES to a folder to save pictures. Nothing appears on screen.

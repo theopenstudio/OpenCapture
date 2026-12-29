@@ -135,11 +135,6 @@ import Testing
     #expect(b.s.prompts.prompts.map(\.id) == [old.id])
     b.s.shelfFolder.removeOld(now: Date(timeIntervalSinceNow: 25 * 3600))
     #expect(exists(old.folder) && !exists(new.folder))
-    // Practice during setup is not worth keeping either.
-    b.s.library.preferences.forgetsPrompts = nil
-    b.s.setup = .allCases.first
-    try capture(b, "Practice")
-    #expect(b.s.prompts.prompts.map(\.id) == [old.id])
   }
   @Test func everythingIsInOneListOnce() throws {
     let b = SnapBench()
@@ -364,8 +359,6 @@ import Testing
       try await save("70-setup-" + step.rawValue, small)
     }
     (s.screen, s.access, s.keysReady) = (true, true, true)
-    s.practiceText = "This is how it sounds when I talk instead of typing."
-    s.heldModifiers = 3
     for step in SetupStep.allCases {
       s.setup = step
       try await save("71-setup-" + step.rawValue, NSSize(width: 930, height: 720))
