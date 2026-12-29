@@ -21,6 +21,7 @@ import Testing
 }
 @MainActor final class FakeFilm: SnapFilming {
   var url: URL?, stopped = 0, slow = false, failed: ((Error) -> Void)?, sound = false
+  var target: SnapTarget?, hidden = [CGWindowID]()
   func start(
     _ target: SnapTarget, to url: URL, sound: Bool, hidden: [CGWindowID],
     level: @escaping @MainActor (Double) -> Void, failed: @escaping @MainActor (Error) -> Void
@@ -28,6 +29,8 @@ import Testing
     if slow { try await Task.sleep(nanoseconds: 60_000_000) }
     while waits { try await Task.sleep(nanoseconds: 5_000_000) }
     self.url = url
+    self.target = target
+    self.hidden = hidden
     self.failed = failed
     self.sound = sound
   }
@@ -255,7 +258,7 @@ func snapImage(_ width: Int = 60, _ height: Int = 40) -> CGImage {
     b.s.promptTarget = { target }
     b.s.screenLimit = 0.05
     b.s.takePicture = { _ in throw Issue("No") }
-    b.s.agentTake = true
+    b.s.highlightOn = true
     b.s.phase = .recording
     var finder = LoopFinder(), found: LoopFinder.Loop?
     for i in 0...60 where found == nil {

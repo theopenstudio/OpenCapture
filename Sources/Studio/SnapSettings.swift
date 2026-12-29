@@ -107,7 +107,7 @@ extension Studio {
   }
   /// The wand while recording: finish, and open the prompt for editing instead of pasting.
   func addToMagic() {
-    guard agentTake, !cancelling, phase == .recording || phase == .paused else { return }
+    guard hasCaptures, !cancelling, phase == .recording || phase == .paused else { return }
     keepsPrompt = true
     finish()
   }

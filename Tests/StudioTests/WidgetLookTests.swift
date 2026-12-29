@@ -394,14 +394,22 @@ import Testing
       }
       try await Task.sleep(nanoseconds: 80_000_000)
     }
-    // Four icons of 40 points and the divider: the gear is last, Snap before it.
-    try await click(fromMiddle: 60, up: 21)
+    // Three icons of 40 points and the divider: Speech, Screen, and the gear is last.
+    try await click(fromMiddle: 40, up: 21)
     #expect(s.showsQuickSettings)
-    try await click(fromMiddle: 60, up: 21)
+    try await click(fromMiddle: 40, up: 21)
     #expect(!s.showsQuickSettings)
-    try await click(fromMiddle: 20, up: 21)
-    #expect(s.snapState == .picking && b.picker.done != nil)
-    b.picker.choose(SnapChoice(target: b.anywhere))
+    // The highlight circle is beside the pill, and stays on until it is clicked again.
+    for on in [true, false] {
+      try await click(fromMiddle: 90, up: 21)
+      #expect(s.highlightOn == on)
+    }
+    // Screen records the display under the pointer at once, without asking what.
+    try await click(fromMiddle: 0, up: 21)
+    try await b.until { s.snapFilmRunning }
+    #expect(s.snapState == .filming && b.picker.done == nil)
+    if case .screen = try #require(b.film.target) {} else { Issue.record("Not a whole display") }
+    s.finishSnap()
     try await b.until { s.shownSnap != nil }
     // The light button is at the same place in the slim card and in the full one.
     for full in [false, true] {

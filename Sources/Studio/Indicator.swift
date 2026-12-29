@@ -366,18 +366,17 @@ struct RecordingPill: View {
     let session = s.inSession, filming = s.snapState == .filming
     let video = filming && !session, full = video || s.recordingLocked
     let seconds = video ? s.snapSeconds : s.elapsedSeconds
-    let mode: CaptureMode = video ? .snap : s.agentTake ? .magic : .speech
     HStack(spacing: 6) {
       HStack(spacing: Self.spacing) {
         Group {
           if video {
             Image(systemName: "video").font(.system(size: 13, weight: .medium))
           } else {
-            ModeIcon(mode: mode, size: 17)
+            ModeIcon(mode: .speech, size: 17)
           }
         }.frame(width: Self.icon)
-          .tip(video ? "Recording a video" : "Recording \(mode.rawValue)")
-          .accessibilityElement().accessibilityLabel(mode.rawValue)
+          .tip(video ? "Recording the screen" : "Recording speech")
+          .accessibilityElement().accessibilityLabel(video ? "Screen" : "Speech")
         if filming, s.filmsFace {
           Image(systemName: "person.crop.circle").font(.system(size: 13, weight: .medium))
             .frame(width: 16).tip("Your camera is on")
@@ -416,7 +415,7 @@ struct RecordingPill: View {
         }
         if video { button("Cancel the video", "xmark") { s.cancelSnap() } } else { CancelButton(s: s) }
         if full {
-          button(video || s.agentTake ? "Finish" : "Finish and insert", "checkmark") {
+          button(video || s.hasCaptures ? "Finish" : "Finish and insert", "checkmark") {
             if video { s.finishSnap() } else { s.act(.toggle) }
           }
         }
@@ -459,7 +458,7 @@ struct RecordingPill: View {
   private func wand(video: Bool) {
     if video {
       s.finishSnap(adding: true)
-    } else if s.agentTake {
+    } else if s.hasCaptures {
       s.addToMagic()
     } else {
       s.transform()
@@ -599,7 +598,9 @@ private struct OpenWidget: View {
     case .snap:
       return ("Screen", s.pressShortcuts[.record]?.label ?? "")
     case .settings: return ("Settings", "")
-    case .highlight: return (s.highlightOn ? "Highlight is on" : "Highlight", s.highlightOn ? "" : "⌃")
+    case .highlight:
+      return s.highlightOn
+        ? ("Highlight is on", "") : ("Highlight", s.highlightShortcut.map { "hold " + $0.label } ?? "")
     }
   }
   private func name(_ item: WidgetTip, at x: CGFloat) -> some View {
@@ -627,11 +628,11 @@ private struct OpenWidget: View {
       switch item {
       case .held: s.openShelf()
       case .speech: s.act(.lock)
-      case .snap: s.snap()
+      case .snap: s.record()
       case .settings:
         if s.showsQuickSettings { s.stopLearning() }
         s.showsQuickSettings.toggle()
-      case .highlight: s.highlightOn.toggle()
+      case .highlight: s.toggleHighlight()
       }
     } label: {
       Group {
