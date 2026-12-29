@@ -484,10 +484,7 @@ private struct MicrophoneStarting: View {
       Text("Starting…").font(.system(size: 12.5, weight: .medium)).lineLimit(1)
         .foregroundStyle(.white.opacity(0.8))
     }.opacity(slow ? 1 : 0)
-      .task {
-        try? await Task.sleep(nanoseconds: 150_000_000)
-        slow = true
-      }
+      .onAppear { withAnimation(.linear(duration: 0.1).delay(0.15)) { slow = true } }
       .accessibilityElement().accessibilityLabel("Starting the microphone")
   }
 }
