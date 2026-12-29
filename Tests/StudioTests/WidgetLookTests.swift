@@ -47,7 +47,7 @@ import Testing
     defer { window.close() }
     host.frame = NSRect(origin: .zero, size: size)
     host.layoutSubtreeIfNeeded()
-    RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+    RunLoop.current.run(until: Date().addingTimeInterval(s.openingMicrophone ? 0.4 : 0.15))
     let image = try #require(
       NSBitmapImageRep(
         bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2,
@@ -143,6 +143,12 @@ import Testing
     s.recordingLocked = true
     #expect(WidgetSize.of(s).width > held.width && WidgetSize.of(s).height == 48)
     try capture(s, "08-recording-speech")
+    // Starting takes the place of the line and the time, so nothing moves when they come.
+    let running = WidgetSize.of(s)
+    s.openingMicrophone = true
+    #expect(WidgetSize.of(s) == running)
+    try capture(s, "07-recording-starting")
+    s.openingMicrophone = false
     s.quietMicrophone = "MacBook Pro Microphone"
     #expect(WidgetSize.of(s).height == 86)
     try capture(s, "08-recording-quiet")

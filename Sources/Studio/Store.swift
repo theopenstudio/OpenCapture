@@ -161,6 +161,7 @@ enum Page: String, CaseIterable {
     return SnapWindow.all().first { $0.rect.contains(place) }
   }
   @Published var openingMicrophone = false
+  private var keepsMicrophoneReady = false
   /// The connected microphones and cameras. See Inputs.swift.
   @Published var inputs = InputDevices()
   var openInputMenu: (NSMenu, NSView) -> Void = {
@@ -478,6 +479,7 @@ enum Page: String, CaseIterable {
         scale: screen.backingScaleFactor)
     }
     tracksPointer = interactive
+    keepsMicrophoneReady = interactive
     recorder.choose(library.preferences.microphone?.id)
     recorder.onFailure = { [weak self] reason in Task { @MainActor in self?.failRecording(reason) }
     }
@@ -505,6 +507,17 @@ enum Page: String, CaseIterable {
           }
         })
       refreshInputs()
+      // A microphone prepared before sleep is not trusted after it.
+      for (name, asleep) in [(NSWorkspace.willSleepNotification, true), (NSWorkspace.didWakeNotification, false)] {
+        observers.append(
+          NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) {
+            [weak self] _ in
+            MainActor.assumeIsolated {
+              self?.recorder.rest()
+              if !asleep { self?.recorder.prepare() }
+            }
+          })
+      }
       for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] {
         observers.append(
           NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) {
@@ -581,6 +594,7 @@ enum Page: String, CaseIterable {
     // This runs every 1.2 seconds. Publish only real changes, or every view redraws.
     let hasMic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
     if mic != hasMic { mic = hasMic }
+    recorder.standBy(keepsMicrophoneReady && hasMic)
     let granted = AXIsProcessTrusted()
     if granted && !access {
       AXField.prepareAccessibility(for: NSWorkspace.shared.frontmostApplication)
@@ -897,6 +911,8 @@ enum Page: String, CaseIterable {
     guard state.id == token else { return }
     openingMicrophone = false
     guard let error else {
+      // What the person feels is press to first audio. How long the input took to start is part of it.
+      log(.microphoneStarted, session: token, seconds: recorder.startSeconds)
       log(.microphoneOpened, session: token, seconds: uptime - started)
       return
     }
