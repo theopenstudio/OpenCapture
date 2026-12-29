@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.44.1
+
+- **Say it.** now stands beside the name, at the top of the window and on the first setup screen.
+
 ## 1.44.0
 
 - **Your camera is in the recording bar.** While the screen records, click the button with a person in a frame to show your live face in the bottom right corner, and click again to hide it. The arrow beside it picks the camera, and another one takes over if it is unplugged. The picture button now looks like a picture, not a camera.
