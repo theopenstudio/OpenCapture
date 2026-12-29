@@ -26,7 +26,7 @@ struct FindingGroup: Identifiable {
     let captures = CaptureList.make(
       entries: s.library.entries, snaps: s.snaps.snaps, held: s.shelf, last: s.pastedShelf,
       kept: s.prompts.prompts, limit: .max
-    ).lazy.filter { DriveList.fits($0, query, names: s.names.searchable($0)) }.prefix(most).map {
+    ).lazy.filter { DriveList.fits($0, query, names: s.names.searchable($0) + s.filmWords.searchable($0)) }.prefix(most).map {
       Finding(
         target: .capture($0.id), icon: DriveList.icon($0), title: s.names.name($0),
         detail: SnapList.caption($0.made))
