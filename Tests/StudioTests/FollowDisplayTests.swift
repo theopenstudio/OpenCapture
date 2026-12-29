@@ -36,6 +36,8 @@ final class PretendScreen: NSScreen {
       b.s.tick(interactive: false)
       try await Task.sleep(for: .milliseconds(10))
     }
+    // A busy Mac can sleep past the end. The app keeps looking, so look once more.
+    b.s.tick(interactive: false)
   }
 
   @Test func theVideoGoesWhereThePointerSettlesAndBack() async throws {
