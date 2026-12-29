@@ -11,7 +11,10 @@ OpenCapture is a free, open-source app for Apple Silicon Macs: you speak and you
 - Never click, script or type into a permission dialog, **Open Anyway** or a password prompt. Never write to the macOS permissions database. The person does these.
 - Never quit or replace a running OpenCapture without asking. An unfinished recording could be lost.
 - Never upload recordings, history or captures anywhere. You do not need to open them.
+- Never delete the Downloads folder or anything in it that is not from this setup.
 - If a check fails, stop and say what failed.
+
+This guide was written for version 1.25.1. For a newer release, use its own README for shortcuts, settings and models.
 
 ## 1. Check the Mac
 
@@ -42,13 +45,16 @@ not running
 |---|---|
 | The first line is not `1` | Stop. Intel Macs are not supported. |
 | macOS below 15 | Stop. The person can update macOS first. |
-| Less than 5 GB free | Stop and ask the person to free space. |
+| Less than 5 GB free | Stop and ask the person to free space. Building from source needs [more](#9-build-from-source). |
 | Memory | Note it for [step 6](#6-choose-a-model). |
-| OpenCapture of the same version as the release, or newer | Do not replace it. Go to [step 5](#5-check-that-it-works). |
+| OpenCapture is there | Get the version of the newest release with the first block of [step 2](#2-download), then compare. |
+| Same version, or newer | Install nothing, also not from source. Tell the person which version they have. Go to [step 5](#5-check-that-it-works) only if something does not work. |
 | An older OpenCapture, or OpenSpeech or Stilltype | Ask before you go on. See [step 3](#3-install). |
-| It is running | Leave it running. Ask before anything that needs it closed. |
+| Any of them is running | Leave it running. Ask before anything that needs it closed. |
 
 ## 2. Download
+
+Steps 2 and 3 share the names `DIR`, `ZIP` and `APP`. If each of your commands runs in a new shell, write out the full paths instead.
 
 Find the newest release and its checksum:
 
@@ -76,7 +82,7 @@ https://github.com/theopenstudio/OpenCapture/releases/download/v1.25.1/OpenCaptu
 
 So do not download the app with `curl` or `gh`. If the person cannot use a browser on this Mac, stop here and say so, or offer to [build it from source](#9-build-from-source).
 
-Then check the file. Set `ZIP` to where it is. macOS may ask the person whether your terminal may open Downloads.
+Then check the file. Set `ZIP` to where it really is: a browser may add ` (1)` to the name. macOS may ask the person whether your terminal may open Downloads.
 
 ```sh
 ZIP="$HOME/Downloads/$(plutil -extract assets.0.name raw -o - "$DIR/release.json")"
@@ -85,7 +91,7 @@ ZIP="$HOME/Downloads/$(plutil -extract assets.0.name raw -o - "$DIR/release.json
 
 Expected: `checksum OK`. On a mismatch, stop. Do not unzip it.
 
-Safari may unzip a download by itself and leave `OpenCapture.app` in Downloads, with the ZIP in the Trash. Check that ZIP, or check the app's signature in step 3.
+Safari may unzip a download by itself and leave `OpenCapture.app` in Downloads. Then there is no ZIP to check. Set `APP="$HOME/Downloads/OpenCapture.app"`, skip `ditto` in step 3 and run the signature check there.
 
 ## 3. Install
 
@@ -112,7 +118,7 @@ local.stilltype.studio
 1.25.1
 ```
 
-The long code is the certificate that 1.25.1 is signed with. If it does not match, stop.
+The last line must be the version of the release, `tag_name` without the `v`. The long code is the certificate that 1.25.1 is signed with. If the signature does not match, stop, also for a newer release: look in that release's own SETUP.md for a new code.
 
 Then put it in Applications, only if no OpenCapture is there: run `open -R "$APP"` and ask the person to drag **OpenCapture** onto **Applications** in Finder. Moving it in Finder lets macOS run it from its real place.
 
@@ -122,11 +128,11 @@ Then put it in Applications, only if no OpenCapture is there: run `open -R "$APP
 
 **Coming from Stilltype:** quit and delete it the same way. History and settings stay, and macOS asks for the permissions once more.
 
-Keep the ZIP until step 5 works. Then ask before deleting the download folder.
+Keep the ZIP until step 5 works. Then ask before you delete the ZIP and the `OpenCapture-setup.` folder that step 2 made. Delete only those two, never Downloads itself.
 
 ## 4. What only the person can do
 
-Tell them one item at a time and wait.
+Tell them one item at a time and wait. On its first start the app opens a short setup that asks for the microphone and Accessibility with **Allow** buttons. **Continue** works when both are on, and **Later** skips it.
 
 | Step | Where | What it is for | What to say |
 |---|---|---|---|
@@ -148,7 +154,7 @@ pgrep -lf '/Applications/OpenCapture.app/Contents/MacOS/OpenCapture$'
 pgrep -lf '/Applications/OpenCapture.app/Contents/Helpers/Inference/llama-server' >/dev/null && echo "tidying model loaded"
 ```
 
-The first prints a number and the app's path, the second `tidying model loaded`. With **Verbatim** there is no `llama-server`. The speech model has no process of its own: in the app, **Home** says **Ready to dictate.** when it is loaded.
+The first prints a number and the app's path, the second `tidying model loaded`. With **Verbatim** the second prints nothing, which is right: there is no `llama-server`. The models can take a moment to load. The speech model has no process of its own: in the app, **Home** says **Ready to dictate.** when it is loaded.
 
 Then the person tries it:
 
@@ -160,21 +166,21 @@ Expected: **Hello, John.** in the document.
 
 If nothing is pasted:
 
-- Check the three permission rows in **OpenCapture → Settings → General**.
+- Check the permission rows in **OpenCapture → Settings → General**.
 - Check that the input meter moves while speaking. If not, right-click the widget, open **Microphone** and choose one.
 - A card above the Dock instead of a paste: click in a text box and press **⌃⌘V**.
 - Allowed, but the shortcut does nothing: the person quits OpenCapture and opens it again.
-- More in the [troubleshooting table of 1.25.1](https://github.com/theopenstudio/OpenCapture/blob/v1.25.1/README.md#troubleshooting).
+- More in the [troubleshooting table of 1.25.1](https://github.com/theopenstudio/OpenCapture/blob/v1.25.1/README.md#troubleshooting). Do not use the download link at the top of that page: it is for an older version.
 
 ## 6. Choose a model
 
-The download works as it is, with Utter 1.7B as the standard. Choose by the Mac's memory. These are the highest sampled memory figures for 1.25.1 with the speech model, measured on a 96 GB Mac Studio with no window open. **10 GB of memory or more is suggested for the standard. That is an estimate: no Mac with 8 GB or 16 GB was tested.**
+The download works as it is, with Utter 1.7B as the standard. Choose by the Mac's memory. These are the highest sampled memory figures for 1.25.1 with the speech model, measured on a 96 GB Mac Studio with no window open ([details](BENCHMARK.md#memory)). **10 GB of memory or more is suggested for the standard. That is an estimate: no Mac with 8 GB or 16 GB was tested.**
 
 | Memory of the Mac | Tidies your words | Extra download | Peak memory, with speech |
 |---|---|---:|---:|
 | 8 GB | Nothing (**Verbatim**) | none | 0.7 GB |
 | 8 GB | Qwen3.5 0.8B | 0.53 GB | 1.1 GB |
-| 16 GB or more | Utter 1.7B, the standard | included | 2.7 GB |
+| 10 GB or more | Utter 1.7B, the standard | included | 2.7 GB |
 
 Others, if the person asks:
 
@@ -215,12 +221,12 @@ The old names in these paths are on purpose. Do not rename them.
 
 **Privacy.** Speech is turned into text on the Mac. The app goes online when you download an extra model. An app you paste into may send what you paste.
 
-**Updates.** OpenCapture does not look for them online. To update: download the newer release as above, have the person quit OpenCapture, and drag the new app into Applications.
+**Updates.** OpenCapture does not look for them online. To update: check that the release is newer than the installed version, download it as above, have the person quit OpenCapture, and drag the new app into Applications.
 
 **Removal.** Ask what to keep. History, sound and captures cannot be brought back once deleted.
 
 1. The person quits OpenCapture and moves it from Applications to the Trash.
-2. After a yes for each, move to the Trash: `~/Library/Application Support/Stilltype`, `~/.openspeech`, `~/Recordings/Snaps` and any folder they chose for snaps (only the files OpenCapture saved there).
+2. After a yes for each, move to the Trash: `~/Library/Application Support/Stilltype`, `~/.openspeech`, and the pictures and videos in `~/Recordings/Snaps` or the folder they chose. Other files may be in there too, so let the person pick them in Finder.
 3. `defaults delete local.stilltype.studio` removes the preferences.
 4. The person removes OpenCapture from the lists under **System Settings → Privacy & Security** (select it, click **−**).
 5. If you built from source, see the signing folder below.
@@ -232,10 +238,12 @@ The code on `main` is newer than the download. Needs:
 - Apple Silicon, macOS 15 or later
 - Swift 6.4 or later, from Apple's Command Line Tools (`xcode-select --install`, the person confirms) or Xcode. Check with `swift --version`
 - Python 3 (`python3 --version`)
-- Disk space. On a Mac used for development, the model cache took 1.9 GB, the Swift build output 1.3 GB and the app about 2.1 GB
+- About 10 GB of free space. A build took 5 GB, tests and installing need more
 - Internet for the first build: about 2.1 GB, mostly the speech and tidying models
 
-**Ask before the first build.** It creates a signing certificate with its key in `~/.config/openspeech-signing`, in its own keychain. macOS ties the permissions to it. Keep the folder private: whoever has it can sign code that gets this app's permissions.
+**Compare versions before you build to install.** `CFBundleShortVersionString` in `Scripts/build-app.py` or the top of [CHANGELOG.md](CHANGELOG.md) says what `main` builds. If the installed one is the same or higher, do not install: with OpenCapture closed, the install script does not stop a lower version.
+
+**Ask before the first build.** See if `~/.config/openspeech-signing` is already there, and remember the answer. If it is, the build uses it. If not, the build creates it: a signing certificate with its key, in its own keychain. macOS ties the permissions to it. Keep the folder private: whoever has it can sign code that gets this app's permissions.
 
 ```sh
 git clone https://github.com/theopenstudio/OpenCapture.git
@@ -245,7 +253,7 @@ python3 Scripts/fixtures.py "$PWD/Verification"
 swift test -c release --scratch-path "$PWD/.cache/build"
 ```
 
-The build ends by printing the path of the app. `fixtures.py` makes the spoken test files with the macOS `say` command. The build time depends on the Mac and the connection.
+The build ends by printing the path of the app. It took 2.5 minutes on an M3 Ultra, and longer on a smaller Mac or a slow connection. The last two lines are the tests. You need them to change the code, not to set up the app. `fixtures.py` makes the spoken test files with the macOS `say` command.
 
 **Install only with the person's yes**, because it replaces the installed app:
 
@@ -259,7 +267,7 @@ python3 Scripts/install.py --app "$PWD/dist/OpenCapture.app"
 
 **Without creating a certificate**, add `--identity -` to the `build-app.py` line. The price: each new build is a new app to macOS, so the permissions have to be given again. Install it with the `--app` line above.
 
-To remove the certificate later, only if no app signed with it is still used:
+To remove the certificate later: only if this setup created it, no app built with it is still used, and the person says yes. It cannot be brought back, and a new one means giving the permissions again.
 
 ```sh
 security delete-keychain "$HOME/.config/openspeech-signing/signing.keychain-db"
