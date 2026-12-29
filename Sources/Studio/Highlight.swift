@@ -5,22 +5,74 @@ import SwiftUI
 /// The green of the line, the closed circle and its number.
 let highlightGreen = Color(red: 0.20, green: 0.84, blue: 0.45)
 
+/// The switch for highlighting, right next to the pill. Green says it is on.
+struct HighlightCircle: View {
+  @ObservedObject var s: Studio
+  let size: CGFloat
+  var lit = false
+  /// Off where the widget already shows the name itself.
+  var tips = true
+  static let small: CGFloat = 36, gap: CGFloat = 6
+  private struct Named: ViewModifier {
+    let tip: Tip?
+    func body(content: Content) -> some View {
+      if let tip { content.tip(tip) } else { content }
+    }
+  }
+  var body: some View {
+    let on = s.highlightOn || s.highlightHeld, records = s.recordsNow
+    Button {
+      s.clickHighlight()
+    } label: {
+      ModeIcon(mode: .magic, size: 18)
+        .foregroundStyle(on ? AnyShapeStyle(night) : AnyShapeStyle(.white.opacity(0.85)))
+        .frame(width: size, height: size)
+        .background(.white.opacity(lit && !on ? 0.12 : 0), in: Circle())
+        .background(on ? highlightGreen : night, in: Circle())
+        .overlay(Circle().strokeBorder(.white.opacity(on ? 0.35 : 0.17)))
+        .contentShape(Circle())
+    }.buttonStyle(.plain).modifier(Named(tip: tips ? s.highlightTip : nil))
+      .accessibilityLabel(records ? "Highlight" : s.highlightClick)
+      .accessibilityValue(records ? (on ? "On" : "Off") : "")
+      .accessibilityAddTraits(records ? .isToggle : [])
+  }
+}
+extension View {
+  /// The pill stays in the middle, and the circle sits at its right.
+  func besideHighlight(_ s: Studio) -> some View {
+    overlay(alignment: .trailing) {
+      HighlightCircle(s: s, size: WidgetSize.pill).offset(x: HighlightCircle.gap + WidgetSize.pill)
+    }
+    // What the recording captured sits at its left, no taller than the pill.
+    .overlay(alignment: .leading) {
+      if s.showsStack {
+        // The pill keeps room at its left for the eyes while they are closed.
+        CaptureStack(s: s).offset(
+          x: RecordingPill.room(s) - RecordingPill.width(s) - HighlightCircle.gap - CaptureStack.width)
+      }
+    }
+  }
+}
+
 /// What highlighting has to know about the recording that runs.
 @MainActor final class Highlighter {
   /// The old Magic Capture keys began this take, so they end it too.
   var byAgent = false
-  /// Those highlight from beginning to end.
+  /// Those highlight from beginning to end, unless the circle turns it off.
   var whole = false
+  /// The circle was clicked at rest, so the recording it starts highlights.
+  var wanted = false
   /// A video of one window is made from that window alone, so nothing over it can be in it.
   var oneWindow = false
   let hint = PointerHint()
 }
 
-/// Highlighting is on inside a recording while its key is held. In words, what you circle makes the
-/// recording a prompt with pictures. In a video the line itself is recorded.
+/// Highlighting is a switch inside a recording. In words, what you circle makes the recording a
+/// prompt with pictures. In a video the line itself is recorded.
 extension Studio {
   /// The keys Magic Capture had: a hold that highlights from beginning to end.
   static let agentTitle = "Speech with highlighting"
+  var highlights: Bool { highlightOn || highlightHeld }
   /// Something was circled, or a picture or video was taken, so the words become a prompt.
   var hasCaptures: Bool {
     !captured.isEmpty || missedCircles || lostCircles || salvaging?.kind == .magic
@@ -42,12 +94,43 @@ extension Studio {
       }
     }
   }
-  /// Speech or a video of the screen is being recorded.
+  /// Speech or a video of the screen is being recorded, so highlighting has something to be in.
   var recordsNow: Bool {
     !cancelling && (phase == .recording || phase == .paused || snapState == .filming)
   }
+  /// The circle's tooltip. During a recording it also names the key to hold instead.
+  var highlightTip: Tip {
+    guard recordsNow, !(highlightOn || highlightHeld) else { return Tip(highlightClick) }
+    return Tip("Highlight", keys: highlightShortcut?.label, hold: true)
+  }
+  /// What a click on the circle does now.
+  var highlightClick: String {
+    guard recordsNow else { return "Speak and highlight" }
+    return highlightOn || highlightHeld ? "Stop highlighting" : "Highlight"
+  }
+  /// The circle. During a recording it switches highlighting for that recording, also for a take
+  /// that highlights throughout. At rest it starts a hands-free one with highlighting on.
+  func clickHighlight() {
+    guard recordsNow else {
+      highlight.wanted = true
+      act(.lock)
+      // It may have to wait for a paste or a save. Otherwise it began, or it could not.
+      if afterPaste == nil { highlight.wanted = false }
+      return
+    }
+    highlightOn = !(highlightOn || highlightHeld && highlight.whole)
+    highlight.whole = false
+    followPointer()
+    explainHighlight()
+    onHUD(true)
+  }
+  /// The switch belongs to one recording. Nothing that records, so it is off.
+  func endHighlight() {
+    guard highlightOn, phase != .recording, phase != .paused, snapState != .filming else { return }
+    highlightOn = false
+  }
   private func explainHighlight() {
-    guard highlightHeld, snapState == .filming, phase == .idle, highlight.oneWindow else { return }
+    guard highlights, snapState == .filming, phase == .idle, highlight.oneWindow else { return }
     pictureNote("The line can't be in a video of one window", icon: "macwindow")
   }
   func beginHighlight(agent: Bool) {
@@ -67,7 +150,7 @@ extension Studio {
     }
     guard speaking, salvaging == nil else { return }
     // Holding the key is not enough: a prompt begins with the first circle.
-    let prompt = !takesNote && (highlight.whole || hasCaptures)
+    let prompt = !takesNote && (highlightOn || highlight.whole || hasCaptures)
     // Something is being picked for it right now.
     guard prompt != agentTake, prompt || snapState == .off else { return }
     agentTake = prompt
@@ -78,17 +161,17 @@ extension Studio {
     case .recording:
       guard !cancelling, !takesNote, snapState != .picking else { return .gone }
       // The last ring fades after the key came up.
-      return highlightHeld ? .drawn : trail.windows.isEmpty ? .gone : .ready
+      return highlights ? .drawn : trail.windows.isEmpty ? .gone : .ready
     case .idle:
       guard snapState == .filming, snapFilmRunning, !highlight.oneWindow else { return .gone }
       // macOS needs a moment to let a window into a video, so they are there from the start.
-      return highlightHeld ? .drawn : .ready
+      return highlights ? .drawn : .ready
     default: return .gone
     }
   }
   /// The key to name under the pointer, or nil when that would be of no use now.
   var hintedKey: String? {
-    guard library.preferences.highlightHint ?? true, !highlightHeld, demo == nil else { return nil }
+    guard library.preferences.highlightHint ?? true, !highlights, demo == nil else { return nil }
     let speaking = phase == .recording && !cancelling && !takesNote && snapState != .picking
     let filming = phase == .idle && snapState == .filming && snapFilmRunning && !highlight.oneWindow
     return speaking || filming ? highlightShortcut?.label : nil
@@ -206,9 +289,9 @@ struct SmallNote: View {
 }
 
 extension Studio {
-  /// While highlighting with nothing circled yet, the pill says what to do.
+  /// With highlighting switched on and nothing circled yet, the pill says what to do.
   var circlePrompt: String? {
-    guard phase == .recording || phase == .paused, !cancelling, !takesNote, highlightHeld,
+    guard phase == .recording || phase == .paused, !cancelling, !takesNote, highlights,
       captured.isEmpty, circles == 0, !missedCircles, sessionNote == nil, snapState != .picking
     else { return nil }
     return "Draw a circle around something"

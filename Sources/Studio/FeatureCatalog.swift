@@ -197,7 +197,7 @@ enum FeatureCatalog {
       summary:
         "Record with {dictate} or {record}. While you do, hold {highlight} and draw a circle around something with the pointer. No clicking. Let go of {highlight} and the line is gone.",
       highlights: [
-        "Until the first circle, a small line over the pill says to draw one.",
+        "The circle beside the widget does it without holding a key. At rest, one click starts hands-free **Speech** with highlighting on, and a small line over the pill says to draw a circle until you do. During a recording it switches highlighting on or off. It is off again when the recording ends.",
         "A green line follows the pointer, so you see what you draw. Come back near the start and the circle closes by itself.",
         "In a dictation each circle gets a number and becomes a picture next to the words you were saying. In a video of the screen the line is in the video. A video of one window cannot have it.",
         "{highlight} types nothing and keeps its own job in the app you are in: a capital letter, an arrow or a click with it down goes there and draws nothing. Choose another key next to **Highlight** in **Settings → Shortcuts**.",
@@ -224,7 +224,7 @@ enum FeatureCatalog {
     Feature(
       slug: "capture-session", topic: .magic, title: "Take pictures and videos while you talk",
       summary:
-        "Start hands-free **Speech** with {lock} and keep talking. Press ⌃⇧A for an area, ⌃⇧W for the window under the pointer or ⌃⇧S for the whole screen. Add ⌘ for a video. When you finish, it is all one prompt.",
+        "Click the circle beside the widget: it turns green and hands-free **Speech** starts. Keep talking. Press ⌃⇧A for an area, ⌃⇧W for the window under the pointer or ⌃⇧S for the whole screen. Add ⌘ for a video. When you finish, it is all one prompt.",
       highlights: [
         "In any hands-free dictation the same keys work from the start.",
         "What you capture is a small stack beside the recording pill. Rest the pointer on it for all of it, or click it to keep it open.",
@@ -658,7 +658,7 @@ enum FeatureCatalog {
     Feature(
       slug: "widget", topic: .app, title: "Start anything from the widget",
       summary:
-        "Rest the pointer on the small bar above the Dock. It opens with **Speech**, **Screen** and **Settings**. Click one to start.",
+        "Rest the pointer on the small bar above the Dock. It opens with **Speech**, **Screen** and **Settings**, and the highlight circle beside them. Click one to start. The circle starts **Speech** with highlighting on.",
       highlights: [
         "The name of each icon and your keys for it show above it.",
         "**Screen** records the display the pointer is on, right away. Click the checkmark or press {record} to finish.",
@@ -891,7 +891,7 @@ extension WidgetTip {
     case .speech: return "hands-free"
     case .snap: return "snap-record"
     case .settings: return "quick-settings"
-    case .addOn: return "widget"
+    case .highlight: return "circle-things"
     }
   }
 }

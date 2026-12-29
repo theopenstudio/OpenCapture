@@ -21,7 +21,7 @@ OpenCapture is one recorder, for what you say and for what is on your screen. Wh
 
 [FEATURES.md](FEATURES.md) lists everything OpenCapture can do. The **Features** page in the app has the same list with your own shortcuts, and can record a demo of any of them.
 
-<img src="Verification/Widget/hover.png" width="260" alt="The widget with icons for Speech, Screen and Settings"> <img src="Verification/Widget/waveform.png" width="371" alt="A live waveform, the recording time, buttons to add the screen, add a prompt, pause, take a picture, cancel or finish">
+<img src="Verification/Widget/hover.png" width="260" alt="The widget with icons for Speech, Screen and Settings, and the highlight circle beside it"> <img src="Verification/Widget/waveform.png" width="439" alt="A live waveform, the recording time, buttons to add the screen, add a prompt, pause, cancel or finish, and the highlight circle">
 
 ## Will it run on my Mac?
 
@@ -69,13 +69,13 @@ New users get it right after the permissions. If you already use OpenCapture, it
 
 ## Highlight: show an AI what you mean
 
-You highlight inside a recording, by holding a key. In a dictation it makes a prompt for an AI agent from what you say and what you point at. In a [video of the screen](#screen-snap) the line you draw is in the video.
+Highlighting is a switch inside a recording. In a dictation it makes a prompt for an AI agent from what you say and what you point at. In a [video of the screen](#screen-snap) the line you draw is in the video.
 
 1. **Record.** Hold ⌥⌘ and talk, or go hands-free.
 2. **Hold ⇧ as well, and circle things with the pointer.** No clicking. A green line follows the pointer. Come back near the start and the circle closes by itself and gets a number: *“make **this** bigger and move **this** to the left”*. Let go of ⇧ and the line is gone.
 3. **Finish.** Your words and pictures are pasted where your cursor is, so click the agent’s text box first. To get the prompt back afterwards, click **Bring back**, or use the menu bar or the Drive.
 
-Until your first circle, a small line over the pill says **Draw a circle around something**. The green line is there only while you record.
+**Or click the circle** beside the widget. At rest, one click starts a hands-free recording with highlighting on. During a recording it switches highlighting on or off. Green means it is on, and until your first circle a small line over the pill says **Draw a circle around something**. It is off again when the recording ends, and the line is there only while you record.
 
 **Circle nothing, and it is an ordinary dictation,** also when highlighting was on. You can decide halfway: what you said before the first circle is in the prompt too.
 
@@ -85,7 +85,7 @@ Until your first circle, a small line over the pill says **Draw a circle around 
 
 <a id="two-taps"></a>**Two taps for a picture.** During any recording, held, hands-free or a video, tap ⇧ twice quickly to take a picture of the display under the pointer. In a dictation the picture joins your words; in a video it is saved and the video goes on. The camera in the recording pill does the same. Press a picture or video key while your last words are still being written and it runs as soon as they are done, unless you cancel, start something else or ten seconds pass. A tap is down for less than a quarter of a second and the second follows within 0.4 seconds, with nothing typed, clicked or scrolled in between, so a capital letter or ⇧click never takes a picture. It follows the highlight key you chose, swallows nothing, and does nothing outside a recording or while a password field hides the keyboard. Where an app has its own double-⇧ shortcut, both happen.
 
-A prompt with pictures is called a Magic Capture where it is kept. Before there was a highlight key, it had a shortcut of its own. That one still works: hold ⌃⌥, or ⌥⌘ if you dictate with ⌃⌥, and highlighting is on from beginning to end. Change it or turn it off under **Speech with highlighting** in **Settings → Shortcuts**.
+A prompt with pictures is called a Magic Capture where it is kept. Before there was a switch, it had a shortcut of its own. That one still works: hold ⌃⌥, or ⌥⌘ if you dictate with ⌃⌥, and highlighting is on from beginning to end. Change it or turn it off under **Speech with highlighting** in **Settings → Shortcuts**.
 
 Sometimes the prompt opens above the Dock and waits instead: when there is no text box, when no words were heard, when circles could not be pictured, or when **Paste when I let go** is off under **Settings → Highlight**. The wand in the recording pill also finishes and opens it, so you can add to it. Edit the words or remove a picture. OpenCapture remembers which word each picture belongs to and adds that when you paste. Then click a text box and press **⌃⌘V**. Every recording starts a new prompt at picture 1. If you had not pasted the one before, **Previous** shows it again. A waiting prompt folds away when you switch apps or start another recording.
 
@@ -111,7 +111,7 @@ If a window or the clipboard changes while pasting, OpenCapture stops and keeps 
 
 <img src="Verification/Widget/session.png" width="620" alt="The working space opened from the stack beside the recording pill: seven captures in order, three of them chosen, and one shown large">
 
-A hands-free dictation becomes a session with your first circle or picture, and ⌃⇧A, W and S work from the start. It listens until you finish, while you circle things, take pictures and record videos.
+Go hands-free with highlighting on and the recording becomes a session: one click on the circle beside the widget does both. In a hands-free dictation with highlighting off, it becomes one with your first circle or picture, and ⌃⇧A, W and S work from the start. It listens until you finish, while you circle things, take pictures and record videos.
 
 | Keys | Picture of | With ⌘ added |
 |---|---|---|
@@ -280,7 +280,7 @@ A second dictation shortcut, made for a mouse button. Hold **⌃⌥⌘D**, speak
 - **Other endings.** Finish with the checkmark or the dictation keys and nothing is sent.
 - **Settings.** Under **Settings → Shortcuts**, choose other keys or turn **Press Return after pasting** off.
 
-The dormant widget sits above the Dock across Spaces, and follows the Dock when it moves to another display. During capture it expands into a live audio waveform with elapsed time. Until the first sound arrives from the microphone it says **Starting…** instead, so start talking when the time appears. Rest the pointer on the dormant widget to open it: Speech, Screen and Settings, shown as icons (a talking face for Speech, two eyes for Screen), with a word and your keys above the one you point at. Each [add-on](#add-ons) has a round button beside them. Screen records the display your pointer is on, right away. Settings opens a small box with the shortcuts, the two paste choices, the microphone and the camera, **Feedback**, and **All settings…** for the rest. The controls retract when the pointer leaves. Rest the pointer on any other control in the widget, the menu bar tray or the camera shelf to read what it does: the tooltip comes almost at once and shows your shortcut as keys where there is one. Clicking Speech starts a hands-free take. Pause, Resume and Finish are available during a hands-free take, and the button with the eyes [adds the screen](#add-the-screen-while-you-talk) to any take. If the microphone hears nothing for 4 seconds after you start, or for 15 seconds later on, the widget says **Can't hear you** with the microphone's name and a **Change** button. Recording goes on, and the warning goes away when sound comes in. Click the × or press Esc to cancel the active take while recording, paused, transcribing or cleaning up. A recording of three seconds or more is never thrown away without asking: see [Save this?](#cancelled-and-lost-recordings). Esc remains available alongside any custom cancel shortcut. Closing the studio window leaves the widget and global shortcuts running. In OpenCapture 1.6.2 or later, press **Command-Q** while the studio window is active to quit the app. Use **Settings → General → Show menu bar icon** to hide or restore the status item. **All settings…** in the widget and reopening OpenCapture from Applications both open the studio. Right-click the widget for the microphone, the camera, Settings, Quit and an active Undo Last Paste action.
+The dormant widget sits above the Dock across Spaces, and follows the Dock when it moves to another display. During capture it expands into a live audio waveform with elapsed time. Until the first sound arrives from the microphone it says **Starting…** instead, so start talking when the time appears. Rest the pointer on the dormant widget to open it: Speech, Screen and Settings, shown as icons (a talking face for Speech, two eyes for Screen), with a word and your keys above the one you point at, and the highlight circle beside them, which starts Speech with highlighting on. Screen records the display your pointer is on, right away. Settings opens a small box with the shortcuts, the two paste choices, the microphone and the camera, **Feedback**, and **All settings…** for the rest. The controls retract when the pointer leaves. Rest the pointer on any other control in the widget, the menu bar tray or the camera shelf to read what it does: the tooltip comes almost at once and shows your shortcut as keys where there is one. Clicking Speech starts a hands-free take. Pause, Resume and Finish are available during a hands-free take, and the button with the eyes [adds the screen](#add-the-screen-while-you-talk) to any take. If the microphone hears nothing for 4 seconds after you start, or for 15 seconds later on, the widget says **Can't hear you** with the microphone's name and a **Change** button. Recording goes on, and the warning goes away when sound comes in. Click the × or press Esc to cancel the active take while recording, paused, transcribing or cleaning up. A recording of three seconds or more is never thrown away without asking: see [Save this?](#cancelled-and-lost-recordings). Esc remains available alongside any custom cancel shortcut. Closing the studio window leaves the widget and global shortcuts running. In OpenCapture 1.6.2 or later, press **Command-Q** while the studio window is active to quit the app. Use **Settings → General → Show menu bar icon** to hide or restore the status item. **All settings…** in the widget and reopening OpenCapture from Applications both open the studio. Right-click the widget for the microphone, the camera, Settings, Quit and an active Undo Last Paste action.
 
 <a id="microphone-and-camera"></a>**Microphone and camera.** Right-click the widget and open **Microphone** or **Camera** to choose one. **Same as Mac**, the standard choice, follows **System Settings → Sound → Input**. A choice is only for OpenCapture and is used for dictation and videos. You can change the microphone during a dictation: the same recording goes on. If the chosen one is unplugged, the Mac's is used until it is back. A video keeps the microphone and camera it started with. The same choices are **Microphone to use** in **Settings → General** and **Camera to use** in **Settings → Screen Snap**.
 
@@ -379,13 +379,13 @@ Only optional model downloads need internet access after installation. The app v
 
 ## Add-ons
 
-An add-on is a separate app that OpenCapture starts. It gets a row in the menu bar list and a round button beside the pill in the open widget, with its symbol. Both open it. None is included.
+An add-on is a separate app that OpenCapture starts and lists in the menu bar. None is included.
 
 - Put `<Name>.app` in `~/Library/Application Support/Stilltype/AddOns/`.
 - Its `Info.plist` needs `CFBundleName`, `CFBundleExecutable` and `OpenCaptureAddOn` set to the number `1`. `OpenCaptureAddOnSymbol` (an SF Symbol name) and `OpenCaptureAddOnDetail` (a short line) are optional.
 - It is started only if its signature is valid and made with the same certificate as OpenCapture's. A build with no certificate starts none.
 - It is an app of its own to macOS, with its own permissions. It cannot use OpenCapture's, and OpenCapture passes it no audio, transcripts, history or captures.
-- It gets `--add-on` and OpenCapture's process ID, plus `--open` when a click starts it, and should quit when that process ends. A click on the button or on **Open** sends a running one the reopen event. Quitting OpenCapture asks it to quit.
+- It gets `--add-on` and OpenCapture's process ID, plus `--open` when a click starts it, and should quit when that process ends. **Open** sends a running one the reopen event. Quitting OpenCapture asks it to quit.
 
 ## Updates
 

@@ -221,29 +221,34 @@ import Testing
     try await pause()
     #expect(pictures == 1 && !keys.highlighting)
   }
-  @Test func twoTapsDoNotLeaveHighlightingOn() async throws {
+  @Test func twoTapsDoNotSwitchHighlighting() async throws {
     let b = try bench(), s = b.s
     defer { b.end() }
     try await dictate(b)
-    (s.keys.highlightKey, s.keys.hidesKeys) = (BindingKey(4), { false })
-    taps(s.keys)
-    try await pause()
-    s.followHighlight()
-    #expect(!s.highlightHeld)
+    for on in [false, true] {
+      if on { s.clickHighlight() }
+      (s.keys.highlightKey, s.keys.hidesKeys) = (BindingKey(4), { false })
+      taps(s.keys)
+      try await pause()
+      s.followHighlight()
+      #expect(s.highlightOn == on && !s.highlightHeld && s.highlights == on)
+    }
     s.discard()
   }
 
   // MARK: The pill
 
-  @Test func withTheKeyHeldThePillSaysWhatToDoUntilTheFirstCircle() async throws {
+  @Test func afterAClickAtRestThePillSaysWhatToDoUntilTheFirstCircle() async throws {
     let b = try TakeBench(), s = b.s
-    s.act(.lock)
-    #expect(s.circlePrompt == nil && WidgetSize.of(s).height == 48)
-    s.holdHighlight()
+    s.clickHighlight()
     #expect(s.circlePrompt == "Draw a circle around something")
     #expect(WidgetSize.of(s).height == 48 + SmallNote.height + 6)
     #expect(try b.circle() == 1)
     #expect(s.circlePrompt == nil)
+    s.discard()
+    // Not without highlighting.
+    s.act(.lock)
+    #expect(s.circlePrompt == nil && WidgetSize.of(s).height == 48)
     s.discard()
     await b.end()
   }
@@ -251,12 +256,13 @@ import Testing
     let b = try bench(), s = b.s
     defer { b.end() }
     try await dictate(b)
+    s.clickHighlight()
     s.quickPicture()
     #expect(s.showsStack && s.takesPictures)
     let pill = RecordingPill.width(s), room = RecordingPill.room(s)
     #expect(pill <= room && room < 420)
     // The stack ends one gap before the pill begins.
-    #expect(WidgetSize.of(s).width >= room + 2 * (CaptureStack.gap + CaptureStack.width))
+    #expect(WidgetSize.of(s).width >= room + 2 * (HighlightCircle.gap + CaptureStack.width))
     s.discard()
   }
 

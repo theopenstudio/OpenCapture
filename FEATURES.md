@@ -239,7 +239,7 @@ Open **Dictionary**. Type how you say it, then how it should be written, and cli
 
 Record with ⌥⌘ or ⌥⌘2. While you do, hold ⇧ and draw a circle around something with the pointer. No clicking. Let go of ⇧ and the line is gone.
 
-- Until the first circle, a small line over the pill says to draw one.
+- The circle beside the widget does it without holding a key. At rest, one click starts hands-free **Speech** with highlighting on, and a small line over the pill says to draw a circle until you do. During a recording it switches highlighting on or off. It is off again when the recording ends.
 - A green line follows the pointer, so you see what you draw. Come back near the start and the circle closes by itself.
 - In a dictation each circle gets a number and becomes a picture next to the words you were saying. In a video of the screen the line is in the video. A video of one window cannot have it.
 - ⇧ types nothing and keeps its own job in the app you are in: a capital letter, an arrow or a click with it down goes there and draws nothing. Choose another key next to **Highlight** in **Settings → Shortcuts**.
@@ -266,7 +266,7 @@ Click in the text box of an AI app. Hold ⌥⌘ and talk. Hold ⇧ as well and c
 <a id="capture-session"></a>
 ### Take pictures and videos while you talk
 
-Start hands-free **Speech** with ⌥⌘Space and keep talking. Press ⌃⇧A for an area, ⌃⇧W for the window under the pointer or ⌃⇧S for the whole screen. Add ⌘ for a video. When you finish, it is all one prompt.
+Click the circle beside the widget: it turns green and hands-free **Speech** starts. Keep talking. Press ⌃⇧A for an area, ⌃⇧W for the window under the pointer or ⌃⇧S for the whole screen. Add ⌘ for a video. When you finish, it is all one prompt.
 
 - In any hands-free dictation the same keys work from the start.
 - What you capture is a small stack beside the recording pill. Rest the pointer on it for all of it, or click it to keep it open.
@@ -679,7 +679,7 @@ In the OpenCapture window, press **⌘K** or click the search bar at the top. Ty
 <a id="widget"></a>
 ### Start anything from the widget
 
-Rest the pointer on the small bar above the Dock. It opens with **Speech**, **Screen** and **Settings**. Click one to start.
+Rest the pointer on the small bar above the Dock. It opens with **Speech**, **Screen** and **Settings**, and the highlight circle beside them. Click one to start. The circle starts **Speech** with highlighting on.
 
 - The name of each icon and your keys for it show above it.
 - **Screen** records the display the pointer is on, right away. Click the checkmark or press ⌥⌘2 to finish.

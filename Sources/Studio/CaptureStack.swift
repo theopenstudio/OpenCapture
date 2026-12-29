@@ -54,24 +54,11 @@ extension Studio {
   }
 }
 
-extension View {
-  /// What the recording captured sits at the left of the pill, no taller than the pill.
-  func withCaptureStack(_ s: Studio) -> some View {
-    overlay(alignment: .leading) {
-      if s.showsStack {
-        // The pill keeps room at its left for the eyes while they are closed.
-        CaptureStack(s: s).offset(
-          x: RecordingPill.room(s) - RecordingPill.width(s) - CaptureStack.gap - CaptureStack.width)
-      }
-    }
-  }
-}
-
 /// The last thing captured, as a tiny picture with a count. No taller than the pill.
 struct CaptureStack: View {
   @ObservedObject var s: Studio
   @Environment(\.accessibilityReduceMotion) private var still
-  static let width: CGFloat = 60, height: CGFloat = 40, gap: CGFloat = 6
+  static let width: CGFloat = 60, height: CGFloat = 40
   static let picture = CGSize(width: 40, height: 28)
   var body: some View {
     let count = s.captured.count, last = s.captured.last

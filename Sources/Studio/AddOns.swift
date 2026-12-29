@@ -1,4 +1,3 @@
-import Combine
 import CryptoKit
 import Security
 import SwiftUI
@@ -178,40 +177,6 @@ struct AddOnWorkspace: AddOnSystem {
     let open = wanted.contains(addOn.id)
     await system.open(app, arguments: arguments(open: open), newInstance: true)
     if stopped { running(app).forEach { $0.terminate() } }
-  }
-}
-
-extension Studio {
-  /// Keeps the widget's buttons to the list, and lets them open an add-on.
-  func follow(_ source: AddOns) {
-    addOnWatch = source.$list.sink { [weak self] in self?.addOns = $0 }
-    openAddOn = { addOn in Task { await source.open(addOn) } }
-  }
-  /// The widget closes, and the app in front keeps the focus.
-  func openFromWidget(_ addOn: AddOn) {
-    if showsQuickSettings { stopLearning() }
-    showsQuickSettings = false
-    hoverWidget(false)
-    openAddOn(addOn)
-  }
-}
-
-/// The round button beside the pill that opens one add-on.
-struct AddOnCircle: View {
-  let addOn: AddOn
-  var lit = false
-  let open: () -> Void
-  static let small: CGFloat = 36, gap: CGFloat = 6
-  var body: some View {
-    Button(action: open) {
-      Image(systemName: addOn.symbol).font(.system(size: 15, weight: .medium))
-        .foregroundStyle(.white.opacity(0.85))
-        .frame(width: Self.small, height: Self.small)
-        .background(.white.opacity(lit ? 0.12 : 0), in: Circle())
-        .background(night, in: Circle())
-        .overlay(Circle().strokeBorder(.white.opacity(0.17)))
-        .contentShape(Circle())
-    }.buttonStyle(.plain).accessibilityLabel("Open \(addOn.name)")
   }
 }
 

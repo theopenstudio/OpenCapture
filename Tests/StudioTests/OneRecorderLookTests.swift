@@ -5,7 +5,7 @@ import Testing
 
 @testable import Studio
 
-/// Pictures of the pill and its buttons, on nothing, when OPENCAPTURE_VIEW_CAPTURES is set.
+/// Pictures of the pill with its highlight circle, on nothing, when OPENCAPTURE_VIEW_CAPTURES is set.
 @MainActor struct OneRecorderLookTests {
   private func draw(_ view: some View, _ size: NSSize, _ name: String) throws {
     guard let folder = ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"] else { return }
@@ -80,7 +80,7 @@ import Testing
     #expect(!s.canMoveEyes && RecordingPill.width(s) < voiced)
     try pill("screen-silent")
   }
-  @Test func thePillAndItsButtonsInEveryState() throws {
+  @Test func theHighlightCircleInEveryState() throws {
     let b = SnapBench()
     defer { b.end() }
     let s = b.s
@@ -90,19 +90,12 @@ import Testing
     try pill("rest")
     s.widgetHovered = true
     try pill("open")
-    for (tip, name) in [(WidgetTip.speech, "speech"), (.snap, "screen"), (.settings, "settings")] {
+    for (tip, name) in [(WidgetTip.speech, "speech"), (.snap, "screen"), (.settings, "settings"), (.highlight, "highlight")] {
       try pill("tip-" + name, tip: tip)
     }
-    s.addOns = [.example]
-    try pill("open-add-on")
-    try pill("tip-add-on", tip: .addOn(0))
     s.shelf = Shelf(text: "Why is this bar so low?")
-    try pill("open-held-add-on", tip: .addOn(0))
-    s.addOns = [.example, .second, .third]
-    try pill("open-held-three", tip: .addOn(2))
+    try pill("open-held", tip: .highlight)
     s.shelf = nil
-    try pill("open-three", tip: .addOn(2))
-    s.addOns = [.example]
     s.widgetHovered = false
     for i in 0..<20 { s.meter.add(0.2 + 0.7 * abs(sin(Double(i)))) }
     s.phase = .recording
@@ -113,11 +106,20 @@ import Testing
     s.highlightHeld = false
     s.recordingLocked = true
     try pill("speech")
+    s.highlightOn = true
+    try pill("speech-on")
     s.snapState = .filming
     s.phase = .idle
     s.recordingLocked = false
+    s.highlightOn = true
     s.snapSeconds = 64
+    try pill("screen-on")
+    s.highlightOn = false
     try pill("screen")
+    let bulb = Image(systemName: "lightbulb").font(.system(size: 14, weight: .medium))
+      .foregroundStyle(.white.opacity(0.85)).frame(width: 36, height: 36).background(night, in: Circle())
+      .overlay(Circle().strokeBorder(.white.opacity(0.17)))
+    try draw(bulb, NSSize(width: 36, height: 36), "bulb")
     try draw(
       HighlightHint(key: HighlightShortcut.standard.label).padding(6), NSSize(width: 200, height: 36),
       "hint")

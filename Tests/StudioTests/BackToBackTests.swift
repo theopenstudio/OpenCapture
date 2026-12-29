@@ -381,14 +381,12 @@ struct NoBoard: ClipboardSink {
   /// Each take has its own circles, also when one is still being worked on.
   @Test func aPlainTakeOnItsWayGetsNoneOfTheCirclesOfTheNext() async throws {
     let b = try TakeBench(), s = b.s
-    s.act(.lock)
-    s.holdHighlight()
+    s.clickHighlight()
     try b.finish()
     // Highlighting was on, but nothing was circled, so the next one need not wait.
     #expect(s.jobs.first?.agent == false)
-    s.act(.lock)
-    s.holdHighlight()
-    #expect(s.phase == .recording && s.highlightHeld)
+    s.clickHighlight()
+    #expect(s.phase == .recording && s.highlights)
     #expect(try b.circle() == 1 && s.agentTake && s.captured.count == 1)
     b.answers = [.success("Plain.")]
     try await b.until { s.jobs.isEmpty }
@@ -404,10 +402,8 @@ struct NoBoard: ClipboardSink {
   }
   @Test func aTakeAfterACircledOneStartsWithoutItsCircles() async throws {
     let b = try TakeBench(), s = b.s
-    s.act(.lock)
-    s.holdHighlight()
+    s.clickHighlight()
     #expect(try b.circle() == 1 && b.circle() == 2)
-    s.holdHighlight(false)
     try b.finish()
     #expect(s.jobs.first?.agent == true)
     s.act(.toggle)
@@ -415,8 +411,8 @@ struct NoBoard: ClipboardSink {
     b.answers = [.success("Circled.")]
     try await b.until { s.phase == .recording }
     #expect(s.shelf?.words == "Circled." && s.shelf?.shots.map(\.number) == [1, 2])
-    // The key is up, and nothing in it yet.
-    #expect(!s.highlightHeld && s.captured.isEmpty && s.circles == 0 && s.takeFolder == nil)
+    // Off again, and nothing in it yet.
+    #expect(!s.highlights && s.captured.isEmpty && s.circles == 0 && s.takeFolder == nil)
     try b.finish()
     #expect(s.jobs.first?.agent == false)
     b.answers.append(.success("Plain."))

@@ -355,7 +355,6 @@ import SwiftUI
       activate: { NSApp.activate(ignoringOtherApps: true) })
     studio.startSetup(returning: returning)
     studio.beginUpdates()
-    studio.follow(addOns)
     Task { await addOns.start() }
     item.isVisible = studio.showsMenuIcon
     presentHUD(true)

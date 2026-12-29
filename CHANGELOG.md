@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.40.1
+
+- The highlight button is back beside the pill, as it was before 1.40.0. Click it at rest to speak with highlighting on, or during a recording to switch highlighting on and off.
+- An add-on no longer has a button beside the pill. It is opened from the menu bar list only.
+
 ## 1.40.0
 
 - Each add-on now has a round button beside the pill that opens it. With no add-on there is no round button.
