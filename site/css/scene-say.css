@@ -1,8 +1,10 @@
-/* Say it: a shouting man, his words on scraps of paper, the pill that eats them, a message. */
+/* Talk: a shouting man, his words on scraps of paper, the pill that eats them, a message. */
 .moves #say { height: 240vh; }
 #say > .stage { height: 100vh; height: 100svh; min-height: 600px; overflow: clip; padding-top: clamp(84px, 10svh, 130px); padding-bottom: 0; }
 #say .words { position: relative; z-index: 3; width: min(47vw, 40rem); }
-#say h2 { font-size: min(var(--h2), 6.6vw, 13svh); margin-bottom: clamp(16px, 3svh, 34px); }
+/* one line, as wide as its paper; two on a narrow screen */
+#say h2 br { display: none; }
+#say h2 { font-size: min(4.5rem, 5.1vw, 13svh); margin-bottom: clamp(16px, 3svh, 34px); }
 #say .lead { font-size: min(var(--body), max(1rem, 2.5svh)); max-width: none; }
 #say .play { position: absolute; inset: 0; }
 #say .play > * { position: absolute; }
@@ -44,6 +46,7 @@ html:not(.moves) #say .k5 { display: grid; left: 36vw; top: 62svh; rotate: -4deg
 @media (max-width: 800px) {
   #say > .stage { display: flex; flex-direction: column; padding-top: 72px; min-height: 600px; }
   #say .words { width: auto; }
+  #say h2 br { display: inline; }
   #say h2 { font-size: min(10.4vw, 6.4svh, 4.6rem); margin-bottom: 14px; }
   #say .lead { font-size: 1rem; line-height: 1.45; }
   #say .play { position: relative; inset: auto; flex: 1; min-height: 280px; margin: 12px calc(var(--side) * -1) 0; }
