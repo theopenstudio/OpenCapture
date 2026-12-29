@@ -56,7 +56,8 @@ struct HomePage: View {
           }
         }.padding(.bottom, 8)
         HStack(spacing: 12) {
-          ForEach(CaptureMode.allCases, id: \.self) { Starter(s: s, mode: $0, wide: wide) }
+          Starter(s: s, screen: false, wide: wide)
+          Starter(s: s, screen: true, wide: wide)
         }
         cards(all, needs)
         DayStrip(s: s, names: names, items: today, now: now)
@@ -104,45 +105,30 @@ struct HomePage: View {
   }
 }
 
-/// Starts a capture with a click, and says how to do it with keys.
+/// Starts Speech or Screen with a click, and says how to do it with keys.
 private struct Starter: View {
   @ObservedObject var s: Studio
-  let mode: CaptureMode, wide: Bool
+  let screen: Bool, wide: Bool
   @ViewState private var hovering = false
   private var keys: String? {
-    switch mode {
-    case .speech: return s.keys.bindings[.toggle]?.label
-    case .magic: return s.agentShortcut?.label
-    case .snap: return s.snapShortcut?.label
-    }
+    (screen ? s.pressShortcuts[.record] : s.keys.bindings[.toggle])?.label
   }
   private var allowed: Bool {
     guard s.phase == .idle, s.snapState == .off, !s.pasting else { return false }
-    switch mode {
-    case .speech: return s.ready
-    case .magic: return s.ready && s.library.preferences.agentOff != true
-    case .snap: return s.library.preferences.snapOff != true
-    }
+    return screen ? s.library.preferences.snapOff != true : s.ready
   }
   var body: some View {
     Button {
-      switch mode {
-      case .speech: s.act(.toggle)
-      case .magic: s.agentGesture(.lock)
-      case .snap: s.snap()
-      }
+      if screen { s.record() } else { s.act(.toggle) }
     } label: {
       HStack(spacing: 12) {
+        let mode = screen ? CaptureMode.snap : .speech
         ModeIcon(mode: mode, size: 20).foregroundStyle(ink)
         VStack(alignment: .leading, spacing: 2) {
-          Text(mode == .speech ? "Speak" : mode == .magic ? "Magic Capture" : "Screen Snap")
-            .fontWeight(.semibold)
+          Text(mode.rawValue).fontWeight(.semibold)
           if wide {
-            Text(
-              mode == .speech
-                ? "Words where your cursor is"
-                : mode == .magic ? "Talk and circle things" : "A picture or a video"
-            ).font(.small).foregroundStyle(muted)
+            Text(screen ? "A video of this display" : "Words where your cursor is").font(.small)
+              .foregroundStyle(muted)
           }
         }.lineLimit(1)
         Spacer(minLength: 0)
@@ -155,11 +141,8 @@ private struct Starter: View {
   }
   private var help: String {
     guard let keys else { return "Click to start" }
-    switch mode {
-    case .speech: return "Click to start, or \(s.keys.usesHold ? "hold" : "tap") \(keys) in any app"
-    case .magic: return "Click to start, or hold \(keys) in any app"
-    case .snap: return "Click to start, or press \(keys) in any app"
-    }
+    let how = screen ? "hold or tap" : s.keys.usesHold ? "hold" : "tap"
+    return "Click to start, or \(how) \(keys) in any app"
   }
 }
 
@@ -415,7 +398,7 @@ private struct NowCard: View {
               : s.phase == .transcribing
                 ? "Writing down your words"
                 : s.phase == .cleaning
-                  ? "Cleaning up" : s.phase == .paused ? "Paused" : s.agentTake ? "Magic Capture" : "Listening"
+                  ? "Cleaning up" : s.phase == .paused ? "Paused" : "Listening"
           ).fontWeight(.semibold)
           Text(timeText(Double(s.elapsedSeconds))).monospacedDigit().foregroundStyle(muted)
         }

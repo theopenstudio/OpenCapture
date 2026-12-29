@@ -3,7 +3,8 @@ import SwiftUI
 
 /// The few settings worth changing from the widget, in a box right above it.
 struct QuickSettings: View {
-  static let width: CGFloat = 268, height: CGFloat = 331
+  static let width: CGFloat = 268, height: CGFloat = 361
+  private static let paste = "Paste what I circled when I let go"
   @ObservedObject var s: Studio
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -20,15 +21,18 @@ struct QuickSettings: View {
       shortcut(
         .speech, label: s.keys.bindings[.toggle]?.label, learning: s.learning == .toggle
       ) { s.learn(.toggle) }
-      shortcut(.magic, label: s.agentShortcut?.label, learning: s.learningAgent) { s.learnAgent() }
-      shortcut(.snap, label: s.snapShortcut?.label, learning: s.learningSnap) { s.learnSnap() }
+      shortcut(.magic, label: s.highlightShortcut?.label, learning: s.learningHighlight) {
+        s.learnHighlight()
+      }
       shortcut(
-        .snap, record: true, label: s.pressShortcuts[.record]?.label,
-        learning: s.learningPress == .record
+        .snap, label: s.pressShortcuts[.record]?.label, learning: s.learningPress == .record
       ) { s.learnPress(.record) }
+      shortcut(
+        .snap, picker: true, label: s.snapShortcut?.label, learning: s.learningSnap
+      ) { s.learnSnap() }
       divider
       HStack(spacing: 8) {
-        Text("Paste Magic Capture when I let go").lineLimit(2)
+        Text(Self.paste).lineLimit(2)
           .frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
         pasteSwitch
       }.frame(height: 32)
@@ -41,6 +45,16 @@ struct QuickSettings: View {
       input(.microphone, s.inputName(.microphone), "Choose the microphone")
       input(.camera, s.library.preferences.snapFace == true ? s.inputName(.camera) : "Off", "Your face in videos, and the camera for it")
       divider
+      Button {
+        s.openNote()
+      } label: {
+        HStack(spacing: 9) {
+          Image(systemName: "lightbulb").font(.system(size: 13, weight: .medium)).frame(width: 17)
+            .foregroundStyle(.white.opacity(0.85))
+          Text("Feedback")
+          Spacer()
+        }.frame(height: 30).contentShape(Rectangle())
+      }.tip("Leave an idea or a problem").accessibilityLabel("Feedback")
       Button("All settings…") {
         close()
         s.openFromWidget(.settings)
@@ -64,7 +78,7 @@ struct QuickSettings: View {
           Circle().fill(on ? paleInk : .white.opacity(0.8)).frame(width: 15, height: 15).padding(2)
         }.contentShape(Capsule())
     }.tip("Paste the prompt as soon as you let go")
-      .accessibilityLabel("Paste Magic Capture when I let go")
+      .accessibilityLabel(Self.paste)
       .accessibilityValue(on ? "On" : "Off").accessibilityAddTraits(.isToggle)
   }
   private func close() {
@@ -92,13 +106,13 @@ struct QuickSettings: View {
     }.frame(height: 30)
   }
   private func shortcut(
-    _ mode: CaptureMode, record: Bool = false, label: String?, learning: Bool,
+    _ mode: CaptureMode, picker: Bool = false, label: String?, learning: Bool,
     _ learn: @escaping () -> Void
   ) -> some View {
-    let title = record ? PressShortcut.record.title : mode.rawValue
+    let title = picker ? "Area or window" : mode.rawValue
     return HStack(spacing: 9) {
       Group {
-        if record { Image(systemName: "video") } else { ModeIcon(mode: mode, size: 17) }
+        if picker { Image(systemName: "rectangle.dashed") } else { ModeIcon(mode: mode, size: 17) }
       }.frame(width: 17).foregroundStyle(.white.opacity(0.85))
       Text(title)
       Spacer()

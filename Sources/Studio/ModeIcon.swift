@@ -1,9 +1,9 @@
 import SwiftUI
 
 enum CaptureMode: String, CaseIterable {
-  case speech = "Speech", magic = "Magic Capture", snap = "Snap"
+  case speech = "Speech", magic = "Highlight", snap = "Screen"
 }
-/// The three modes as drawn shapes, in the current foreground style.
+/// Speech, highlighting and the screen as drawn shapes, in the current foreground style.
 struct ModeIcon: View {
   let mode: CaptureMode
   var size: CGFloat = 18

@@ -91,7 +91,7 @@ import Testing
     try capture(s, "20-settings")
     s.widgetHovered = false
     size(s, max(260, QuickSettings.width + 6), QuickSettings.height + 48)
-    s.learningAgent = true
+    s.learningHighlight = true
     try capture(s, "21-settings-learning")
   }
 

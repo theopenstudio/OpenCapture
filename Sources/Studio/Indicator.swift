@@ -237,8 +237,7 @@ struct Indicator: View {
       case .note: NoteView(s: s)
       case .open:
         VStack(spacing: 6) {
-          // Over the icons, which sit to the right while a prompt is held.
-          if s.showsQuickSettings { QuickSettings(s: s).offset(x: s.shelf == nil ? 0 : 53) }
+          if s.showsQuickSettings { QuickSettings(s: s).offset(x: OpenWidget.boxShift(s)) }
           OpenWidget(s: s, preset: tip)
         }.padding(.bottom, 3)
       case .held: heldPrompt.padding(.bottom, 3)
@@ -550,12 +549,23 @@ private struct OpenWidget: View {
   var preset: WidgetTip?
   @ViewState private var hovered: WidgetTip?
   private static let button: CGFloat = 40
-  private var items: [WidgetTip] {
+  private static func items(_ s: Studio) -> [WidgetTip] {
     var items: [WidgetTip] = s.shelf == nil ? [.speech] : [.held, .speech]
     if s.library.preferences.snapOff != true { items.append(.snap) }
     return items + [.settings]
   }
-  private var width: CGFloat { CGFloat(items.count) * Self.button + 11 }
+  private static func width(_ s: Studio) -> CGFloat { CGFloat(items(s).count) * button + 11 }
+  /// While a prompt is held its tray stays in the middle, so the other icons sit to the right.
+  private static func shift(_ s: Studio) -> CGFloat {
+    s.shelf == nil ? 0 : (width(s) - button) / 2 - 5
+  }
+  /// The settings box stays over the icons, as far as the panel has room.
+  static func boxShift(_ s: Studio) -> CGFloat {
+    guard s.shelf != nil else { return 0 }
+    return min(shift(s), (WidgetSize.openWidth(held: true) - QuickSettings.width) / 2 - 3)
+  }
+  private var items: [WidgetTip] { Self.items(s) }
+  private var width: CGFloat { Self.width(s) }
   /// From the middle of the pill to the middle of an icon.
   private func center(_ item: WidgetTip) -> CGFloat {
     if item == .highlight { return width / 2 + HighlightCircle.gap + HighlightCircle.small / 2 }
@@ -563,7 +573,7 @@ private struct OpenWidget: View {
     return -width / 2 + 5 + index * Self.button + Self.button / 2 + (item == .settings ? 1 : 0)
   }
   var body: some View {
-    let shift = s.shelf == nil ? 0 : -center(.held)
+    let shift = Self.shift(s)
     VStack(spacing: 6) {
       if !s.showsQuickSettings {
         let item = preset ?? hovered ?? (s.shelf == nil ? nil : .held)

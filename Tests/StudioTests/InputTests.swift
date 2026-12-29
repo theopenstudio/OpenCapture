@@ -136,15 +136,19 @@ import Testing
     try await send([.rightMouseDown], size.width / 2, 21)
     try await send([.leftMouseDown], size.width / 2, 21, .control)
     #expect(opened == ["OpenCapture", "OpenCapture"])
-    // Up from the foot of the box: 10 of space, All settings, the line, Camera and Microphone.
+    // Up from the foot of the box: 6 of space, All settings, Feedback, the line, Camera and
+    // Microphone.
     let right = (size.width + QuickSettings.width) / 2 - 40, foot = size.height - QuickSettings.height
     opened = []
-    for up in stride(from: foot + 10, to: size.height - 10, by: 10) {
+    for up in stride(from: foot + 65, to: size.height - 10, by: 10) {
       try await send([.leftMouseDown, .leftMouseUp], right, up)
       if opened.count > 1, Set(opened).count == 2 { break }
       guard s.showsQuickSettings else { break }
     }
     #expect(Set(opened) == ["Camera", "Microphone"])
+    #expect(!s.noting)
+    try await send([.leftMouseDown, .leftMouseUp], right, foot + 43)
+    #expect(s.noting && !s.showsQuickSettings && WidgetSize.shows(s) == .note)
   }
 
   /// The same take goes on, whatever happens to the microphone.
