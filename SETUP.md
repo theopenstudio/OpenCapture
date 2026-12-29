@@ -48,7 +48,7 @@ not running
 | Less than 5 GB free | Stop and ask the person to free space. Building from source needs [more](#9-build-from-source). |
 | Memory | Note it for [step 6](#6-choose-a-model). |
 | OpenCapture is there | Get the version of the newest release with the first block of [step 2](#2-download), then compare. |
-| Same version, or newer | Install nothing, also not from source. Tell the person which version they have. Go to [step 5](#5-check-that-it-works) only if something does not work. |
+| Same version, or newer | Do not install the release. Tell the person which version they have. Go to [step 5](#5-check-that-it-works) only if something does not work. |
 | An older OpenCapture, or OpenSpeech or Stilltype | Ask before you go on. See [step 3](#3-install). |
 | Any of them is running | Leave it running. Ask before anything that needs it closed. |
 
