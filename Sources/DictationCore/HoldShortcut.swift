@@ -22,10 +22,12 @@ public struct HoldShortcut {
   }
   public mutating func handle(
     _ event: KeyEvent, phase: Phase, locked: Bool, start: BindingKey, lock: BindingKey,
-    cancel: BindingKey
+    cancel: BindingKey, beside: Int = 0
   ) -> (HoldEffect?, Bool) {
     mutatingResetIfReleased()
-    switch event {
+    // The highlight key joins a hold that runs, and Space and Escape mean what they do without it.
+    // Before that it is the start of some other shortcut.
+    switch phase != .idle || contact == .speaking ? event.without(beside & ~start.mods) : event {
     case .flags(let next):
       let last = mods
       mods = next
