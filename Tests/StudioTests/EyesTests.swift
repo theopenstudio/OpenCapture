@@ -436,6 +436,40 @@ import Testing
     #expect(s.drafts.drafts.first?.kind == .magic && s.snaps.snaps.count == 2)
     #expect(try temporary(b).isEmpty)
   }
+  @Test func picturesTakenInAVideoStayWhenItGoesOnAsSpeech() async throws {
+    let b = try bench(), s = b.s
+    defer { b.end() }
+    try await film(b)
+    s.pictureWhileFilming()
+    try await b.until { s.snaps.snaps.count == 1 }
+    // The second one is still being taken when the eyes close, and the third fails.
+    var fails = false, waits = true
+    s.snapPicture = { _, _ in
+      let bad = fails
+      while waits { try await Task.sleep(nanoseconds: 5_000_000) }
+      if bad { throw Issue("No") }
+      return snapImage()
+    }
+    s.pictureWhileFilming()
+    await Task.yield()
+    try await Task.sleep(nanoseconds: 50_000_000)
+    fails = true
+    s.pictureWhileFilming()
+    try await Task.sleep(nanoseconds: 50_000_000)
+    age(s)
+    s.toggleEyes()
+    #expect(s.phase == .recording && s.filmPictures.count == 2)
+    waits = false
+    try await run(b) { s.filmPictures.isEmpty && s.captured.first?.url != nil && s.elapsed > 3.2 }
+    #expect(s.snaps.snaps.filter { $0.kind == .picture }.count == 2)
+    #expect(s.sessionNote == "Couldn't save the picture" && s.phase == .recording)
+    s.act(.cancel)
+    s.saveDraft()
+    try await b.until { s.drafts.drafts.first?.pictures.count == 1 }
+    // The two pictures and the video, each once, with their files.
+    #expect(s.snaps.snaps.count == 3)
+    #expect(s.snaps.snaps.allSatisfy { Files.fm.fileExists(atPath: $0.url.path) })
+  }
   @Test func openFromBeginningToEndItIsAScreenVideo() async throws {
     let b = try bench(), s = b.s
     defer { b.end() }

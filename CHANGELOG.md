@@ -10,6 +10,13 @@
 - If the screen cannot be recorded or stops by itself, OpenCapture says so and your voice goes on. If a video that began with **Screen** cannot be saved, what you said in it goes to Drafts. After a crash it does too.
 - **⌥⌘2** and **⌥⇧⌘2** used to do nothing during a dictation. In the first second of holding the dictation keys they still start a video instead.
 
+## 1.32.3
+
+- The highlight key is **⇧** now. Hold it while you record and draw. It was ⌃. A key you chose yourself stays. If ⇧ is part of your recording keys, the first free of ⌃, ⌥, ⌘ and fn is used.
+- Typing with ⇧ during a recording never highlights: a capital letter, ⇧ with an arrow, ⇧click, ⇧drag and ⇧⌘2 go where they always went.
+- The note at the pointer is now a small **Hold ⇧ to highlight** tip beside the arrow, the size of the other tips.
+- The circle beside the widget does more. At rest, one click starts hands-free **Speech** with highlighting on. During a recording it switches highlighting on or off. It is off again when the recording ends, so it is never green while nothing records.
+
 ## 1.32.1
 
 - New icons for what you say and what you see. **Speech** is a face from the side, talking. **Screen** is two eyes.

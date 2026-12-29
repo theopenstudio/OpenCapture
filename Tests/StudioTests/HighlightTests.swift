@@ -15,7 +15,7 @@ import Testing
     var phase = Phase.idle, locked = false, agent = false, filming = false, changes = 0
     var log = [String]()
     init() {
-      keys.highlightKey = HighlightShortcut.standard
+      keys.highlightKey = BindingKey(1)
       keys.agentKey = .init(3)
       keys.sendKey = SendShortcut.standard
       keys.now = { 0 }
@@ -147,7 +147,7 @@ import Testing
     defer { b.end() }
     s.keysReady = true
     s.updateAgentKey()
-    #expect(s.highlightShortcut == BindingKey(1) && s.keys.highlightKey == BindingKey(1))
+    #expect(s.highlightShortcut == BindingKey(4) && s.keys.highlightKey == BindingKey(4))
     func learn(_ chord: BindingKey) throws {
       s.message = ""
       s.learnHighlight()
@@ -161,44 +161,105 @@ import Testing
       try learn(refused)
       #expect(!s.message.isEmpty && s.library.preferences.highlightBinding == nil, "\(refused.label)")
     }
-    try learn(BindingKey(4))
-    #expect(s.message.isEmpty && s.highlightShortcut == BindingKey(4) && s.keys.highlightKey == BindingKey(4))
-    #expect(s.featureKeys["highlight"] == BindingKey(4).label)
+    try learn(BindingKey(1))
+    #expect(s.message.isEmpty && s.highlightShortcut == BindingKey(1) && s.keys.highlightKey == BindingKey(1))
+    #expect(s.featureKeys["highlight"] == BindingKey(1).label)
     // It is kept, and the keys to record cannot take it.
     let data = try JSONEncoder().encode(s.library.preferences)
-    #expect(try JSONDecoder().decode(Preferences.self, from: data).highlightBinding == BindingKey(4))
+    #expect(try JSONDecoder().decode(Preferences.self, from: data).highlightBinding == BindingKey(1))
     s.learn(.toggle)
     let keys = try #require(s.keys.learn)
     s.keys.endLearn()
-    keys(BindingKey(12))
+    keys(BindingKey(9))
     #expect(s.message.contains("highlights") && s.keys.bindings[.toggle] == BindingKey(10))
   }
   @Test func withoutAChoiceItMakesRoomForTheRecordingKeys() {
     var bindings = BindingKey.defaults
-    #expect(HighlightShortcut.resolve(chosen: nil, bindings: bindings) == BindingKey(1))
-    bindings[.toggle] = BindingKey(3)
-    bindings[.lock] = BindingKey(3, 49)
     #expect(HighlightShortcut.resolve(chosen: nil, bindings: bindings) == BindingKey(4))
-    #expect(HighlightShortcut.resolve(chosen: BindingKey(1), bindings: bindings) == BindingKey(4))
+    bindings[.toggle] = BindingKey(6)
+    bindings[.lock] = BindingKey(6, 49)
+    #expect(HighlightShortcut.resolve(chosen: nil, bindings: bindings) == BindingKey(1))
+    #expect(HighlightShortcut.resolve(chosen: BindingKey(4), bindings: bindings) == BindingKey(1))
+  }
+  @Test func shiftHighlightsAndATypedCapitalDoesNot() async throws {
+    let b = Bench()
+    b.keys.highlightKey = HighlightShortcut.standard
+    (b.phase, b.locked) = (.recording, true)
+    #expect(!b.press(.flags(4)) && b.keys.highlighting)
+    // The letter goes to the app in front, and the line is gone with it.
+    #expect(!b.press(.down(0, 4, false)) && !b.press(.up(0)) && !b.keys.highlighting)
+    _ = b.press(.flags(0))
+    // ⌃⌥ with ⇧ added is not the highlight key alone.
+    for mods in [1, 3, 7] { _ = b.press(.flags(mods)) }
+    #expect(!b.keys.highlighting)
+    _ = b.press(.flags(0))
+    try await b.wait { b.changes == 2 }
+    #expect(b.log.isEmpty && b.phase == .recording)
   }
 
   // MARK: The circle
 
-  @Test func theCircleIsKeptUntilItIsClickedAgain() throws {
+  @Test func atRestOneClickSpeaksAndHighlights() async throws {
+    let b = try TakeBench(), s = b.s
+    s.clickHighlight()
+    #expect(s.phase == .recording && s.recordingLocked && s.highlightOn)
+    #expect(try b.circle() == 1 && s.agentTake)
+    try b.finish()
+    #expect(!s.highlightOn && !s.highlights)
+    // Never green while nothing records.
+    b.answers = [.success("Make this bigger.")]
+    try await b.until { s.phase == .idle && s.shelf != nil }
+    await b.end()
+  }
+  @Test func duringARecordingItSwitchesForThatRecordingOnly() async throws {
+    let b = try TakeBench(), s = b.s
+    s.act(.lock)
+    #expect(!s.highlightOn)
+    for on in [true, false, true] {
+      s.clickHighlight()
+      #expect(s.highlightOn == on && s.phase == .recording)
+    }
+    try b.finish()
+    #expect(!s.highlightOn && s.jobs.first?.agent == false)
+    b.answers = [.success("One.")]
+    try await b.until { s.phase == .idle && s.jobs.isEmpty }
+    // The next one starts without it, and so does one that was cancelled with it on.
+    s.act(.lock)
+    #expect(s.phase == .recording && !s.highlights)
+    s.clickHighlight()
+    s.act(.cancel)
+    #expect(!s.highlightOn)
+    await b.end()
+  }
+  @Test func aVideoStartsWithoutItAndSwitchesItOffAtTheEnd() async throws {
     let b = SnapBench(), s = b.s
     defer { b.end() }
+    s.record()
+    try await b.until { s.snapFilmRunning }
+    #expect(!s.highlightOn)
+    s.clickHighlight()
+    #expect(s.highlightOn && s.phase == .idle && s.snapState == .filming)
+    s.finishSnap()
+    #expect(!s.highlightOn)
+    try await b.until { s.shownSnap != nil }
+  }
+  @Test func aCircleThatWasKeptOnBeforeTheUpdateStaysOff() {
+    let b = SnapBench(), s = b.s
+    defer { b.end() }
+    s.defaults.set(true, forKey: "highlightOn")
     s.setUpHighlight()
-    #expect(!s.highlightOn && s.phase == .idle)
-    s.toggleHighlight()
-    #expect(s.highlightOn && s.phase == .idle && s.snapState == .off)
-    // The next start of the app finds it as it was.
-    let next = Studio(root: b.folder)
-    next.defaults = s.defaults
-    next.setUpHighlight()
-    #expect(next.highlightOn)
-    s.toggleHighlight()
-    next.setUpHighlight()
-    #expect(!s.highlightOn && !next.highlightOn)
+    #expect(!s.highlightOn && !s.highlights)
+  }
+  @Test func theCircleSaysWhatAClickDoes() {
+    let b = SnapBench(), s = b.s
+    defer { b.end() }
+    #expect(s.highlightClick == "Speak and highlight")
+    s.phase = .recording
+    #expect(s.highlightClick == "Highlight")
+    s.highlightOn = true
+    #expect(s.highlightClick == "Stop highlighting")
+    (s.phase, s.highlightOn, s.snapState) = (.idle, false, .filming)
+    #expect(s.highlightClick == "Highlight")
   }
   @Test func theLineIsThereOnlyInARecordingThatHighlights() {
     let b = SnapBench(), s = b.s
@@ -221,9 +282,9 @@ import Testing
     defer { b.end() }
     #expect(s.hintedKey == nil)
     s.phase = .recording
-    #expect(s.hintedKey == BindingKey(1).label)
-    s.library.preferences.highlightBinding = BindingKey(4)
     #expect(s.hintedKey == BindingKey(4).label)
+    s.library.preferences.highlightBinding = BindingKey(1)
+    #expect(s.hintedKey == BindingKey(1).label)
     s.highlightHeld = true
     #expect(s.hintedKey == nil)
     s.highlightHeld = false
@@ -237,11 +298,12 @@ import Testing
     s.phase = .idle
     #expect(s.hintedKey == nil)
   }
-  @Test func theNoteLetsClicksThrough() {
-    let panel = PointerHint.make("⌃")
+  @Test func theNoteIsASmallTipThatLetsClicksThrough() {
+    let panel = PointerHint.make(BindingKey(4).label)
     defer { panel.close() }
     #expect(panel.ignoresMouseEvents && !panel.canBecomeKey && !panel.isVisible)
-    #expect(panel.frame.height == 56 && panel.frame.width > 180)
+    #expect(panel.frame.height <= 26 && panel.frame.width < 180 && panel.frame.width > 80)
+    #expect(HighlightHint.text(BindingKey(4).label) == "Hold ⇧ to highlight")
   }
 
   // MARK: What a take becomes
@@ -252,7 +314,7 @@ import Testing
     #expect(s.phase == .recording && !s.agentTake && !s.inSession)
     // With highlighting off nothing is found.
     #expect(try b.circle() == nil && s.captured.isEmpty)
-    _ = s.keys.route(.flags(1))
+    _ = s.keys.route(.flags(4))
     try await b.until { s.highlightHeld }
     // Holding the key alone is not a prompt yet.
     #expect(!s.agentTake)
@@ -274,10 +336,9 @@ import Testing
       ("Click.", { s.act(.toggle) }), ("Free.", { s.act(.lock) }),
       ("Old.", { s.agentGesture(.start) }), ("Older.", { s.agentGesture(.lock) }),
     ]
-    s.toggleHighlight()
     for (name, start) in starts {
-      if name == "Old." { s.toggleHighlight() }
       start()
+      if name == "Click." || name == "Free." { s.clickHighlight() }
       #expect(s.phase == .recording && s.highlights, "\(name)")
       try b.finish()
       #expect(s.jobs.first?.agent == false, "\(name)")
@@ -294,11 +355,11 @@ import Testing
     s.agentGesture(.lock)
     #expect(s.highlights && !s.highlightOn)
     // The circle shows on, so a click turns it off, also with the old keys.
-    s.toggleHighlight()
+    s.clickHighlight()
     #expect(!s.highlights && !s.agentTake)
-    s.toggleHighlight()
+    s.clickHighlight()
     #expect(try b.circle() == 1)
-    s.toggleHighlight()
+    s.clickHighlight()
     #expect(!s.highlights && s.agentTake)
     #expect(try b.circle() == nil)
     try b.finish()
@@ -309,8 +370,8 @@ import Testing
   }
   @Test func talkAndSendPressesReturnOnlyForPlainWords() async throws {
     let b = try TakeBench(), s = b.s
-    s.toggleHighlight()
     s.act(.toggle)
+    s.clickHighlight()
     #expect(try b.circle() == 1)
     try b.finish(sending: true)
     b.answers = [.success("Look at this.")]
@@ -332,7 +393,7 @@ import Testing
     try await b.until { s.snapFilmRunning }
     // It is let into the video from the start, and drawn when highlighting begins.
     #expect(s.pointerLine == .ready && s.hintedKey != nil && b.film.hidden == [77])
-    s.toggleHighlight()
+    s.clickHighlight()
     #expect(s.pointerLine == .drawn && s.hintedKey == nil && s.snapState == .filming)
     s.finishSnap()
     try await b.until { s.shownSnap != nil }
@@ -348,13 +409,33 @@ import Testing
     try await b.until { s.snapState == .off }
     s.phase = .idle
   }
+  @Test func aTypedCapitalInAVideoOfOneWindowSaysNothing() async throws {
+    let b = SnapBench(), s = b.s
+    defer { b.end() }
+    s.setUpHighlight()
+    s.keys.highlightKey = HighlightShortcut.standard
+    s.keys.filming = { true }
+    s.film(.window(5, NSScreen.screens[0]))
+    try await b.until { s.snapFilmRunning }
+    _ = s.keys.route(.flags(4))
+    _ = s.keys.route(.down(0, 4, false))
+    _ = s.keys.route(.flags(0))
+    try await Task.sleep(nanoseconds: 600_000_000)
+    #expect(s.filmNote == nil)
+    // Held on its own it is meant, and gets the answer.
+    _ = s.keys.route(.flags(4))
+    try await b.until { s.filmNote?.contains("window") == true }
+    _ = s.keys.route(.flags(0))
+    s.finishSnap()
+    try await b.until { s.shownSnap != nil }
+  }
   @Test func aVideoOfOneWindowSaysItCannotHaveTheLine() async throws {
     let b = SnapBench(), s = b.s
     defer { b.end() }
     s.film(.window(5, NSScreen.screens[0]))
     try await b.until { s.snapFilmRunning }
     #expect(s.pointerLine == .gone && s.hintedKey == nil && s.filmNote == nil)
-    s.toggleHighlight()
+    s.clickHighlight()
     #expect(s.pointerLine == .gone && s.filmNote?.contains("window") == true)
     s.finishSnap()
     try await b.until { s.shownSnap != nil }

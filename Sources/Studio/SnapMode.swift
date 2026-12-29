@@ -198,6 +198,8 @@ extension Studio {
       filmNoteIcon = icon
       filmNoteUntil = uptime + 3
       onHUD(true)
+    } else if text != "Picture saved", speaking {
+      note(text)
     } else if text != "Picture saved", snapState == .off, phase == .idle, !showsResult {
       toast(text, "exclamationmark.circle")
     }
