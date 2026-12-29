@@ -6,7 +6,7 @@
 
 ## 1.44.1
 
-- **Say it.** now stands beside the name, at the top of the window and on the first setup screen.
+- A short line beside the name, at the top of the window and on the first setup screen.
 
 ## 1.44.0
 
