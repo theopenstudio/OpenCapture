@@ -522,6 +522,33 @@ import Testing
     #expect(try temporary(b).isEmpty)
   }
 
+  /// The voice beside the video is thrown away only when the video has it too.
+  @Test func aVideoWithoutItsSoundLeavesTheVoiceInDrafts() async throws {
+    let b = try bench(), s = b.s
+    defer { b.end() }
+    let silent = b.folder.appendingPathComponent("silent.mp4"), queue = DispatchQueue(label: "eyes.silent")
+    let movie = try FaceMovie(url: silent, width: 320, height: 180, sound: true, feed: FaceFeed(), queue: queue)
+    movie.followsScreen = true
+    let image = picture(320, 180) { $0.fill(CGRect(x: 0, y: 0, width: 320, height: 180)) }
+    for _ in 0..<5 {
+      queue.sync { movie.picture(image) }
+      try await Task.sleep(for: .milliseconds(40))
+    }
+    let error: Error? = await withCheckedContinuation { next in
+      queue.async { movie.finish { next.resume(returning: $0) } }
+    }
+    #expect(error == nil)
+    b.film.real = silent
+    try await film(b)
+    try await run(b) { s.recorder.elapsed > 3.2 }
+    s.record()
+    try await b.until { s.snapState == .off && !s.drafts.drafts.isEmpty }
+    let draft = try #require(s.drafts.drafts.first)
+    #expect(draft.kind == .speech && draft.seconds > 3 && exists(s.drafts.file(draft)))
+    #expect(s.offersDrafts && s.receipt.contains("no sound") && s.snaps.snaps.count == 1)
+    #expect(try temporary(b).isEmpty && s.filmVoice == nil)
+  }
+
   /// The video of a crash cannot be opened, but what was said in it can.
   @Test func aCrashDuringAScreenRecordingLeavesTheVoice() async throws {
     let b = try bench(), s = b.s, next = SnapBench()

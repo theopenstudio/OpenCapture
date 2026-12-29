@@ -1,3 +1,4 @@
+import AVFoundation
 import AppKit
 import DictationCore
 
@@ -365,6 +366,8 @@ extension Studio {
     do {
       try await snapFilm?.stop()
       keepNotes(url)
+      // Before `endSnap`, which throws away the voice beside a video that has it.
+      let spoken = snapFate != .toss ? await lacksVoice(url) && rescueVoice() : false
       if snapFate == .draft {
         let draft = Draft(kind: .video, reason: .cancelled, seconds: seconds)
         if (try? drafts.add(draft, moving: url)) != nil {
@@ -388,8 +391,19 @@ extension Studio {
         sessionFilmEnded(nil, seconds: 0, failed: false)
       } else {
         land(snap)
+        if spoken {
+          toast("This video has no sound · your voice is in Drafts", "exclamationmark.circle")
+          offerDrafts()
+        }
       }
     } catch { snapFailed(error) }
+  }
+  /// It should have your voice, and there is no sound in the file at all.
+  private func lacksVoice(_ url: URL) async -> Bool {
+    guard filmVoice != nil,
+      let tracks = try? await AVURLAsset(url: url).loadTracks(withMediaType: .audio)
+    else { return false }
+    return tracks.isEmpty
   }
   /// macOS ended the recording. What it wrote so far is still worth keeping.
   private func filmingStopped(_ error: Error) {
@@ -424,8 +438,7 @@ extension Studio {
     filmDisplay = nil
     faceHeld = false
     snapFile = nil
-    stopClicks()
-    stopClicks = {}
+    unwatchClicks()
     pointerLog = nil
     filmZero = nil
     snapStarted = nil
