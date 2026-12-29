@@ -101,7 +101,7 @@ Finish with the checkmark or by tapping ⌃⌥, and the words, pictures and vide
 3. **Picture** is taken when you let go. **Video** records until you press ⌥⌘2 or click the checkmark, with your voice if **Record my voice in videos** is on. **Video + face** adds [your face](#your-face-in-a-video). The × asks whether to [save it](#cancelled-and-lost-recordings). Esc is left to the app you are filming.
 4. **Use it.** The snap is copied, and a small card appears above the Dock with **Copy**. Rest the pointer on it to open it: the picture, **Add a prompt**, and icons for **Path**, **Pin** and **Toss**. Rest on the picture to see it large, or drag it into any app. **Add a prompt** takes your words and pastes them with the snap.
 
-**Record at once.** Press **⌥⌘2** and the whole display under the pointer is recorded, with no picker. Press it again to finish. **⌥⇧⌘2** does the same with your face. **⌥⌘2** is always without it, whatever **Show my face in videos** says. Either one finishes a video that runs, however it was started. If macOS has not asked about the camera yet, it asks before the video starts. Without the camera, the screen is still recorded.
+**Record at once.** Press **⌥⌘2** and the whole display under the pointer is recorded, with no picker. Hold the keys and it ends when you let go. Tap them and it goes on until you press them again. While you hold, press **Space** to lock it, so you can let go and use your hands. That Space does not reach the app you are in. **Esc** while you hold cancels it, and asks first after three seconds. **⌥⇧⌘2** does the same with your face, which joins as soon as the camera is ready. Your screen and voice do not wait for it. **⌥⌘2** is always without it, whatever **Show my face in videos** says. Either one finishes a video that runs, however it was started. If macOS has not asked about the camera yet, it asks before the video starts. Without the camera, the screen is still recorded.
 
 **A picture while you record.** Press ⇧⌘2, or click the camera in the recording pill. A picture of the display under the pointer is saved and the video goes on. **Picture saved** shows over the pill. Take as many as you like.
 
@@ -180,8 +180,9 @@ Pictures, videos and Magic Captures that are not pinned stay for at most 7 days,
 | Cancel | Esc | Recording, paused, transcribing, or cleaning |
 | Magic Capture | Hold ⌃ ⌥, or ⌥ ⌘ if dictation uses ⌃ ⌥ | [Talk and circle](#magic-capture-show-an-ai-what-you-mean). Add Space for hands-free. |
 | Screen Snap | ⇧ ⌘ 2 | Press to [snap](#screen-snap). While a video records it takes a picture. Ignored during a dictation. |
-| Record the screen | ⌥ ⌘ 2 | Press to record the whole display, and again to finish. Ignored during a dictation. |
+| Record the screen | ⌥ ⌘ 2 | Hold to record the whole display, and let go to finish. Or tap to start, and press again to finish. Ignored during a dictation. |
 | Record with your face | ⌥ ⇧ ⌘ 2 | The same, with your face |
+| Lock a held recording | Space | While you hold either of the two record shortcuts |
 | Capture in a session | ⌃ ⇧ A, W or S, with ⌘ for video | Only during a [hands-free Magic Capture](#capture-while-you-talk) |
 | Paste Back | ⌃ ⌘ V | Idle. Pastes a waiting Magic Capture prompt first, if there is one. |
 
@@ -360,7 +361,7 @@ Transcription-specific ratings, corrections and approval for training live in **
 
 **Settings → Storage** shows file sizes for recordings, the local library, diagnostics, temporary audio, Magic Captures, snaps, drafts, feature demos and models, with a combined total. Choose a dictation in History to delete its audio while keeping the text and approval, or delete the dictation and its recording together. Storage also provides bulk deletion. Every deletion you start there asks for confirmation. **Clearing** sets [how long captures stay](#how-long-captures-stay). Files you exported elsewhere remain under your control.
 
-The optional local diagnostics contain event times, matched actions, model identity, processing durations, permission state and delivery outcomes such as a missing field or changed target. They exclude transcript text, audio and clipboard contents. View recent events, reveal the JSONL files, switch logging off or clear the logs in Storage. The current and previous log files together are capped at approximately 1 MiB.
+The optional local diagnostics contain event times, matched actions, model identity, processing durations, how long a recording took to start, permission state and delivery outcomes such as a missing field or changed target. They exclude transcript text, audio and clipboard contents. View recent events, reveal the JSONL files, switch logging off or clear the logs in Storage. The current and previous log files together are capped at approximately 1 MiB.
 
 ## Build and verify
 

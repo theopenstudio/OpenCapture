@@ -48,6 +48,34 @@ import Testing
     #expect(b.s.filmPressed == nil && b.s.snapState == .off)
     b.s.phase = .idle
   }
+  /// Some windows in the menu bar have a number macOS's recorder has no room for. It crashed.
+  @Test func aWindowNumberThatDoesNotFitIsLeftOut() {
+    #expect(NSWindow.captureID(42) == 42)
+    #expect(NSWindow.captureID(0) == nil && NSWindow.captureID(-1) == nil)
+    #expect(NSWindow.captureID(Int(UInt32.max)) == .max)
+    #expect(NSWindow.captureID(Int(UInt32.max) + 1) == nil)
+  }
+  /// Without a limit, one request macOS forgot would stop every later one.
+  @Test func anAnswerThatNeverComesDoesNotStopTheNextQuestion() async throws {
+    let content = ScreenContent()
+    var asked = 0
+    content.patience = 0.2
+    content.ask = {
+      asked += 1
+      try await Task.sleep(for: .seconds(600))
+      throw Issue("Too late")
+    }
+    func waitFor(_ count: Int) async throws {
+      for _ in 0..<500 where asked < count { try await Task.sleep(for: .milliseconds(10)) }
+      #expect(asked == count)
+    }
+    content.refresh { true }
+    try await waitFor(1)
+    try await Task.sleep(for: .milliseconds(400))
+    content.refresh { true }
+    try await waitFor(2)
+    #expect(!content.isKnown)
+  }
   /// Older lines have no steps, and still open.
   @Test func olderLogLinesStillOpen() throws {
     let old = #"{"event":"snapTaken","outcome":"mp4","time":"2026-12-01T10:00:00Z"}"#

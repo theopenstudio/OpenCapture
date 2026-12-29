@@ -291,12 +291,12 @@ import SwiftUI
     setUpDemos()
     studio.ownWindows = { [weak self] in
       guard let self else { return [] }
-      var windows = [CGWindowID(self.hud.windowNumber)] + (self.cameraShelf?.windows ?? [])
+      var windows = [self.hud.captureID].compactMap(\.self) + (self.cameraShelf?.windows ?? [])
       windows += self.demoBar?.windows ?? []
       windows += self.faceBubble?.windows ?? []
       if let tip = Tips.shared.window { windows.append(tip) }
-      if let number = self.tray?.contentViewController?.view.window?.windowNumber, number > 0 {
-        windows.append(CGWindowID(number))
+      if let tray = self.tray?.contentViewController?.view.window?.captureID {
+        windows.append(tray)
       }
       return windows
     }

@@ -20,6 +20,12 @@ struct FilmTiming: Equatable {
   }
   private var known: SCShareableContent?, asking: Task<Void, Never>?, pending: DispatchWorkItem?
   private var observers = [NSObjectProtocol](), warmed = false
+  /// Asks macOS. Tests answer in its place.
+  var ask: @MainActor () async throws -> SCShareableContent = {
+    try await .excludingDesktopWindows(false, onScreenWindowsOnly: true)
+  }
+  /// How long macOS may take to answer ahead of time, in seconds.
+  var patience = 10.0
 
   /// A video may start from an older answer when the display is as it was, and every ordinary
   /// window of ours is in it. Windows of other apps do not matter: they are filmed anyway.
@@ -39,7 +45,7 @@ struct FilmTiming: Equatable {
   private static var ordinary: Set<CGWindowID> {
     Set(
       (NSApp?.windows ?? []).filter { $0.isVisible && $0.styleMask.contains(.titled) }
-        .map { CGWindowID(max(0, $0.windowNumber)) })
+        .compactMap(\.captureID))
   }
 
   func content(for screen: NSScreen) async throws -> SCShareableContent {
@@ -49,8 +55,7 @@ struct FilmTiming: Equatable {
     {
       return known
     }
-    let fresh = try await SCShareableContent.excludingDesktopWindows(
-      false, onScreenWindowsOnly: true)
+    let fresh = try await ask()
     known = fresh
     return fresh
   }
@@ -77,16 +82,15 @@ struct FilmTiming: Equatable {
     refresh(allowed)
   }
   /// Several changes come together, so it waits for them to settle.
-  private func refresh(_ allowed: @escaping @MainActor () -> Bool) {
+  func refresh(_ allowed: @escaping @MainActor () -> Bool) {
     pending?.cancel()
     let work = DispatchWorkItem { [weak self] in
       MainActor.assumeIsolated {
         guard let self, self.asking == nil, allowed() else { return }
         self.asking = Task {
           defer { self.asking = nil }
-          guard
-            let fresh = try? await SCShareableContent.excludingDesktopWindows(
-              false, onScreenWindowsOnly: true)
+          // macOS sometimes never answers. The next change asks again.
+          guard let fresh = try? await screenAnswer(within: self.patience, self.ask)
           else { return self.forget() }
           self.known = fresh
           self.warm(fresh)
@@ -117,6 +121,14 @@ struct FilmTiming: Equatable {
   }
 }
 
+extension NSWindow {
+  /// Its number for macOS's recorder. A window without one, or with a number that does not fit, as
+  /// some in the menu bar have, cannot be filmed or left out by it.
+  var captureID: CGWindowID? { Self.captureID(windowNumber) }
+  nonisolated static func captureID(_ number: Int) -> CGWindowID? {
+    number > 0 ? CGWindowID(exactly: number) : nil
+  }
+}
 extension NSScreen {
   var number: CGDirectDisplayID? {
     deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID

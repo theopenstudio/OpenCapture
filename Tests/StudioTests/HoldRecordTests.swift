@@ -171,6 +171,81 @@ import Testing
     t.s.finishSnap()
     try await t.saved()
   }
+  /// Talk and send is a press, however long the button stays down.
+  @Test func holdingAnotherShortcutIsNotARecording() async throws {
+    let t = Bench(), send = SendShortcut.standard
+    defer { t.b.end() }
+    var sent = 0, effects = [RecordHold.Effect]()
+    t.keys.sendKey = send
+    t.keys.onSend = { sent += 1 }
+    t.keys.onRecordHold = { effects.append($0) }
+    for session in [false, true] {
+      t.keys.sessionOn = { session }
+      await t.down(send)
+      await t.up(after: 2, send.key!)
+    }
+    #expect(sent == 2 && effects.isEmpty && t.s.snapState == .off)
+  }
+  /// Both can be held. Each lets go of its own, also when they are down at the same time.
+  @Test func itAndTalkAndSendKeepToTheirOwnKeys() async throws {
+    let record = PressShortcut.record.standard, send = SendShortcut.standard
+    let all = record.mods | send.mods
+    func bench() -> (Bench, () -> [String]) {
+      let t = Bench()
+      var log = [String]()
+      t.keys.sendKey = send
+      t.keys.onRecord = { _ in log.append("record") }
+      t.keys.onSend = { log.append("send") }
+      t.keys.onRecordHold = { log.append("record \($0)") }
+      t.keys.onSendUp = { held, _ in
+        log.append(held.map { $0 >= Studio.sendTap ? "send let go" : "send tap" } ?? "send lost")
+      }
+      return (t, { log })
+    }
+    // One after the other.
+    do {
+      let (t, log) = bench()
+      defer { t.b.end() }
+      await t.down(send)
+      await t.up(after: 2, send.key!)
+      await t.down(record)
+      await t.up(after: 2)
+      #expect(log() == ["send", "send let go", "record", "record finish"])
+    }
+    // Both down, let go in either order.
+    for first in [record, send] {
+      let (t, log) = bench(), other = first == record ? send : record
+      defer { t.b.end() }
+      _ = t.keys.route(.flags(all))
+      for chord in [first, other] { _ = t.keys.route(.down(chord.key!, chord.mods, false)) }
+      t.clock += 2
+      _ = t.keys.route(.up(first.key!))
+      await t.heard()
+      let ends = first == record ? ["record finish", "send let go"] : ["send let go", "record finish"]
+      #expect(log().count == 3 && log().last == ends[0])
+      _ = t.keys.route(.up(other.key!))
+      _ = t.keys.route(.flags(0))
+      await t.heard()
+      #expect(Array(log().dropFirst(2)) == ends)
+    }
+    // The releases were missed: only what is really up ends.
+    do {
+      let (t, log) = bench()
+      defer { t.b.end() }
+      _ = t.keys.route(.flags(all))
+      for chord in [record, send] { _ = t.keys.route(.down(chord.key!, chord.mods, false)) }
+      t.clock += 2
+      t.keys.isKeyDown = { $0 == record.key }
+      t.keys.checkSendHold()
+      t.keys.checkRecordHold()
+      await t.heard()
+      #expect(Array(log().dropFirst(2)) == ["send lost"])
+      t.keys.isKeyDown = { _ in false }
+      t.keys.checkRecordHold()
+      await t.heard()
+      #expect(Array(log().dropFirst(2)) == ["send lost", "record finish"])
+    }
+  }
   @Test func chosenKeysCanBeHeldToo() async throws {
     let t = Bench()
     defer { t.b.end() }

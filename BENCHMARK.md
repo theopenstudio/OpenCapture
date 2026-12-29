@@ -56,3 +56,14 @@ The authorized integration runner verified caret insertion and selection replace
 The installed GUI received the physical microphone signal, inserted the expected phrase in an external editor, and passed the global Paste Back check in a second selected field. [Physical microphone check](Verification/Results/acoustic.json)
 
 The packaged app inserted a single newline from the spoken command “New line.” A separate spoken-quotation clip produced **She said "hello".**. Both crossed the recording, recognition, cleanup and native insertion path with outbound TCP and UDP denied. [Newline run](Verification/Results/newline.json) · [Quotation run](Verification/Results/quotes.json)
+
+## Starting a screen recording
+
+From asking for a recording to the first picture and macOS’s recorder both running. Five fresh starts of a small test program on an Apple M3 Ultra (32 cores, 96 GB, macOS 27.2.1), each with four recordings of one 1920 by 1080 display. Screen only, without a microphone or a camera, on a busy machine. The test program makes the same macOS calls as OpenCapture.
+
+| | Before 1.28.0, median (range) | Since 1.28.0, median (range) |
+|---|---:|---:|
+| First recording after opening | 203 ms (192 to 273) | 51 ms (37 to 65) |
+| Later recordings | 54 ms (43 to 70) | 37 ms (29 to 49) |
+
+The difference is asking macOS what is on screen, and making its first recorder, before the shortcut is pressed. The time a camera needs is not in this table. OpenCapture writes its own times for each recording to the local diagnostics. [Results](Verification/Results/recording-start.json)

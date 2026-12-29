@@ -18,7 +18,7 @@ import ScreenCaptureKit
   ) async throws -> (SCContentFilter, SCStreamConfiguration) {
     if case .window = target { return try await source(target, hidden: hidden, video: true) }
     if widget { return try await source(target, hidden: hidden, video: true) }
-    let showing = Set(NSApp?.windows.filter(\.isVisible).map { CGWindowID(max(0, $0.windowNumber)) } ?? [])
+    let showing = Set((NSApp?.windows ?? []).filter(\.isVisible).compactMap(\.captureID))
       .subtracting(hidden)
     let content = try await known.content(for: target.screen)
     guard let us = content.applications.first(where: { $0.processID == getpid() }) else {

@@ -315,7 +315,7 @@ struct Options: View {
   }
   private var recordRows: some View {
     Group {
-      SettingRow(PressShortcut.record.title, "The whole display at once. Press again to finish") {
+      SettingRow(PressShortcut.record.title, "Hold and let go to finish, or tap and press again. Space locks a hold") {
         pressKeys(.record)
       }
       SettingRow(PressShortcut.recordFace.title, "The same, with your face for that video") {

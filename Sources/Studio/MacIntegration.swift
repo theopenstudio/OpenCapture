@@ -461,7 +461,7 @@ final class Keys {
     DispatchQueue.main.async { self.onSendUp(held, down.started) }
   }
   /// The release may have been missed. The video is finished then, never left running unseen.
-  private func checkRecordHold() {
+  func checkRecordHold() {
     guard let key = recordHold.held?.key else { return }
     if isKeyDown(key) { snapHeld = key } else { passRecordHold(.up(key), at: now()) }
   }
@@ -545,8 +545,8 @@ final class Keys {
           ? { self.onSnap() }
           : chord == sendKey
             ? { self.onSend() }
-          : chord == recordKey
-            ? { self.onRecord(false) } : chord == recordFaceKey ? { self.onRecord(true) } : nil
+            : chord == recordKey
+              ? { self.onRecord(false) } : chord == recordFaceKey ? { self.onRecord(true) } : nil
       let records = chord != snapKey && chord != sendKey
       guard let press else {
         if key == snapHeld { snapHeld = nil }  // Its release was never seen.
