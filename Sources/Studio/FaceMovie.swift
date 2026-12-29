@@ -127,7 +127,9 @@ final class FaceMovie: @unchecked Sendable {
   func picture(_ buffer: CVPixelBuffer) {
     let first = screen == nil
     screen = buffer
-    if first || followsScreen { frame(at: FaceFeed.now) }
+    let now = FaceFeed.now
+    // Until the camera shows something, and after it stopped, the screen sets the pace itself.
+    if first || followsScreen || feed.latest(at: now) == nil { frame(at: now) }
   }
 
   /// A camera picture sets the pace and the time, so lips and voice stay together.

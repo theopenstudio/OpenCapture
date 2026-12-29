@@ -31,10 +31,12 @@ extension Studio {
   /// A record key went down. Only a hold that began this video may end it when it is let go.
   func recordPressed(face: Bool) {
     heldFilm = nil
+    if snapState == .off || snapState == .picking { filmPressed = uptime }
     let before = filmID, asked = askingToRecord
     record(face: face)
     if snapState == .filming, filmID != before { heldFilm = filmID }
     if askingToRecord, !asked { heldQuestion = true }
+    if filmID == before { filmPressed = nil }
   }
   /// What happened to the record key that is being held.
   func recordHeld(_ effect: RecordHold.Effect) {
@@ -87,6 +89,8 @@ extension Studio {
       // Without the camera it records the screen alone, and says so.
       guard !quitting, inSession == session, !session || sessionID == id, snapState == .off
       else { return }
+      // The time it took to answer is not the app's.
+      filmPressed = uptime
       recordScreen(face: true)
       if holding, snapState == .filming { heldFilm = filmID }
     }
@@ -208,7 +212,9 @@ extension Studio {
     filmsFace = face ?? (library.preferences.snapFace == true)
     faceArea = filmsFace ? faceRect(target) : nil
     faceNote = nil
+    faceCame = false
     filmID = UUID()
+    let pressed = filmPressed ?? uptime
     snapState = .filming
     showFace()
     snapStarted = uptime
@@ -220,8 +226,9 @@ extension Studio {
       do {
         let url = try snaps.newFile(.video)
         snapFile = url
-        snapFilm.use(await faceOverlay())
+        snapFilm.use(faceOverlay())
         if session { snapFilm.writeSafely() }
+        snapFilm.timed { [weak self] in self?.filmBegan($0, pressed: pressed) }
         try await snapFilm.start(
           target, to: url, sound: snapSound, hidden: ownWindows() + trail.windows,
           level: { [weak self] in if !session { self?.meter.add($0) } },
@@ -234,6 +241,12 @@ extension Studio {
       } catch { snapFailed(error) }
       onMenu()
     }
+  }
+  private func filmBegan(_ timing: FilmTiming, pressed: Double) {
+    func since(_ time: Double) -> Int { Int(((time - pressed) * 1000).rounded()) }
+    log(
+      .filmStarted, seconds: timing.picture - pressed, outcome: filmsFace ? "face" : "screen",
+      steps: .init(asked: since(timing.asked), found: since(timing.found)))
   }
   /// `adding` opens the prompt field as soon as the video is saved.
   func finishSnap(adding: Bool = false) {
@@ -320,6 +333,7 @@ extension Studio {
   private func endSnap() {
     snapState = .off
     heldFilm = nil
+    filmPressed = nil
     snapFile = nil
     snapStarted = nil
     snapFilmRunning = false
@@ -338,7 +352,8 @@ extension Studio {
     onMenu()
   }
   private func land(_ snap: Snap) {
-    let add = addAfterSnap, faceless = faceNote != nil
+    // A very short one can be over before the camera has shown anything.
+    let add = addAfterSnap, faceless = faceNote != nil || filmsFace && !faceCame
     let seconds = filmSeconds
     endSnap()
     log(.snapTaken, outcome: snap.kind.rawValue)

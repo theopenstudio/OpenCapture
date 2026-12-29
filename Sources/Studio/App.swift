@@ -307,6 +307,7 @@ import SwiftUI
     }
     let returning = studio.defaults.bool(forKey: "hasOpenedStudio")
     studio.launch()
+    ScreenContent.shared.follow { [weak studio] in studio?.screenAllowed() == true }
     cameraShelf = CameraShelf(studio: studio)
     studio.startSetup(returning: returning)
     studio.beginUpdates()
@@ -368,7 +369,9 @@ import SwiftUI
   private func setUpDemos() {
     let bar = DemoBar(studio: studio)
     demoBar = bar
-    studio.demoFilm = SnapFilm()
+    let film = SnapFilm()
+    film.showsWidget = true
+    studio.demoFilm = film
     studio.demoDisplay = {
       NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
         ?? NSScreen.main

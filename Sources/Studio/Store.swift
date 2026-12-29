@@ -228,6 +228,8 @@ enum Page: String, CaseIterable {
   var snapFilmRunning = false, filmSeconds = 0.0
   /// The video that is being recorded, and the one a record key is still held for.
   var filmID = UUID(), heldFilm: UUID?
+  /// When its key was pressed, to know how long the start takes.
+  var filmPressed: Double?
   /// The key is held while macOS asks for the camera.
   var heldQuestion = false, cameraQuestion: UUID?
   /// Pictures taken during a video that macOS is still working on.
@@ -251,6 +253,8 @@ enum Page: String, CaseIterable {
   @Published var filmsFace = false
   /// What the record keys said about your face, for this video only. Nil follows the setting.
   var faceAsked: Bool?
+  /// The camera has shown something for this video.
+  var faceCame = false
   /// Why this video has no face, although one was asked for.
   @Published var faceNote: String?
   var snapSound: Bool { (library.preferences.snapSound ?? true) && mic }

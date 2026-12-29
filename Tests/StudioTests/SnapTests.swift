@@ -33,6 +33,8 @@ import Testing
   }
   /// Comes up only when a test says so.
   var waits = false
+  var timing: (@MainActor (FilmTiming) -> Void)?
+  func timed(_ tell: @escaping @MainActor (FilmTiming) -> Void) { timing = tell }
   var safely = 0
   func writeSafely() { safely += 1 }
   var face: FaceOverlay?

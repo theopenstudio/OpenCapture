@@ -342,8 +342,11 @@ enum SnapState { case off, picking, taking, filming, saving }
   func use(_ face: FaceOverlay?)
   /// The next recording is written so that it can be opened even if OpenCapture ends in the middle.
   func writeSafely()
+  /// The next recording says how long its start took.
+  func timed(_ tell: @escaping @MainActor (FilmTiming) -> Void)
 }
 extension SnapFilming {
+  func timed(_ tell: @escaping @MainActor (FilmTiming) -> Void) {}
   func writeSafely() {}
   func use(_ face: FaceOverlay?) {}
 }
