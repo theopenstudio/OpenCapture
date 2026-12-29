@@ -100,7 +100,7 @@ extension Studio {
     guard phase == .idle, !pasting else { return }
     clearForCapture()
     guard let screen = pointerScreen() else { return toast("No display to capture", "video.slash") }
-    film(.screen(screen), face: face)
+    film(.screen(screen), face: face, follows: true)
   }
   /// Without Screen Recording it says so and opens that permission.
   private func mayCapture() -> Bool {
@@ -204,7 +204,8 @@ extension Studio {
       toast(text, "exclamationmark.circle")
     }
   }
-  func film(_ target: SnapTarget, face: Bool? = nil) {
+  /// `follows` goes along when the pointer moves to another display.
+  func film(_ target: SnapTarget, face: Bool? = nil, follows: Bool = false) {
     guard let snapFilm else { return snapFailed(Issue("Video is not available.")) }
     let session = inSession
     if session { sessionFilmStarted(target) }
@@ -214,6 +215,10 @@ extension Studio {
     faceNote = nil
     faceCame = false
     filmID = UUID()
+    filmDisplay = nil
+    if follows, screens().count > 1, let number = target.screen.number {
+      filmDisplay = DisplayFollower(on: number)
+    }
     let pressed = filmPressed ?? uptime
     snapState = .filming
     showFace()
@@ -228,6 +233,7 @@ extension Studio {
         snapFile = url
         snapFilm.use(faceOverlay())
         if session { snapFilm.writeSafely() }
+        if filmDisplay != nil { snapFilm.mayMove() }
         snapFilm.timed { [weak self] in self?.filmBegan($0, pressed: pressed) }
         try await snapFilm.start(
           target, to: url, sound: snapSound, hidden: ownWindows() + trail.windows,
@@ -240,6 +246,31 @@ extension Studio {
         if snapState == .saving { await saveFilm() }
       } catch { snapFailed(error) }
       onMenu()
+    }
+  }
+  /// The video goes to the display the pointer has settled on.
+  func followDisplay() {
+    guard snapFilmRunning, snapState == .filming, displayMove == nil, !faceHeld,
+      filmDisplay != nil, let snapFilm, let screen = pointerScreen(),
+      filmDisplay?.see(screen.number, at: uptime) == true
+    else { return }
+    let film = filmID, asked = uptime
+    displayMove = Task {
+      defer { displayMove = nil }
+      do {
+        try await snapFilm.move(to: screen, hidden: ownWindows() + trail.windows)
+        guard filmID == film, snapState == .filming else { return }
+        log(.filmMoved, seconds: uptime - asked)
+        guard filmsFace else { return }
+        faceArea = faceRect(.screen(screen))
+        showFace()
+      } catch {
+        // Better one display than a broken video.
+        guard filmID == film, snapState == .filming else { return }
+        filmDisplay = nil
+        log(.filmMoved, errorCode: (error as NSError).code)
+        pictureNote("Still recording the other display", icon: "display")
+      }
     }
   }
   private func filmBegan(_ timing: FilmTiming, pressed: Double) {
@@ -334,6 +365,8 @@ extension Studio {
     snapState = .off
     heldFilm = nil
     filmPressed = nil
+    filmDisplay = nil
+    faceHeld = false
     snapFile = nil
     snapStarted = nil
     snapFilmRunning = false

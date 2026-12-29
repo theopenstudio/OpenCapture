@@ -16,7 +16,7 @@ enum DiagnosticEvent: String, Codable {
   case processingFailed, libraryChanged, transformRequested, transformed, transformFailed
   case pictureFailed, promptPasted, microphoneOpened, microphoneQuiet, snapTaken, snapFailed
   case drafted, salvaged
-  case demoSaved, demoFailed, sendKey, filmStarted, cameraJoined
+  case demoSaved, demoFailed, sendKey, filmStarted, cameraJoined, filmMoved
 }
 
 /// Only operational fields are accepted here. Transcript, clipboard and field content

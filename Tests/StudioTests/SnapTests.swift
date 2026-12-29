@@ -35,6 +35,12 @@ import Testing
   var waits = false
   var timing: (@MainActor (FilmTiming) -> Void)?
   func timed(_ tell: @escaping @MainActor (FilmTiming) -> Void) { timing = tell }
+  var mayMoves = 0, moved = [CGDirectDisplayID](), refuses = false
+  func mayMove() { mayMoves += 1 }
+  func move(to screen: NSScreen, hidden: [CGWindowID]) async throws {
+    if refuses { throw Issue("No") }
+    moved.append(screen.number!)
+  }
   var safely = 0
   func writeSafely() { safely += 1 }
   var face: FaceOverlay?

@@ -19,6 +19,8 @@ struct FilmTiming: Equatable {
     var hasUs = false
   }
   private var known: SCShareableContent?, asking: Task<Void, Never>?, pending: DispatchWorkItem?
+  /// The answer is current again after displays or our own window changed.
+  var changed: @MainActor () -> Void = {}
   private var observers = [NSObjectProtocol](), warmed = false
   /// Asks macOS. Tests answer in its place.
   var ask: @MainActor () async throws -> SCShareableContent = {
@@ -42,7 +44,7 @@ struct FilmTiming: Equatable {
       hasUs: content.applications.contains { $0.processID == getpid() })
   }
   /// The windows people know as OpenCapture's. They are filmed like any other app's.
-  private static var ordinary: Set<CGWindowID> {
+  static var ordinary: Set<CGWindowID> {
     Set(
       (NSApp?.windows ?? []).filter { $0.isVisible && $0.styleMask.contains(.titled) }
         .compactMap(\.captureID))
@@ -93,6 +95,7 @@ struct FilmTiming: Equatable {
           guard let fresh = try? await screenAnswer(within: self.patience, self.ask)
           else { return self.forget() }
           self.known = fresh
+          self.changed()
           self.warm(fresh)
         }
       }

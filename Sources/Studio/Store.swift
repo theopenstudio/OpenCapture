@@ -141,6 +141,7 @@ enum Page: String, CaseIterable {
   var sessionID = UUID(), dropped = Set<Int>(), sessionNoteUntil = 0.0
   /// The video being recorded for the session, by its number.
   var sessionFilm: SessionFilm?
+  var screens: () -> [NSScreen] = { NSScreen.screens }
   var pointerScreen: () -> NSScreen? = {
     NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
   }
@@ -230,6 +231,8 @@ enum Page: String, CaseIterable {
   var filmID = UUID(), heldFilm: UUID?
   /// When its key was pressed, to know how long the start takes.
   var filmPressed: Double?
+  /// Which display a video shows, when it follows the pointer.
+  var filmDisplay: DisplayFollower?, displayMove: Task<Void, Never>?, faceHeld = false
   /// The key is held while macOS asks for the camera.
   var heldQuestion = false, cameraQuestion: UUID?
   /// Pictures taken during a video that macOS is still working on.
@@ -1427,6 +1430,7 @@ enum Page: String, CaseIterable {
       let seconds = Int(uptime - snapStarted)
       if snapSeconds != seconds { snapSeconds = seconds }
       followFace()
+      followDisplay()
     }
     tickDemo()
     if phase == .idle && !receipt.isEmpty {

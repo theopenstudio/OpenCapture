@@ -307,6 +307,7 @@ import SwiftUI
     }
     let returning = studio.defaults.bool(forKey: "hasOpenedStudio")
     studio.launch()
+    ScreenContent.shared.changed = { [weak film] in film?.windowsChanged() }
     ScreenContent.shared.follow { [weak studio] in studio?.screenAllowed() == true }
     cameraShelf = CameraShelf(studio: studio)
     studio.startSetup(returning: returning)
