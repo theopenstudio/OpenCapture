@@ -20,7 +20,7 @@ struct HighlightCircle: View {
     }
   }
   var body: some View {
-    let on = s.highlightOn || s.highlightHeld, records = s.recordsNow
+    let on = s.recordsJob || s.highlightOn || s.highlightHeld, switches = s.circleSwitches
     Button {
       s.clickHighlight()
     } label: {
@@ -32,9 +32,9 @@ struct HighlightCircle: View {
         .overlay(Circle().strokeBorder(.white.opacity(on ? 0.35 : 0.17)))
         .contentShape(Circle())
     }.buttonStyle(.plain).modifier(Named(tip: tips ? s.highlightTip : nil))
-      .accessibilityLabel(records ? "Highlight" : s.highlightClick)
-      .accessibilityValue(records ? (on ? "On" : "Off") : "")
-      .accessibilityAddTraits(records ? .isToggle : [])
+      .accessibilityLabel(switches ? "Highlight" : s.highlightClick)
+      .accessibilityValue(switches ? (on ? "On" : "Off") : "")
+      .accessibilityAddTraits(switches ? .isToggle : [])
   }
 }
 extension View {
@@ -62,6 +62,10 @@ extension View {
   var whole = false
   /// The circle was clicked at rest, so the recording it starts highlights.
   var wanted = false
+  /// The circle was clicked to say a job, for the recording it is about to start.
+  var job: AddOn?
+  /// The same while that recording waits for its turn. It counts only while one waits.
+  var waitingJob: AddOn?
   /// A video of one window is made from that window alone, so nothing over it can be in it.
   var oneWindow = false
   let hint = PointerHint()
@@ -100,18 +104,61 @@ extension Studio {
   }
   /// The circle's tooltip. During a recording it also names the key to hold instead.
   var highlightTip: Tip {
-    guard recordsNow, !(highlightOn || highlightHeld) else { return Tip(highlightClick) }
+    guard circleSwitches, !(highlightOn || highlightHeld) else { return Tip(highlightClick) }
     return Tip("Highlight", keys: highlightShortcut?.label, hold: true)
   }
   /// What a click on the circle does now.
   var highlightClick: String {
-    guard recordsNow else { return "Speak and highlight" }
+    if recordsJob { return "Do it" }
+    guard recordsNow else {
+      guard helper != nil else { return "Speak and highlight" }
+      return helperBusy ? "Show the job" : "Say a job"
+    }
     return highlightOn || highlightHeld ? "Stop highlighting" : "Highlight"
   }
-  /// The circle. During a recording it switches highlighting for that recording, also for a take
+  /// The add-on that takes jobs. There is none during the tour.
+  var helper: AddOn? { tourShowing ? nil : addOns?.helper }
+  private var helperBusy: Bool {
+    guard let helper, let state = addOns?.states[helper.id] else { return false }
+    return state != .ready
+  }
+  /// This recording is a job for the add-on.
+  var recordsJob: Bool { takesJob != nil && speaking }
+  var circleSwitches: Bool { recordsNow && !recordsJob }
+  /// Nothing but words belongs to a note or a job: no pictures, circles or video.
+  var wordsOnly: Bool { takesNote || takesJob != nil }
+  /// At rest with such an add-on the circle takes a job. While it is on one, it shows that one.
+  private func askForJob(_ helper: AddOn) {
+    if helperBusy {
+      Task { await addOns?.open(helper) }
+      return
+    }
+    highlight.wanted = false
+    highlight.job = helper
+    act(.lock)
+    highlight.job = nil
+  }
+  /// The words are in History by now, so nothing is lost if the add-on does not take them.
+  func handOver(_ words: String, to helper: AddOn, take: UUID, seconds: Double, model: String) {
+    Task {
+      let result = await addOns?.job(words, helper) ?? .unreachable
+      let (outcome, said, icon): (String, String?, String) =
+        switch result {
+        case .sent: ("job", nil, "")
+        case .busy: ("jobBusy", "Still busy with a job", "hourglass")
+        case .tooLong: ("jobTooLong", "That job is too long", "text.badge.xmark")
+        case .unreachable: ("jobUnreachable", "\(helper.name) did not answer", "exclamationmark.circle")
+        }
+      log(.delivery, session: take, seconds: seconds, model: model, outcome: outcome)
+      if let said { held.append(HeldReceipt(text: said + " · words are in History", icon: icon)) }
+    }
+  }
+  /// The circle. During a job recording it finishes it. During any other it switches highlighting for that recording, also for a take
   /// that highlights throughout. At rest it starts a hands-free one with highlighting on.
   func clickHighlight() {
+    if recordsJob { return act(.toggle) }
     guard recordsNow else {
+      if let helper { return askForJob(helper) }
       highlight.wanted = true
       act(.lock)
       // It may have to wait for a paste or a save. Otherwise it began, or it could not.
@@ -150,7 +197,7 @@ extension Studio {
     }
     guard speaking, salvaging == nil else { return }
     // Holding the key is not enough: a prompt begins with the first circle.
-    let prompt = !takesNote && (highlightOn || highlight.whole || hasCaptures)
+    let prompt = !wordsOnly && (highlightOn || highlight.whole || hasCaptures)
     // Something is being picked for it right now.
     guard prompt != agentTake, prompt || snapState == .off else { return }
     agentTake = prompt
@@ -159,7 +206,7 @@ extension Studio {
   var pointerLine: PointerTrail.Line {
     switch phase {
     case .recording:
-      guard !cancelling, !takesNote, snapState != .picking else { return .gone }
+      guard !cancelling, !wordsOnly, snapState != .picking else { return .gone }
       // The last ring fades after the key came up.
       return highlights ? .drawn : trail.windows.isEmpty ? .gone : .ready
     case .idle:
@@ -172,7 +219,7 @@ extension Studio {
   /// The key to name under the pointer, or nil when that would be of no use now.
   var hintedKey: String? {
     guard library.preferences.highlightHint ?? true, !highlights, demo == nil else { return nil }
-    let speaking = phase == .recording && !cancelling && !takesNote && snapState != .picking
+    let speaking = phase == .recording && !cancelling && !wordsOnly && snapState != .picking
     let filming = phase == .idle && snapState == .filming && snapFilmRunning && !highlight.oneWindow
     return speaking || filming ? highlightShortcut?.label : nil
   }
@@ -291,7 +338,8 @@ struct SmallNote: View {
 extension Studio {
   /// With highlighting switched on and nothing circled yet, the pill says what to do.
   var circlePrompt: String? {
-    guard phase == .recording || phase == .paused, !cancelling, !takesNote, highlights,
+    if recordsJob { return sessionNote == nil ? "Say what to do, then click again" : nil }
+    guard phase == .recording || phase == .paused, !cancelling, !wordsOnly, highlights,
       captured.isEmpty, circles == 0, !missedCircles, sessionNote == nil, snapState != .picking
     else { return nil }
     return "Draw a circle around something"

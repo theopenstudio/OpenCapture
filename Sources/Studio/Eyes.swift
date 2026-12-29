@@ -30,14 +30,14 @@ extension Studio {
   /// What the pill shows. True from the tap, also while the part before is still being saved.
   var eyesOpen: Bool { snapState == .filming || eyesWaiting != nil }
   /// Closing them only makes sense when there is a voice to go on with.
-  var canMoveEyes: Bool { speaking ? !takesNote : snapState == .filming && filmVoice != nil }
+  var canMoveEyes: Bool { speaking ? !wordsOnly : snapState == .filming && filmVoice != nil }
 
   func toggleEyes(_ eyes: Eyes = Eyes()) {
     if eyesOpen { closeEyes() } else { openEyes(eyes) }
   }
   func openEyes(_ eyes: Eyes = Eyes()) {
     guard speaking, !quitting, snapState != .picking else { return }
-    guard !takesNote else { return note("Finish your note first") }
+    guard !wordsOnly else { return note(takesNote ? "Finish your note first" : "Finish the job first") }
     guard screenAllowed() else {
       note("The screen needs Screen Recording. Your voice goes on.", seconds: 8)
       return permissions("Screen Recording")

@@ -364,7 +364,7 @@ struct RecordingPill: View {
     // What a session captured is in the stack beside it.
     if !s.inSession, !video, s.agentTake, s.circles > 0 { parts.append(chip(s.circles)) }
     // A dictation has a camera of its own, except for a note.
-    let camera: CGFloat = !video && !s.takesNote ? 1 : 0
+    let camera: CGFloat = !video && !s.wordsOnly ? 1 : 0
     let buttons = ((full ? 4 : 1) + camera) * button + (s.canMoveEyes ? eyesWide : 0)
     return parts.reduce(leading + trailing, +) + CGFloat(parts.count - 1) * spacing + 6
       + buttons
@@ -417,7 +417,7 @@ struct RecordingPill: View {
             ) { s.act(.pause) }
           }
         }
-        if !video, !s.takesNote { button(s.cameraTip.name, "camera", keys: s.cameraTip.keys) { s.quickPicture() } }
+        if !video, !s.wordsOnly { button(s.cameraTip.name, "camera", keys: s.cameraTip.keys) { s.quickPicture() } }
         if video { button("Cancel the video", "xmark") { s.cancelSnap() } } else { CancelButton(s: s) }
         if full {
           button(

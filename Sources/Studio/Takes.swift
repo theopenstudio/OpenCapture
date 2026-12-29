@@ -27,6 +27,8 @@ import Foundation
   var practice = false
   /// Locked, so no key was held. That is how the bar starts one.
   var handsFree = false
+  /// The add-on its words go to, instead of into an app.
+  var helper: AddOn?
   /// The recording is deleted when the work ends. Not when it is kept to try again.
   var ownsFile = true
   var task: Task<Void, Never>?
