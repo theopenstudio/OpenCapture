@@ -41,6 +41,8 @@ import Testing
     if refuses { throw Issue("No") }
     moved.append(screen.number!)
   }
+  var looks: (@MainActor (CGImage) -> Void)?
+  func look(_ show: (@MainActor (CGImage) -> Void)?) { looks = show }
   var safely = 0
   func writeSafely() { safely += 1 }
   var face: FaceOverlay?

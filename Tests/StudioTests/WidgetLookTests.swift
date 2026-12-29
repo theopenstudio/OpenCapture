@@ -166,6 +166,12 @@ import Testing
     // A video has a camera button where speech has pause, so both are as wide.
     #expect(WidgetSize.of(s).width == speech)
     try capture(s, "11-filming")
+    s.previewNear = true
+    s.filmPicture.image = snapImage(480, 270)
+    size(s, speech, 48 + FilmPreview.height + 6)
+    try capture(s, "11-filming-preview")
+    s.previewNear = false
+    s.filmPicture.image = nil
     s.snapState = .saving
     size(s, 56, 48)
     try capture(s, "12-saving")

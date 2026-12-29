@@ -72,6 +72,8 @@ final class FaceMovie: @unchecked Sendable {
   var followsScreen = false
   /// The first frame is in the file.
   var began: () -> Void = {}
+  /// Each frame as it went into the file, with you in it.
+  var drawn: (CVPixelBuffer) -> Void = { _ in }
   /// The file cannot be written any further.
   var broke: (Error) -> Void = { _ in }
 
@@ -155,6 +157,7 @@ final class FaceMovie: @unchecked Sendable {
     compositor.draw(screen, face: feed.latest(at: time), spot: feed.spot, into: made)
     guard adaptor.append(made, withPresentationTime: time) else { return check() }
     last = time
+    drawn(made)
     if start { began() }
   }
 

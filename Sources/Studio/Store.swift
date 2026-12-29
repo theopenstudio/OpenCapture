@@ -34,6 +34,9 @@ struct Preferences: Codable {
   /// Talk and send. Nil keys are the standard ones, nil Return is on.
   var sendBinding: BindingKey?
   var sendReturn: Bool?
+  var previewBinding: BindingKey?
+  /// The live preview stays open while a video records.
+  var filmPreview: Bool?
   /// The picker opens on video, as it was last used.
   var snapVideo: Bool?
   /// Nil uses the ones the Mac uses.
@@ -95,6 +98,10 @@ enum Page: String, CaseIterable {
   let diagnostics: LocalDiagnostics
   var canChangeData: Bool { phase == .idle && !lockedLibrary }
   @Published var widgetHovered = false
+  /// The pointer rests on the recording pill, so the preview shows.
+  @Published var previewNear = false
+  let filmPicture = FilmPicture()
+  var previewWait: DispatchWorkItem?, previewRuns = false
   @Published var recordingLocked = false
   @Published var previewText = ""
   @Published var previewFraction = 1.0
@@ -331,6 +338,7 @@ enum Page: String, CaseIterable {
     guard widgetHovered != hover else { return }
     if hover { refreshInputs() }
     widgetHovered = hover
+    hoverPreview(hover && snapState == .filming)
     if phase == .idle && receipt.isEmpty { onHUD(true) }
   }
   func openFromWidget(_ page: Page) {
@@ -434,6 +442,8 @@ enum Page: String, CaseIterable {
     keys.onRecordHold = { [weak self] in self?.recordHeld($0) }
     keys.onSend = { [weak self] in self?.talkAndSend() }
     keys.onSendUp = { [weak self] in self?.sendKeysUp(after: $0, started: $1) }
+    keys.filming = { [weak self] in self?.snapState == .filming }
+    keys.onPreview = { [weak self] in self?.togglePreview() }
     keys.sessionOn = { [weak self] in self?.inSession ?? false }
     keys.onSession = { [weak self] in self?.capture($0, video: $1) }
     spaceFolded = defaults.bool(forKey: Self.foldedKey)

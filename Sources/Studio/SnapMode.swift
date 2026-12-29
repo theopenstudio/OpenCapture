@@ -212,6 +212,7 @@ extension Studio {
     faceAsked = face
     filmsFace = face ?? (library.preferences.snapFace == true)
     faceArea = filmsFace ? faceRect(target) : nil
+    previewNear = false
     faceNote = nil
     faceCame = false
     filmID = UUID()
@@ -221,6 +222,7 @@ extension Studio {
     }
     let pressed = filmPressed ?? uptime
     snapState = .filming
+    syncPreview()
     showFace()
     snapStarted = uptime
     snapSeconds = 0
@@ -285,7 +287,7 @@ extension Studio {
     addAfterSnap = adding
     endQuestion()
     snapState = .saving
-    onHUD(true)
+    syncPreview()
     if snapFilmRunning { Task { await saveFilm() } }
   }
   /// Asks first, unless there is hardly anything to lose. The video goes on until the answer.
@@ -363,6 +365,9 @@ extension Studio {
   }
   private func endSnap() {
     snapState = .off
+    previewWait?.cancel()
+    previewNear = false
+    syncPreview()
     heldFilm = nil
     filmPressed = nil
     filmDisplay = nil

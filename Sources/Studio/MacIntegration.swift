@@ -332,6 +332,10 @@ final class Keys {
   private var recordHold = RecordHold()
   /// Whether a key is down right now, for when the events about it were missed.
   var isKeyDown: (Int) -> Bool = { CGEventSource.keyState(.combinedSessionState, key: CGKeyCode($0)) }
+  /// Shows or hides the preview. Other apps keep these keys while no video records.
+  var previewKey: BindingKey?
+  var filming: () -> Bool = { false }
+  var onPreview: () -> Void = {}
   /// Talk and send, a press like Snap. A mouse button can post it.
   var sendKey: BindingKey?
   var onSend: () -> Void = {}
@@ -341,7 +345,7 @@ final class Keys {
   private var sendDown: (chord: BindingKey, began: Double, started: Bool)?
   private var snapHeld: Int?
   private var pressKeys: [BindingKey] {
-    [snapKey, recordKey, recordFaceKey, sendKey].compactMap { $0 }
+    [snapKey, recordKey, recordFaceKey, sendKey, previewKey].compactMap { $0 }
   }
   /// The modifiers last reported on their own. Some mouse software posts a key with its
   /// modifiers and never reports them.
@@ -530,6 +534,12 @@ final class Keys {
         return key == snapHeld
       }
       let chord = BindingKey(mods, key), inSession = learn == nil && sessionOn()
+      if learn == nil, chord == previewKey, filming() {
+        snapHeld = key
+        passBy(input)
+        DispatchQueue.main.async { self.onPreview() }
+        return true
+      }
       if inSession,
         let wanted = SessionShortcut.match(chord, taken: Array(bindings.values) + pressKeys)
       {
@@ -689,7 +699,8 @@ final class Keys {
     systemChords.register(
       SecureInputChords.needed(
         phase: phase(), holding: usesHold, bindings: bindings, agent: agentKey, snap: snapKey,
-        record: [recordKey, recordFaceKey].compactMap { $0 }, send: sendKey, session: sessionOn()))
+        record: [recordKey, recordFaceKey, filming() ? previewKey : nil].compactMap { $0 },
+        send: sendKey, session: sessionOn()))
   }
   func stop() {
     systemChords.register([])

@@ -321,6 +321,9 @@ struct Options: View {
       SettingRow(PressShortcut.recordFace.title, "The same, with your face for that video") {
         pressKeys(.recordFace)
       }
+      SettingRow(PressShortcut.preview.title, "Show or hide what is being recorded. Only while a video records") {
+        pressKeys(.preview)
+      }
     }
   }
 

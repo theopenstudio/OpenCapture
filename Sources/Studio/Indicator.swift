@@ -217,6 +217,7 @@ struct Indicator: View {
             FaceNotePill(note: note, icon: s.filmNoteIcon)
           }
           if let quiet = s.quietMicrophone { QuietPill(s: s, microphone: quiet) }
+          if s.showsPreview { FilmPreview(s: s, picture: s.filmPicture) }
           RecordingPill(s: s)
         }.padding(.bottom, 3)
       case .snapping:

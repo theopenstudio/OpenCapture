@@ -117,6 +117,7 @@ extension PressShortcut {
     case .snap: return "Screen Snap"
     case .record: return "Record the screen"
     case .recordFace: return "Record with your face"
+    case .preview: return "Recording preview"
     }
   }
 }
@@ -128,6 +129,7 @@ extension Preferences {
       case .snap: return snapBinding
       case .record: return recordBinding
       case .recordFace: return recordFaceBinding
+      case .preview: return previewBinding
       }
     }
     set {
@@ -135,6 +137,7 @@ extension Preferences {
       case .snap: snapBinding = newValue
       case .record: recordBinding = newValue
       case .recordFace: recordFaceBinding = newValue
+      case .preview: previewBinding = newValue
       }
     }
   }

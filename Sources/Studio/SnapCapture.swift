@@ -104,6 +104,8 @@ import ScreenCaptureKit
   func use(_ face: FaceOverlay?) { self.face = face }
   func writeSafely() { safely = true }
   func mayMove() { moves = true }
+  private let look = FilmLook()
+  func look(_ show: (@MainActor (CGImage) -> Void)?) { look.watch(show) }
   private var moves = false
   /// What is being filmed, and which of our own windows it shows.
   private var showing: (target: SnapTarget, hidden: [CGWindowID], windows: Set<CGWindowID>)?
@@ -193,15 +195,17 @@ import ScreenCaptureKit
     }
     let take = FilmTake(url: url, level: level, failed: failed)
     take.hasFace = face != nil
+    take.look = look
     take.first = { [tell] picture in
       timing.picture = picture
       tell(timing)
     }
+    // The preview holds on to one or two frames.
+    options.queueDepth = 6
     if own || face != nil {
       // The frames come to us: to draw you in, or to write a file that is always complete.
       options.pixelFormat = kCVPixelFormatType_32BGRA
       options.colorSpaceName = CGColorSpace.sRGB
-      options.queueDepth = 6
       // Another display may have another shape. It is fitted, with black beside it.
       options.scalesToFit = true
       options.preservesAspectRatio = true
@@ -268,6 +272,8 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
   let started = Answer<Void>(), finished = Answer<Void>()
   var stream: SCStream?
   var hasFace = false
+  /// For the preview over the pill.
+  var look: FilmLook?
   var writesItself: Bool { movie != nil }
   var recording: SCRecordingOutput?
   /// Set when you are in the video. It writes the file in place of macOS's recorder.
@@ -310,6 +316,7 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
       gotPicture()
       started.fire(.success(()))
     }
+    movie.drawn = { [weak self] in self?.look?.offer($0) }
     movie.broke = { [weak self] error in
       self?.finished.fire(.failure(error))
       self?.stopped(error)
@@ -378,6 +385,7 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
 
   /// The stream holds its listeners, so this lets both go.
   func detach() {
+    look?.forget()
     try? stream?.removeStreamOutput(self, type: .screen)
     try? stream?.removeStreamOutput(self, type: .microphone)
   }
@@ -416,7 +424,9 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
     guard !isStopping else { return }
     if type == .screen {
       guard let picture = buffer.imageBuffer else { return }
-      if let movie { movie.picture(picture) } else { gotPicture() }
+      if let movie { return movie.picture(picture) }
+      gotPicture()
+      look?.offer(picture, keep: true)
       return
     }
     movie?.sound(buffer)

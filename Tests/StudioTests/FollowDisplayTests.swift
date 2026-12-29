@@ -62,10 +62,8 @@ final class PretendScreen: NSScreen {
     try await b.until { b.s.snapFilmRunning }
     for screen in [right, left, right, left, right, left] {
       b.s.pointerScreen = { screen }
-      for _ in 0..<5 {
-        b.s.tick(interactive: false)
-        try await Task.sleep(for: .milliseconds(10))
-      }
+      // Without a pause, or a busy Mac could make this a long stay.
+      for _ in 0..<5 { b.s.tick(interactive: false) }
     }
     #expect(b.film.moved.isEmpty)
     b.s.dropSnap()
