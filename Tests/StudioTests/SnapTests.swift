@@ -267,7 +267,7 @@ func snapImage(_ width: Int = 60, _ height: Int = 40) -> CGImage {
     b.s.promptTarget = { target }
     b.s.screenLimit = 0.05
     b.s.takePicture = { _ in throw Issue("No") }
-    b.s.highlightOn = true
+    b.s.highlightHeld = true
     b.s.phase = .recording
     var finder = LoopFinder(), found: LoopFinder.Loop?
     for i in 0...60 where found == nil {

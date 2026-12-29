@@ -1,5 +1,6 @@
 import AVFoundation
 import AppKit
+import Combine
 import DictationCore
 import SwiftUI
 
@@ -108,6 +109,10 @@ enum Page: String, CaseIterable {
   let diagnostics: LocalDiagnostics
   var canChangeData: Bool { phase == .idle && !lockedLibrary }
   @Published var widgetHovered = false
+  /// Each has a round button beside the pill. `follow` in AddOns.swift keeps the list.
+  @Published var addOns = [AddOn]() { didSet { if addOns != oldValue { onHUD(true) } } }
+  var openAddOn: (AddOn) -> Void = { _ in }
+  var addOnWatch: AnyCancellable?
   /// The pointer rests on the recording pill, so the preview shows.
   @Published var previewNear = false
   let filmPicture = FilmPicture()
@@ -119,7 +124,6 @@ enum Page: String, CaseIterable {
   @Published var page = Page.desk
   @Published var phase = Phase.idle {
     didSet {
-      endHighlight()
       // After whoever ended the last words has finished with them.
       if phase == .idle, afterWriting != nil { DispatchQueue.main.async { self.runAfterWriting() } }
     }
@@ -153,8 +157,7 @@ enum Page: String, CaseIterable {
   var keepsPrompt = false
   /// Agent mode: talk and circle things. The result waits on the shelf.
   @Published var agentTake = false
-  /// Highlighting: switched on with the circle for one recording, or on while its key is held.
-  @Published var highlightOn = false
+  /// Highlighting: on while its key is held, or throughout with the old Magic Capture keys.
   @Published var highlightHeld = false
   let highlight = Highlighter()
   @Published var circles = 0
@@ -232,7 +235,6 @@ enum Page: String, CaseIterable {
   @Published var snapState = SnapState.off {
     didSet {
       guard snapState != oldValue else { return }
-      endHighlight()
       onMenu()
       syncFace()
       followPointer()
@@ -1012,8 +1014,6 @@ enum Page: String, CaseIterable {
     case .filming: return pictureNote("Finish the video first", icon: "video")
     case .picking: return toast("Finish the snap first", "camera.viewfinder")
     }
-    let highlighted = highlight.wanted
-    highlight.wanted = false
     // The models are only needed once the take is over.
     guard ready || warming else {
       log(.recordingFailed, outcome: "models_unavailable")
@@ -1036,7 +1036,6 @@ enum Page: String, CaseIterable {
     let path = root.appendingPathComponent("Temporary/\(UUID().uuidString).wav")
     file = path
     beginHighlight(agent: agent)
-    highlightOn = highlighted
     // The recording takes over the widget. An older prompt stays folded afterwards.
     shelfOpen = false
     // Speaking somewhere else puts the feedback box away. Its words are kept.

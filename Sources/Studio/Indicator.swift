@@ -219,7 +219,7 @@ struct Indicator: View {
           }
           if let quiet = s.quietMicrophone { QuietPill(s: s, microphone: quiet) }
           if s.showsPreview { FilmPreview(s: s, picture: s.filmPicture) }
-          RecordingPill(s: s).besideHighlight(s)
+          RecordingPill(s: s).withCaptureStack(s)
         }.padding(.bottom, 3)
       case .snapping:
         pill {
@@ -531,7 +531,12 @@ struct QuietPill: View {
   }
 }
 
-enum WidgetTip: CaseIterable { case held, speech, snap, settings, highlight }
+enum WidgetTip: Hashable, CaseIterable {
+  case held, speech, snap, settings
+  /// The round button of an add-on, by its place in the row.
+  case addOn(Int)
+  static let allCases: [WidgetTip] = [.held, .speech, .snap, .settings, .addOn(0)]
+}
 
 /// Icons only. The name and shortcut of the one under the pointer show above it.
 private struct OpenWidget: View {
@@ -553,13 +558,20 @@ private struct OpenWidget: View {
   /// The settings box stays over the icons, as far as the panel has room.
   static func boxShift(_ s: Studio) -> CGFloat {
     guard s.shelf != nil else { return 0 }
-    return min(shift(s), (WidgetSize.openWidth(held: true) - QuickSettings.width) / 2 - 3)
+    return min(shift(s), (openWidth(s, held: true) - QuickSettings.width) / 2 - 3)
   }
+  private static func openWidth(_ s: Studio, held: Bool) -> CGFloat {
+    WidgetSize.openWidth(held: held, addOns: s.addOns.count)
+  }
+  private var panelWidth: CGFloat { Self.openWidth(s, held: s.shelf != nil) }
   private var items: [WidgetTip] { Self.items(s) }
   private var width: CGFloat { Self.width(s) }
   /// From the middle of the pill to the middle of an icon.
   private func center(_ item: WidgetTip) -> CGFloat {
-    if item == .highlight { return width / 2 + HighlightCircle.gap + HighlightCircle.small / 2 }
+    if case .addOn(let place) = item {
+      let step = AddOnCircle.gap + AddOnCircle.small
+      return width / 2 + step * CGFloat(place + 1) - AddOnCircle.small / 2
+    }
     let index = CGFloat(items.firstIndex(of: item) ?? 0)
     return -width / 2 + 5 + index * Self.button + Self.button / 2 + (item == .settings ? 1 : 0)
   }
@@ -567,7 +579,7 @@ private struct OpenWidget: View {
     let shift = Self.shift(s)
     VStack(spacing: 6) {
       if !s.showsQuickSettings {
-        let item = preset ?? hovered ?? (s.shelf == nil ? nil : .held)
+        let item = named(preset ?? hovered ?? (s.shelf == nil ? nil : .held))
         ZStack {
           if let item { name(item, at: shift + center(item)).transition(.opacity) }
         }.frame(height: TipView.height)
@@ -583,16 +595,26 @@ private struct OpenWidget: View {
         }
       }.buttonStyle(.plain).padding(.horizontal, 5).frame(height: 36)
         .onNightPill()
-        .overlay(alignment: .trailing) {
-          HighlightCircle(
-            s: s, size: HighlightCircle.small, lit: (preset ?? hovered) == .highlight, tips: false
-          )
-            .pointerWatched { inside in
-              if inside { hovered = .highlight } else if hovered == .highlight { hovered = nil }
-            }.offset(x: HighlightCircle.gap + HighlightCircle.small)
-        }
+        .overlay(alignment: .trailing) { addOnButtons }
         .offset(x: shift)
-    }.frame(width: WidgetSize.openWidth(held: s.shelf != nil))
+    }.frame(width: panelWidth)
+  }
+  /// One round button for each add-on, at the right of the pill.
+  private var addOnButtons: some View {
+    HStack(spacing: AddOnCircle.gap) {
+      ForEach(Array(s.addOns.enumerated()), id: \.element.id) { place, addOn in
+        AddOnCircle(addOn: addOn, lit: (preset ?? hovered) == .addOn(place)) {
+          s.openFromWidget(addOn)
+        }.pointerWatched { inside in
+          if inside { hovered = .addOn(place) } else if hovered == .addOn(place) { hovered = nil }
+        }
+      }
+    }.fixedSize().offset(x: CGFloat(s.addOns.count) * (AddOnCircle.gap + AddOnCircle.small))
+  }
+  /// An add-on that left the list under the pointer has no name to show.
+  private func named(_ item: WidgetTip?) -> WidgetTip? {
+    if case .addOn(let place)? = item, !s.addOns.indices.contains(place) { return nil }
+    return item
   }
   private func words(_ item: WidgetTip) -> Tip {
     switch item {
@@ -600,13 +622,12 @@ private struct OpenWidget: View {
     case .speech: return Tip("Speech", keys: s.keys.bindings[.toggle]?.label)
     case .snap: return Tip("Screen", keys: s.pressShortcuts[.record]?.label)
     case .settings: return Tip("Settings")
-    case .highlight:
-      return s.highlightTip
+    case .addOn(let place): return Tip(s.addOns.indices.contains(place) ? s.addOns[place].name : "")
     }
   }
   private func name(_ item: WidgetTip, at x: CGFloat) -> some View {
     let tip = words(item)
-    let room = max(0, (WidgetSize.openWidth(held: s.shelf != nil) - TipView.size(tip).width) / 2 - 2)
+    let room = max(0, (panelWidth - TipView.size(tip).width) / 2 - 2)
     return TipView(tip: tip)
       .offset(x: min(room, max(-room, x))).allowsHitTesting(false).accessibilityHidden(true)
   }
@@ -620,7 +641,7 @@ private struct OpenWidget: View {
       case .settings:
         if s.showsQuickSettings { s.stopLearning() }
         s.showsQuickSettings.toggle()
-      case .highlight: s.clickHighlight()
+      case .addOn: break  // Its button is `AddOnCircle`.
       }
     } label: {
       Group {
@@ -629,7 +650,7 @@ private struct OpenWidget: View {
         case .speech: ModeIcon(mode: .speech)
         case .snap: ModeIcon(mode: .snap)
         case .settings: SettingsIcon().foregroundStyle(.white.opacity(0.85))
-        case .highlight: EmptyView()
+        case .addOn: EmptyView()
         }
       }.frame(width: Self.button, height: 30)
         .background(

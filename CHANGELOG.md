@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.40.0
+
+- Each add-on now has a round button beside the pill that opens it. With no add-on there is no round button.
+- The highlight circle is gone: hold ⇧, or your own highlight key, to highlight. One click on the circle at rest used to start speech with highlighting on, and that goes away with the button.
+- The tip at the pointer now reads **Hold ⇧ to highlight**. Two taps still take a picture.
+
 ## 1.37.0
 
 - Tap the highlight key twice during any recording, held, hands-free or a video, to take a picture of the display under the pointer. In a dictation it joins your words. A capital letter, ⇧click or ⇧ with an arrow never takes one.

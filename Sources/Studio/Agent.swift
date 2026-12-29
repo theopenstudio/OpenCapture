@@ -486,7 +486,7 @@ extension Studio {
   func circled(_ loop: LoopFinder.Loop, screen: CGRect, display: CGDirectDisplayID, scale: CGFloat)
     -> Int?
   {
-    guard highlights, !takesNote, phase == .recording else { return nil }
+    guard highlightHeld, !takesNote, phase == .recording else { return nil }
     // From here on it is a prompt, with everything that was said before.
     defer { followHighlight() }
     guard screenAllowed() else {
