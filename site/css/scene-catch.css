@@ -2,9 +2,8 @@
 #catch { --H: min(49svh, 31.5vw); }
 #catch > .stage { height: 100vh; height: 100svh; min-height: 680px; overflow: clip; padding-bottom: 0; padding-top: clamp(80px, 10svh, 130px); }
 #catch .words { position: relative; z-index: 3; display: grid; grid-template-columns: minmax(0, 27em) auto 1fr; align-items: center; column-gap: clamp(24px, 3vw, 48px); row-gap: clamp(20px, 3.4svh, 40px); }
-#catch h1 { grid-column: 1 / -1; font-size: min(var(--h1), 12.4svh); }
+#catch h1 { grid-column: 1 / -1; font-size: min(13vw, 13svh, 11rem); }
 #catch .lead { font-size: min(var(--body), max(1.0625rem, 2.6svh)); line-height: 1.45; }
-#catch br.ph { display: none; }
 #catch .act { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 #catch .needs { font-size: var(--small); line-height: 1.4; max-width: 17em; text-wrap: balance; }
 
@@ -25,8 +24,8 @@
 #catch .o-manuscript { width: calc(var(--H) * .54); left: 45%; bottom: calc(var(--H) * .1); --r: -5deg; }
 #catch .o-plans { width: calc(var(--H) * .8); left: 56%; bottom: calc(var(--H) * .02); --r: 5deg; z-index: 1; }
 #catch .o-reporters { width: calc(var(--H) * .74); left: 71%; bottom: calc(var(--H) * .36); --r: -4deg; }
-#catch .o-flight { width: calc(var(--H) * 1.06); right: -4%; bottom: calc(var(--H) * .96); --r: 5deg; }
-#catch .o-notes { width: calc(var(--H) * .46); right: 20%; bottom: calc(var(--H) * .92); --r: -7deg; }
+#catch .o-flight { width: calc(var(--H) * 1.24); right: -6%; bottom: calc(var(--H) * .98); --r: 5deg; }
+#catch .o-notes { width: calc(var(--H) * .46); right: 18%; bottom: calc(var(--H) * .92); --r: -7deg; }
 
 /* the drop's place in the cupped hands */
 #catch .perch { z-index: 4; width: calc(var(--H) * .15); right: calc(3.5% + var(--H) * .0815); bottom: calc(14px + var(--H) * .69); }
@@ -59,8 +58,8 @@
   #catch { --H: clamp(270px, 39svh, 460px); }
   #catch > .stage { height: auto; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; gap: 14px; padding-top: 90px; }
   #catch .words { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
-  #catch h1 { font-size: min(13.2vw, 7.6svh, 6.2rem); }
-  #catch br.ph { display: inline; }
+  #catch h1 { --in: .15em; font-size: min(13.6vw, 11svh, 6.8rem); }
+  #catch h1 .s2 { font-size: 1.2em; }
   #catch .lead { font-size: 1.0625rem; line-height: 1.45; }
   #catch .act { gap: 6px; }
   #catch .needs { max-width: none; font-size: 1rem; }
