@@ -108,6 +108,8 @@ import Testing
   @Test func aCancelledTakeWithNothingCircledIsSpeech() async throws {
     let b = try bench()
     defer { b.end() }
+    let s = b.s
+    s.keys.phase = { [unowned s] in s.phase }
     b.s.act(.lock)
     b.s.holdHighlight()
     try await run(b) { b.s.elapsed > 3.2 }
