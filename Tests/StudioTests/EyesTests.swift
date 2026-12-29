@@ -442,20 +442,19 @@ import Testing
     try await film(b)
     s.pictureWhileFilming()
     try await b.until { s.snaps.snaps.count == 1 }
-    // The second one is still being taken when the eyes close, and the third fails.
-    var fails = false, waits = true
+    // The second one is still being taken when the eyes close, and the third one fails.
+    var asked = 0, waits = true
     s.snapPicture = { _, _ in
-      let bad = fails
+      asked += 1
+      let bad = asked == 2
       while waits { try await Task.sleep(nanoseconds: 5_000_000) }
       if bad { throw Issue("No") }
       return snapImage()
     }
-    s.pictureWhileFilming()
-    await Task.yield()
-    try await Task.sleep(nanoseconds: 50_000_000)
-    fails = true
-    s.pictureWhileFilming()
-    try await Task.sleep(nanoseconds: 50_000_000)
+    for number in 1...2 {
+      s.pictureWhileFilming()
+      try await b.until { asked == number }
+    }
     age(s)
     s.toggleEyes()
     #expect(s.phase == .recording && s.filmPictures.count == 2)
