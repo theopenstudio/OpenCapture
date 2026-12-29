@@ -37,6 +37,10 @@ struct SnapFolders: Codable, Equatable {
   private(set) var folders = SnapFolders()
   /// Runs while a file is being moved. A test takes a picture here, so the two always overlap.
   var whileMoving: () -> Void = {}
+  /// Runs while the folders are being read off the main thread. A test changes them here.
+  var whileReading: () -> Void = {}
+  /// Counts the reads that were started, so a slow one cannot undo a newer one.
+  private var reads = 0
   /// The chosen folder the last new snap could not go into.
   private(set) var missed: URL?
   private let pinsFile: URL, foldersFile: URL
@@ -92,31 +96,50 @@ struct SnapFolders: Codable, Equatable {
   }
   /// The folders are the truth: files added, renamed or deleted in Finder show up here.
   func reload() {
+    reads += 1
+    publish(Self.scan(root: root, folders: folders, pins: pins))
+  }
+  /// The same, off the main thread, for a view that is already showing what was known.
+  func refresh() async {
+    reads += 1
+    let mine = reads
+    let reading = Task.detached(priority: .userInitiated) { [root, folders, pins] in
+      Self.scan(root: root, folders: folders, pins: pins)
+    }
+    whileReading()
+    let found = await reading.value
+    // Something was pinned, tossed or added since: what is listed now is newer.
+    if mine == reads { publish(found) }
+  }
+  private func publish(_ found: [Snap]) {
+    if found != snaps { snaps = found }
+  }
+  private nonisolated static func scan(root: URL, folders: SnapFolders, pins: Set<String>) -> [Snap] {
     let keys: Set<URLResourceKey> = [.creationDateKey, .isRegularFileKey]
     var seen = Set<String>()
     let chosen = [folders.pictures, folders.videos].compactMap { $0 } + (folders.earlier ?? [])
-    let found = ([root] + chosen.map { URL(fileURLWithPath: $0, isDirectory: true) })
+    return ([root] + chosen.map { URL(fileURLWithPath: $0, isDirectory: true) })
       .filter { seen.insert($0.resolvingSymlinksInPath().path).inserted }
       .flatMap { folder -> [Snap] in
-        let files = (try? Files.fm.contentsOfDirectory(
+        let files = (try? FileManager.default.contentsOfDirectory(
           at: folder, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles)) ?? []
         return files.compactMap { file -> Snap? in
           let url = folder.appendingPathComponent(file.lastPathComponent, isDirectory: false)
           guard let kind = Snap.Kind(rawValue: url.pathExtension.lowercased()),
-            folder == root || Self.isMarked(url),
+            folder == root || isMarked(url),
             let facts = try? url.resourceValues(forKeys: keys), facts.isRegularFile == true
           else { return nil }
           return Snap(
             url: url, kind: kind, made: facts.creationDate ?? .distantPast,
-            pinned: pins.contains(pinKey(url)))
+            pinned: pins.contains(pinKey(url, in: root)))
         }
       }.sorted { ($0.made, $0.name, $0.id) > ($1.made, $1.name, $1.id) }
-    if found != snaps { snaps = found }
   }
   /// Snaps in the standard folder are pinned by name, as they always were.
-  private func pinKey(_ url: URL) -> String {
+  private nonisolated static func pinKey(_ url: URL, in root: URL) -> String {
     url.deletingLastPathComponent().path == root.path ? url.lastPathComponent : url.path
   }
+  private func pinKey(_ url: URL) -> String { Self.pinKey(url, in: root) }
   /// A free name without spaces, which agents and terminals open reliably. Only the standard
   /// folder is ever made: making a missing one could write where an unplugged drive used to be.
   func newFile(_ kind: Snap.Kind, in folder: URL? = nil, now: Date = Date()) throws -> URL {

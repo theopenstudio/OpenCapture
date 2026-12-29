@@ -102,6 +102,22 @@ func snapImage(_ width: Int = 60, _ height: Int = 40) -> CGImage {
 }
 
 @MainActor struct SnapTests {
+  @Test func aReadOffTheMainThreadListsWhatIsThereAndNeverUndoesANewerOne() async throws {
+    let b = SnapBench()
+    defer { b.end() }
+    let first = try b.s.snaps.add(snapImage())
+    // A file that arrived some other way, as one copied in Finder does.
+    try ScreenPicture.save(snapImage(), to: b.s.snaps.root.appendingPathComponent("copied.png"))
+    #expect(b.s.snaps.snaps.count == 1)
+    await b.s.snaps.refresh()
+    #expect(b.s.snaps.snaps.count == 2)
+
+    // Pinned while the folder was being read: the read started too early to know.
+    b.s.snaps.whileReading = { b.s.snaps.pin(first, true) }
+    await b.s.snaps.refresh()
+    #expect(b.s.snaps.pinned.map(\.id) == [first.id])
+  }
+
   @Test func aPictureIsSavedCopiedAndShown() async throws {
     let b = SnapBench()
     defer { b.end() }

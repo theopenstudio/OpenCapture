@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.25.2
+
+- The shelf under the camera goes away as soon as the pointer leaves it. It used to wait about half a second.
+- Drag a snap out of the shelf and the shelf gets out of the way while you are still dragging. It used to stay until you let go.
+- The shelf opens with the snaps it already knows and reads your folders afterwards, so many snaps no longer hold it up. It drops down a little faster.
+
 ## 1.25.1
 
 - A simpler icon: one plain shape, round with a point at its top left, without the waves of 1.24.0. It is in the Dock, the menu bar, the window and the widget.

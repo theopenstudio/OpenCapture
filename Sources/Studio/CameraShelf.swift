@@ -34,18 +34,50 @@ enum CameraPlace {
   }
 }
 
-/// Closes the shelf a moment after the pointer left, and never during a drag.
+/// Decides, at each look, what an open shelf does about the pointer.
 struct ShelfLeave {
-  static let wait = 0.35
-  private var since: Double?
-  mutating func closes(inside: Bool, pressed: Bool, now: Double) -> Bool {
-    if inside || pressed {
-      since = nil
-      return false
+  /// Around the panel, so its edge does not flicker.
+  static let margin: CGFloat = 4
+  /// How long a hidden shelf is kept once the button is up, while the other app takes the drop.
+  static let settle = 0.5
+  enum Step: Equatable {
+    case stay
+    /// Out of sight, but still there: what is being dragged came out of it.
+    case hide
+    case close
+  }
+  /// Where the shelf is going to be. Nil until it has said how tall it is: it starts as a sliver,
+  /// and the pointer below that has not left it.
+  private(set) var place: NSRect?
+  /// Where it was, when it shrank away from a resting pointer. That is not the pointer leaving.
+  private var was: NSRect?
+  private var hidden = false, released: Double?
+
+  mutating func grows(to frame: NSRect, pointer: NSPoint) {
+    if let place, Self.holds(place, pointer), !Self.holds(frame, pointer) { was = place }
+    place = frame
+  }
+  mutating func look(pointer: NSPoint, pressed: Bool, now: Double) -> Step {
+    if hidden {
+      if pressed {
+        released = nil
+        return .stay
+      }
+      let since = released ?? now
+      released = since
+      return now - since >= Self.settle ? .close : .stay
     }
-    let first = since ?? now
-    since = first
-    return now - first >= Self.wait
+    guard let place else { return .stay }
+    if Self.holds(place, pointer) {
+      was = nil
+      return .stay
+    }
+    if let was, Self.holds(was, pointer) { return .stay }
+    hidden = pressed
+    return pressed ? .hide : .close
+  }
+  private static func holds(_ frame: NSRect, _ point: NSPoint) -> Bool {
+    frame.insetBy(dx: -margin, dy: -margin).contains(point)
   }
 }
 
@@ -82,7 +114,7 @@ struct ShelfLeave {
   }
 }
 
-private final class ShelfPanel: NSPanel {
+final class ShelfPanel: NSPanel {
   override var canBecomeKey: Bool { false }
   override var canBecomeMain: Bool { false }
   /// It belongs over the menu bar, where macOS would otherwise not leave a window.
@@ -92,19 +124,32 @@ private final class ShelfPanel: NSPanel {
 }
 
 /// The shelf of one display.
-@MainActor private final class ScreenShelf {
+@MainActor final class ScreenShelf {
   private let studio: Studio
   private let screen: NSRect
   private let housing: NSRect?
-  private let panel = ShelfPanel(
+  let panel = ShelfPanel(
     contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
     defer: true)
   private let host = WidgetHost(rootView: AnyView(EmptyView()))
-  private var isOpen = false
+  private(set) var isOpen = false
   private var opening: DispatchWorkItem?, watch: Timer?, leave = ShelfLeave()
+  private var moves = [Any]()
+  private var opens = 0
+  /// Where the open shelf is going to be, once it has said.
+  var place: NSRect? { leave.place }
+  /// Where the pointer is, whether a button is down, and how the panel gets on screen. Tests answer
+  /// for the first two, and show nothing.
+  private let pointer: () -> NSPoint, pressed: () -> Bool, show: (NSPanel) -> Void
 
-  init(studio: Studio, screen: NSRect, housing: NSRect?) {
+  init(
+    studio: Studio, screen: NSRect, housing: NSRect?,
+    pointer: @escaping () -> NSPoint = { NSEvent.mouseLocation },
+    pressed: @escaping () -> Bool = { NSEvent.pressedMouseButtons != 0 },
+    show: @escaping (NSPanel) -> Void = { $0.orderFrontRegardless() }
+  ) {
     (self.studio, self.screen, self.housing) = (studio, screen, housing)
+    (self.pointer, self.pressed, self.show) = (pointer, pressed, show)
     panel.isReleasedWhenClosed = false
     panel.isOpaque = false
     panel.backgroundColor = .clear
@@ -139,19 +184,40 @@ private final class ShelfPanel: NSPanel {
     isOpen = false
     host.rootView = AnyView(EmptyView())
     panel.orderOut(nil)
+    reveal()
+  }
+  /// Undoes `vanish`.
+  private func reveal() {
+    panel.alphaValue = 1
+    panel.ignoresMouseEvents = false
+  }
+  /// Gone from view and out of the way of the drop. The window and the view a drag came from stay
+  /// until the button is up: taking them away under a drag could end it.
+  private func vanish() {
+    panel.alphaValue = 0
+    panel.ignoresMouseEvents = true
   }
   private func stop() {
     opening?.cancel()
     opening = nil
     watch?.invalidate()
     watch = nil
+    moves.forEach(NSEvent.removeMonitor)
+    moves = []
   }
   private func rest() {
     host.rootView = AnyView(
       ShelfTab(housing: housing != nil) { [weak self] in self?.open() })
     panel.hasShadow = false
-    panel.setFrame(CameraPlace.closed(screen: screen, housing: housing), display: true)
-    panel.orderFrontRegardless()
+    // It can close while still dropping, and only an animation of no length stops the drop.
+    let closed = CameraPlace.closed(screen: screen, housing: housing)
+    NSAnimationContext.runAnimationGroup { motion in
+      motion.duration = 0
+      panel.animator().setFrame(closed, display: true)
+    }
+    panel.setFrame(closed, display: true)
+    reveal()
+    show(panel)
   }
   private func close() {
     stop()
@@ -171,14 +237,14 @@ private final class ShelfPanel: NSPanel {
   }
   /// The pointer rests on the very top row at the edge of a display, so allow for it.
   private var pointerInside: Bool {
-    panel.frame.insetBy(dx: -2, dy: -2).contains(NSEvent.mouseLocation)
+    panel.frame.insetBy(dx: -2, dy: -2).contains(pointer())
   }
-  private func open() {
+  func open() {
     guard !isOpen, studio.snapState == .off else { return }
     stop()
     isOpen = true
     leave = ShelfLeave()
-    studio.snaps.reload()
+    opens += 1
     let lip = housing?.height ?? 0
     // It starts as a sliver and drops to the height its contents ask for.
     panel.setFrame(
@@ -186,11 +252,31 @@ private final class ShelfPanel: NSPanel {
       display: false)
     let drop = ShelfDrop(
       s: studio, store: studio.snaps, lip: lip, close: { [weak self] in self?.close() })
-    host.rootView = AnyView(drop.measured { [weak self] height in self?.resize(height) })
+    // A new identity each time, so the height is always reported again.
+    host.rootView = AnyView(
+      drop.measured { [weak self] height in self?.resize(height) }.id(opens))
     panel.hasShadow = true
-    panel.orderFrontRegardless()
-    // Common modes keep it looking while something is being dragged.
-    let timer = Timer(timeInterval: 0.08, repeats: true) { [weak self] _ in
+    reveal()
+    show(panel)
+    watchPointer()
+    // It opened with the snaps it knew. The folder is read off the main thread.
+    Task { [store = studio.snaps] in await store.refresh() }
+  }
+  /// Every move of the pointer is a look. The timer covers what sends no event, such as a drag
+  /// that another app is handling. Common modes keep it running through one.
+  private func watchPointer() {
+    let mask: NSEvent.EventTypeMask = [
+      .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged,
+    ]
+    let elsewhere = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] _ in
+      MainActor.assumeIsolated { self?.check() }
+    }
+    let here = NSEvent.addLocalMonitorForEvents(matching: mask) { [weak self] event in
+      MainActor.assumeIsolated { self?.check() }
+      return event
+    }
+    moves = [elsewhere, here].compactMap { $0 }
+    let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
       MainActor.assumeIsolated { self?.check() }
     }
     RunLoop.main.add(timer, forMode: .common)
@@ -199,19 +285,22 @@ private final class ShelfPanel: NSPanel {
   private func resize(_ height: CGFloat) {
     guard isOpen, height > 0 else { return }
     let frame = CameraPlace.open(screen: screen, housing: housing, height: height)
+    leave.grows(to: frame, pointer: pointer())
     guard frame != panel.frame else { return }
     if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
       return panel.setFrame(frame, display: true)
     }
     NSAnimationContext.runAnimationGroup { motion in
-      motion.duration = 0.18
+      motion.duration = 0.12
       panel.animator().setFrame(frame, display: true)
     }
   }
-  private func check() {
-    let now = ProcessInfo.processInfo.systemUptime
-    if leave.closes(inside: pointerInside, pressed: NSEvent.pressedMouseButtons != 0, now: now) {
-      close()
+  func check(now: Double = ProcessInfo.processInfo.systemUptime) {
+    guard isOpen else { return }
+    switch leave.look(pointer: pointer(), pressed: pressed(), now: now) {
+    case .stay: break
+    case .hide: vanish()
+    case .close: close()
     }
   }
 }
