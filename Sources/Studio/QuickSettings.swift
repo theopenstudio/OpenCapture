@@ -49,7 +49,7 @@ struct QuickSettings: View {
         s.openNote()
       } label: {
         HStack(spacing: 9) {
-          Image(systemName: "lightbulb").font(.system(size: 13, weight: .medium)).frame(width: 17)
+          Image(systemName: "lightbulb").font(.system(size: 13, weight: .medium)).frame(width: 26)
             .foregroundStyle(.white.opacity(0.85))
           Text("Feedback")
           Spacer()
@@ -90,7 +90,7 @@ struct QuickSettings: View {
   }
   private func input(_ kind: InputKind, _ name: String, _ tip: String) -> some View {
     HStack(spacing: 9) {
-      Image(systemName: kind.icon).font(.system(size: 13, weight: .medium)).frame(width: 17)
+      Image(systemName: kind.icon).font(.system(size: 13, weight: .medium)).frame(width: 26)
         .foregroundStyle(.white.opacity(0.85))
       Text(kind.rawValue)
       Spacer()
@@ -113,7 +113,7 @@ struct QuickSettings: View {
     return HStack(spacing: 9) {
       Group {
         if picker { Image(systemName: "rectangle.dashed") } else { ModeIcon(mode: mode, size: 17) }
-      }.frame(width: 17).foregroundStyle(.white.opacity(0.85))
+      }.frame(width: 26).foregroundStyle(.white.opacity(0.85))
       Text(title)
       Spacer()
       Button(action: learn) {

@@ -5,7 +5,10 @@ import SwiftUI
 /// Something the search in the title bar can open.
 struct Finding: Identifiable {
   enum Target: Equatable { case page(Page), capture(String), setting(SettingsSection, String), feature(String) }
-  let target: Target, icon: String, title: String
+  let target: Target, icon: String
+  /// Drawn in place of the symbol, for what is said and what is seen.
+  var mode: CaptureMode?
+  let title: String
   var detail = ""
   var id: String { "\(target)\(title)" }
 }
@@ -33,7 +36,7 @@ struct FindingGroup: Identifiable {
     }
     let settings = SettingPlace.find(words).prefix(most).map {
       Finding(
-        target: .setting($0.section, $0.title), icon: $0.section.icon, title: $0.title,
+        target: .setting($0.section, $0.title), icon: $0.section.icon, mode: $0.section.mode, title: $0.title,
         detail: $0.section.rawValue)
     }
     let features = FeatureCatalog.find(query, keys: s.featureKeys).prefix(most).map {
@@ -135,7 +138,13 @@ struct SearchPanel: View {
       go(finding)
     } label: {
       HStack(spacing: 10) {
-        Image(systemName: finding.icon).font(.system(size: 13)).foregroundStyle(muted).frame(width: 18)
+        Group {
+          if let mode = finding.mode {
+            ModeIcon(mode: mode, size: 17, square: true)
+          } else {
+            Image(systemName: finding.icon).font(.system(size: 13))
+          }
+        }.foregroundStyle(muted).frame(width: 18)
         Text(finding.title).lineLimit(1)
         Spacer(minLength: 8)
         Text(finding.detail).font(.small).foregroundStyle(muted).lineLimit(1)

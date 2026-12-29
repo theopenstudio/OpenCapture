@@ -22,6 +22,8 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case .storage: return "internaldrive"
     }
   }
+  /// What is said and what is seen have their own drawings, used in place of the symbol.
+  var mode: CaptureMode? { self == .words ? .speech : self == .snap ? .snap : nil }
   var detail: String {
     switch self {
     case .general: return "How OpenCapture looks, and what it may use on your Mac."

@@ -95,7 +95,7 @@ private struct FeatureRow: View {
             case .symbol(let name): Image(systemName: name).font(.system(size: 15))
             case .mode(let mode): ModeIcon(mode: mode, size: 19)
             }
-          }.foregroundStyle(open ? ink : muted).frame(width: 24)
+          }.foregroundStyle(open ? ink : muted).frame(width: 30)
           Text(feature.title).fontWeight(open ? .semibold : .medium)
             .multilineTextAlignment(.leading)
           Spacer(minLength: 8)

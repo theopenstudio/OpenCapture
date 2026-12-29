@@ -10,10 +10,18 @@ struct HighlightCircle: View {
   @ObservedObject var s: Studio
   let size: CGFloat
   var lit = false
+  /// Off where the widget already shows the name itself.
+  var tips = true
   static let small: CGFloat = 36, gap: CGFloat = 6
+  private struct Named: ViewModifier {
+    let tip: Tip?
+    func body(content: Content) -> some View {
+      if let tip { content.tip(tip) } else { content }
+    }
+  }
   var body: some View {
     let on = s.highlightOn || s.highlightHeld, records = s.recordsNow
-    let circle = Button {
+    Button {
       s.clickHighlight()
     } label: {
       ModeIcon(mode: .magic, size: 18)
@@ -23,14 +31,10 @@ struct HighlightCircle: View {
         .background(on ? highlightGreen : night, in: Circle())
         .overlay(Circle().strokeBorder(.white.opacity(on ? 0.35 : 0.17)))
         .contentShape(Circle())
-    }.buttonStyle(.plain)
-    // At rest the name above the open bar is the tip.
-    if records {
-      circle.tip(s.highlightClick).accessibilityLabel("Highlight")
-        .accessibilityValue(on ? "On" : "Off").accessibilityAddTraits(.isToggle)
-    } else {
-      circle.accessibilityLabel(s.highlightClick)
-    }
+    }.buttonStyle(.plain).modifier(Named(tip: tips ? s.highlightTip : nil))
+      .accessibilityLabel(records ? "Highlight" : s.highlightClick)
+      .accessibilityValue(records ? (on ? "On" : "Off") : "")
+      .accessibilityAddTraits(records ? .isToggle : [])
   }
 }
 extension View {
@@ -85,6 +89,11 @@ extension Studio {
   /// Speech or a video of the screen is being recorded, so highlighting has something to be in.
   var recordsNow: Bool {
     !cancelling && (phase == .recording || phase == .paused || snapState == .filming)
+  }
+  /// The circle's tooltip. During a recording it also names the key to hold instead.
+  var highlightTip: Tip {
+    guard recordsNow, !(highlightOn || highlightHeld) else { return Tip(highlightClick) }
+    return Tip("Highlight", keys: highlightShortcut?.label, hold: true)
   }
   /// What a click on the circle does now.
   var highlightClick: String {
@@ -247,5 +256,5 @@ extension Studio {
 struct HighlightHint: View {
   let key: String
   static func text(_ key: String) -> String { "Hold \(key) to highlight" }
-  var body: some View { TipView(text: Self.text(key)) }
+  var body: some View { TipView(tip: Tip(Self.text(key))) }
 }

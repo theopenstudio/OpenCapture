@@ -63,7 +63,13 @@ struct Options: View {
                 SettingsLink(chosen: item == part) {
                   section = item.rawValue
                 } label: {
-                  Image(systemName: item.icon).font(.system(size: 13)).frame(width: 18)
+                  Group {
+                    if let mode = item.mode {
+                      ModeIcon(mode: mode, size: 17, square: true)
+                    } else {
+                      Image(systemName: item.icon).font(.system(size: 13))
+                    }
+                  }.frame(width: 18)
                   Text(item.rawValue).font(.system(size: 13, weight: item == part ? .medium : .regular))
                 }
               }
