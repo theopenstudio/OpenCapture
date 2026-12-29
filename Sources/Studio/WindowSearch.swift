@@ -33,7 +33,7 @@ struct FindingGroup: Identifiable {
     }
     let settings = SettingPlace.find(words).prefix(most).map {
       Finding(
-        target: .setting($0.section, $0.title), icon: $0.section.icon, title: $0.title,
+        target: .setting($0.section, $0.title), icon: $0.section.icon, mode: $0.section.mode, title: $0.title,
         detail: $0.section.rawValue)
     }
     let features = FeatureCatalog.find(query, keys: s.featureKeys).prefix(most).map {
@@ -135,7 +135,13 @@ struct SearchPanel: View {
       go(finding)
     } label: {
       HStack(spacing: 10) {
-        Image(systemName: finding.icon).font(.system(size: 13)).foregroundStyle(muted).frame(width: 18)
+        Group {
+          if let mode = finding.mode {
+            ModeIcon(mode: mode, size: 17)
+          } else {
+            Image(systemName: finding.icon).font(.system(size: 13))
+          }
+        }.foregroundStyle(muted).frame(width: 18)
         Text(finding.title).lineLimit(1)
         Spacer(minLength: 8)
         Text(finding.detail).font(.small).foregroundStyle(muted).lineLimit(1)

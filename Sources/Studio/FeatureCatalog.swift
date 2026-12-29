@@ -591,7 +591,7 @@ enum FeatureCatalog {
       summary:
         "Rest the pointer on the small bar above the Dock. It opens with **Speech**, **Screen** and **Settings**, and the highlight circle beside them. Click one to start.",
       highlights: [
-        "The name and shortcut of each icon show above it.",
+        "The name of each icon and your keys for it show above it.",
         "**Screen** records the display the pointer is on, right away. Click the checkmark or press {record} to finish.",
         "Rest the pointer on any other button to read what it does.",
         "It stays when you close the OpenCapture window. Right-click it to quit.",

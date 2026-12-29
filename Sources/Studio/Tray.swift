@@ -360,7 +360,7 @@ struct TrayView: View {
     close(true)
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { then() }
   }
-  private func start(_ mode: CaptureMode, _ help: String, _ action: @escaping @MainActor () -> Void)
+  private func start(_ mode: CaptureMode, _ keys: String?, _ action: @escaping @MainActor () -> Void)
     -> some View
   {
     Button {
@@ -371,13 +371,13 @@ struct TrayView: View {
         Text(mode.rawValue)
       }.foregroundStyle(paleInk).padding(.horizontal, 10).frame(height: 26)
         .background(paleFill, in: RoundedRectangle(cornerRadius: 7))
-    }.tip(help).accessibilityLabel(mode.rawValue)
+    }.tip(Tip(mode.rawValue, keys: keys)).accessibilityLabel(mode.rawValue)
   }
   private var footer: some View {
     HStack(spacing: 12) {
       HStack(spacing: 6) {
-        start(.speech, "Dictate hands-free, or finish") { s.act(.toggle) }
-        start(.snap, "Record the display the pointer is on") { s.record() }
+        start(.speech, s.keys.bindings[.toggle]?.label) { s.act(.toggle) }
+        start(.snap, s.pressShortcuts[.record]?.label) { s.record() }
       }
       Spacer(minLength: 0)
       Button("Open") {
@@ -387,7 +387,7 @@ struct TrayView: View {
       Button("Settings") {
         close(false)
         s.onOpenStudio(.settings)
-      }.tip("Open Settings")
+      }.tip("Settings")
       Menu {
         Button("Area or Window…") { leave { s.snap() } }
         Divider()

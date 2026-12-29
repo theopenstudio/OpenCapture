@@ -551,12 +551,37 @@ import Testing
       TrayIcon()
       ForEach(CaptureMode.allCases, id: \.self) { ModeIcon(mode: $0, size: 72) }
       TrayIcon(size: 72)
-    }.foregroundStyle(jade).padding(12).background(night)
+    }.foregroundStyle(.white).padding(12).background(night)
     let renderer = ImageRenderer(content: view)
     renderer.scale = 2
     let image = try #require(renderer.cgImage)
     try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
     try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(
       to: URL(fileURLWithPath: folder).appendingPathComponent("00-icons.png"))
+  }
+  /// The open bar at normal and large size with a name and its keys over it, and every tooltip
+  /// shape. For looking at.
+  @Test func theBarAndItsTooltips() throws {
+    guard let folder = ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"] else { return }
+    let b = SnapBench()
+    defer { b.end() }
+    b.s.widgetHovered = true
+    let size = WidgetSize.of(b.s)
+    let bar = Indicator(s: b.s, tip: .speech).frame(width: size.width, height: size.height)
+    let view = VStack(spacing: 18) {
+      bar
+      bar.scaleEffect(3).frame(width: size.width * 3, height: size.height * 3)
+      HStack(spacing: 10) {
+        TipView(tip: Tip("Screen", keys: "⇧⌘2"))
+        TipView(tip: Tip("Highlight", keys: "⌃", hold: true))
+        TipView(tip: "Settings")
+      }.scaleEffect(2).frame(height: 60)
+    }.padding(20).background(Color(white: 0.55)).environment(\.colorScheme, .dark)
+    let renderer = ImageRenderer(content: view)
+    renderer.scale = 2
+    let image = try #require(renderer.cgImage)
+    try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+    try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(
+      to: URL(fileURLWithPath: folder).appendingPathComponent("00-bar.png"))
   }
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.31.1
+
+- New icons for what you say and what you see. **Speech** is a face from the side, talking. **Screen** is an eye.
+- Tooltips come almost at once, and at once when you move to the next control. They fade in briefly, or not at all with **Reduce Motion**.
+- Tooltips look like the widget, and show your own shortcuts as keys.
+
 ## 1.31.0
 
 - One recorder with fewer buttons. The widget now has **Speech**, **Screen** and **Settings**. **Magic Capture** is no longer a separate way to record: it is a switch, in the circle beside the widget.
