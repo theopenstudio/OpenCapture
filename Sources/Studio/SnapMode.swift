@@ -28,6 +28,34 @@ extension Studio {
     case .taking, .saving: break
     }
   }
+  /// A record key went down. Only a hold that began this video may end it when it is let go.
+  func recordPressed(face: Bool) {
+    heldFilm = nil
+    let before = filmID, asked = askingToRecord
+    record(face: face)
+    if snapState == .filming, filmID != before { heldFilm = filmID }
+    if askingToRecord, !asked { heldQuestion = true }
+  }
+  /// What happened to the record key that is being held.
+  func recordHeld(_ effect: RecordHold.Effect) {
+    if heldQuestion {
+      // macOS is still asking for the camera. Nobody is holding any more, so nothing starts later.
+      heldQuestion = false
+      if effect != .lock { askingToRecord = false }
+      return
+    }
+    guard let held = heldFilm else { return }
+    heldFilm = nil
+    guard held == filmID, snapState == .filming else { return }
+    switch effect {
+    case .finish: if !snapAsks { finishSnap() }
+    case .cancel: cancelSnap()
+    case .lock:
+      let keys = pressShortcuts[filmsFace && faceAsked == true ? .recordFace : .record]
+      let how = keys.map { "Locked · \($0.label) finishes" } ?? "Locked"
+      if inSession { note(how) } else { pictureNote(how, icon: "lock") }
+    }
+  }
   /// The record keys: the display under the pointer at once, and again to finish. `face` puts you
   /// in this one video and leaves the setting alone.
   func record(face: Bool = false) {
@@ -46,14 +74,21 @@ extension Studio {
     guard face, cameraAccess() == .notDetermined else { return recordScreen(face: face) }
     // Ask before the video starts, or its first seconds would have no face.
     let session = inSession, id = sessionID
+    let question = UUID()
     askingToRecord = true
+    cameraQuestion = question
     Task {
       _ = await askCamera()
+      // Let go of meanwhile, or asked again.
+      guard askingToRecord, cameraQuestion == question else { return }
       askingToRecord = false
+      let holding = heldQuestion
+      heldQuestion = false
       // Without the camera it records the screen alone, and says so.
       guard !quitting, inSession == session, !session || sessionID == id, snapState == .off
       else { return }
       recordScreen(face: true)
+      if holding, snapState == .filming { heldFilm = filmID }
     }
   }
   private func recordScreen(face: Bool) {
@@ -155,9 +190,10 @@ extension Studio {
     }
   }
   /// Over the pill while the video runs. After it, only trouble is still worth saying.
-  private func pictureNote(_ text: String) {
+  private func pictureNote(_ text: String, icon: String = "camera") {
     if snapState == .filming {
       filmNote = text
+      filmNoteIcon = icon
       filmNoteUntil = uptime + 3
       onHUD(true)
     } else if text != "Picture saved", snapState == .off, phase == .idle, !showsResult {
@@ -172,6 +208,7 @@ extension Studio {
     filmsFace = face ?? (library.preferences.snapFace == true)
     faceArea = filmsFace ? faceRect(target) : nil
     faceNote = nil
+    filmID = UUID()
     snapState = .filming
     showFace()
     snapStarted = uptime
@@ -282,6 +319,7 @@ extension Studio {
   }
   private func endSnap() {
     snapState = .off
+    heldFilm = nil
     snapFile = nil
     snapStarted = nil
     snapFilmRunning = false

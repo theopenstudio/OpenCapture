@@ -26,10 +26,13 @@ import Testing
     level: @escaping @MainActor (Double) -> Void, failed: @escaping @MainActor (Error) -> Void
   ) async throws {
     if slow { try await Task.sleep(nanoseconds: 60_000_000) }
+    while waits { try await Task.sleep(nanoseconds: 5_000_000) }
     self.url = url
     self.failed = failed
     self.sound = sound
   }
+  /// Comes up only when a test says so.
+  var waits = false
   var safely = 0
   func writeSafely() { safely += 1 }
   var face: FaceOverlay?

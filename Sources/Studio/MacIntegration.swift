@@ -327,6 +327,11 @@ final class Keys {
   /// The record keys work the same way. `onRecord` is told whether your face was asked for.
   var recordKey: BindingKey?, recordFaceKey: BindingKey?
   var onRecord: (Bool) -> Void = { _ in }
+  /// They can also be held. This follows a press that `onRecord` was told about.
+  var onRecordHold: (RecordHold.Effect) -> Void = { _ in }
+  private var recordHold = RecordHold()
+  /// Whether a key is down right now, for when the events about it were missed.
+  var isKeyDown: (Int) -> Bool = { CGEventSource.keyState(.combinedSessionState, key: CGKeyCode($0)) }
   /// Talk and send, a press like Snap. A mouse button can post it.
   var sendKey: BindingKey?
   var onSend: () -> Void = {}
@@ -334,8 +339,6 @@ final class Keys {
   /// `started` says whether that press began a take.
   var onSendUp: (_ held: Double?, _ started: Bool) -> Void = { _, _ in }
   private var sendDown: (chord: BindingKey, began: Double, started: Bool)?
-  /// Whether a key is down right now, for when the events about it were missed.
-  var isKeyDown: (Int) -> Bool = { CGEventSource.keyState(.combinedSessionState, key: CGKeyCode($0)) }
   private var snapHeld: Int?
   private var pressKeys: [BindingKey] {
     [snapKey, recordKey, recordFaceKey, sendKey].compactMap { $0 }
@@ -378,6 +381,7 @@ final class Keys {
         keys.resetAgent()
         keys.snapHeld = nil
         keys.checkSendHold()
+        keys.checkRecordHold()
         DispatchQueue.main.async { [weak keys] in keys?.releaseHeldTake() }
         if let p = keys.port { CGEvent.tapEnable(tap: p, enable: true) }
         return Unmanaged.passUnretained(event)
@@ -429,10 +433,14 @@ final class Keys {
     CGEvent.tapEnable(tap: tap, enable: true)
     return active
   }
-  /// When the key moved, not when we got to it: a busy moment must not turn a tap into a hold.
+  /// When the key moved, not when we got to it. Starting a video keeps the main thread busy for a
+  /// moment, and a quick tap must not look like a hold because of that.
   private func time(of event: CGEvent, _ code: Int) -> Double {
     let now = now()
-    guard sendDown != nil || code == sendKey?.key, [.keyDown, .keyUp, .flagsChanged].contains(event.type),
+    let ours =
+      sendDown != nil || recordHold.held != nil
+      || [sendKey, recordKey, recordFaceKey].contains { $0?.key == code }
+    guard ours, [.keyDown, .keyUp, .flagsChanged].contains(event.type),
       let stamp = NSEvent(cgEvent: event)?.timestamp, stamp <= now, now - stamp < 5
     else { return now }
     return stamp
@@ -451,6 +459,17 @@ final class Keys {
     sendDown = nil
     let held = time.map { $0 - down.began }
     DispatchQueue.main.async { self.onSendUp(held, down.started) }
+  }
+  /// The release may have been missed. The video is finished then, never left running unseen.
+  private func checkRecordHold() {
+    guard let key = recordHold.held?.key else { return }
+    if isKeyDown(key) { snapHeld = key } else { passRecordHold(.up(key), at: now()) }
+  }
+  @discardableResult private func passRecordHold(_ input: KeyEvent, at time: Double) -> Bool {
+    let (effect, ours) = recordHold.handle(
+      input, at: time, cancel: bindings[.cancel] ?? .escape)
+    if let effect { DispatchQueue.main.async { self.onRecordHold(effect) } }
+    return ours
   }
   private func resetAgent() {
     agentPending?.cancel()
@@ -500,6 +519,11 @@ final class Keys {
       default: break
       }
     }
+    // Space and Escape of a held record key are ours before anybody else's.
+    if passRecordHold(input, at: time) {
+      passBy(input)
+      return true
+    }
     switch input {
     case .down(let key, let mods, let repeated):
       if repeated {
@@ -523,6 +547,7 @@ final class Keys {
             ? { self.onSend() }
           : chord == recordKey
             ? { self.onRecord(false) } : chord == recordFaceKey ? { self.onRecord(true) } : nil
+      let records = chord != snapKey && chord != sendKey
       guard let press else {
         if key == snapHeld { snapHeld = nil }  // Its release was never seen.
         return false
@@ -530,6 +555,7 @@ final class Keys {
       snapHeld = key
       passBy(input)
       if inSession {
+        if records { recordHold.press(chord, at: time) }
         DispatchQueue.main.async { press() }
         return true
       }
@@ -553,6 +579,7 @@ final class Keys {
         // Hold keys that turned out to start this shortcut give way to it.
         let agent = agentTake()
         if !locked(), agent || usesHold, now() - (agent ? agentStarted : holdStarted) < 1 {
+          if records { recordHold.press(chord, at: time) }
           DispatchQueue.main.async {
             if agent { self.onAgentInterrupted() } else { self.onHoldInterrupted() }
             press()
@@ -560,6 +587,7 @@ final class Keys {
         }
         return true
       }
+      if records { recordHold.press(chord, at: time) }
       DispatchQueue.main.async { press() }
       return true
     case .up(let key):
@@ -651,8 +679,8 @@ final class Keys {
     systemChords.onPress = { [weak self] chord in
       guard let self, let key = chord.key else { return }
       _ = self.route(.down(key, chord.mods, false))
-      // Talk and send may be held, so it waits for its release.
-      if self.sendDown?.chord.key != key { _ = self.route(.up(key)) }
+      // Talk and send and the record keys may be held, so they wait for their release.
+      if self.sendDown?.chord.key != key, self.recordHold.held?.key != key { _ = self.route(.up(key)) }
     }
     systemChords.onRelease = { [weak self] chord in
       guard let self, let key = chord.key, self.snapHeld == key else { return }
@@ -679,6 +707,8 @@ final class Keys {
     ignoreUp = nil
     snapHeld = nil
     releaseSend(at: nil)
+    if recordHold.held != nil { onRecordHold(.finish) }
+    recordHold = RecordHold()
     pending?.cancel()
     pending = nil
     router = ShortcutRouter()

@@ -226,9 +226,14 @@ enum Page: String, CaseIterable {
   }
   var snapFile: URL?, snapStarted: Double?, addAfterSnap = false
   var snapFilmRunning = false, filmSeconds = 0.0
+  /// The video that is being recorded, and the one a record key is still held for.
+  var filmID = UUID(), heldFilm: UUID?
+  /// The key is held while macOS asks for the camera.
+  var heldQuestion = false, cameraQuestion: UUID?
   /// Pictures taken during a video that macOS is still working on.
   var filmPictures = [UUID: Task<Void, Never>]()
   @Published var filmNote: String?
+  var filmNoteIcon = "camera"
   var filmNoteUntil = 0.0
   /// The camera is being asked for before a recording, and what is picked is remembered.
   var askingToRecord = false, remembersPick = false
@@ -418,7 +423,8 @@ enum Page: String, CaseIterable {
     keys.onAgentInterrupted = { [weak self] in self?.abandonAgentTake() }
     keys.onHoldInterrupted = { [weak self] in self?.abandonTake() }
     keys.onSnap = { [weak self] in self?.snap() }
-    keys.onRecord = { [weak self] in self?.record(face: $0) }
+    keys.onRecord = { [weak self] in self?.recordPressed(face: $0) }
+    keys.onRecordHold = { [weak self] in self?.recordHeld($0) }
     keys.onSend = { [weak self] in self?.talkAndSend() }
     keys.onSendUp = { [weak self] in self?.sendKeysUp(after: $0, started: $1) }
     keys.sessionOn = { [weak self] in self?.inSession ?? false }
