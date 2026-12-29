@@ -8,7 +8,11 @@ Read [README.md](README.md) first. It covers what the app does, how it behaves a
 
 OpenCapture is in rapid development. Merge and install all the time, and test in the installed app.
 
-- When it builds and the tests under [Build and test](#build-and-test) pass, merge the pull request to `main` and install the new version on the maintainer's Mac, in one go. Never ask first, and don't wait for a review. This holds for every agent, whoever passed the work on. Only the maintainer saying stop holds it back.
+- When it builds and the tests under [Build and test](#build-and-test) pass, open the pull request, let GitHub merge it, and install the new version on the maintainer's Mac, in one go. Never ask first, and don't wait for a review. This holds for every agent, whoever passed the work on. Only the maintainer saying stop holds it back.
+- **GitHub does the merging.** It takes a pull request into `main` only when two checks are green, and refuses everything else, also from an admin:
+  - `Tests pass`: the tests on GitHub, about 10 minutes.
+  - `Linear update`: the pull request names its Linear issue in the branch, title or body (such as ARI-1273), and somebody commented on that issue after the work began. Write there what you did. It turns green within about 2 minutes.
+- Turn on auto-merge with `gh pr merge <url> --auto --merge --match-head-commit <sha>`. A new push needs the tests again. Wait for the merge, then install from `main`. A red check: read it, fix it, push. Never look for a way around it.
 - Install with `python3 Scripts/install.py`. OpenCapture can stay open: the new version then waits, and the person clicks **Update ready, restart** when it suits them. Do not quit it for them. Raise the version first, because only a higher one can wait.
 - The first install over a version before 1.20.0, when the app was called OpenSpeech, needs that app to be closed. Quit it the normal way and open it again. Never by force, and never during a dictation or a recording: wait for it to end.
 - Something wrong after a merge: fix it forward, or revert it.
