@@ -345,6 +345,8 @@ final class Keys {
   private var reported = 0
   /// A hands-free Magic Capture is running, with keys of its own for pictures and videos.
   var sessionOn: () -> Bool = { false }
+  /// Words on the result card are being changed, so the cancel keys are ours.
+  var changing: () -> Bool = { false }
   var onSession: (SessionShortcut.Pick, Bool) -> Void = { _, _ in }
   /// The modifiers now held down, for the key check during setup.
   var onModifiers: ((Int) -> Void)?
@@ -637,7 +639,7 @@ final class Keys {
     if routeAgent(input) { return true }
     let (action, consume) = router.handle(
       input, time: now(), phase: phase(),
-      bindings: regular)
+      bindings: regular, changing: changing())
     if let action { DispatchQueue.main.async { self.onAction(action) } }
     return consume
   }
@@ -661,7 +663,8 @@ final class Keys {
     systemChords.register(
       SecureInputChords.needed(
         phase: phase(), holding: usesHold, bindings: bindings, agent: agentKey, snap: snapKey,
-        record: [recordKey, recordFaceKey].compactMap { $0 }, send: sendKey, session: sessionOn()))
+        record: [recordKey, recordFaceKey].compactMap { $0 }, send: sendKey, session: sessionOn(),
+        changing: changing()))
   }
   func stop() {
     systemChords.register([])

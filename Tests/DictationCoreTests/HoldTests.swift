@@ -166,3 +166,22 @@ struct HoldTests {
     }
   }
 }
+
+@Test func theCancelKeysAreHeardWhileWordsAreChanging() {
+  let own = BindingKey(1, 47)
+  let bindings: [Action: BindingKey] = [.cancel: own, .toggle: .init(10)]
+  for key in [BindingKey.escape, own] {
+    var router = ShortcutRouter()
+    let press = KeyEvent.down(key.key!, key.mods, false)
+    #expect(router.handle(press, time: 0, phase: .idle, bindings: bindings).1 == false)
+    _ = router.handle(.up(key.key!), time: 0, phase: .idle, bindings: bindings)
+    #expect(
+      router.handle(press, time: 1, phase: .idle, bindings: bindings, changing: true)
+        == (.cancel, true))
+  }
+  let held = SecureInputChords.needed(phase: .idle, holding: true, bindings: bindings)
+  #expect(!held.contains(.escape) && !held.contains(own))
+  let changing = SecureInputChords.needed(
+    phase: .idle, holding: true, bindings: bindings, changing: true)
+  #expect(changing.contains(.escape) && changing.contains(own))
+}

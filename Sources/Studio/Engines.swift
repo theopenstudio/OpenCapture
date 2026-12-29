@@ -120,6 +120,7 @@ actor CleanupEngine {
     folder = nil
   }
   func prepare(model: URL, runtime: URL) throws {
+    try Task.checkCancellation()
     if current == model, child?.isRunning == true { return }
     stop()
     let d = URL(fileURLWithPath: "/tmp", isDirectory: true).appendingPathComponent(
@@ -183,7 +184,20 @@ actor CleanupEngine {
     try p.run()
     if let body { try input.fileHandleForWriting.write(contentsOf: body) }
     try input.fileHandleForWriting.close()
-    let data = out.fileHandleForReading.readDataToEndOfFile()
+    // A cancelled task drops the request at once, and the server then stops working on it.
+    var data = Data()
+    var answer = pollfd(
+      fd: out.fileHandleForReading.fileDescriptor, events: Int16(POLLIN), revents: 0)
+    while true {
+      if Task.isCancelled {
+        p.terminate()
+        throw CancellationError()
+      }
+      guard poll(&answer, 1, 50) > 0 else { continue }
+      let part = out.fileHandleForReading.availableData
+      if part.isEmpty { break }
+      data.append(part)
+    }
     guard finished.wait(timeout: .now() + 2) == .success else {
       throw Issue("Local worker connection did not close.")
     }
@@ -192,6 +206,7 @@ actor CleanupEngine {
   }
   /// Runs the Reshape node on the model that `prepare` loaded.
   func reshape(_ text: String, request ask: String) throws -> String {
+    try Task.checkCancellation()
     guard folder != nil else { throw Issue("The model is not loaded.") }
     let body = try JSONSerialization.data(withJSONObject: [
       "messages": [

@@ -354,6 +354,7 @@ enum FeatureCatalog {
         "Rest the pointer on the card that shows your words and click **Add a prompt**. Type what to change, such as **shorter**, and press Return. The new words are copied.",
       highlights: [
         "It needs a Gemma or Qwen model from **Settings → Models**.",
+        "Press {cancel} while it works to stop. Your words stay as they were.",
         "If the change does not work, your words stay as they were.",
       ],
       intents: ["edit the result", "make it shorter", "rewrite after dictating", "fix the text"],

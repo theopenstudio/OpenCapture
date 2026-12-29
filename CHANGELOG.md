@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.27.1
+
+- Press Esc, or your own Cancel keys, while the card says **Working on it** to stop changing your words. The card and the clipboard keep what they had, and the model stops working on it at once. Before, Esc did nothing there.
+
 ## 1.27.0
 
 - **Talk and send** can be held. Hold **⌃⌥⌘D** or the mouse button, speak and let go: your words are pasted and Return is pressed. A short tap works as before.
