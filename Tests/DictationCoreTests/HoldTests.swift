@@ -276,8 +276,13 @@ struct HighlightKeyTests {
     #expect(pass(.flags(1), .recording, locked: true).0 == .finish)
     // Before a recording ⌃ is the start of another shortcut, such as ⌃⌥⌘D.
     hold = HoldShortcut()
-    #expect(pass(.flags(10), .idle).0 == .arm && pass(.flags(11), .idle).0 == .disarm)
-    #expect(fire() == nil)
+    #expect(pass(.flags(10), .idle).0 == .arm && pass(.flags(11), .idle).0 == nil)
+    #expect(pass(.down(2, 11, false), .idle).0 == .disarm && fire() == nil)
+    // On its own it starts one, in any order.
+    for order in [[11], [1, 11], [2, 3, 11]] {
+      hold = HoldShortcut()
+      #expect(order.compactMap { pass(.flags($0), .idle).0 } == [.arm] && fire() == .start)
+    }
   }
 }
 

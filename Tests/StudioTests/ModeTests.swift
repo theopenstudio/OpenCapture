@@ -354,7 +354,7 @@ import Testing
     old.preferences.undoSeconds = 9
     let read = try JSONDecoder().decode(Library.self, from: JSONEncoder().encode(old))
     #expect(read.preferences.undoSeconds == 9 && read.preferences.snapBinding == nil)
-    #expect(read.preferences.recordBinding == nil && read.preferences.snapVideo == nil)
+    #expect(read.preferences.recordBinding == nil)
     var new = Library()
     new.preferences.undoSeconds = 7
     new.preferences.magicPaste = false
@@ -365,10 +365,9 @@ import Testing
     new.preferences.cameraShelf = false
     new.preferences.recordBinding = .init(12, 21)
     new.preferences.recordFaceBinding = .init(12, 22)
-    new.preferences.snapVideo = true
     let again = try JSONDecoder().decode(Library.self, from: JSONEncoder().encode(new))
     #expect(
-      again.preferences.recordBinding == .init(12, 21) && again.preferences.snapVideo == true
+      again.preferences.recordBinding == .init(12, 21)
         && again.preferences.recordFaceBinding == .init(12, 22))
     let back = try JSONDecoder().decode(OldLibrary.self, from: JSONEncoder().encode(new))
     #expect(back.preferences.undoSeconds == 7 && back.preferences.bindings == BindingKey.defaults)
