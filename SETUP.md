@@ -74,7 +74,7 @@ https://github.com/theopenstudio/OpenCapture/releases/download/v1.25.1/OpenCaptu
 
 **Ask the person to download the ZIP in their browser**, from the address printed last (about 2 GB). A browser marks the file as downloaded, so macOS checks the app when it is first opened. `curl` and `gh` leave no mark, so that check would not run.
 
-So do not download the app with `curl` or `gh`, also when asked to. If the person cannot use a browser on this Mac, stop here and say so, or offer to [build it from source](#9-build-from-source).
+So do not download the app with `curl` or `gh`. If the person cannot use a browser on this Mac, stop here and say so, or offer to [build it from source](#9-build-from-source).
 
 Then check the file. Set `ZIP` to where it is. macOS may ask the person whether your terminal may open Downloads.
 
