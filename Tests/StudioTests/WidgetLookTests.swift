@@ -171,6 +171,8 @@ import Testing
     s.recordingLocked = false
     s.snapState = .filming
     s.snapSeconds = 64
+    s.filmSound = true
+    s.filmVoice = FilmVoice(file: b.folder, started: 0)
     // Speech has pause and a camera, a video the camera alone.
     let video = speech - RecordingPill.button
     #expect(WidgetSize.of(s).width == video)
@@ -181,6 +183,7 @@ import Testing
     try capture(s, "11-filming-preview")
     s.previewNear = false
     s.filmPicture.image = nil
+    s.filmVoice = nil
     s.snapState = .saving
     size(s, 56, 48)
     try capture(s, "12-saving")
@@ -196,6 +199,7 @@ import Testing
     for i in 0..<20 { s.meter.add(0.2 + 0.7 * abs(sin(Double(i)))) }
     s.phase = .recording
     s.agentTake = true
+    s.highlight.whole = true
     s.recordingLocked = true
     s.elapsed = 4
     // With nothing captured there is no stack and no bar above the pill.
@@ -254,7 +258,9 @@ import Testing
     try capture(s, "46-session-closed-note")
     s.sessionNote = nil
     s.snapState = .off
-    #expect(WidgetSize.of(s).width == width - RecordingPill.film - RecordingPill.spacing)
+    // There is always room for the eye, so the panel stays where it is when it comes and goes.
+    #expect(WidgetSize.of(s).width == width)
+    #expect(WidgetSize.shows(s) == .session)
     // Choosing on screen has the display to itself.
     s.snapState = .picking
     #expect(WidgetSize.shows(s) == .picking)

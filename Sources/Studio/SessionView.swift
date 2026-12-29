@@ -23,7 +23,7 @@ import SwiftUI
 extension Studio {
   /// What the tray would say, while it is closed.
   var foldedNote: String? {
-    (takesPictures || snapState == .filming) && !trayShown ? sessionNote : nil
+    (speaking || snapState == .filming) && !trayShown ? sessionNote : nil
   }
   /// The one under the pointer, once it can be shown.
   var shownCapture: Captured? {

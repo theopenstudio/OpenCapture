@@ -19,13 +19,16 @@ import Testing
     b.s.pointerWindow = { SnapWindow(id: 7, rect: CGRect(x: 0, y: 0, width: 50, height: 50)) }
     return b
   }
-  private func run(_ b: SnapBench, _ limit: Double = 12, until done: () -> Bool) async throws {
+  private func run(
+    _ b: SnapBench, _ limit: Double = 12, at place: SourceLocation = #_sourceLocation,
+    until done: () -> Bool
+  ) async throws {
     let end = b.s.uptime + limit
     while !done(), b.s.uptime < end {
       b.s.tick(interactive: false)
       try await Task.sleep(nanoseconds: 20_000_000)
     }
-    #expect(done())
+    #expect(done(), "snap \(b.s.snapState), phase \(b.s.phase), \(b.s.elapsed) s, \(b.s.captured.count) captured", sourceLocation: place)
   }
   /// Hands-free and listening.
   private func start(_ b: SnapBench, _ seconds: Double = 0.3) async throws {

@@ -16,11 +16,12 @@ OpenCapture is one recorder, for what you say and for what is on your screen. Wh
 |---|---|---|
 | Speech | Hold ⌥⌘ | Your words, pasted |
 | Screen | Hold or tap ⌥⌘2 | A video of the display your pointer is on. ⇧⌘2 [picks an area, a window or a picture](#screen-snap) |
+| [Both](#add-the-screen-while-you-talk) | ⌥⌘2 while you speak | The screen comes and goes while your voice goes on |
 | [Highlight](#highlight-show-an-ai-what-you-mean) | Hold ⇧ while you record | What you circle, as pictures next to your words, or as a line in your video |
 
 [FEATURES.md](FEATURES.md) lists everything OpenCapture can do. The **Features** page in the app has the same list with your own shortcuts, and can record a demo of any of them.
 
-<img src="Verification/Widget/hover.png" width="260" alt="The widget with icons for Speech, Screen and Settings, and the highlight circle beside it"> <img src="Verification/Widget/waveform.png" width="375" alt="A live waveform, the recording time, buttons to add a prompt, pause, cancel or finish, and the highlight circle">
+<img src="Verification/Widget/hover.png" width="260" alt="The widget with icons for Speech, Screen and Settings, and the highlight circle beside it"> <img src="Verification/Widget/waveform.png" width="439" alt="A live waveform, the recording time, buttons to add the screen, add a prompt, pause, cancel or finish, and the highlight circle">
 
 ## Will it run on my Mac?
 
@@ -118,11 +119,24 @@ Go hands-free with highlighting on and the recording becomes a session: one clic
 | ⌃⇧W | The window under the pointer | A video of it |
 | ⌃⇧S | The display the pointer is on | A video of it |
 
-Press the video keys again, or click the red time in the pill, to finish a video. You can take pictures while one runs. ⇧⌘2 opens the usual picker and adds to the session too, and while a video runs it takes a picture of the display under the pointer. ⌥⌘2 records that display into the session, and ⌥⇧⌘2 does it with your face. OpenCapture has these keys only while a session runs, and a shortcut you chose for something else keeps its meaning. A letter means the key in its place on a US keyboard.
+Press the video keys again, or click the lit **Screen** button in the pill, to finish a video. You can take pictures while one runs. ⇧⌘2 opens the usual picker and adds to the session too, and while a video runs it takes a picture of the display under the pointer. ⌥⌘2 records that display into the session, and ⌥⇧⌘2 does it with your face. OpenCapture has these keys only while a session runs, and a shortcut you chose for something else keeps its meaning. A letter means the key in its place on a US keyboard.
 
 While you record, what you captured is a **small stack** beside the pill: the last picture and a count, no taller than the pill, so it covers nothing you type in. Rest the pointer on it and the **working space** opens above the pill; leave, and it closes, unless you are dragging from it or have something chosen. Click the stack to keep it open until you click it again. Every recording starts with it closed. The working space shows everything in the order you made it, with the time. Rest the pointer on one to see it large; a video plays without sound. Click to choose several. **Paste** puts them in the text box you are in, **Copy** puts them on the clipboard, and you can drag them into any app. Recording goes on. The trash button takes one out of the prompt: a snap goes to the Trash.
 
 Finish with the checkmark or by tapping ⌥⌘, and the words, pictures and videos become one prompt. Pictures and videos are ordinary [snaps](#screen-snap), saved in the Drive the moment they are made, so nothing depends on how the session ends. Your voice is recorded by OpenCapture for the prompt, and by macOS in a video if **Record my voice in videos** is on.
+
+## Add the screen while you talk
+
+<img src="Verification/Widget/eyes.png" width="439" alt="The recording pill with the screen on: the icons for speech and screen at the left, a red waveform, the time of the whole recording, and the Screen button lit">
+
+One recording can have your screen in it for as long as you want, and only then. While you speak, click the closed eyes among the buttons in the recording pill, or press **⌥⌘2**. They open, and the display your pointer is on is recorded too. Click it or press the keys again and the screen stops. Your voice goes on without a gap. Do it as often as you like.
+
+- **What is on.** The left of the pill shows what is being recorded now: your voice, or your voice and the screen. The line is red while the screen is on. The time is that of the whole recording.
+- **It works both ways.** A recording that began with **Screen** has the same button. Click it and the recording goes on as speech, with everything you said from the start. **⌥⌘2** still finishes a recording that has been only a video so far. The button is there when **Record my voice in videos** is on.
+- **What you get.** One **Finish** ends it all, and you get one prompt: every word in order, with a mark where each video began, and the videos after it or as links, [as the app takes them](#highlight-show-an-ai-what-you-mean). Each video is also a [snap](#screen-snap) in the Drive. If you never add the screen it is an ordinary dictation. If it is on from beginning to end it is an ordinary video. **Talk and send** does not press Return for a recording with a video in it.
+- **Holding works too.** Hold ⌥⌘2 and the screen is recorded until you let go. ⌥⇧⌘2 adds your face. In the first second of holding the dictation keys, both start a video of their own instead.
+- **Pause** rests the screen as well, and it comes back when you resume. A part shorter than a second counts as a slip and is left out.
+- **If something goes wrong,** such as a missing permission, a display that is unplugged or a video that cannot be saved, OpenCapture says so and your voice goes on. The other videos are kept.
 
 ## Screen Snap
 
@@ -152,7 +166,7 @@ The picker, the widget, the stack, the tip and the camera shelf are never in the
 - **Menu bar.** Click the icon for everything you captured, newest first. **Speech** and **Screen** start from there too, and **Area or Window…** opens the picker. Click a snap to copy it, or drag it out. **Pinned** shows only the snaps you pinned.
 - **Settings.** Under **Settings → Screen Snap**, turn Screen Snap off, change its four shortcuts (snap, record, record with face and the preview), choose whether a snap is pasted by itself (**Off**, **Snap** or **Path**; terminals always get the path), record your voice or not, show your face or not, keep what you pointed at and said or not, hide the shelf under the camera or stop it dropping down after a recording, choose where pictures and videos are saved, and open the folder.
 
-Not there yet: pausing a video, recording sound from other apps, and recording several displays at the same time.
+Not there yet: pausing a video that began with **Screen**, recording sound from other apps, and recording several displays at the same time.
 
 ## The window
 
@@ -220,7 +234,7 @@ Pictures, videos and Magic Captures that are not pinned stay for at most 7 days,
 | Highlight | Hold ⇧ | Only [while you record](#highlight-show-an-ai-what-you-mean), speech or screen |
 | Picture while you record | Tap ⇧ twice | Follows the highlight key. [Only while you record](#two-taps) |
 | Screen Snap | ⇧ ⌘ 2 | Press to [snap](#screen-snap). While a video records it takes a picture. Ignored during a dictation. |
-| Record the screen | ⌥ ⌘ 2 | Hold to record the whole display, and let go to finish. Or tap to start, and press again to finish. Ignored during a dictation. |
+| Record the screen | ⌥ ⌘ 2 | Hold to record the whole display, and let go to finish. Or tap to start, and press again to finish. While you speak it [adds the screen](#add-the-screen-while-you-talk), and stops it again. |
 | Record with your face | ⌥ ⇧ ⌘ 2 | The same, with your face |
 | Show or hide the preview | ⌃ ⌥ ⌘ 2 | Only while a video records. Other apps keep these keys the rest of the time. |
 | Lock a held recording | Space | While you hold either of the two record shortcuts |
@@ -252,7 +266,7 @@ A second dictation shortcut, made for a mouse button. Hold **⌃⌥⌘D**, speak
 - **Other endings.** Finish with the checkmark or the dictation keys and nothing is sent.
 - **Settings.** Under **Settings → Shortcuts**, choose other keys or turn **Press Return after pasting** off.
 
-The dormant widget sits above the Dock across Spaces, and follows the Dock when it moves to another display. During capture it expands into a live audio waveform with elapsed time. Until the first sound arrives from the microphone it says **Starting…** instead, so start talking when the time appears. Rest the pointer on the dormant widget to open it: Speech, Screen and Settings, shown as icons (a talking face for Speech, two eyes for Screen), with a word and your keys above the one you point at, and the highlight circle beside them, which starts Speech with highlighting on. Screen records the display your pointer is on, right away. Settings opens a small box with the shortcuts, the two paste choices, the microphone and the camera, **Feedback**, and **All settings…** for the rest. The controls retract when the pointer leaves. Rest the pointer on any other control in the widget, the menu bar tray or the camera shelf to read what it does: the tooltip comes almost at once and shows your shortcut as keys where there is one. Clicking Speech starts a hands-free take. Pause, Resume and Finish are available during a hands-free take. If the microphone hears nothing for 4 seconds after you start, or for 15 seconds later on, the widget says **Can't hear you** with the microphone's name and a **Change** button. Recording goes on, and the warning goes away when sound comes in. Click the × or press Esc to cancel the active take while recording, paused, transcribing or cleaning up. A recording of three seconds or more is never thrown away without asking: see [Save this?](#cancelled-and-lost-recordings). Esc remains available alongside any custom cancel shortcut. Closing the studio window leaves the widget and global shortcuts running. In OpenCapture 1.6.2 or later, press **Command-Q** while the studio window is active to quit the app. Use **Settings → General → Show menu bar icon** to hide or restore the status item. **All settings…** in the widget and reopening OpenCapture from Applications both open the studio. Right-click the widget for the microphone, the camera, Settings, Quit and an active Undo Last Paste action.
+The dormant widget sits above the Dock across Spaces, and follows the Dock when it moves to another display. During capture it expands into a live audio waveform with elapsed time. Until the first sound arrives from the microphone it says **Starting…** instead, so start talking when the time appears. Rest the pointer on the dormant widget to open it: Speech, Screen and Settings, shown as icons (a talking face for Speech, two eyes for Screen), with a word and your keys above the one you point at, and the highlight circle beside them, which starts Speech with highlighting on. Screen records the display your pointer is on, right away. Settings opens a small box with the shortcuts, the two paste choices, the microphone and the camera, **Feedback**, and **All settings…** for the rest. The controls retract when the pointer leaves. Rest the pointer on any other control in the widget, the menu bar tray or the camera shelf to read what it does: the tooltip comes almost at once and shows your shortcut as keys where there is one. Clicking Speech starts a hands-free take. Pause, Resume and Finish are available during a hands-free take, and the button with the eyes [adds the screen](#add-the-screen-while-you-talk) to any take. If the microphone hears nothing for 4 seconds after you start, or for 15 seconds later on, the widget says **Can't hear you** with the microphone's name and a **Change** button. Recording goes on, and the warning goes away when sound comes in. Click the × or press Esc to cancel the active take while recording, paused, transcribing or cleaning up. A recording of three seconds or more is never thrown away without asking: see [Save this?](#cancelled-and-lost-recordings). Esc remains available alongside any custom cancel shortcut. Closing the studio window leaves the widget and global shortcuts running. In OpenCapture 1.6.2 or later, press **Command-Q** while the studio window is active to quit the app. Use **Settings → General → Show menu bar icon** to hide or restore the status item. **All settings…** in the widget and reopening OpenCapture from Applications both open the studio. Right-click the widget for the microphone, the camera, Settings, Quit and an active Undo Last Paste action.
 
 <a id="microphone-and-camera"></a>**Microphone and camera.** Right-click the widget and open **Microphone** or **Camera** to choose one. **Same as Mac**, the standard choice, follows **System Settings → Sound → Input**. A choice is only for OpenCapture and is used for dictation and videos. You can change the microphone during a dictation: the same recording goes on. If the chosen one is unplugged, the Mac's is used until it is back. A video keeps the microphone and camera it started with. The same choices are **Microphone to use** in **Settings → General** and **Camera to use** in **Settings → Screen Snap**.
 
@@ -272,7 +286,7 @@ If you do nothing for five seconds, it is saved as a draft. Starting a new recor
 
 **Drafts** also keeps recordings of three seconds or more in which no words were heard, that could not be transcribed, or that were cut off because OpenCapture quit or crashed. It appears in the menu bar tray and in the OpenCapture window only when there is something in it. Play a draft to hear or see what it was, then choose **Turn into words**, **Turn into a prompt** or **Save the video**, or delete it. The words are copied and added to History. You cannot go on recording a draft.
 
-Drafts stay in OpenCapture’s data folder on your Mac and are deleted after seven days. After a crash, a Magic Capture comes back with its sound and pictures. A video that was being recorded in a [session](#capture-while-you-talk) comes back up to its last seconds. Any other screen video cannot be rescued.
+Drafts stay in OpenCapture’s data folder on your Mac and are deleted after seven days. After a crash, a Magic Capture comes back with its sound and pictures. A video that was being recorded in a [session](#capture-while-you-talk) comes back up to its last seconds. Any other screen video cannot be rescued, but your voice in it comes back as a dictation.
 
 ## Spoken commands
 

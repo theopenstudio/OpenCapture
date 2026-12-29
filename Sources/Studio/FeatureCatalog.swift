@@ -88,7 +88,8 @@ enum FeatureCatalog {
         "While you record hands-free, click **Pause** in the widget. Click **Resume** to carry on in the same recording.",
       highlights: [
         "Want a key for it? Choose one next to **Pause / resume** in **Settings → Shortcuts**.",
-        "Videos cannot be paused.",
+        "If the screen is on too, it rests as well and comes back when you resume.",
+        "A video that began with **Screen** cannot be paused.",
       ],
       intents: ["pause", "resume", "take a break while recording"],
       since: first, icon: .symbol("pause.fill"), destination: .settings, section: "Shortcuts"),
@@ -228,7 +229,7 @@ enum FeatureCatalog {
         "In any hands-free dictation the same keys work from the start.",
         "What you capture is a small stack beside the recording pill. Rest the pointer on it for all of it, or click it to keep it open.",
         "Click to choose several, then **Paste**, **Copy** or drag them into any app. Recording goes on.",
-        "To finish a video, press its keys again or click the red time in the pill.",
+        "To finish a video, press its keys again or click the open eyes that are lit in the pill.",
         "Pictures and videos are saved in the **Drive** at once, also if you cancel.",
       ],
       intents: [
@@ -284,7 +285,7 @@ enum FeatureCatalog {
         "Move the pointer to another display and rest it there, and the same video goes on with that display.",
         "Either of the two finishes a video that runs, however it was started.",
         "Or click **Screen** in the widget, the menu bar or on **Home**.",
-        "While you talk hands-free with highlighting on, the video becomes part of the prompt.",
+        "While you speak, {record} adds the screen to what you are saying, and stops it again.",
         "Change both under **Settings → Shortcuts**.",
       ],
       intents: [
@@ -293,6 +294,22 @@ enum FeatureCatalog {
       ],
       since: "1.23.0", icon: .symbol("record.circle"), destination: .settings,
       section: "Screen Snap"),
+    Feature(
+      slug: "add-screen", topic: .snap, title: "Add your screen while you talk",
+      summary:
+        "While you speak, click the closed eyes in the recording pill or press {record}. They open, and the display under the pointer is recorded too. Do it again and the screen stops, while your voice goes on.",
+      highlights: [
+        "As often as you like, in one recording. Your voice has no gaps.",
+        "The left of the pill shows what is being recorded now: your voice, or your voice and the screen.",
+        "It works for a recording that began with **Screen** too, when **Record my voice in videos** is on.",
+        "When you finish it is one prompt: your words in order, with a mark where each video began. The videos are in the **Drive** too.",
+        "If the screen cannot be recorded, your voice goes on.",
+      ],
+      intents: [
+        "add screen to a dictation", "stop the screen and keep talking", "open eyes", "close eyes",
+        "screen on and off", "voice and screen",
+      ],
+      since: "1.33.0", icon: .mode(.snap)),
     Feature(
       slug: "tap-picture", topic: .snap, title: "Two taps take a picture",
       summary:

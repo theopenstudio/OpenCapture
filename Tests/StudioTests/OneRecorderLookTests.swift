@@ -32,6 +32,54 @@ import Testing
     try image.representation(using: .png, properties: [:])?.write(
       to: URL(fileURLWithPath: folder).appendingPathComponent("one-" + name + ".png"))
   }
+  /// The left of the pill says what is being recorded, and the panel never moves for it.
+  @Test func theEyesInEveryState() throws {
+    let b = SnapBench()
+    defer { b.end() }
+    let s = b.s
+    s.mic = true
+    for i in 0..<20 { s.meter.add(0.2 + 0.7 * abs(sin(Double(i)))) }
+    func pill(_ name: String) throws { try draw(Indicator(s: s), WidgetSize.of(s), "eyes-" + name) }
+    s.phase = .recording
+    s.recordingLocked = true
+    s.elapsed = 67
+    /// Where Cancel is in the panel. The eyes are three buttons before it.
+    func cancel() -> CGFloat { (WidgetSize.of(s).width - RecordingPill.width(s)) / 2 + RecordingPill.cancelCenter(s) }
+    let size = WidgetSize.of(s), narrow = RecordingPill.width(s), place = cancel()
+    try pill("voice")
+    s.snapState = .filming
+    #expect(s.eyesOpen && WidgetSize.of(s) == size && RecordingPill.width(s) > narrow)
+    #expect(RecordingPill.room(s) == RecordingPill.width(s) && cancel() == place)
+    try pill("screen")
+    // The part is being saved. The pill is about the voice, which goes on.
+    s.snapState = .saving
+    #expect(WidgetSize.shows(s) == .recording && WidgetSize.of(s) == size)
+    s.snapState = .off
+    s.phase = .paused
+    s.eyesWaiting = Eyes()
+    #expect(s.eyesOpen && WidgetSize.of(s) == size)
+    try pill("paused")
+    s.eyesWaiting = nil
+    s.phase = .recording
+    s.sessionNote = "The screen needs Screen Recording. Your voice goes on."
+    #expect(WidgetSize.of(s).height > size.height)
+    try pill("note")
+    s.sessionNote = nil
+    s.recordingLocked = false
+    try pill("held")
+    // A video that began with Screen, with its voice beside it, and one without sound.
+    s.phase = .idle
+    s.snapState = .filming
+    s.snapSeconds = 67
+    s.filmSound = true
+    s.filmVoice = FilmVoice(file: b.folder, started: 0)
+    try pill("screen-first")
+    let voiced = RecordingPill.width(s)
+    s.filmVoice = nil
+    s.filmSound = false
+    #expect(!s.canMoveEyes && RecordingPill.width(s) < voiced)
+    try pill("screen-silent")
+  }
   @Test func theHighlightCircleInEveryState() throws {
     let b = SnapBench()
     defer { b.end() }

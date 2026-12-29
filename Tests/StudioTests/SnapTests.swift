@@ -28,12 +28,16 @@ import Testing
   ) async throws {
     if slow { try await Task.sleep(nanoseconds: 60_000_000) }
     while waits { try await Task.sleep(nanoseconds: 5_000_000) }
+    starts += 1
+    if refusesToStart { throw Issue("No") }
     self.url = url
     self.target = target
     self.hidden = hidden
     self.failed = failed
     self.sound = sound
   }
+  /// How often one was asked for, and whether macOS says no to it, at the start or at the end.
+  var starts = 0, refusesToStart = false, breaks = false
   /// Comes up only when a test says so.
   var waits = false
   var timing: (@MainActor (FilmTiming) -> Void)?
@@ -52,6 +56,7 @@ import Testing
   func use(_ face: FaceOverlay?) { self.face = face }
   func stop() async throws {
     stopped += 1
+    if breaks { throw Issue("No") }
     if let real { return try FileManager.default.copyItem(at: real, to: url!) }
     try Data("video".utf8).write(to: url!)
   }
@@ -89,6 +94,8 @@ func snapImage(_ width: Int = 60, _ height: Int = 40) -> CGImage {
     s.snapFilm = film
     s.snapPicture = { _, _ in snapImage() }
     s.screenAllowed = { true }
+    // Never the real System Settings.
+    s.askPermission = { _ in }
     s.promptBoard = board
     s.promptTarget = { nil }
     s.keysReleased = {}

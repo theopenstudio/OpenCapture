@@ -12,14 +12,13 @@ enum WidgetShows {
   static func shows(_ s: Studio) -> WidgetShows {
     if s.cancelling || s.snapAsks { return .cancelling }
     if s.asking { return .asking }
-    if s.inSession, s.snapState != .picking { return .session }
+    if s.speaking, s.snapState != .picking { return s.inSession ? .session : .recording }
     switch s.snapState {
     case .picking: return .picking
     case .filming: return .filming
     case .taking, .saving: return .snapping
     case .off: break
     }
-    if s.phase == .recording || s.phase == .paused { return .recording }
     guard s.phase == .idle else { return .busy }
     if s.pasting { return .pasting }
     if s.showsResult { return .result }
@@ -40,7 +39,7 @@ enum WidgetShows {
     // Both sides are as wide, so the pill stays in the middle.
     let side = max(pill, s.showsStack ? CaptureStack.width : 0)
     var size = NSSize(
-      width: RecordingPill.width(s) + 8 + 2 * (HighlightCircle.gap + side), height: pill + 6)
+      width: RecordingPill.room(s) + 8 + 2 * (HighlightCircle.gap + side), height: pill + 6)
     if let quiet = s.quietMicrophone {
       size.width = max(size.width, QuietPill.width(quiet) + 8)
       size.height += QuietPill.height + 6

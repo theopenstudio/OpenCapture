@@ -105,12 +105,15 @@ import Testing
     b.s.record()
     #expect(b.s.snapState == .off && b.s.receipt == "Allow Screen Recording, then snap again")
   }
-  @Test func duringADictationNothingStarts() {
+  /// While you speak it adds the screen. See EyesTests.
+  @Test func whileWordsAreBeingMadeNothingStarts() {
     let (b, _) = bench()
     defer { b.end() }
-    b.s.phase = .recording
-    b.s.record()
-    #expect(b.s.snapState == .off)
+    for phase in [Phase.transcribing, .cleaning] {
+      b.s.phase = phase
+      b.s.record()
+      #expect(b.s.snapState == .off && b.s.eyesWaiting == nil)
+    }
     b.s.phase = .idle
   }
 
@@ -265,7 +268,7 @@ import Testing
     defer { b.end() }
     try await recording(b)
     let width = RecordingPill.width(b.s)
-    let expected: CGFloat = 14 + 7 + 18 + 56 + 38 + 2 * 10 + 6 + 4 * 28
+    let expected: CGFloat = 14 + 7 + 24 + 56 + 38 + 2 * 10 + 6 + 4 * 28
     #expect(width == expected)
     #expect(RecordingPill.cancelCenter(b.s) == width - 7 - 28 * 1.5)
   }

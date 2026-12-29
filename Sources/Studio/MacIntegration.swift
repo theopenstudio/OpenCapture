@@ -708,6 +708,10 @@ final class Keys {
             if agent { self.onAgentInterrupted() } else { self.onHoldInterrupted() }
             press()
           }
+        } else if records, phase() == .recording || phase() == .paused {
+          // The screen joins the recording that runs, or leaves it.
+          recordHold.press(chord, at: time)
+          DispatchQueue.main.async { press() }
         }
         return true
       }

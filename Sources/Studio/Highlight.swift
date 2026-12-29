@@ -46,7 +46,9 @@ extension View {
     // What the recording captured sits at its left, no taller than the pill.
     .overlay(alignment: .leading) {
       if s.showsStack {
-        CaptureStack(s: s).offset(x: -(HighlightCircle.gap + CaptureStack.width))
+        // The pill keeps room at its left for the eyes while they are closed.
+        CaptureStack(s: s).offset(
+          x: RecordingPill.room(s) - RecordingPill.width(s) - HighlightCircle.gap - CaptureStack.width)
       }
     }
   }
@@ -127,7 +129,7 @@ extension Studio {
     highlightOn = false
   }
   private func explainHighlight() {
-    guard highlights, snapState == .filming, !inSession, highlight.oneWindow else { return }
+    guard highlights, snapState == .filming, phase == .idle, highlight.oneWindow else { return }
     pictureNote("The line can't be in a video of one window", icon: "macwindow")
   }
   func beginHighlight(agent: Bool) {

@@ -80,6 +80,7 @@ extension Studio {
     largeCapture = nil
     sessionNote = nil
     closeTray()
+    eyesWaiting = nil
   }
   /// The working space goes. What was captured is in the prompt, the Drive or the draft.
   func endSession() {
@@ -91,6 +92,7 @@ extension Studio {
   /// Every way a take can end comes past here first, so picking stops and a video is saved.
   func settleSession(keeping: Bool = false) {
     (highlight.byAgent, highlight.whole) = (false, false)
+    eyesWaiting = nil
     guard agentTake || phase == .recording || phase == .paused else { return }
     if snapState == .picking { snapPicker?.cancel() }
     if snapState == .filming { finishSnap() }
@@ -118,9 +120,11 @@ extension Studio {
   func capture(
     _ pick: SessionShortcut.Pick, video: Bool = false, byButton: Bool = false, face: Bool? = nil
   ) {
-    guard takesPictures, snapState != .picking, snapState != .saving else { return }
+    guard speaking, !takesNote else { return }
+    if video, pick == .screen { return toggleEyes(Eyes(face: face)) }
+    guard snapState != .picking, snapState != .saving else { return }
     if snapState == .filming {
-      if video { return finishSnap() }
+      if video { return closeEyes() }
       guard pick != .area else { return note("Finish the video to pick an area") }
     }
     guard screenAllowed() else {
@@ -173,14 +177,33 @@ extension Studio {
       })
   }
   /// The film that was just started is number so and so of this session.
-  func sessionFilmStarted(_ target: SnapTarget) {
-    let number = lastNumber + 1, start = recorder.elapsed, session = sessionID
+  func sessionFilmStarted(_ target: SnapTarget, at time: Double? = nil) {
+    let number = lastNumber + 1, start = time ?? recorder.elapsed, session = sessionID
     lastNumber = number
     captured.append(Captured(number: number, kind: .init(target), video: true, start: start))
     let film = SessionFilm(number: number, session: session, start: start)
     sessionFilm = film
     pictures.append(Task { await film.result() })
     followHighlight()
+  }
+  /// The pictures taken while a video of its own ran join the recording it became.
+  func adopt(_ taken: [Captured]) {
+    let session = sessionID
+    for item in taken {
+      captured.append(item)
+      lastNumber = max(lastNumber, item.number)
+      let running = filmNumbers.first { $0.value == item.number }.flatMap { filmPictures[$0.key] }
+      pictures.append(Task {
+        var url = item.url
+        if url == nil { url = await running?.value }
+        guard let url else { return nil }
+        let shot = Shot(number: item.number, url: url, start: item.start, end: item.start)
+        arrived(shot, in: session)
+        return shot
+      })
+    }
+    followHighlight()
+    keepRecord()
   }
   /// Without a snap it failed, or the person cancelled it. Always called, because the session waits
   /// for it.
@@ -199,7 +222,11 @@ extension Studio {
       missing(film.number, in: film.session, failed: failed)
     }
     sessionFilm = nil
-    if film.session == sessionID { keepRecord() }
+    if film.session == sessionID {
+      // Nothing is left of it, so the next part is the first again.
+      if captured.isEmpty, dropped.isEmpty { lastNumber = 0 }
+      keepRecord()
+    }
     onHUD(true)
     startWaiting()
   }
@@ -212,15 +239,23 @@ extension Studio {
   }
   func missing(_ number: Int, in session: UUID, failed: Bool = true) {
     guard session == sessionID, captured.contains(where: { $0.number == number }) else { return }
+    let video = captured.contains { $0.number == number && $0.video }
     captured.removeAll { $0.number == number }
-    // With nothing left in it, these are ordinary words again.
+    // Without anything else in it these are ordinary words again.
     followHighlight()
-    if takesPictures, failed { note("macOS did not give this one. Try again.") }
+    if speaking, failed {
+      note(video ? "The screen could not be recorded. Your voice goes on." : "macOS did not give this one. Try again.")
+    }
     onHUD(true)
   }
   /// What a crash would need to put the session back together.
   func keepRecord() {
     guard let file, phase != .idle else { return }
+    if captured.isEmpty, sessionFilm?.session != sessionID {
+      TakeRecord.remove(beside: file)
+      recorded = nil
+      return
+    }
     var pictures = captured.compactMap { item in
       item.url.map { Draft.Picture(number: item.number, start: item.start, end: item.start, file: $0.path) }
     }
