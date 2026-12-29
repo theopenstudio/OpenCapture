@@ -153,8 +153,9 @@ extension Studio {
       if let said { held.append(HeldReceipt(text: said + " · words are in History", icon: icon)) }
     }
   }
-  /// The circle. During a job recording it finishes it. During any other it switches highlighting for that recording, also for a take
-  /// that highlights throughout. At rest it starts a hands-free one with highlighting on.
+  /// The circle. During a job recording it finishes it. During any other it switches highlighting
+  /// for that recording, also for a take that highlights throughout. At rest it starts a
+  /// hands-free one: a job for an add-on that takes them, else with highlighting on.
   func clickHighlight() {
     if recordsJob { return act(.toggle) }
     guard recordsNow else {

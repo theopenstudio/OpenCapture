@@ -421,7 +421,7 @@ struct RecordingPill: View {
         if video { button("Cancel the video", "xmark") { s.cancelSnap() } } else { CancelButton(s: s) }
         if full {
           button(
-            video || s.hasCaptures ? "Finish" : "Finish and insert", "checkmark",
+            s.recordsJob ? "Do it" : video || s.hasCaptures ? "Finish" : "Finish and insert", "checkmark",
             keys: video ? s.pressShortcuts[.record]?.label : s.keys.bindings[.toggle]?.label
           ) {
             if video { s.finishSnap() } else { s.act(.toggle) }
