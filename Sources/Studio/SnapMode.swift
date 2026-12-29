@@ -225,6 +225,8 @@ extension Studio {
     syncPreview()
     showFace()
     snapStarted = uptime
+    filmSound = snapSound
+    startNotes(target)
     snapSeconds = 0
     // The wave of a session shows its own microphone, which goes on.
     if !session { meter.reset() }
@@ -238,7 +240,7 @@ extension Studio {
         if filmDisplay != nil { snapFilm.mayMove() }
         snapFilm.timed { [weak self] in self?.filmBegan($0, pressed: pressed) }
         try await snapFilm.start(
-          target, to: url, sound: snapSound, hidden: ownWindows() + trail.windows,
+          target, to: url, sound: filmSound, hidden: ownWindows() + trail.windows,
           level: { [weak self] in if !session { self?.meter.add($0) } },
           failed: { [weak self] in self?.filmingStopped($0) })
         snapStarted = uptime
@@ -263,6 +265,7 @@ extension Studio {
         try await snapFilm.move(to: screen, hidden: ownWindows() + trail.windows)
         guard filmID == film, snapState == .filming else { return }
         log(.filmMoved, seconds: uptime - asked)
+        notesFilm(.screen(screen))
         guard filmsFace else { return }
         faceArea = faceRect(.screen(screen))
         showFace()
@@ -277,6 +280,7 @@ extension Studio {
   }
   private func filmBegan(_ timing: FilmTiming, pressed: Double) {
     func since(_ time: Double) -> Int { Int(((time - pressed) * 1000).rounded()) }
+    filmZero = timing.picture
     log(
       .filmStarted, seconds: timing.picture - pressed, outcome: filmsFace ? "face" : "screen",
       steps: .init(asked: since(timing.asked), found: since(timing.found)))
@@ -324,6 +328,7 @@ extension Studio {
     filmSeconds = seconds
     do {
       try await snapFilm?.stop()
+      keepNotes(url)
       if snapFate == .draft {
         let draft = Draft(kind: .video, reason: .cancelled, seconds: seconds)
         if (try? drafts.add(draft, moving: url)) != nil {
@@ -373,6 +378,10 @@ extension Studio {
     filmDisplay = nil
     faceHeld = false
     snapFile = nil
+    stopClicks()
+    stopClicks = {}
+    pointerLog = nil
+    filmZero = nil
     snapStarted = nil
     snapFilmRunning = false
     addAfterSnap = false
@@ -441,6 +450,7 @@ extension Studio {
     receipt = title
     shownSnap = snap
     forgetUndo()
+    if snap.kind == .video { filmWords.want([snap.url]) }
     startCountdown(8)
   }
   func startCountdown(_ seconds: Double) {
@@ -469,6 +479,13 @@ extension Studio {
     promptBoard.clearContents()
     let done = promptBoard.setString(snap.url.path, forType: .string)
     say(done ? "Path copied" : "Could not copy", snap)
+    return done
+  }
+  @discardableResult func copyWords(_ snap: Snap, timed: Bool = false) -> Bool {
+    guard let text = words(snap, timed: timed) else { return false }
+    promptBoard.clearContents()
+    let done = promptBoard.setString(text, forType: .string)
+    say(done ? "Words copied" : "Could not copy", snap)
     return done
   }
   /// Keeps the snap on show. From the camera shelf or the menu bar there is nothing to update.

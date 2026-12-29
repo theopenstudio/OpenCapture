@@ -116,6 +116,7 @@ struct DrivePage: View {
   @ObservedObject var snaps: SnapStore
   @ObservedObject var prompts: PromptStore
   @ObservedObject var names: CaptureNames
+  @ObservedObject var filmWords: FilmWords
   /// Opens a dictation in History, where it can be corrected.
   let edit: (UUID) -> Void
   @ViewState private var search = ""
@@ -128,6 +129,7 @@ struct DrivePage: View {
   init(s: Studio, edit: @escaping (UUID) -> Void) {
     (self.s, snaps, prompts, self.edit) = (s, s.snaps, s.prompts, edit)
     names = s.names
+    filmWords = s.filmWords
   }
   var body: some View {
     let all = CaptureList.make(
@@ -135,7 +137,7 @@ struct DrivePage: View {
       kept: prompts.prompts, limit: .max)
     let list = all.filter { item in
       (filter.map(item.fits) ?? true)
-        && (search.isEmpty || DriveList.fits(item, search, names: names.searchable(item)))
+        && (search.isEmpty || DriveList.fits(item, search, names: names.searchable(item) + filmWords.searchable(item)))
     }
     let hold = s.holding()
     Group {
@@ -455,6 +457,7 @@ struct DriveCard: View {
       }
     case .snap(let snap):
       if copy { Button(snap.pinned ? "Unpin" : "Pin") { s.pinSnap(snap, !snap.pinned) } }
+      if s.filmWords.text(snap.url) != nil { CopyFilmWords(s: s, snap: snap) }
       Button("Copy path") { s.copyPath(snap) }
       Button("Show in Finder") { s.revealSnap(snap) }
     }
@@ -600,12 +603,17 @@ private struct DriveDetail: View {
     case .snap(let snap):
       Group {
         if snap.kind == .video {
-          DriveVideo(url: snap.url, stopped: s.phase != .idle)
-            .clipShape(RoundedRectangle(cornerRadius: 11))
+          VStack(alignment: .leading, spacing: 12) {
+            DriveVideo(url: snap.url, stopped: s.phase != .idle)
+              .clipShape(RoundedRectangle(cornerRadius: 11)).dragsSnap(snap)
+            // Outside the drag, so its words can be selected.
+            FilmSpoken(s: s, words: s.filmWords, snap: snap)
+          }
         } else {
-          DriveImage(snap.url, .picture, large: true)
+          DriveImage(snap.url, .picture, large: true).frame(maxWidth: .infinity, maxHeight: .infinity)
+            .dragsSnap(snap)
         }
-      }.frame(maxWidth: .infinity, maxHeight: .infinity).dragsSnap(snap)
+      }.frame(maxWidth: .infinity, maxHeight: .infinity)
     case .words(let entry): spoken(entry.text, entry)
     case .prompt(let shelf, _):
       ScrollView {

@@ -13,6 +13,7 @@ final class PretendScreen: NSScreen {
     super.init()
   }
   override var frame: NSRect { place }
+  override var localizedName: String { "Display \(id)" }
   override var visibleFrame: NSRect { place.insetBy(dx: 0, dy: 20) }
   override var deviceDescription: [NSDeviceDescriptionKey: Any] { [.init("NSScreenNumber"): id] }
 }

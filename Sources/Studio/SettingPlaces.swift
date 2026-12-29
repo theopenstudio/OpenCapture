@@ -79,6 +79,9 @@ struct SettingPlace: Identifiable {
     .init(title: "Recording preview", section: .snap, words: "keys shortcut hotkey live picture video hide show"),
     .init(title: "Paste a snap by itself", section: .snap, words: "path automatic"),
     .init(title: "Record my voice in videos", section: .snap, words: "sound microphone"),
+    .init(
+      title: "Keep what you pointed at and said", section: .snap,
+      words: "video pointer mouse clicks words transcript text privacy"),
     .init(title: "Show my face in videos", section: .snap, words: "camera webcam bubble"),
     .init(title: "Camera to use", section: .snap, words: "webcam device face choose change"),
     .init(title: "Show snaps under the camera", section: .snap, words: "notch shelf"),
