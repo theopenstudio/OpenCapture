@@ -753,8 +753,10 @@ Open **Settings → General** and click **Show me how it works**. A spotlight le
 <a id="feedback"></a>
 ### Leave an idea or a problem
 
-Rest the pointer on the widget, click **Settings** and then **Feedback**, the one with the light bulb. Type a note, or click **Speak** and say it. Press Return to save.
+Rest the pointer on the widget and click the light bulb, **Feedback**. Type a note, or click **Speak** and say it. Press Return to save.
 
+- The light bulb is also in the menu bar panel, and **Give Feedback…** is in the list a right-click on the menu bar icon or the widget opens.
+- It works while you record too. The box sits above the recording bar, without **Speak**, and what you type does nothing to the recording.
 - If you close the box, your words are kept until OpenCapture quits.
 - The **Feedback** page lists every note. They stay on this Mac.
 

@@ -81,6 +81,7 @@ extension Studio {
   private func finishAndSend(press: Bool = true) {
     // A prompt with pictures is pasted, and never sent for you.
     let wanted = press && !hasCaptures && (library.preferences.sendReturn ?? true)
+    if wanted { _ = releaseNoteKeyboard() }
     finish(returnTo: wanted ? destinationProvider() : nil)
   }
   /// Letting go sooner than this is a tap.
@@ -100,6 +101,7 @@ extension Studio {
   func pressReturn(after result: DeliveryResult, into box: Destination, finishedAt: Destination) async {
     guard case .inserted = result else { return }
     await keysReleased()
+    _ = releaseNoteKeyboard()
     // Web editors take in a paste a moment after they show it.
     try? await Task.sleep(nanoseconds: 60_000_000)
     let sent = await DeliveryQueue.run(on: deliveries) {

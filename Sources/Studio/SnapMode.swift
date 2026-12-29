@@ -125,7 +125,7 @@ extension Studio {
     if !takesPictures {
       dismissReceipt()
       foldShelf()
-      closeNote()
+      putNoteAway()
     }
     widgetHovered = false
     closeTray()
@@ -531,6 +531,7 @@ extension Studio {
     return "Folder unavailable · saved in Snaps"
   }
   func waitForTarget() async -> PromptTarget? {
+    if releaseNoteKeyboard() { try? await Task.sleep(nanoseconds: 50_000_000) }
     for attempt in 0..<4 {
       if attempt > 0 { try? await Task.sleep(nanoseconds: 100_000_000) }
       if let target = promptTarget() { return target }

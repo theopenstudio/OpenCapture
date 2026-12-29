@@ -22,13 +22,13 @@ enum WidgetShows {
     guard s.phase == .idle else { return .busy }
     if s.pasting { return .pasting }
     // What just ended can be thrown away, over its card. A way to Drafts comes first.
-    if s.kept?.recording == s.recordings, s.kept != nil, !s.adding, !s.working, !s.noting, !s.offersDrafts {
+    if s.kept?.recording == s.recordings, s.kept != nil, !s.adding, !s.working, !(s.noting && !s.noteAside), !s.offersDrafts {
       return .kept
     }
     if s.showsResult { return .result }
     if s.receipt == Studio.tossed || s.receipt == Studio.archived { return .tossed }
     guard s.receipt.isEmpty else { return s.offersDrafts ? .drafted : .receipt }
-    if s.noting { return .note }
+    if s.noting && !s.noteAside { return .note }
     if s.showsShelf { return .shelf }
     if s.showsQuickSettings || s.widgetHovered { return .open }
     return s.shelf == nil ? .rest : .held
@@ -37,7 +37,7 @@ enum WidgetShows {
   nonisolated static let pill: CGFloat = 42
   /// The open widget leaves room above for the name of the icon under the pointer. With a held
   /// prompt it is wider, so the tray stays where it was and a click still lands on it.
-  static func openWidth(held: Bool) -> CGFloat { held ? 380 : 260 }
+  static func openWidth(held: Bool) -> CGFloat { held ? 460 : 260 }
   /// The recording pill, and what it has to say above it.
   static func recording(_ s: Studio) -> NSSize {
     // Both sides are as wide, so the pill stays in the middle.

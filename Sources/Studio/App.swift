@@ -36,6 +36,7 @@ import SwiftUI
     "Paste Back": "Paste the waiting prompt, or the last thing you said",
     "Bring Back Last Prompt": "Hold the last prompt again, to edit or paste it",
     "Show Snaps in Finder": "Open the folder your snaps are in",
+    "Give Feedback…": "Leave an idea or a problem",
     "Settings…": "Shortcuts, permissions and everything else",
     "Undo Last Paste": "Take the last pasted words out again",
     "Quit OpenCapture": "Shortcuts stop working until you open it again",
@@ -52,6 +53,7 @@ import SwiftUI
       ("Paste Back", #selector(recall), ""),
       ("Bring Back Last Prompt", #selector(bringBack), ""),
       ("Show Snaps in Finder", #selector(showSnaps), ""),
+      ("Give Feedback…", #selector(giveFeedback), ""),
       ("Settings…", #selector(settings), ""),
       ("Undo Last Paste", #selector(undoLastPaste), ""),
       ("Quit OpenCapture", #selector(quit), "q"),
@@ -287,6 +289,10 @@ import SwiftUI
     }
     studio.onHUD = { [weak self] show in self?.presentHUD(show) }
     studio.noteHasKeyboard = { [weak self] in self?.hud.isKeyWindow ?? false }
+    studio.noteAsideHasKeyboard = { [weak self] in
+      self?.noteShown == true && self?.notePanel.isKeyWindow == true
+    }
+    studio.releaseNoteKeyboard = { [weak self] in self?.releaseNoteKeyboard() ?? false }
     studio.onDockCheck = { [weak self] in self?.followDock() }
     studio.onMenu = { [weak self] in self?.updateStatus() }
     studio.snapPicker = SnapPicker()
@@ -312,6 +318,7 @@ import SwiftUI
     studio.ownWindows = { [weak self] in
       guard let self else { return [] }
       var windows = [self.hud.captureID].compactMap(\.self) + (self.cameraShelf?.windows ?? [])
+      if self.noteShown, let note = self.notePanel.captureID { windows.append(note) }
       windows += self.demoBar?.windows ?? []
       windows += self.faceBubble?.windows ?? []
       windows += self.recordingGlow.windows + self.areaLayer.windows
@@ -324,10 +331,13 @@ import SwiftUI
     }
     // Over the widget the pointer is choosing something, not circling it.
     studio.trail.isOurs = { [weak self] in
-      guard let self, self.hud.isVisible, self.hud.frame.contains($0) else { return false }
+      guard let self else { return false }
+      if self.noteShown, self.notePanel.frame.contains($0) { return true }
+      guard self.hud.isVisible, self.hud.frame.contains($0) else { return false }
       return self.studio.recordingLocked || self.studio.snapState == .filming
     }
     studio.highlight.hint.isOurs = { [weak self] in
+      if self?.noteShown == true, self?.notePanel.frame.contains($0) == true { return true }
       guard let hud = self?.hud, hud.isVisible else { return false }
       return hud.frame.contains($0)
     }
@@ -443,6 +453,10 @@ import SwiftUI
     if Dock.frame() != dockFrame { reposition() }
   }
   func presentHUD(_ visible: Bool) {
+    presentPill()
+    presentNote()
+  }
+  private func presentPill() {
     // Out of the way while the person chooses what to snap.
     if studio.snapState == .picking { return hud.orderOut(nil) }
     let size = WidgetSize.of(studio)
@@ -472,6 +486,69 @@ import SwiftUI
     }
     hud.orderFrontRegardless()
   }
+  /// The feedback box while the pill is busy: a panel of its own, just above the pill.
+  private(set) lazy var notePanel: DockPanel = {
+    let panel = DockPanel(
+      contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
+      defer: false)
+    panel.isReleasedWhenClosed = false
+    panel.isOpaque = false
+    panel.backgroundColor = .clear
+    panel.hasShadow = false
+    panel.isFloatingPanel = true
+    panel.level = .floating
+    panel.hidesOnDeactivate = false
+    panel.becomesKeyOnlyIfNeeded = true
+    panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+    panel.takesTyping = true
+    return panel
+  }()
+  private(set) var noteShown = false
+  private func presentNote() {
+    // Not over the picker. It comes up as soon as that is done.
+    guard studio.noting, studio.noteAside, studio.snapState != .picking else {
+      guard noteShown else { return }
+      noteShown = false
+      notePanel.orderOut(nil)
+      notePanel.contentView = nil
+      return
+    }
+    let size = NoteBox.size(studio.noteDraft), pill = hud.frame
+    var frame = NSRect(
+      x: (pill.midX - size.width / 2).rounded(), y: pill.maxY + 4, width: size.width,
+      height: size.height)
+    let under = NSPoint(x: pill.midX, y: pill.minY)
+    if let screen = NSScreen.screens.first(where: { $0.frame.contains(under) }) {
+      frame.origin.y = min(frame.origin.y, screen.visibleFrame.maxY - size.height)
+    }
+    if !noteShown {
+      noteShown = true
+      notePanel.contentView = WidgetHost(rootView: NoteAside(s: studio))
+    }
+    notePanel.setFrame(frame, display: true)
+    notePanel.orderFrontRegardless()
+    if studio.noteWantsKeyboard {
+      studio.noteWantsKeyboard = false
+      notePanel.makeKey()
+    }
+  }
+  /// Before words go into the app in front, the box lets go of the keyboard. It stays on screen,
+  /// and a click on it types into it again.
+  private func releaseNoteKeyboard() -> Bool {
+    var panels = [DockPanel]()
+    if noteShown { panels.append(notePanel) }
+    if studio.noting, !studio.noteAside, let pill = hud as? DockPanel { panels.append(pill) }
+    var had = false
+    for panel in panels where panel.isKeyWindow {
+      had = true
+      panel.takesTyping = false
+      // Ordering out hands the keyboard back to the app in front.
+      panel.orderOut(nil)
+      panel.orderFrontRegardless()
+      panel.takesTyping = true
+    }
+    return had
+  }
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
   @objc func openStudio() {
     // Asking for the window ends the tour, which would cover it.
@@ -492,6 +569,7 @@ import SwiftUI
     studio.page = .history
     openStudio()
   }
+  @objc func giveFeedback() { studio.openNote() }
   @objc func settings() {
     studio.page = .settings
     openStudio()
