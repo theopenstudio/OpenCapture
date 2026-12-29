@@ -2,6 +2,8 @@
 
 ## 1.30.1
 
+- While the microphone starts, the widget says **Starting…** instead of showing a line and a time that stands still at 0:00. The line and the time come together, when the first sound has arrived. Before, it could look ready for some seconds while what you said was lost.
+- The current microphone is kept prepared between recordings, without listening, so a press only has to start it.
 - A recording starts quickly when a Bluetooth headset is the Mac's microphone and speaker. OpenCapture now opens only the microphone it records from, and never the speaker.
 - A microphone you chose, such as a USB microphone, works again while a Bluetooth headset is connected. Before, it could fail with **Microphone not responding**.
 

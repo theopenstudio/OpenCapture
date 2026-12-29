@@ -143,6 +143,12 @@ import Testing
     s.recordingLocked = true
     #expect(WidgetSize.of(s).width > held.width && WidgetSize.of(s).height == 48)
     try capture(s, "08-recording-speech")
+    // Starting takes the place of the line and the time, so nothing moves when they come.
+    let running = WidgetSize.of(s)
+    s.openingMicrophone = true
+    #expect(WidgetSize.of(s) == running)
+    try capture(s, "07-recording-starting")
+    s.openingMicrophone = false
     s.quietMicrophone = "MacBook Pro Microphone"
     #expect(WidgetSize.of(s).height == 86)
     try capture(s, "08-recording-quiet")

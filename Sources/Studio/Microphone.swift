@@ -3,13 +3,16 @@ import AudioToolbox
 import CoreAudio
 import Synchronization
 
-/// One open input device. `Recorder` opens, starts, asks and stops it on its own queue.
+/// One open input device. Making it prepares it, and no audio flows until it is started.
+/// Safe from any thread, so that it can be closed away from the one that opens the next.
 protocol Microphone: AnyObject {
   var name: String? { get }
   /// What it delivers. Set once it is open.
   var format: AVAudioFormat { get }
   /// False once the device is gone, has stopped, or has another format.
   var isRunning: Bool { get }
+  /// Prepared, not started, and the device is still as it was.
+  var isReady: Bool { get }
   /// `heard` is never called from the real-time thread, and one call at a time.
   func start(_ heard: @escaping (AVAudioPCMBuffer) -> Void) throws
   /// Hands on what has arrived and has not been heard yet. Safe from any thread, and it asks
@@ -30,9 +33,10 @@ final class HALMicrophone: Microphone {
   private var unit: AudioUnit?
   private var ring: AudioRing?
   private let ringLock = NSLock()
+  private let lock = NSLock()  // The unit. Never taken on the real-time or the main thread.
   /// Where Core Audio puts each slice. Allocated once, for the real-time thread.
   private var scratch: AVAudioPCMBuffer?
-  /// What the device said when the unit was started.
+  /// What the device said when the unit was prepared or started.
   private var rate = 0.0, channels: UInt32 = 0
   private var listeners: [(AudioObjectID, AudioObjectPropertyAddress)] = []
   private var token: UInt = 0
@@ -78,6 +82,9 @@ final class HALMicrophone: Microphone {
         AURenderCallbackStruct(
           inputProc: Self.input, inputProcRefCon: Unmanaged.passUnretained(self).toOpaque()))
       try configure(unit)
+      // Initialized and not started: no audio flows, and a press only has to start it.
+      try Self.check(AudioUnitInitialize(unit))
+      (rate, channels) = deviceFormat()
       watch(followsMac, changed)
     } catch {
       stop()
@@ -112,19 +119,21 @@ final class HALMicrophone: Microphone {
   }
 
   func start(_ heard: @escaping (AVAudioPCMBuffer) -> Void) throws {
-    guard let unit else { throw CancellationError() }
-    // Starting can itself put a Bluetooth microphone in another mode.
-    for attempt in 1...3 {
-      let ring = AudioRing(format, heard: heard)
-      ringLock.withLock { self.ring = ring }
-      try Self.check(AudioUnitInitialize(unit))
-      try Self.check(AudioOutputUnitStart(unit))
-      (rate, channels) = deviceFormat()
-      if attempt == 3 || rate == 0 || rate == format.sampleRate { return }
-      AudioOutputUnitStop(unit)
-      AudioUnitUninitialize(unit)
-      ring.flush()
-      try configure(unit)
+    try lock.withLock {
+      guard let unit else { throw CancellationError() }
+      // Starting can itself put a Bluetooth microphone in another mode.
+      for attempt in 1...3 {
+        let ring = AudioRing(format, heard: heard)
+        ringLock.withLock { self.ring = ring }
+        try Self.check(AudioOutputUnitStart(unit))
+        (rate, channels) = deviceFormat()
+        if attempt == 3 || rate == 0 || rate == format.sampleRate { return }
+        AudioOutputUnitStop(unit)
+        AudioUnitUninitialize(unit)
+        ring.flush()
+        try configure(unit)
+        try Self.check(AudioUnitInitialize(unit))
+      }
     }
   }
   private static let input: AURenderCallback = { refCon, flags, time, bus, frames, _ in
@@ -146,12 +155,19 @@ final class HALMicrophone: Microphone {
   func flush() { ringLock.withLock { ring }?.flush() }
 
   var isRunning: Bool {
-    guard let unit, !stopped.load(ordering: .acquiring) else { return false }
-    var running: UInt32 = 0, size = UInt32(MemoryLayout<UInt32>.size)
-    AudioUnitGetProperty(
-      unit, kAudioOutputUnitProperty_IsRunning, kAudioUnitScope_Global, 0, &running, &size)
+    lock.withLock {
+      guard let unit else { return false }
+      var running: UInt32 = 0, size = UInt32(MemoryLayout<UInt32>.size)
+      AudioUnitGetProperty(
+        unit, kAudioOutputUnitProperty_IsRunning, kAudioUnitScope_Global, 0, &running, &size)
+      return running != 0 && unchanged
+    }
+  }
+  var isReady: Bool { lock.withLock { unit != nil && unchanged } }
+  private var unchanged: Bool {
     var alive: UInt32 = 0
-    guard running != 0, Self.read(device, kAudioDevicePropertyDeviceIsAlive, into: &alive), alive != 0
+    guard !stopped.load(ordering: .acquiring),
+      Self.read(device, kAudioDevicePropertyDeviceIsAlive, into: &alive), alive != 0
     else { return false }
     return deviceFormat() == (rate, channels)
   }
@@ -217,6 +233,10 @@ final class HALMicrophone: Microphone {
   }
 
   func stop() {
+    lock.withLock { close() }
+    flush()
+  }
+  private func close() {
     for (object, address) in listeners {
       var address = address
       AudioObjectRemovePropertyListener(
@@ -231,7 +251,6 @@ final class HALMicrophone: Microphone {
       AudioComponentInstanceDispose(unit)
     }
     unit = nil
-    flush()
   }
 
   private static func check(_ status: OSStatus) throws {
