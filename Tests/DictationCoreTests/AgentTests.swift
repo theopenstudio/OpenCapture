@@ -271,10 +271,54 @@ struct AgentTests {
     #expect(PasteStyle.of("com.apple.Terminal").steps(text, files: files) == [
       .text("Make this "), .path(1), .text(" red and this "), .path(2), .text(" big."),
     ])
+    let linked = text + "\n\n[image 1] /a/1.png\n[image 2] /a/2.png"
     #expect(PasteStyle.of("com.example.unknown").steps(text, files: files) == [
-      .text(text + "\n\n[image 1] /a/1.png\n[image 2] /a/2.png")
+      .text(linked), .picture(1), .picture(2),
     ])
-    #expect(PasteStyle.of(nil) == .links)
+    #expect(PasteStyle.of("com.microsoft.VSCode").steps(text, files: files) == [.text(linked)])
+  }
+  @Test func everyAppIsInItsGroup() {
+    for app in [
+      "com.anthropic.claudefordesktop", "com.openai.codex", "com.openai.chat", "com.t3tools.t3code",
+      "com.tinyspeck.slackmacgap",
+    ] { #expect(PasteStyle.of(app) == .pictures, "\(app)") }
+    for app in [
+      "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty",
+      "dev.warp.Warp-Stable", "net.kovidgoyal.kitty", "org.alacritty", "com.github.wez.wezterm",
+    ] {
+      #expect(PasteStyle.of(app) == .paths, "\(app)")
+      #expect(PasteStyle.of(app, linksOnly: true) == .paths, "\(app)")
+    }
+    for app in [
+      "com.microsoft.VSCode", "com.microsoft.VSCodeInsiders", "com.todesktop.230313mzl4w4u92",
+      "com.exafunction.windsurf", "dev.zed.Zed", "com.apple.dt.Xcode", "com.jetbrains.intellij",
+      "com.jetbrains.pycharm.ce", "com.google.android.studio", "com.sublimetext.4",
+    ] { #expect(PasteStyle.of(app) == .links, "\(app)") }
+    // A browser depends on the website, so it gets both.
+    for app in [
+      "com.apple.Safari", "com.google.Chrome", "org.mozilla.firefox", "company.thebrowser.Browser",
+      "com.apple.Notes",
+    ] { #expect(PasteStyle.of(app) == .linkedPictures, "\(app)") }
+    #expect(PasteStyle.of(nil) == .linkedPictures)
+    // Links chosen in Settings: no app but a terminal gets anything else.
+    for app in ["com.anthropic.claudefordesktop", "com.apple.Safari", nil] {
+      #expect(PasteStyle.of(app, linksOnly: true) == .links)
+    }
+  }
+  @Test func aVideoOnlyGoesAsAFileToAnAppThatTakesIt() {
+    let files = [(number: 1, path: "/a/1.png"), (number: 2, path: "/a/2.mp4")]
+    #expect(PasteStyle.pictures.steps("", files: files) == [.picture(1), .picture(2)])
+    #expect(PasteStyle.linkedPictures.steps("", files: files) == [
+      .text("[image 1] /a/1.png\n[image 2] /a/2.mp4"), .picture(1),
+    ])
+  }
+  @Test func chosenFilesGoByThemselves() {
+    let paths = ["/a/1.png", "/a/2.mp4"]
+    #expect(PasteStyle.pictures.steps(files: paths) == [.picture(0), .picture(1)])
+    #expect(PasteStyle.linkedPictures.steps(files: paths) == [.picture(0), .picture(1)])
+    #expect(PasteStyle.paths.steps(files: paths) == [.path(0), .text(" "), .path(1)])
+    #expect(PasteStyle.links.steps(files: paths) == [.text("/a/1.png\n/a/2.mp4")])
+    #expect(PasteStyle.links.steps(files: []) == [])
   }
   @Test func picturesWithoutWordsOrMarkersStillPaste() {
     #expect(PasteStyle.pictures.steps("", files: files) == [.picture(1), .picture(2)])
@@ -287,6 +331,8 @@ struct AgentTests {
       .text("Look"), .text(" "), .path(1), .text(" "), .path(2),
     ])
     #expect(PasteStyle.links.steps("Look", files: []) == [.text("Look")])
+    #expect(PasteStyle.linkedPictures.steps("Look", files: []) == [.text("Look")])
+    #expect(PasteStyle.linkedPictures.steps("", files: []) == [])
     // A number that is not on the shelf is ordinary text.
     #expect(PasteStyle.paths.steps("See [image 9]", files: []) == [.text("See [image 9]")])
   }

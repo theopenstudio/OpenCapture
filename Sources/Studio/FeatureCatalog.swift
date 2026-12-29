@@ -210,7 +210,9 @@ enum FeatureCatalog {
       summary:
         "Click in the text box of an AI app. Hold {dictate} and talk. Hold {highlight} as well and circle what you mean. Let go, and your words and pictures are pasted.",
       highlights: [
-        "It works in the Claude and ChatGPT apps, and in coding agents in a terminal.",
+        "The Claude, ChatGPT, Codex, T3 Code and Slack apps get your words with numbers for the pictures, then the pictures. A terminal gets the paths of the files.",
+        "Browsers and other apps get your words, a link to each file and then the pictures. Code editors get the words and links only.",
+        "Rather have links? Choose **Links** next to **Pictures arrive as** in **Settings → Highlight**.",
         "You can decide halfway. What you said before the first circle is in the prompt too.",
         "Circle nothing and it is an ordinary dictation, also when highlighting was on.",
         "Turn off **Paste when I let go** in **Settings → Highlight** to check each prompt first.",
@@ -454,6 +456,7 @@ enum FeatureCatalog {
       highlights: [
         "It is there for 5 seconds after a paste. Change that with **Time to undo** in **Settings → General**.",
         "It only undoes when the text box is still as OpenCapture left it.",
+        "It takes back dictated words. After a prompt with pictures, use the app's own undo.",
         "Some apps cannot confirm a paste. There, use the app's own undo.",
       ],
       intents: ["undo", "remove pasted text", "pasted in the wrong place"],

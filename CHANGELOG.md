@@ -8,6 +8,14 @@
 - When a recording that captured something ends, the shelf under the camera drops down and shows what was saved, with a switch between **Last recording** and **All**. Turn it off with **Drop the shelf after a recording** in **Settings → Screen Snap**. You can also open the shelf during a recording.
 - ⌃⇧A, ⌃⇧W and ⌃⇧S work from the start of a hands-free dictation, not only after the first circle.
 
+## 1.32.4
+
+- A prompt with pictures now pastes the pictures themselves in many more places. T3 Code and Slack get your words with `[image 1]` markers and then each picture, like Claude and ChatGPT. Web browsers and other apps get your words with a link to each file and then the pictures, so nothing is lost when an app ignores them. These new places were not tried by hand yet.
+- Code editors such as VS Code, Cursor, Zed, Xcode and the JetBrains apps still get links only, because a picture pasted there can be written into your project. Terminals still get paths.
+- **Paste** in the working space follows the same rules. In a code editor it now pastes the paths, and in an app OpenCapture does not know, a picture goes without its file link, so a plain text box no longer gets a path from it.
+- Choose **Links** next to **Pictures arrive as** under **Settings → Highlight** to get links instead of pictures. Terminals keep getting paths.
+- After a prompt with pictures is pasted, **Undo Last Paste** is no longer offered. Before, it could still try to take out the dictation you pasted just before.
+
 ## 1.32.3
 
 - The highlight key is **⇧** now. Hold it while you record and draw. It was ⌃. A key you chose yourself stays. If ⇧ is part of your recording keys, the first free of ⌃, ⌥, ⌘ and fn is used.

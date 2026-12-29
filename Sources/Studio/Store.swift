@@ -3,6 +3,8 @@ import AppKit
 import DictationCore
 import SwiftUI
 
+enum PictureArrival: String, Codable { case pictures, links }
+
 struct Preferences: Codable {
   var showMenuBarIcon: Bool?
   var diagnosticLogging: Bool?
@@ -50,6 +52,8 @@ struct Preferences: Codable {
   /// Off stops the shelf from dropping by itself after a recording.
   var shelfDrops: Bool?
   var forgetsPrompts: Bool?
+  /// How the pictures of a prompt are pasted. Nil is as pictures.
+  var pictureArrival: PictureArrival?
   /// How many pictures, videos and Magic Captures stay, and for how many days. Nil is the standard,
   /// 0 is no limit. See Clearing.swift.
   var holdCount: Int?

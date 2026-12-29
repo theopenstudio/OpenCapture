@@ -90,17 +90,21 @@ Sometimes the prompt opens above the Dock and waits instead: when there is no te
 
 How the pictures arrive depends on the app:
 
-| App | What it receives |
-|---|---|
-| Claude and ChatGPT desktop apps | Your words with `[image 1]` markers, then each picture. Only the pictures if you said nothing. |
-| Terminals, for Claude Code and Codex CLI | Words and picture paths in order. The agent attaches each picture inside the sentence. |
-| Anything else, including websites | Your words, then a link to each picture file. An agent running on this Mac can open the links. A website cannot. |
+| App | What it receives | Tried by hand |
+|---|---|---|
+| Claude, ChatGPT and Codex desktop apps | Your words with `[image 1]` markers, then each picture. Only the pictures if you said nothing. | Claude and ChatGPT, before 1.32.4, when the picture went as a file only. Not since. |
+| T3 Code and Slack | The same. | Not yet. |
+| Terminals, for Claude Code and Codex CLI | Words and picture paths in order. The agent attaches each picture inside the sentence. | Yes. |
+| Code editors, such as VS Code, Cursor, Zed, Xcode and the JetBrains apps | Your words, then a link to each file. No picture, because one pasted there can be written into your project. | Not yet. |
+| Web browsers and every other app | Your words, then a link to each file, then each picture. A video is only linked. | Not yet. |
 
-These paste orders were checked by hand on 27 December 2026 with the Claude and ChatGPT apps, Claude Code 2.1.358 and Codex CLI 0.180.0. **Copy** puts the words and links on the clipboard for any other case.
+A picture goes as image data, like a screenshot on the clipboard. In the apps of the first two rows it goes with its file too, so it keeps its name. Elsewhere it does not, because a plain text box types a file's path. A box that takes text only ignores the image data, so you keep the words and links. A website or an app that takes pictures attaches them, and the links are then left in your words. An agent running on this Mac can open a link. A website cannot.
+
+The rows that say **Yes** and **Claude and ChatGPT** were checked by hand on 27 December 2026, with Claude Code 2.1.358 and Codex CLI 0.180.0. The rest rests on how each app reads the clipboard: the source of T3 Code, Chromium and WebKit, and a test with a Mac text box. Rather have links everywhere? Choose **Links** next to **Pictures arrive as** under **Settings → Highlight**. Terminals keep getting paths. **Copy** puts the words and links on the clipboard for any other case.
 
 Pictures need **Screen Recording** permission. Without it, OpenCapture still keeps your words. If no words were heard, the prompt says so and names the microphone that was used. OpenCapture takes a picture of the screen only when you close a circle in a dictation or take a [snap](#screen-snap). Pictures are saved in `~/.openspeech/shelf`, readable only by you. Since 1.13.0 every Magic Capture is kept in the [Drive](#drive-everything-you-captured) with its words and pictures, so a link you gave an agent goes on working for as long as it is kept. Old ones that are not pinned go to the Trash, see [How long captures stay](#how-long-captures-stay). **Clear** throws away a prompt you have not copied or pasted. Turn off **Keep Magic Captures in the Drive** under **Settings → Highlight** to have pictures deleted after 24 hours instead, as before. OpenCapture uploads nothing. The app you paste into may.
 
-If a window or the clipboard changes while pasting, OpenCapture stops and keeps the prompt.
+If a window or the clipboard changes while pasting, OpenCapture stops and keeps the prompt. **Undo Last Paste** takes back dictated words only. After a prompt with pictures, use the app's own undo.
 
 ### Capture while you talk
 
