@@ -74,10 +74,13 @@ h1.strips { font-size: var(--h1); }
 .top > * { pointer-events: auto; }
 .top .name { display: flex; align-items: center; gap: .55em; margin-right: auto; text-decoration: none; min-height: 44px; padding: 0 16px 0 8px; border-radius: 99px; background: var(--pill); color: #f1f5f1; }
 .top .name img { width: 30px; height: 30px; }
+/* the tagline: small and quiet, by the name here and in the footer, nowhere else */
+.top .name span { display: flex; align-items: baseline; gap: .6em; white-space: nowrap; }
+.top .name small { font-size: .9375rem; font-weight: 400; color: #bccabf; }
 .top .capsule { min-height: 44px; display: inline-flex; align-items: center; padding: 0 18px; border-radius: 99px; background: var(--pill); color: #f1f5f1; text-decoration: none; white-space: nowrap; transition: background-color .16s; }
 .top .capsule.main { background: var(--paper); color: var(--ink); box-shadow: 0 0 0 1px #0002, 0 6px 16px -8px #0009; }
 @media (hover: hover) { .top .capsule:hover, .top .name:hover { background: #000; } .top .capsule.main:hover { background: #fff; } }
-@media (max-width: 640px) { .top { gap: 8px; padding-block: 10px; } .top .source { display: none; } }
+@media (max-width: 640px) { .top { gap: 8px; padding-block: 10px; } .top .source { display: none; } .top .name span { flex-direction: column; gap: 0; line-height: 1.15; } .top .name small { font-size: .875rem; } }
 /* the narrowest phones: the name and the download still stand side by side */
 @media (max-width: 360px) { .top { padding-inline: 12px; font-size: 1rem; } .top .capsule { padding: 0 13px; } .top .name { padding-right: 12px; white-space: nowrap; } }
 

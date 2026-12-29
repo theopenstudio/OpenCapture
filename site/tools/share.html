@@ -9,9 +9,12 @@
   html, body { width: 1200px; height: 630px; overflow: hidden; }
   body { position: relative; background: var(--forest) url(../img/tile-forest.avif); }
   .cut { display: block; height: auto; }
-  .logo { position: absolute; z-index: 4; filter: drop-shadow(0 10px 14px rgb(0 0 0 / .45)); }
-  .strips { position: absolute; z-index: 5; }
-  .strips .strip { font-size: 92px; }
+  /* flat dark green, torn like the paper: the drop beside the name on one line, the tagline small under it */
+  .card { position: absolute; z-index: 5; left: 262px; top: 196px; width: 680px; height: 270px; display: flex; align-items: center; justify-content: center; gap: 26px; filter: drop-shadow(0 10px 14px rgb(0 0 0 / .5)); transform: rotate(-1deg); }
+  .card::before { content: ''; position: absolute; inset: 0; background: #1f4733; -webkit-mask: url(../img/strip-3.avif) 0 0 / 100% 100%; mask: url(../img/strip-3.avif) 0 0 / 100% 100%; }
+  .card img { position: relative; width: 84px; }
+  .card p { position: relative; color: #f1f5f1; font: 600 76px/1 var(--type); letter-spacing: -.01em; }
+  .card small { display: block; margin-top: 14px; font-size: 34px; font-weight: 400; color: #c5d3c8; }
 </style>
 </head>
 <body>
@@ -25,7 +28,6 @@
   <img class="cut" src="../img/man-gent3.avif" alt="" style="width:300px; left:40px; top:150px; transform:none; z-index:3">
   <img class="cut" src="../img/man-hold.avif" alt="" style="width:196px; left:960px; top:40px; transform:none; z-index:3">
   <img class="cut" src="../img/drop.avif" alt="" style="width:76px; left:1024px; top:143px; z-index:4">
-  <img class="logo" src="../img/icon.avif" alt="" style="width:330px; left:435px; top:26px">
-  <h1 class="strips" style="left:245px; top:378px"><span class="strip s4" style="--r:-1.6deg">Capture everything.</span> <span class="strip s2" style="--r:1.2deg; --in:120px">As it comes.</span></h1>
+  <div class="card"><img src="../img/drop.avif" alt=""><p>OpenCapture<small>Say it.</small></p></div>
 </body>
 </html>

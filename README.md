@@ -2,7 +2,9 @@
 
 <img src="Resources/Brand/logo.png" width="100" alt="OpenCapture logo">
 
-**Say it, circle it, snap it or film it. Then use it anywhere. For Apple Silicon Macs, open source, and all of it on your Mac.**
+Say it.
+
+**Talk, snap, film or circle anything on your screen, then use it anywhere. For Apple Silicon Macs, open source, and all of it on your Mac.**
 
 **Free and open source for anybody ([MIT](LICENSE)). [opencapture.io](https://opencapture.io)**
 
