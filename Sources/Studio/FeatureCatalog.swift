@@ -804,10 +804,9 @@ extension WidgetTip {
     switch self {
     case .held: return "edit-prompt"
     case .speech: return "hands-free"
-    case .magic: return "magic-capture"
     case .snap: return "snap-picture"
     case .settings: return "quick-settings"
-    case .feedback: return "feedback"
+    case .highlight: return "magic-capture"
     }
   }
 }

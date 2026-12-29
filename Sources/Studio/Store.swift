@@ -139,6 +139,9 @@ enum Page: String, CaseIterable {
   var keepsPrompt = false
   /// Agent mode: talk and circle things. The result waits on the shelf.
   @Published var agentTake = false
+  /// Highlighting: kept on with the circle beside the pill, or on while its key is held.
+  @Published var highlightOn = false
+  @Published var highlightHeld = false
   @Published var circles = 0
   // A hands-free Magic Capture with pictures and videos. See Session.swift.
   @Published var captured = [Captured]()

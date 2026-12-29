@@ -76,8 +76,8 @@ import Testing
     size(s, 260, 74)
     try capture(s, "02-open")
     for (tip, name) in [
-      (WidgetTip.speech, "speech"), (.magic, "magic"), (.snap, "snap"), (.settings, "settings"),
-      (.feedback, "feedback"),
+      (WidgetTip.speech, "speech"), (.snap, "snap"), (.settings, "settings"),
+      (.highlight, "highlight"),
     ] {
       try capture(s, "03-tip-" + name, tip: tip)
     }
@@ -105,8 +105,7 @@ import Testing
     s.widgetHovered = true
     size(s, 380, 74)
     try capture(s, "06-held-open")
-    try capture(s, "06-held-open-magic-tip", tip: .magic)
-    try capture(s, "06-held-open-feedback-tip", tip: .feedback)
+    try capture(s, "06-held-open-highlight-tip", tip: .highlight)
     s.showsQuickSettings = true
     size(s, 380, QuickSettings.height + 48)
     try capture(s, "22-held-settings")
