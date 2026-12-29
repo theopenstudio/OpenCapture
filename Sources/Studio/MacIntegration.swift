@@ -369,8 +369,10 @@ final class Keys {
   /// Words on the result card are being changed, so the cancel keys are ours.
   var changing: () -> Bool = { false }
   var onSession: (SessionShortcut.Pick, Bool) -> Void = { _, _ in }
-  /// The modifiers now held down, for the key check during setup.
+  /// The modifiers now held down, and other keys going down and up, so the tour can light up
+  /// its key caps. Set only while the tour runs.
   var onModifiers: ((Int) -> Void)?
+  var onKey: ((Int, Bool) -> Void)?
   var bindings = BindingKey.defaults
   var phase: () -> Phase = { .idle }
   var onAction: (Action) -> Void = { _ in }
@@ -424,6 +426,9 @@ final class Keys {
         DispatchQueue.main.async { report(mods) }
       }
       let code = Int(event.getIntegerValueField(.keyboardEventKeycode))
+      if type == .keyDown || type == .keyUp, let report = keys.onKey {
+        DispatchQueue.main.async { report(code, type == .keyDown) }
+      }
       if type == .keyUp, keys.ignoreUp == code {
         keys.ignoreUp = nil
         return nil
