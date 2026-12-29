@@ -52,8 +52,13 @@ struct ShelfLeave {
   /// Where it was, when it shrank away from a resting pointer. That is not the pointer leaving.
   private var was: NSRect?
   private var hidden = false, released: Double?
+  /// Whether the pointer has been on it. VoiceOver opens the shelf with the pointer elsewhere, and
+  /// a pointer that never came cannot leave.
+  private var visited: Bool
+  init(visited: Bool = true) { self.visited = visited }
 
   mutating func grows(to frame: NSRect, pointer: NSPoint) {
+    if Self.holds(frame, pointer) { visited = true }
     if let place, Self.holds(place, pointer), !Self.holds(frame, pointer) { was = place }
     place = frame
   }
@@ -69,9 +74,11 @@ struct ShelfLeave {
     }
     guard let place else { return .stay }
     if Self.holds(place, pointer) {
-      was = nil
+      (was, visited) = (nil, true)
       return .stay
     }
+    // Nothing was dragged out of it, so a click elsewhere just closes it.
+    if !visited { return pressed ? .close : .stay }
     if let was, Self.holds(was, pointer) { return .stay }
     hidden = pressed
     return pressed ? .hide : .close
@@ -243,7 +250,7 @@ final class ShelfPanel: NSPanel {
     guard !isOpen, studio.snapState == .off else { return }
     stop()
     isOpen = true
-    leave = ShelfLeave()
+    leave = ShelfLeave(visited: pointerInside)
     opens += 1
     let lip = housing?.height ?? 0
     // It starts as a sliver and drops to the height its contents ask for.
@@ -388,6 +395,8 @@ struct ShelfDrop: View {
     .frame(width: CameraPlace.width)
     .background(.black, in: UnevenRoundedRectangle(bottomLeadingRadius: 20, bottomTrailingRadius: 20))
     .foregroundStyle(.white).environment(\.colorScheme, .dark)
+    .accessibilityElement(children: .contain)
+    .accessibilityAction(.escape) { close() }
   }
   private func strip(_ snaps: [Snap]) -> some View {
     HStack(alignment: .top, spacing: 9) {

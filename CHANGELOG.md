@@ -5,6 +5,7 @@
 - The shelf under the camera goes away as soon as the pointer leaves it. It used to wait about half a second.
 - Drag a snap out of the shelf and the shelf gets out of the way while you are still dragging. It used to stay until you let go.
 - The shelf opens with the snaps it already knows and reads your folders afterwards, so many snaps no longer hold it up. It drops down a little faster.
+- Opened with VoiceOver, the shelf stays open until you close it with Escape, use it or click elsewhere. It used to close by itself because the pointer was not on it.
 
 ## 1.25.1
 

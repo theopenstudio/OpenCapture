@@ -75,6 +75,31 @@ import Testing
     #expect(leave.look(pointer: low, pressed: false, now: 2) == .stay)
     #expect(leave.look(pointer: below, pressed: false, now: 3) == .close)
   }
+  @Test func aShelfOpenedWithoutThePointerWaitsForItOrForAClick() {
+    var leave = ShelfLeave(visited: false)
+    leave.grows(to: open, pointer: below)
+    #expect(leave.look(pointer: below, pressed: false, now: 1) == .stay)
+    #expect(leave.look(pointer: below, pressed: false, now: 60) == .stay)
+    var clicked = leave
+    #expect(clicked.look(pointer: below, pressed: true, now: 61) == .close)
+    #expect(leave.look(pointer: within, pressed: false, now: 61) == .stay)
+    #expect(leave.look(pointer: below, pressed: false, now: 62) == .close)
+  }
+  @Test func voiceOverCanOpenTheShelfWithThePointerElsewhere() async throws {
+    let b = SnapBench()
+    defer { b.end() }
+    _ = try b.s.snaps.add(snapImage())
+    let screen = NSRect(x: -5000, y: -5000, width: 1000, height: 700)
+    let shelf = ScreenShelf(
+      studio: b.s, screen: screen, housing: nil,
+      pointer: { NSPoint(x: screen.midX, y: screen.minY) }, pressed: { false }, show: { _ in })
+    defer { shelf.remove() }
+    shelf.update()
+    shelf.open()
+    try await b.until { shelf.place != nil }
+    shelf.check()
+    #expect(shelf.isOpen)
+  }
   /// The shelf of a display, with a pointer the test moves. Its panel is never put on screen.
   @Test func aShelfDraggedOutOfCanBeOpenedAgain() async throws {
     let b = SnapBench()
