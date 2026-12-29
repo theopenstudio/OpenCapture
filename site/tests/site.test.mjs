@@ -94,8 +94,9 @@ test('version, address and size agree between site.json and the page', () => {
   assert.ok(url.includes(`/v${version}/`) && url.includes(`-${version}-`), 'download address is for another version');
   for (const f of ['index.html', 'llms.txt']) {
     const s = read(f).replace(/<svg[\s\S]*?<\/svg>/g, ''); // drawings are full of numbers
-    for (const m of s.matchAll(/\d+\.\d+\.\d+/g)) assert.equal(m[0], version, `${f} names version ${m[0]}`);
-    for (const m of s.matchAll(/\d+\.\d\d GB/g)) assert.equal(m[0], size, `${f} names size ${m[0]}`);
+    for (const m of s.matchAll(/\d+\.\d+\.\d+/g)) assert.ok([version, site.waiting.version].includes(m[0]), `${f} names version ${m[0]}`);
+    const sizes = [size, site.rewriting.download, ...site.memory.map(r => r.download)];
+    for (const m of s.matchAll(/\d+\.\d\d GB/g)) assert.ok(sizes.includes(m[0]), `${f} names size ${m[0]}`);
     for (const m of s.matchAll(/https:\/\/[^\s"')]+\/releases\/download\/[^\s"')]+/g)) assert.equal(m[0], url, `${f} has another download address`);
   }
   const downloads = tags(index, 'a').filter(t => /\sdata-download\b/.test(t));
@@ -103,6 +104,34 @@ test('version, address and size agree between site.json and the page', () => {
   for (const t of downloads) assert.equal(attr(t, 'href'), url);
   assert.ok(visible(index).includes(`Download OpenCapture ${version}`));
   assert.ok(visible(index).includes(size));
+});
+
+test('every download button carries the GitHub mark', () => {
+  const links = [...uncomment(index).matchAll(/<a\s[^>]*>[\s\S]*?<\/a>/g)].map(m => m[0]);
+  const downloads = links.filter(a => /\sdata-download\b|data-cta="header_download"/.test(a.match(/<a[^>]*>/)[0]));
+  assert.equal(downloads.length, 3);
+  for (const a of downloads) assert.match(a, /<svg class="gh" aria-hidden="true"><use href="#gh"\/><\/svg>/, a);
+  assert.match(index, /<symbol id="gh" viewBox="0 0 98 96">/);
+});
+
+test('the repository is linked in the hero, at the end and in the open section', () => {
+  const block = id => uncomment(index).match(new RegExp(`<section id="${id}"[\\s\\S]*?</section>`))[0];
+  for (const [id, cta] of [['catch', 'hero_github'], ['get', 'final_github'], ['open', 'open_github']]) {
+    const link = tags(block(id), 'a').find(a => attr(a, 'data-cta') === cta);
+    assert.equal(link && attr(link, 'href'), 'https://github.com/theopenstudio/OpenCapture', `${id} has no link to the code`);
+  }
+});
+
+test('the memory numbers on the page are the ones in site.json', () => {
+  const rows = [...index.match(/<table[\s\S]*?<\/table>/)[0].matchAll(/<th role="rowheader" scope="row">([^<]*)<\/th><td[^>]*>([^<]*)<\/td><td[^>]*><span class="gb" style="--gb:([\d.]+)"><span><i><\/i><\/span>([\d.]+) GB</g)];
+  assert.deepEqual(rows.map(([, model, download, bar, said]) => {
+    assert.equal(bar, said, `the strip for ${model} does not fit its number`);
+    return { model: decode(model), download, peakGB: Number(said) };
+  }), site.memory);
+  const llms = read('llms.txt');
+  for (const r of site.memory) assert.match(llms, new RegExp(`${r.model.replace(/\./g, '\\.')}.*${r.peakGB} GB`), `llms.txt and site.json differ for ${r.model}`);
+  const words = visible(index).replace(/\s+/g, ' ');
+  for (const n of [site.rewriting.download, `${site.rewriting.addsGB} GB`, `${site.waiting.memoryGB} GB`, `${site.waiting.activityMonitorGB} GB`, site.waiting.version]) assert.ok(words.includes(n), `the page does not say ${n}`);
 });
 
 const ld = () => JSON.parse(index.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph'];
@@ -115,6 +144,13 @@ test('the head agrees with site.json', () => {
   assert.equal(app.fileSize, site.release.size);
   assert.equal(app.offers.price, 0);
   assert.equal(app.operatingSystem, 'macOS 15 or later');
+  assert.equal(app.isAccessibleForFree, true);
+  assert.match(app.memoryRequirements, /^10 GB of memory or more/);
+  const code = ld().find(n => n['@type'] === 'SoftwareSourceCode');
+  assert.equal(code.codeRepository, app.sameAs);
+  assert.equal(code.targetProduct['@id'], app['@id']);
+  for (const n of ['description', 'og:description', 'twitter:description']) assert.match(meta(n), /open source Mac app on GitHub/);
+  assert.equal(meta('description'), app.description);
   assert.ok(!('aggregateRating' in app) && !('review' in app), 'no ratings');
   const home = site.address + '/';
   assert.equal(attr(tags(index, 'link').find(t => attr(t, 'rel') === 'canonical'), 'href'), home);

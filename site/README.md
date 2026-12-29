@@ -38,6 +38,11 @@ Then open http://localhost:4173. Add `?still` to see the page without motion.
 4. Check the claims on the page against the new release, then run the check. It fails where
    `index.html` and `site.json` disagree.
 
+The talking face from commit 01b441e (the speech icon in `index.html`, `js/pill.js` and `css/pill.css`)
+goes in when the public version has it.
+
+The memory numbers are in `site.json` too. Measure them again for a new release.
+
 If you change a question or an answer, change it in the JSON-LD too. The check compares them.
 
 ## Pictures
