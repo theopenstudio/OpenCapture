@@ -391,6 +391,12 @@ struct Options: View {
             s.library.preferences.magicPaste = $0
             s.save()
           }))
+      SettingRow("Pictures arrive as", "Terminals always get paths. Code editors always get links") {
+        Choices(
+          "Pictures arrive as",
+          selection: saved({ $0.pictureArrival ?? .pictures }, { $0.pictureArrival = $1 }),
+          [(PictureArrival.pictures, "Pictures"), (.links, "Links")])
+      }
     }
     SettingGroup("What is kept") {
       SettingSwitch(

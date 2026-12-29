@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.32.2
+
+- A prompt with pictures now pastes the pictures themselves in many more places. T3 Code and Slack get your words with `[image 1]` markers and then each picture, like Claude and ChatGPT. Web browsers and other apps get your words with a link to each file and then the pictures, so nothing is lost when an app ignores them. These new places were not tried by hand yet.
+- Code editors such as VS Code, Cursor, Zed, Xcode and the JetBrains apps still get links only, because a picture pasted there can be written into your project. Terminals still get paths.
+- **Paste** in the working space follows the same rules. In a code editor it now pastes the paths, and in an app OpenCapture does not know, a picture goes without its file link, so a plain text box no longer gets a path from it.
+- Choose **Links** next to **Pictures arrive as** under **Settings → Highlight** to get links instead of pictures. Terminals keep getting paths.
+- After a prompt with pictures is pasted, **Undo Last Paste** is no longer offered. Before, it could still try to take out the dictation you pasted just before.
+
 ## 1.31.0
 
 - One recorder with fewer buttons. The widget now has **Speech**, **Screen** and **Settings**. **Magic Capture** is no longer a separate way to record: it is a switch, in the circle beside the widget.

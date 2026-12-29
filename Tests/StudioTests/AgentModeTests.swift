@@ -206,6 +206,122 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
   }
 
   // MARK: Pasting
+
+  /// Keeps what was on the clipboard at each paste, and what a plain text box makes of it.
+  private final class Reader: PromptTarget {
+    let bundle: String?, board: NSPasteboard
+    var types = [Set<String>](), typed = [String](), leaveAfter = Int.max
+    init(_ bundle: String, _ board: NSPasteboard) {
+      self.bundle = bundle
+      self.board = board
+    }
+    func isCurrent() -> Bool { types.count < leaveAfter }
+    func paste() {
+      let own: [NSPasteboard.PasteboardType] = [.string, .fileURL, .png]
+      let item = board.pasteboardItems?.first
+      types.append(Set(own.filter { item?.types.contains($0) == true }.map(\.rawValue)))
+      let box = NSTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 200))
+      box.isRichText = false
+      box.readSelection(from: board)
+      typed.append(box.string)
+    }
+  }
+  private let text = NSPasteboard.PasteboardType.string.rawValue
+  private let file = NSPasteboard.PasteboardType.fileURL.rawValue
+  private let png = NSPasteboard.PasteboardType.png.rawValue
+  private func pasted(
+    into bundle: String, _ board: NSPasteboard, folder: URL, linksOnly: Bool = false,
+    leaveAfter: Int = .max
+  ) async throws -> (Reader, Bool) {
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let shots = try [shot(1, in: folder), shot(2, in: folder)]
+    let style = PasteStyle.of(bundle, linksOnly: linksOnly)
+    let target = Reader(bundle, board)
+    target.leaveAfter = leaveAfter
+    let done = await PromptPaste.run(
+      style.steps(
+        "Make [image 1] and [image 2] red",
+        files: shots.map { (number: $0.number, path: $0.url.path) }),
+      style: style, files: Dictionary(uniqueKeysWithValues: shots.map { ($0.number, $0.url) }),
+      target: target, board: board, wait: { _ in })
+    return (target, done)
+  }
+  @Test func eachKindOfAppGetsItsClipboardTypes() async throws {
+    let root = temporaryFolder(), board = board()
+    defer { try? FileManager.default.removeItem(at: root); board.releaseGlobally() }
+    board.clearContents()
+    board.setString("mine", forType: .string)
+    let known = try await pasted(into: "com.t3tools.t3code", board, folder: root).0
+    #expect(known.types == [[text], [file, png], [file, png]])
+    let browser = try await pasted(into: "com.google.Chrome", board, folder: root).0
+    #expect(browser.types == [[text], [png], [png]])
+    let editor = try await pasted(into: "com.microsoft.VSCode", board, folder: root).0
+    #expect(editor.types == [[text]])
+    let terminal = try await pasted(into: "com.apple.Terminal", board, folder: root).0
+    #expect(terminal.types == Array(repeating: [text], count: 5))
+    #expect(board.string(forType: .string) == "mine")
+  }
+  @Test func aTextBoxInAnUnknownAppGetsNothingFromThePictures() async throws {
+    let root = temporaryFolder(), board = board()
+    defer { try? FileManager.default.removeItem(at: root); board.releaseGlobally() }
+    let (target, done) = try await pasted(into: "com.example.notes", board, folder: root)
+    #expect(done && target.typed.count == 3)
+    #expect(target.typed[0].hasPrefix("Make [image 1] and [image 2] red\n\n[image 1] "))
+    #expect(Array(target.typed.dropFirst()) == ["", ""])
+    // Why no file link goes there: the same box types its path.
+    board.clearContents()
+    board.writeObjects([root.appendingPathComponent("1.png") as NSURL])
+    let box = NSTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 200))
+    box.isRichText = false
+    box.readSelection(from: board)
+    #expect(box.string.hasSuffix("1.png"))
+  }
+  @Test func stoppingBetweenPicturesPutsTheClipboardBack() async throws {
+    let root = temporaryFolder(), board = board()
+    defer { try? FileManager.default.removeItem(at: root); board.releaseGlobally() }
+    board.clearContents()
+    board.setString("mine", forType: .string)
+    let (target, done) = try await pasted(into: "com.apple.Safari", board, folder: root, leaveAfter: 2)
+    #expect(!done && target.types == [[text], [png]])
+    #expect(board.string(forType: .string) == "mine")
+  }
+  @Test func linksChosenInSettingsSendNoPicture() async throws {
+    let root = temporaryFolder(), board = board()
+    defer { try? FileManager.default.removeItem(at: root); board.releaseGlobally() }
+    let s = studio(root)
+    #expect(s.pasteStyle("com.anthropic.claudefordesktop") == .pictures)
+    s.library.preferences.pictureArrival = .links
+    #expect(s.pasteStyle("com.anthropic.claudefordesktop") == .links)
+    #expect(s.pasteStyle("com.apple.Terminal") == .paths)
+    let saved = try JSONDecoder().decode(
+      Preferences.self, from: JSONEncoder().encode(s.library.preferences))
+    #expect(saved.pictureArrival == .links)
+    s.promptBoard = board
+    let folder = try s.shelfFolder.make()
+    s.takeFolder = folder
+    s.putOnShelf("", words: [], shots: [try shot(1, in: folder)])
+    let target = Reader("com.anthropic.claudefordesktop", board)
+    s.promptTarget = { target }
+    s.act(.recall)
+    try await settle(s)
+    #expect(target.types == [[text]] && s.receipt == Studio.promptPasted)
+  }
+  @Test func undoLastPasteIsNotOfferedAfterAPrompt() async throws {
+    let root = temporaryFolder(), board = board()
+    defer { try? FileManager.default.removeItem(at: root); board.releaseGlobally() }
+    let s = studio(root)
+    s.promptBoard = board
+    let folder = try s.shelfFolder.make()
+    s.takeFolder = folder
+    s.putOnShelf("Red", words: [], shots: [try shot(1, in: folder)])
+    let target = Reader("com.apple.Safari", board)
+    s.promptTarget = { target }
+    // A dictation was pasted a moment ago and could still be taken back.
+    s.remaining = 5
+    s.act(.recall)
+    try await settle(s)
+    #expect(s.remaining == 0 && s.receipt == Studio.promptPasted)
+  }
   @Test func pasteSendsEachStepAndPutsTheClipboardBack() async {
     let board = board()
     defer { board.releaseGlobally() }

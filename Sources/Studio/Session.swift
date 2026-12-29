@@ -268,15 +268,12 @@ extension Studio {
         if session == sessionID { note("Click in a text box first") }
         return
       }
-      let paths = PasteStyle.of(target.bundle) == .paths
-      let numbers = Array(files.indices)
-      let steps: [PasteStyle.Step] = numbers.flatMap { number -> [PasteStyle.Step] in
-        paths ? (number == 0 ? [] : [.text(" ")]) + [.path(number)] : [.picture(number)]
-      }
+      let style = pasteStyle(target.bundle)
+      forgetUndo()
       let done = await PromptPaste.run(
-        steps, style: paths ? .paths : .pictures,
-        files: Dictionary(uniqueKeysWithValues: numbers.map { ($0, files[$0]) }), target: target,
-        board: promptBoard, pixels: true)
+        style.steps(files: files.map(\.path)), style: style,
+        files: Dictionary(uniqueKeysWithValues: files.enumerated().map { ($0, $1) }), target: target,
+        board: promptBoard)
       guard session == sessionID else { return }
       if done { picked = [] }
       note(!done ? "Paste stopped" : files.count == 1 ? "Pasted" : "Pasted \(files.count)")

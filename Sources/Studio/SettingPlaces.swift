@@ -72,6 +72,7 @@ struct SettingPlace: Identifiable {
     .init(title: "Cleanup", section: .words, words: "verbatim light polished grammar filler"),
     .init(title: "Keep the sound of dictations", section: .words, words: "retain audio recording wav"),
     .init(title: "Hold to highlight", section: .magic, words: "keys shortcut hotkey circle magic capture"),
+    .init(title: "Pictures arrive as", section: .magic, words: "paste images photos links paths files attach"),
     .init(title: "Show the key under the pointer", section: .magic, words: "note hint hide mouse"),
     .init(title: "Paste when I let go", section: .magic, words: "prompt automatic"),
     .init(title: "Keep Magic Captures in the Drive", section: .magic, words: "delete 24 hours forget"),

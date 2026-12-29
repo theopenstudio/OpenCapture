@@ -189,6 +189,22 @@ import Testing
     s.pasteCaptured()
     try await run(b) { !s.sessionPasting }
     #expect(terminal.got.count == 1 && terminal.got[0].contains(files[0].lastPathComponent))
+    // A code editor gets the path as words, so no file lands in the project.
+    let editor = FakeTarget("com.microsoft.VSCode", b.board)
+    s.promptTarget = { editor }
+    s.pick(1)
+    s.pick(2)
+    s.pasteCaptured()
+    try await run(b) { !s.sessionPasting }
+    #expect(editor.got == [files[0].path + "\n" + files[1].path])
+    // An app we do not know gets the picture without a file link.
+    let other = FakeTarget("com.example.notes", b.board)
+    s.promptTarget = { other }
+    s.pick(1)
+    s.pick(2)
+    s.pasteCaptured()
+    try await run(b) { !s.sessionPasting }
+    #expect(other.got == ["nothing", "nothing"])
     s.discard()
   }
   @Test func removedOnesStayOutOfThePrompt() async throws {

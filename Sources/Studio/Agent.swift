@@ -341,7 +341,7 @@ enum ScreenPicture {
   /// False when the window or clipboard changed on the way. Nothing is sent after that.
   static func run(
     _ steps: [PasteStyle.Step], style: PasteStyle, files: [Int: URL], target: PromptTarget,
-    board: NSPasteboard = .general, pixels: Bool = false,
+    board: NSPasteboard = .general,
     wait: (Double) async -> Void = { try? await Task.sleep(nanoseconds: UInt64($0 * 1e9)) }
   ) async -> Bool {
     let before = ClipboardSnapshot(board)
@@ -360,13 +360,13 @@ enum ScreenPicture {
       case .text(let words): item.setString(words, forType: .string)
       case .path(let number): item.setString(files[number]?.path ?? "", forType: .string)
       case .picture(let number):
-        item.setString(files[number]?.absoluteString ?? "", forType: .fileURL)
-        // Editors that know nothing of files take the picture itself.
-        if pixels, let file = files[number], file.pathExtension.lowercased() == "png",
-          let png = try? Data(contentsOf: file)
-        {
-          item.setData(png, forType: .png)
+        let file = files[number]
+        let png = file.flatMap { PasteStyle.isPicture($0.path) ? try? Data(contentsOf: $0) : nil }
+        // An app we do not know gets no file link: a text box would type its path.
+        if style != .linkedPictures || png == nil {
+          item.setString(file?.absoluteString ?? "", forType: .fileURL)
         }
+        if let png { item.setData(png, forType: .png) }
       }
       board.clearContents()
       guard board.writeObjects([item]) else { return false }
@@ -387,6 +387,10 @@ extension Studio {
     if prefs.agentOff == true { return nil }
     if let own = prefs.agentBinding, AgentShortcut.isFree(own, bindings) { return own }
     return AgentShortcut.standard(beside: bindings)
+  }
+  /// What an app gets, with the person's choice from Settings.
+  func pasteStyle(_ bundle: String?) -> PasteStyle {
+    PasteStyle.of(bundle, linksOnly: library.preferences.pictureArrival == .links)
   }
   var pasteLabel: String { keys.bindings[.recall]?.label ?? "⌃⌘V" }
   /// Snap stays clear of the agent keys, so the two always change together.
@@ -639,7 +643,10 @@ extension Studio {
         toast("Click a text box, then \(pasteLabel)", "cursorarrow.click")
         return
       }
-      let style = PasteStyle.of(target.bundle)
+      let style = pasteStyle(target.bundle)
+      // Undo takes back words from a text box. It cannot take back this, so it must not offer
+      // to remove the dictation before it.
+      forgetUndo()
       let done = await PromptPaste.run(
         style.steps(waiting.text, files: waiting.files), style: style,
         files: Dictionary(uniqueKeysWithValues: waiting.shots.map { ($0.number, $0.url) }),
