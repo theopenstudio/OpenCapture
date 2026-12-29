@@ -3,7 +3,7 @@ import Foundation
 /// The parts of Settings, in the order they are listed.
 enum SettingsSection: String, CaseIterable, Identifiable {
   case general = "General", shortcuts = "Shortcuts"
-  case words = "Words", magic = "Magic Capture", snap = "Screen Snap"
+  case words = "Words", magic = "Highlight", snap = "Screen Snap"
   case models = "Models", profiles = "Profiles", storage = "Storage"
   var id: String { rawValue }
   static let groups: [(name: String, sections: [SettingsSection])] = [
@@ -15,7 +15,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case .general: return "gearshape"
     case .shortcuts: return "keyboard"
     case .words: return "mic"
-    case .magic: return "wand.and.stars"
+    case .magic: return "lasso"
     case .snap: return "viewfinder"
     case .models: return "cpu"
     case .profiles: return "macwindow"
@@ -27,7 +27,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case .general: return "How OpenCapture looks, and what it may use on your Mac."
     case .shortcuts: return "Click the keys next to an action, then press the new ones."
     case .words: return "How your dictation is cleaned up and what is kept."
-    case .magic: return "Talk and circle things on screen for an AI agent."
+    case .magic: return "Circle things while you record, for an AI agent or in a video."
     case .snap: return "Pictures and videos of the screen, and where they go."
     case .models: return "Everything runs on this Mac. Only a download uses the internet."
     case .profiles: return "A different writing style for each app."
@@ -61,16 +61,18 @@ struct SettingPlace: Identifiable {
     .init(title: "Talk and send", section: .shortcuts, words: "keys hotkey mouse button logitech"),
     .init(title: "Talk and send button", section: .shortcuts, words: "mouse button logitech click hold"),
     .init(title: "Press Return after pasting", section: .shortcuts, words: "enter submit send"),
-    .init(title: "Magic Capture", section: .shortcuts, words: "keys hotkey agent"),
+    .init(title: "Highlight", section: .shortcuts, words: "keys hotkey circle control"),
     .init(title: "Screen Snap", section: .shortcuts, words: "keys hotkey screenshot"),
     .init(title: "Record the screen", section: .shortcuts, words: "keys hotkey video screen recording"),
     .init(title: "Record with your face", section: .shortcuts, words: "keys hotkey video camera"),
     .init(title: "Recording preview", section: .shortcuts, words: "keys hotkey video live picture hide show"),
+    .init(
+      title: Studio.agentTitle, section: .shortcuts, words: "keys hotkey agent magic capture"),
     .init(title: "Restore default shortcuts", section: .shortcuts, words: "reset keys"),
     .init(title: "Cleanup", section: .words, words: "verbatim light polished grammar filler"),
     .init(title: "Keep the sound of dictations", section: .words, words: "retain audio recording wav"),
-    .init(title: "Magic Capture", section: .magic, words: "talk and circle agent on off"),
-    .init(title: "Hold to talk and circle", section: .magic, words: "keys shortcut hotkey"),
+    .init(title: "Hold to highlight", section: .magic, words: "keys shortcut hotkey circle magic capture"),
+    .init(title: "Show the key under the pointer", section: .magic, words: "note hint hide mouse"),
     .init(title: "Paste when I let go", section: .magic, words: "prompt automatic"),
     .init(title: "Keep Magic Captures in the Drive", section: .magic, words: "delete 24 hours forget"),
     .init(title: "Screen Snap", section: .snap, words: "screenshot picture video on off"),

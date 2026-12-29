@@ -705,21 +705,22 @@ enum Page: String, CaseIterable {
         !AgentShortcut.isFree(own, next)
       {
         self.message =
-          "\(binding.label) overlaps Magic Capture's \(own.label). Choose different keys."
+          "\(binding.label) overlaps \(own.label) for \(Self.agentTitle). Choose different keys."
         return
       }
       if let clash = self.pressClash(binding, next, agent: self.agentShortcut(beside: next)) {
         self.message = clash
         return
       }
-      let before = self.agentShortcut, pressed = self.pressShortcuts, sending = self.sendShortcut
+      let before = self.highlightShortcut, pressed = self.pressShortcuts
+      let sending = self.sendShortcut
       self.library.preferences.bindings = next
       self.keys.bindings = next
       self.updateAgentKey()
-      if let before, before != self.agentShortcut {
+      if before != self.highlightShortcut {
         self.message =
-          self.agentShortcut.map { "Magic Capture moved to \($0.label), so both can work." }
-          ?? "Magic Capture needs its own keys now. Choose them below."
+          self.highlightShortcut.map { "Hold \($0.label) to highlight now, so both can work." }
+          ?? "Highlighting needs a key of its own now. Choose it below."
       } else if let lost = self.lostKeys(since: pressed) ?? self.lostSendKeys(since: sending) {
         self.message = lost
       }

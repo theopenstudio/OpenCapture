@@ -165,7 +165,7 @@ struct Options: View {
           }))
     }
     SettingGroup("Sound") {
-      SettingRow("Microphone to use", "For dictation, Magic Capture and videos. Also a right-click on the widget") {
+      SettingRow("Microphone to use", "For dictation and videos. Also a right-click on the widget") {
         input(.microphone)
       }
     }
@@ -284,24 +284,31 @@ struct Options: View {
       SettingSwitch(
         "Press Return after pasting", "Only for Talk and send, and only once the words are in the box",
         isOn: saved({ $0.sendReturn ?? true }, { $0.sendReturn = $1 }))
-      SettingRow(
-        "Magic Capture",
-        preferences.agentOff != true ? "Always a hold. Add Space for hands-free" : "Turned off under Magic Capture"
-      ) { if preferences.agentOff != true { magicKeys } }
+      SettingRow("Highlight", "Hold it while you record. It types nothing: ⌃, ⌥, ⇧, ⌘ or fn") { highlightKey }
       SettingRow(
         "Screen Snap",
         preferences.snapOff != true ? "Press once. While a video runs it takes a picture" : "Turned off under Screen Snap"
       ) { if preferences.snapOff != true { snapKeys } }
       if preferences.snapOff != true { recordRows }
+      SettingRow(Studio.agentTitle, "A second hold for Speech. Add Space for hands-free") {
+        if preferences.agentOff != true {
+          Button("Turn off") { s.setAgentMode(false) }.buttonStyle(.quiet)
+            .accessibilityLabel("Turn off " + Studio.agentTitle)
+        }
+        KeyButton(name: Studio.agentTitle, keys: s.agentShortcut?.label, learning: s.learningAgent) {
+          if s.learningAgent { s.stopLearning() } else { s.learnAgent() }
+        }
+      }
     }
     SettingGroup("Start over") {
-      SettingRow("Restore default shortcuts", "Also turns Magic Capture and Screen Snap on") {
+      SettingRow("Restore default shortcuts", "Also turns Screen Snap on") {
         Button("Restore") {
           s.stopLearning()
           s.keys.bindings = BindingKey.defaults
           s.library.preferences.bindings = BindingKey.defaults
           s.library.preferences.agentBinding = nil
           s.library.preferences.agentOff = nil
+          s.library.preferences.highlightBinding = nil
           for press in PressShortcut.allCases { s.library.preferences[keysOf: press] = nil }
           s.library.preferences.snapOff = nil
           s.library.preferences.sendBinding = nil
@@ -313,9 +320,9 @@ struct Options: View {
       }
     }
   }
-  private var magicKeys: some View {
-    KeyButton(name: "Magic Capture", keys: s.agentShortcut?.label, learning: s.learningAgent) {
-      if s.learningAgent { s.stopLearning() } else { s.learnAgent() }
+  private var highlightKey: some View {
+    KeyButton(name: "Highlight", keys: s.highlightShortcut?.label, learning: s.learningHighlight) {
+      if s.learningHighlight { s.stopLearning() } else { s.learnHighlight() }
     }
   }
   private var snapKeys: some View { pressKeys(.snap) }
@@ -367,28 +374,23 @@ struct Options: View {
     }
   }
 
-  // MARK: Magic Capture
+  // MARK: Highlight
 
   @ViewBuilder private var magic: some View {
-    let on = preferences.agentOff != true
-    SettingGroup(
-      "Capture",
-      note: "Hold the keys, talk, and circle anything on screen. \(s.pasteLabel) pastes a prompt that is waiting."
-    ) {
+    SettingGroup("While you record") {
+      SettingRow("Hold to highlight", "Or click the circle beside the widget to keep it on") { highlightKey }
       SettingSwitch(
-        "Magic Capture", "Talk and circle things for an AI agent",
-        isOn: Binding(get: { on }, set: { s.setAgentMode($0) }))
-      if on {
-        SettingRow("Hold to talk and circle", "Always a hold. Add Space for hands-free") { magicKeys }
-        SettingSwitch(
-          "Paste when I let go", "Where your cursor is. With no text box, the prompt waits above the Dock",
-          isOn: Binding(
-            get: { s.magicPastes },
-            set: {
-              s.library.preferences.magicPaste = $0
-              s.save()
-            }))
-      }
+        "Show the key under the pointer", "While highlighting is off and you move the pointer",
+        isOn: Binding(
+          get: { preferences.highlightHint ?? true }, set: { s.setHighlightHint($0) }))
+      SettingSwitch(
+        "Paste when I let go", "Your words and pictures. With no text box, they wait above the Dock",
+        isOn: Binding(
+          get: { s.magicPastes },
+          set: {
+            s.library.preferences.magicPaste = $0
+            s.save()
+          }))
     }
     SettingGroup("What is kept") {
       SettingSwitch(

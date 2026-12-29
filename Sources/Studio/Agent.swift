@@ -423,7 +423,7 @@ extension Studio {
         self.message =
           chord.mods == 0
           ? "Include a modifier so ordinary typing stays available."
-          : "\(chord.label) overlaps another shortcut. Choose different keys for Magic Capture."
+          : "\(chord.label) overlaps another shortcut. Choose different keys."
         return
       }
       if let clash = self.pressClash(chord, self.keys.bindings, agent: chord) {

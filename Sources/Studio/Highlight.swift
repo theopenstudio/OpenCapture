@@ -52,6 +52,8 @@ extension View {
 /// prompt with pictures. In a video the line itself is recorded.
 extension Studio {
   static let highlightKept = "highlightOn"
+  /// The keys Magic Capture had: a hold that highlights from beginning to end.
+  static let agentTitle = "Speech with highlighting"
   var highlights: Bool { highlightOn || highlightHeld }
   /// Something was circled, or a picture or video was taken, so the words become a prompt.
   var hasCaptures: Bool {

@@ -31,7 +31,7 @@ extension Studio {
   }
   func nextSetupStep() {
     guard let setup, let i = SetupStep.allCases.firstIndex(of: setup) else { return }
-    let rest = SetupStep.allCases.dropFirst(i + 1).filter { $0 != .agent || agentShortcut != nil }
+    let rest = SetupStep.allCases.dropFirst(i + 1).filter { $0 != .agent || highlightShortcut != nil }
     if let next = rest.first { showSetup(next) } else { endSetup() }
   }
   func endSetup() {
@@ -79,8 +79,8 @@ struct SetupView: View {
       .foregroundStyle(ink).font(.words).background(paper)
   }
   private var step: SetupStep { s.setup ?? .agent }
-  /// The last one is only there while Magic Capture has a shortcut.
-  private var steps: [SetupStep] { SetupStep.allCases.filter { $0 != .agent || s.agentShortcut != nil || $0 == step } }
+  /// The last one is only there while there is a key to highlight with.
+  private var steps: [SetupStep] { SetupStep.allCases.filter { $0 != .agent || s.highlightShortcut != nil || $0 == step } }
   private var place: Int { steps.firstIndex(of: step) ?? 0 }
   private func heading(_ title: String, _ detail: String) -> some View {
     VStack(alignment: .leading, spacing: 10) {
@@ -131,9 +131,13 @@ struct SetupView: View {
   static func plainKey(_ chord: BindingKey) -> String? {
     chord.key.map { BindingKey(0, $0).label }
   }
-  private func trial(_ chord: BindingKey?) -> some View {
+  private func trial(_ chord: BindingKey?, then second: BindingKey? = nil) -> some View {
     HStack(spacing: 12) {
       if let chord { keys(chord) }
+      if let second {
+        Text("then").foregroundStyle(muted)
+        keys(second)
+      }
       Spacer(minLength: 0)
       if !status.isEmpty {
         HStack(spacing: 8) {
@@ -179,19 +183,22 @@ struct SetupView: View {
     switch s.phase {
     case .recording, .paused: return "Listening"
     case .transcribing, .cleaning: return "Writing"
-    case .idle: return s.practiceText.isEmpty && s.shelf == nil ? "" : "That’s it"
+    case .idle:
+      if s.shelf != nil { return "That’s it" }
+      return s.practiceText.isEmpty ? "" : step == .agent ? "Now circle something too" : "That’s it"
     }
   }
   private var agent: some View {
     Group {
       heading(
         "Show an AI what you mean",
-        "Hold these keys, talk, and circle things with your pointer. No clicking. "
+        (s.keys.usesHold ? "Hold the first keys and talk. " : "Tap the first keys and talk. ")
+          + "Then hold \(s.highlightShortcut?.label ?? "the highlight key") as well, and circle things with your pointer. No clicking. "
           + (s.magicPastes
-            ? "Let go, and your words and pictures are pasted where your cursor is. With no text box, they wait above the Dock."
-            : "Let go, and your words and pictures wait above the Dock."))
+            ? "When you finish, your words and pictures are pasted where your cursor is. With no text box, they wait above the Dock."
+            : "When you finish, your words and pictures wait above the Dock."))
       VStack(alignment: .leading, spacing: 0) {
-        trial(s.agentShortcut)
+        trial(s.keys.bindings[.toggle], then: s.highlightShortcut)
         Hairline()
         if s.screen {
           HStack(spacing: 18) {
@@ -204,7 +211,7 @@ struct SetupView: View {
         } else {
           allow(
             "rectangle.dashed", "Screen Recording",
-            "For what you circle in Magic Capture and the snaps you take.", false, true)
+            "For what you circle, and for pictures and videos of the screen.", false, true)
           Text("macOS may reopen OpenCapture. You will come back to this step.").font(.small)
             .foregroundStyle(muted).padding(.leading, 66).padding(.trailing, 16).padding(.top, -6)
             .padding(.bottom, 16)

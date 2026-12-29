@@ -82,6 +82,7 @@ extension Studio {
   }
   /// Every way a take can end comes past here first, so picking stops and a video is saved.
   func settleSession() {
+    (highlight.byAgent, highlight.whole) = (false, false)
     guard agentTake else { return }
     if snapState == .picking { snapPicker?.cancel() }
     if snapState == .filming { finishSnap() }

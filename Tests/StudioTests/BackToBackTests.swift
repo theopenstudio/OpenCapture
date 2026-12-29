@@ -6,7 +6,7 @@ import Testing
 @testable import Studio
 
 /// A text box that can take its time. It is filled away from the main thread.
-private final class SlowBox: ReturnAccess, @unchecked Sendable {
+final class SlowBox: ReturnAccess, @unchecked Sendable {
   private let lock = NSLock()
   private var value = "", caret = NSRange(location: 0, length: 0), returned = [String]()
   /// What it waits for before it takes words.
@@ -38,13 +38,13 @@ private final class SlowBox: ReturnAccess, @unchecked Sendable {
     return true
   }
 }
-private struct NoBoard: ClipboardSink {
+struct NoBoard: ClipboardSink {
   func put(_ text: String) -> Bool { false }
 }
 
 /// A Studio with stand-ins for the microphone, the speech model and the text box, so a take can
 /// be held at any point on its way.
-@MainActor private final class TakeBench {
+@MainActor final class TakeBench {
   let folder = FileManager.default.temporaryDirectory
     .appendingPathComponent("OpenCapture-takes-" + UUID().uuidString)
   let s: Studio, box = SlowBox()
