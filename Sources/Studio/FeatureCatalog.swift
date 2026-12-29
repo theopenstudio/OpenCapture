@@ -546,12 +546,14 @@ enum FeatureCatalog {
       summary:
         "Rest the pointer on the camera at the top of your screen. Pinned and recent snaps drop down. Drag one into any app.",
       highlights: [
-        "A display without a camera housing has a thin tab at the top, shown when there are snaps.",
+        "The number of captures shows at the top: a small pill on a display without a camera housing, or just under the camera. With nothing on the shelf there is no number.",
+        "Rest the pointer on a capture and click **Archive** to take it off the shelf, or click **Clear** for everything. **Undo** brings them back. No file is moved or deleted.",
+        "A video plays when the pointer rests on it, with buttons to mute it and open it large. It is silent while you record. With Reduce Motion, click **Play**.",
         "After a recording that captured something, it drops down by itself and shows what was saved. **Last recording** and **All** switch between the two. Turn that off with **Drop the shelf after a recording** in **Settings → Screen Snap**.",
         "It also opens while you record.",
         "Turn it off with **Show snaps under the camera** in **Settings → Screen Snap**.",
       ],
-      intents: ["notch", "recent screenshots", "shelf", "top of the screen"],
+      intents: ["notch", "recent screenshots", "shelf", "top of the screen", "archive", "clear the shelf"],
       since: "1.10.0", icon: .symbol("camera"), destination: .settings, section: "Screen Snap"),
     Feature(
       slug: "drafts", topic: .find, title: "Rescue a lost recording",

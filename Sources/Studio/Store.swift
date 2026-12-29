@@ -281,6 +281,8 @@ enum Page: String, CaseIterable {
   }
   var snapFile: URL?, snapStarted: Double?, addAfterSnap = false
   var snapFilmRunning = false, filmSeconds = 0.0
+  /// Plays the video the pointer rests on in the shelf.
+  lazy var shelfPlayer = ShelfPlayer(self)
   /// The video that is being recorded, and the one a record key is still held for.
   var filmID = UUID(), heldFilm: UUID?
   /// When its key was pressed, to know how long the start takes.
@@ -1756,7 +1758,7 @@ enum Page: String, CaseIterable {
           receiptUntil = uptime + previewFraction * receiptSpan
         }
         previewFraction = min(1, max(0, (receiptUntil - uptime) / receiptSpan))
-      } else if widgetHovered, offersDrafts || receipt == Self.tossed {
+      } else if widgetHovered, offersDrafts || receipt == Self.tossed || receipt == Self.archived {
         // A card with a button never leaves while someone reaches for it.
         receiptUntil = max(receiptUntil, uptime + 1.5)
       }

@@ -22,7 +22,7 @@ enum WidgetShows {
     guard s.phase == .idle else { return .busy }
     if s.pasting { return .pasting }
     if s.showsResult { return .result }
-    if s.receipt == Studio.tossed { return .tossed }
+    if s.receipt == Studio.tossed || s.receipt == Studio.archived { return .tossed }
     guard s.receipt.isEmpty else { return s.offersDrafts ? .drafted : .receipt }
     if s.noting { return .note }
     if s.showsShelf { return .shelf }

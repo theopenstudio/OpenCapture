@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.39.0
+
+- The shelf is easy to find. On a display without a camera housing, the thin line at the top is now a small dark pill with the number of captures in it. Under a camera housing, the number peeks out just below it. It bumps once when the number goes up, unless Reduce Motion is on.
+- **Archive** takes one capture off the shelf: rest the pointer on it and click the box button. **Clear** takes off everything at once. Both have **Undo**. No file is moved or deleted, pinned ones included, and what you archived stays off after a restart. **Toss** still moves a file to the Trash.
+- A video plays with sound when the pointer rests on it, small or large, with buttons to mute it (remembered) and to open it large. It is silent while you record, and stops when a recording begins. With Reduce Motion it waits for **Play**.
+- The shelf now holds every capture that is not archived, not only the first 12.
+
 ## 1.37.0
 
 - Tap the highlight key twice during any recording, held, hands-free or a video, to take a picture of the display under the pointer. In a dictation it joins your words. A capital letter, ⇧click or ⇧ with an arrow never takes one.

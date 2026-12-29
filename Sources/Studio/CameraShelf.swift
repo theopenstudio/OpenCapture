@@ -4,7 +4,12 @@ import SwiftUI
 
 /// Where the shelf sits on a display, in macOS's own places (counted from the bottom left).
 enum CameraPlace {
-  static let tab = NSSize(width: 120, height: 5)
+  /// What hangs from the top of a display without a camera housing.
+  static let pill = NSSize(width: 58, height: 22)
+  /// How far the number peeks out under a camera housing, where no menu bar item is.
+  static let chin: CGFloat = 16
+  /// The open shelf starts as a sliver this high.
+  static let sliver: CGFloat = 5
   static let width: CGFloat = 420
   /// The camera housing, from the free areas on either side of it. Only their sizes are used,
   /// so it does not matter how macOS counts their places.
@@ -14,12 +19,17 @@ enum CameraPlace {
     guard width > 0 else { return nil }
     return NSRect(x: screen.minX + left.width, y: screen.maxY - top, width: width, height: top)
   }
-  /// What waits to be pointed at: the housing itself, or a thin tab.
-  static func closed(screen: NSRect, housing: NSRect?) -> NSRect {
-    housing
-      ?? NSRect(
-        x: (screen.midX - tab.width / 2).rounded(), y: screen.maxY - tab.height, width: tab.width,
-        height: tab.height)
+  /// What waits to be pointed at: the housing, with its number under it, or a small pill.
+  static func closed(screen: NSRect, housing: NSRect?, count: Int) -> NSRect {
+    if let housing {
+      guard count > 0 else { return housing }
+      return NSRect(
+        x: housing.minX, y: housing.minY - chin, width: housing.width,
+        height: housing.height + chin)
+    }
+    return NSRect(
+      x: (screen.midX - pill.width / 2).rounded(), y: screen.maxY - pill.height, width: pill.width,
+      height: pill.height)
   }
   static func open(screen: NSRect, housing: NSRect?, height: CGFloat) -> NSRect {
     let width = min(width, screen.width)
@@ -100,7 +110,9 @@ struct ShelfLeave {
     self.studio = studio
     // Published values change after these fire, so look again on the next turn.
     studio.$snapState.map { _ in () }
-      .merge(with: studio.snaps.$snaps.map { _ in () }, studio.$library.map { _ in () })
+      .merge(
+        with: studio.snaps.$snaps.map { _ in () }, studio.snaps.$archived.map { _ in () },
+        studio.$library.map { _ in () })
       .receive(on: DispatchQueue.main)
       .sink { [weak self] in self?.shelves.forEach { $0.update() } }
       .store(in: &watching)
@@ -159,6 +171,11 @@ final class ShelfPanel: NSPanel {
   private var opening: DispatchWorkItem?, watch: Timer?, leave = ShelfLeave()
   private var moves = [Any]()
   private var opens = 0
+  /// How many the closed tab last said, and how often the number has gone up in front of someone.
+  private var counted: Int?
+  private(set) var bumps = 0
+  /// With Reduce Motion nothing bumps.
+  var still: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
   /// Where the open shelf is going to be, once it has said.
   var place: NSRect? { leave.place }
   /// Where the pointer is, whether a button is down, and how the panel gets on screen. Tests answer
@@ -194,9 +211,11 @@ final class ShelfPanel: NSPanel {
     let snapping = studio.snapState != .off && studio.snapState != .filming
     giveWay()
     // An open shelf stays when its last snap is tossed, so Undo and the next one have a place.
+    let count = studio.snaps.shelved.count
     let shows = CameraPlace.shows(
-      enabled: enabled, snapping: snapping, housing: housing != nil,
-      snaps: isOpen || !studio.snaps.snaps.isEmpty)
+      enabled: enabled, snapping: snapping, housing: housing != nil, snaps: isOpen || count > 0)
+    // The next one to arrive is one more than none.
+    if count == 0, !isOpen { counted = 0 }
     if !shows { return hide() }
     if !isOpen { rest() }
   }
@@ -205,6 +224,7 @@ final class ShelfPanel: NSPanel {
     panel.close()
   }
   private func hide() {
+    if isOpen { studio.shelfPlayer.stop() }
     stop()
     (isOpen, byItself) = (false, false)
     host.rootView = AnyView(EmptyView())
@@ -219,6 +239,7 @@ final class ShelfPanel: NSPanel {
   /// Gone from view and out of the way of the drop. The window and the view a drag came from stay
   /// until the button is up: taking them away under a drag could end it.
   private func vanish() {
+    studio.shelfPlayer.stop()
     panel.alphaValue = 0
     panel.ignoresMouseEvents = true
   }
@@ -231,11 +252,15 @@ final class ShelfPanel: NSPanel {
     moves = []
   }
   private func rest() {
+    let count = studio.snaps.shelved.count
+    if let counted, count > counted, !still() { bumps += 1 }
+    counted = count
     host.rootView = AnyView(
-      ShelfTab(housing: housing != nil) { [weak self] in self?.open() })
-    panel.hasShadow = false
+      ShelfTab(count: count, housing: housing?.height, bumps: bumps) { [weak self] in self?.open() })
+    // A pill over a light menu bar needs its edge. A housing has its own.
+    panel.hasShadow = housing == nil
     // It can close while still dropping, and only an animation of no length stops the drop.
-    let closed = CameraPlace.closed(screen: screen, housing: housing)
+    let closed = CameraPlace.closed(screen: screen, housing: housing, count: count)
     NSAnimationContext.runAnimationGroup { motion in
       motion.duration = 0
       panel.animator().setFrame(closed, display: true)
@@ -245,6 +270,7 @@ final class ShelfPanel: NSPanel {
     show(panel)
   }
   private func close() {
+    if isOpen { studio.shelfPlayer.stop() }
     stop()
     (isOpen, byItself) = (false, false)
     update()
@@ -290,7 +316,7 @@ final class ShelfPanel: NSPanel {
     let lip = housing?.height ?? 0
     // It starts as a sliver and drops to the height its contents ask for.
     panel.setFrame(
-      CameraPlace.open(screen: screen, housing: housing, height: max(lip, CameraPlace.tab.height)),
+      CameraPlace.open(screen: screen, housing: housing, height: max(lip, CameraPlace.sliver)),
       display: false)
     let drop = ShelfDrop(
       s: studio, store: studio.snaps, lip: lip,
@@ -348,22 +374,59 @@ final class ShelfPanel: NSPanel {
   }
 }
 
-/// Closed: nothing to see behind a camera housing, a thin tab elsewhere.
+/// Closed: the number of captures on the shelf, hanging from the top of the display or peeking out
+/// under the camera housing. With nothing on it, only the housing itself waits.
 struct ShelfTab: View {
-  let housing: Bool
+  let count: Int
+  /// The height of the camera housing, or nil on a display without one.
+  let housing: CGFloat?
+  /// Goes up with the number, for a short bump.
+  var bumps = 0
   let open: () -> Void
+  @ViewState private var big = false
+  static func name(_ count: Int) -> String {
+    count == 0 ? "Shelf, empty" : count == 1 ? "Shelf, 1 capture" : "Shelf, \(count) captures"
+  }
   var body: some View {
-    ZStack {
-      UnevenRoundedRectangle(bottomLeadingRadius: 4, bottomTrailingRadius: 4).fill(.black)
-      if !housing { Capsule().fill(.white.opacity(0.7)).frame(width: 30, height: 1.5) }
+    Group {
+      if let housing {
+        VStack(spacing: 0) {
+          UnevenRoundedRectangle(bottomLeadingRadius: 4, bottomTrailingRadius: 4).fill(.black)
+            .frame(height: housing)
+          if count > 0 {
+            number(size: 10, icon: 8.5).padding(.horizontal, 8).frame(height: CameraPlace.chin)
+              .background(edged(8).fill(.black)).overlay(edged(8).stroke(.white.opacity(0.28)))
+          }
+        }.frame(maxHeight: .infinity, alignment: .top)
+      } else {
+        number(size: 12, icon: 10.5).frame(maxWidth: .infinity, maxHeight: .infinity)
+          .background(edged(11).fill(night))
+          .overlay(edged(11).strokeBorder(.white.opacity(0.34)))
+      }
     }
     .contentShape(Rectangle())
     .onTapGesture(perform: open)
     .tip("Show your snaps")
     .accessibilityElement()
-    .accessibilityLabel("Snap shelf")
+    .accessibilityLabel(Self.name(count))
     .accessibilityAddTraits(.isButton)
     .accessibilityAction { open() }
+    // The view is new after the shelf was open, so it looks when it appears as well.
+    .task(id: bumps) {
+      guard bumps > 0 else { return }
+      withAnimation(.easeOut(duration: 0.12)) { big = true }
+      try? await Task.sleep(nanoseconds: 140_000_000)
+      withAnimation(.easeIn(duration: 0.18)) { big = false }
+    }
+  }
+  private func edged(_ radius: CGFloat) -> UnevenRoundedRectangle {
+    UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius)
+  }
+  private func number(size: CGFloat, icon: CGFloat) -> some View {
+    HStack(spacing: 5) {
+      Image(systemName: "rectangle.stack.fill").font(.system(size: icon, weight: .semibold))
+      Text(count > 99 ? "99+" : "\(count)").font(.system(size: size, weight: .bold)).monospacedDigit()
+    }.foregroundStyle(paleFill).fixedSize().scaleEffect(big ? 1.22 : 1)
   }
 }
 
@@ -381,12 +444,17 @@ struct ShelfDrop: View {
   let close: () -> Void
   @ViewState private var filter: ShelfFilter
   @ViewState private var picked: String?
+  /// The thumbnail the pointer is on.
+  @ViewState private var over: String?
+  @ObservedObject private var player: ShelfPlayer
 
   init(
     s: Studio, store: SnapStore, lip: CGFloat, scrolls: Bool = true, filter: ShelfFilter = .all,
-    picked: String? = nil, close: @escaping () -> Void
+    picked: String? = nil, over: String? = nil, close: @escaping () -> Void
   ) {
     (self.s, self.store, self.lip, self.scrolls, self.close) = (s, store, lip, scrolls, close)
+    player = s.shelfPlayer
+    _over = ViewState(initialValue: over)
     _filter = ViewState(initialValue: filter)
     // The last one is picked, ready to drag.
     _picked = ViewState(
@@ -394,9 +462,10 @@ struct ShelfDrop: View {
   }
   /// What the running recording has captured, or else what the last one saved. Newest first.
   static func recent(_ s: Studio) -> [Snap] {
-    s.recordsNow
+    (s.recordsNow
       ? s.captured.reversed().compactMap { $0.url.flatMap(s.snap(at:)) }
-      : s.lastTake.compactMap { s.snap(at: $0.url) }
+      : s.lastTake.compactMap { s.snap(at: $0.url) })
+      .filter { !s.snaps.isArchived($0.url) }
   }
   /// The last recording when it dropped by itself or one is running. Opened by hand it is all of
   /// them, unless nothing is newer than the last recording.
@@ -405,7 +474,7 @@ struct ShelfDrop: View {
     guard let newest = recent.map(\.made).max() else { return .all }
     if byItself || s.recordsNow { return .last }
     let mine = Set(recent.map(\.id))
-    return s.snaps.snaps.contains { $0.made > newest && !mine.contains($0.id) } ? .all : .last
+    return s.snaps.shelved.contains { $0.made > newest && !mine.contains($0.id) } ? .all : .last
   }
   /// Says how tall it wants to be, whatever the height of the panel is at that moment.
   func measured(_ report: @escaping (CGFloat) -> Void) -> some View {
@@ -416,13 +485,13 @@ struct ShelfDrop: View {
   var body: some View {
     let recent = Self.recent(s)
     let last = filter == .last && !recent.isEmpty
-    let snaps = last ? recent : SnapList.shelf(store.snaps)
+    let snaps = last ? recent : SnapList.shelf(store.shelved)
     VStack(alignment: .leading, spacing: 7) {
       HStack(spacing: 12) {
         Text(
           last
             ? "\(recent.count) saved"
-            : SnapList.heading(pinned: store.pinned.count, snaps: snaps.count)
+            : SnapList.heading(pinned: snaps.filter(\.pinned).count, snaps: snaps.count)
         )
         .foregroundStyle(.white.opacity(last ? 0.95 : 0.62))
         .fontWeight(last ? .semibold : .regular)
@@ -431,6 +500,13 @@ struct ShelfDrop: View {
           close()
           s.revealSnap(nil)
         }.tip("Open the folder your snaps are in")
+        if !snaps.isEmpty {
+          Button("Clear") {
+            var seen = Set<String>()
+            s.archiveSnaps((store.shelved + recent).filter { seen.insert($0.id).inserted })
+          }.tip("Take everything off the shelf. Nothing is deleted.")
+            .accessibilityLabel("Clear the shelf")
+        }
         // A recording has its own camera.
         if !s.recordsNow {
           Button("Snap") {
@@ -440,6 +516,15 @@ struct ShelfDrop: View {
             .accessibilityLabel("New snap")
         }
       }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(paleFill)
+      if !store.lastArchived.isEmpty {
+        HStack {
+          Text("\(store.lastArchived.count) archived").foregroundStyle(.white.opacity(0.75))
+          Spacer()
+          Button("Undo") { s.undoArchive() }.buttonStyle(.plain).fontWeight(.bold)
+            .foregroundStyle(paleFill).tip("Put it back on the shelf")
+            .accessibilityLabel("Undo archiving")
+        }.font(.system(size: 11.5))
+      }
       if !recent.isEmpty {
         HStack(spacing: 2) {
           choice(s.recordsNow ? "This recording" : "Last recording", .last, on: last)
@@ -450,14 +535,24 @@ struct ShelfDrop: View {
         Text("Snaps you take appear here.").font(.system(size: 12))
           .foregroundStyle(.white.opacity(0.75)).frame(maxWidth: .infinity, minHeight: 56)
       } else if scrolls {
-        ScrollView(.horizontal, showsIndicators: false) { strip(snaps) }
+        ScrollView(.horizontal, showsIndicators: false) {
+          LazyHStack(alignment: .top, spacing: 9) { ForEach(snaps) { item($0) } }.padding(2)
+        }.frame(height: 82)
       } else {
-        strip(snaps).frame(width: CameraPlace.width - 28, alignment: .leading).clipped()
+        HStack(alignment: .top, spacing: 9) { ForEach(snaps.prefix(5)) { item($0) } }.padding(2)
+          .frame(width: CameraPlace.width - 28, alignment: .leading).clipped()
       }
       if let snap = snaps.first(where: { $0.id == picked }) {
+        let spot = "big " + snap.id
         SnapThumb(snap: snap, size: CGSize(width: 392, height: 150), fit: true)
+          .overlay { playing(spot) }
           .id(snap.id).dragsSnap(snap).tip("Drag it into another app")
           .accessibilityLabel(SnapList.label(snap))
+          .videoActions(snap, spot: spot, player: player)
+          .overlay { controls(snap, spot: spot) }
+          .pointerWatched { inside in
+            if inside { player.rest(snap, at: spot) } else { player.leave(spot) }
+          }
         HStack {
           Text("Drag it anywhere.").font(.system(size: 11)).foregroundStyle(.white.opacity(0.62))
           Spacer()
@@ -487,27 +582,104 @@ struct ShelfDrop: View {
         .contentShape(Rectangle())
     }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
   }
-  private func strip(_ snaps: [Snap]) -> some View {
-    HStack(alignment: .top, spacing: 9) {
-      ForEach(snaps) { snap in
-        VStack(alignment: .leading, spacing: 3) {
-          SnapThumb(snap: snap, size: CGSize(width: 96, height: 62))
-            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(paleFill, lineWidth: picked == snap.id ? 2 : 0))
-          Text(SnapList.caption(snap.made)).font(.system(size: 10.5))
-            .foregroundStyle(.white.opacity(0.72)).lineLimit(1)
+  private func item(_ snap: Snap) -> some View {
+    let spot = "strip " + snap.id
+    return VStack(alignment: .leading, spacing: 3) {
+      SnapThumb(snap: snap, size: CGSize(width: 96, height: 62))
+        .overlay { playing(spot) }
+        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(paleFill, lineWidth: picked == snap.id ? 2 : 0))
+      Text(SnapList.caption(snap.made)).font(.system(size: 10.5))
+        .foregroundStyle(.white.opacity(0.72)).lineLimit(1)
+    }
+    .frame(width: 96)
+    .contentShape(Rectangle())
+    .onTapGesture { picked = snap.id }
+    .dragsSnap(snap)
+    .tip("Drag it into another app")
+    .accessibilityElement()
+    .accessibilityLabel(SnapList.label(snap))
+    .accessibilityAddTraits(.isButton)
+    .accessibilityAction { picked = snap.id }
+    .accessibilityAction(named: "Archive") { archive(snap) }
+    .videoActions(snap, spot: spot, player: player)
+    // Over the picture only, and after the drag, so a click on a button is a click.
+    .overlay(alignment: .top) {
+      ZStack(alignment: .topTrailing) {
+        controls(snap, spot: spot)
+        if over == snap.id {
+          small("archivebox", "Archive", "Take it off the shelf. The file stays.") { archive(snap) }
+            .padding(3)
         }
-        .frame(width: 96)
-        .contentShape(Rectangle())
-        .pointerWatched { if $0 { picked = snap.id } }
-        .onTapGesture { picked = snap.id }
-        .dragsSnap(snap)
-        .tip("Drag it into another app")
-        .accessibilityElement()
-        .accessibilityLabel(SnapList.label(snap))
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { picked = snap.id }
+      }.frame(width: 96, height: 62, alignment: .topTrailing)
+    }
+    .pointerWatched { inside in
+      if inside {
+        (picked, over) = (snap.id, snap.id)
+        player.rest(snap, at: spot)
+      } else {
+        if over == snap.id { over = nil }
+        player.leave(spot)
       }
-    }.padding(2)
+    }
+  }
+  private func archive(_ snap: Snap) {
+    player.stop()
+    s.archiveSnaps([snap])
+    if picked == snap.id { picked = nil }
+  }
+  @ViewBuilder private func playing(_ spot: String) -> some View {
+    if player.playing == spot, let picture = player.clip?.picture {
+      ClipView(player: picture).clipShape(RoundedRectangle(cornerRadius: 7))
+        .accessibilityHidden(true)
+    }
+  }
+  /// Mute and open large while it plays. With Reduce Motion it waits for Play.
+  @ViewBuilder private func controls(_ snap: Snap, spot: String) -> some View {
+    if player.playing == spot {
+      HStack {
+        small(
+          player.silent ? "speaker.slash.fill" : "speaker.wave.2.fill",
+          player.muted ? "Unmute" : "Mute",
+          player.hears ? "No sound while you record" : player.muted ? "Unmute" : "Mute"
+        ) { player.toggleMute() }
+        Spacer()
+        small("arrow.up.left.and.arrow.down.right", "Open large", "Open the video large") {
+          player.stop()
+          close()
+          player.open(snap.url)
+        }
+      }.padding(3).frame(maxHeight: .infinity, alignment: .bottom)
+        .onDisappear { player.leave(spot) }
+    } else if snap.kind == .video, player.still() {
+      small("play.fill", "Play", "Play the video") { player.play(snap, at: spot) }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+  }
+  private func small(
+    _ icon: String, _ word: String, _ help: String, _ run: @escaping () -> Void
+  ) -> some View {
+    Button(action: run) {
+      Image(systemName: icon).font(.system(size: 9.5, weight: .semibold)).foregroundStyle(.white)
+        .frame(width: 21, height: 19)
+        .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.white.opacity(0.28)))
+        .contentShape(Rectangle())
+    }.buttonStyle(.plain).tip(help).accessibilityLabel(word)
+  }
+}
+
+extension View {
+  /// The same for VoiceOver, which has no pointer to rest.
+  @ViewBuilder @MainActor fileprivate func videoActions(
+    _ snap: Snap, spot: String, player: ShelfPlayer
+  ) -> some View {
+    if snap.kind == .video {
+      accessibilityAction(named: player.playing == spot ? "Stop" : "Play") {
+        if player.playing == spot { player.stop() } else { player.play(snap, at: spot) }
+      }
+    } else {
+      self
+    }
   }
 }
 

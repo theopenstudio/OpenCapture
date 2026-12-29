@@ -3,10 +3,9 @@ import SwiftUI
 
 /// What the camera shelf and the menu bar list, and in what order.
 enum SnapList {
-  static let shelfLimit = 12
   /// Pinned first, then the newest.
   static func shelf(_ snaps: [Snap]) -> [Snap] {
-    Array((snaps.filter(\.pinned) + snaps.filter { !$0.pinned }).prefix(shelfLimit))
+    snaps.filter(\.pinned) + snaps.filter { !$0.pinned }
   }
   static func day(_ date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
     if calendar.isDate(date, inSameDayAs: now) { return "Today" }
