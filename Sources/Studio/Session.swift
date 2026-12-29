@@ -264,6 +264,13 @@ extension Studio {
     if let film = sessionFilm, film.session == sessionID, let url = snapFile {
       pictures.append(.init(number: film.number, start: film.start, end: film.start, file: url.path))
     }
+    // Numbered as the prompt would number them, with every time each one was circled.
+    pictures = pictures.map { picture in
+      var next = picture
+      next.number = circleSpots.number(picture.number)
+      next.again = circleSpots.mentions[picture.number]
+      return next
+    }
     TakeRecord(app: capturedApp, bundle: capturedBundle, folder: takeFolder?.path, pictures: pictures)
       .write(beside: file)
     recorded = file

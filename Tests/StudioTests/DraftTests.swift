@@ -131,7 +131,8 @@ import Testing
     }.first)
     let screen = CGRect(x: 0, y: 0, width: 800, height: 600)
     #expect(b.s.circled(loop, screen: screen, display: 1, scale: 1) == 1)
-    #expect(b.s.circled(loop, screen: screen, display: 1, scale: 1) == 2)
+    // The same place on another display is another thing.
+    #expect(b.s.circled(loop, screen: screen, display: 2, scale: 1) == 2)
     try await run(b) { b.s.elapsed > 3.2 }
     b.s.act(.cancel)
     b.s.saveDraft()

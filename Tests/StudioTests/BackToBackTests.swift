@@ -111,14 +111,14 @@ struct NoBoard: ClipboardSink {
     s.finish(fixture: true, returnTo: sending ? s.destinationProvider() : nil)
   }
   /// Draws a circle around something, as the pointer would.
-  @discardableResult func circle() throws -> Int? {
+  @discardableResult func circle(at x: Double = 300) throws -> Int? {
     s.screenAllowed = { true }
     s.takePicture = { _ in snapImage() }
     var finder = LoopFinder()
     let loop = try #require((0...40).compactMap { i -> LoopFinder.Loop? in
       let angle = Double(i) / 40 * 2.1 * .pi
       return finder.add(
-        CGPoint(x: 300 + 70 * cos(angle), y: 300 + 45 * sin(angle)), at: Double(i) * 0.02)
+        CGPoint(x: x + 70 * cos(angle), y: 300 + 45 * sin(angle)), at: Double(i) * 0.02)
     }.first)
     return s.circled(loop, screen: CGRect(x: 0, y: 0, width: 800, height: 600), display: 1, scale: 1)
   }
@@ -403,7 +403,7 @@ struct NoBoard: ClipboardSink {
   @Test func aTakeAfterACircledOneStartsWithoutItsCircles() async throws {
     let b = try TakeBench(), s = b.s
     s.clickHighlight()
-    #expect(try b.circle() == 1 && b.circle() == 2)
+    #expect(try b.circle() == 1 && b.circle(at: 600) == 2)
     try b.finish()
     #expect(s.jobs.first?.agent == true)
     s.act(.toggle)

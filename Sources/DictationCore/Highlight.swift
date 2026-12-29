@@ -41,10 +41,12 @@ public struct HighlightHold {
         counts = recording
       }
       mods = next
-    // Typing, ⇧ and an arrow or ⇧click are for the app in front, until the key comes up.
+    // Typing and ⇧ with an arrow are for the app in front, until the key comes up.
     case .down: if was, !keeps { spent = true }
-    case .pointer: if was { spent = true }
-    case .down, .up: break
+    // A click or a scroll goes to the app in front too, and highlighting goes on: people click
+    // while they show something. Before a recording it is another app's shortcut.
+    case .pointer: if was, !recording { spent = true }
+    case .up: break
     }
     let on = counts && !spent && mods & ~(key | beside) == 0
     guard on != isOn else { return nil }
