@@ -20,7 +20,7 @@ OpenCapture is one recorder, for what you say and for what is on your screen. Wh
 
 [FEATURES.md](FEATURES.md) lists everything OpenCapture can do. The **Features** page in the app has the same list with your own shortcuts, and can record a demo of any of them.
 
-<img src="Verification/Widget/hover.png" width="260" alt="The widget with icons for Speech, Screen and Settings, and the highlight circle beside it"> <img src="Verification/Widget/waveform.png" width="295" alt="A live waveform, the recording time, buttons to add a prompt, pause, cancel or finish, and the highlight circle">
+<img src="Verification/Widget/hover.png" width="260" alt="The widget with icons for Speech, Screen and Settings, and the highlight circle beside it"> <img src="Verification/Widget/waveform.png" width="375" alt="A live waveform, the recording time, buttons to add a prompt, pause, cancel or finish, and the highlight circle">
 
 ## Will it run on my Mac?
 
