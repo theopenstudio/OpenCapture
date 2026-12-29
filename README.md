@@ -2,9 +2,9 @@
 
 <img src="Resources/Brand/logo.png" width="100" alt="OpenCapture logo">
 
-Say it.
+**OpenCapture is the open source capture tool that helps you capture your ideas and thoughts as they come (and actions, coming soon).**
 
-**Talk, snap, film or circle anything on your screen, then use it anywhere. For Apple Silicon Macs, open source, and all of it on your Mac.**
+Talk, snap, film or circle anything on your screen, then use it anywhere. For Apple Silicon Macs, and all of it on your Mac.
 
 **Free and open source for anybody ([MIT](LICENSE)). [opencapture.io](https://opencapture.io)**
 

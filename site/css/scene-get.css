@@ -67,8 +67,6 @@ html:not(.moves) #get .only-moving { display: none; }
 footer { padding: 46px var(--side) 56px; border-top: 2px solid #f3eedf33; font-size: var(--small); }
 footer > p, footer .credits { max-width: calc(44 * var(--body)); margin: 0 auto 14px; }
 footer .sign { display: flex; align-items: center; gap: 12px; font-size: 1.625rem; font-weight: 600; line-height: 1.1; }
-footer .sign span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6em; }
-footer .sign small { font-size: 1.125rem; font-weight: 400; color: #d5dfd4; }
 footer .line { display: flex; flex-wrap: wrap; gap: 0 28px; }
 footer .line a { display: inline-block; padding: 10px 0; }
 footer .credits summary { padding: 10px 0; cursor: pointer; }
