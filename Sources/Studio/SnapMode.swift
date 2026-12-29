@@ -194,7 +194,7 @@ extension Studio {
     }
   }
   /// Over the pill while the video runs. After it, only trouble is still worth saying.
-  private func pictureNote(_ text: String, icon: String = "camera") {
+  func pictureNote(_ text: String, icon: String = "camera") {
     if snapState == .filming {
       filmNote = text
       filmNoteIcon = icon

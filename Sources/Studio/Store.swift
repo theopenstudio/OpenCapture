@@ -201,6 +201,8 @@ enum Page: String, CaseIterable {
       guard snapState != oldValue else { return }
       onMenu()
       syncFace()
+      // After whoever ended it has said what became of it.
+      if snapState == .off, afterPaste != nil { DispatchQueue.main.async { self.startWaiting() } }
     }
   }
   @Published var snapSeconds = 0
@@ -218,7 +220,8 @@ enum Page: String, CaseIterable {
   /// The change the card waits for, and how many still use the model.
   var changeID: UUID?, changes = 0
   var changeTask: Task<Void, Never>?
-  /// What to record as soon as the paste is done, or the video of the session before is saved.
+  /// A press that came while a take could not start. It starts as soon as what was in the way is
+  /// done: a paste, a capture that is being saved, or a take that has to end first.
   var afterPaste: CaptureMode?
   var quitting = false
   /// The feedback box. See NoteBox.swift.
@@ -341,6 +344,11 @@ enum Page: String, CaseIterable {
   let reshaper = CleanupEngine()
   var reshapeReady: Task<String, Error>?
   let root: URL, resources: URL, runtime: URL
+  let writer: LibraryWriter
+  /// Turns a recording into words.
+  var listen: (URL) async throws -> (text: String, words: [SpokenWord])
+  /// Where words are put into text boxes. Nil is the main thread.
+  var deliveries: DispatchQueue? = DeliveryQueue.standard
   var clipboard: ClipboardSink = Clipboard()
   var destinationProvider: () -> Destination? = { AXField().flatMap(Destination.init) }
   var onHUD: (Bool) -> Void = { _ in }
@@ -360,8 +368,11 @@ enum Page: String, CaseIterable {
   var onMenu: () -> Void = {}
   /// The sound of this take, while it is ours.
   private(set) var file: URL?
-  private var state = Session(), ticket: UndoTicket?,
-    inFlight: Task<Void, Never>?
+  private var state = Session(), ticket: UndoTicket?
+  /// Finished takes that are being worked on, oldest first. `front` is the one the widget shows.
+  @Published private(set) var jobs = [TakeJob]()
+  private var front: TakeJob?
+  var held = [HeldReceipt]()
   private var countdown: CancelCountdown?
   // What Keep has to do, and what the widget says if the take ends without it.
   private var wasPaused = false
@@ -372,8 +383,6 @@ enum Page: String, CaseIterable {
   private(set) var capturedApp = "", capturedBundle = ""
   private var undoUntil: Double = 0,
     lastAccessCheck: Double = 0, lockedLibrary = false
-  /// Where the caret was when Talk and send finished the take. Nil means no Return.
-  var sendFrom: Destination?
   private var timer: Timer?, observers = [NSObjectProtocol]()
   private var activePrefs = Preferences(), activeTerms = [Term](), activeExamples = [Entry]()
   private var generation = UUID()
@@ -403,14 +412,24 @@ enum Page: String, CaseIterable {
     self.runtime =
       runtime
       ?? resources.appendingPathComponent("../Helpers/Inference/llama-server").standardizedFileURL
+    writer = LibraryWriter(url: root.appendingPathComponent("Library.json"))
+    let speech = speech
+    listen = { try await speech.transcribe($0) }
     holdLedger = HoldLedger.read(root.appendingPathComponent("Hold.json"))
+    writer.onWrite = { [weak self] error in
+      guard let self else { return }
+      if let error {
+        self.message = "Couldn't save the local library. " + error.localizedDescription
+      } else {
+        self.dataRevision += 1
+      }
+    }
     names.busy = { [weak self] in
       guard let self else { return true }
-      return self.phase != .idle || self.snapState != .off || self.demo != nil || self.openingMicrophone
+      return self.phase != .idle || !self.jobs.isEmpty || self.snapState != .off || self.demo != nil || self.openingMicrophone
     }
     filmWords.busy = names.busy
     filmWords.ready = { [weak self] in self?.ready == true }
-    let speech = speech
     filmWords.hear = { try await speech.transcribe($0).words }
     filmWords.done = { [weak self] url, seconds, problem in
       guard let self else { return }
@@ -538,16 +557,20 @@ enum Page: String, CaseIterable {
     log(.launched)
     warm()
   }
-  func save() { _ = commit(library) }
+  /// Written in the background, so nobody waits for it. `then` runs once it is on disk.
+  func save(then: (() -> Void)? = nil) {
+    guard !lockedLibrary else { return }
+    writer.write(library, then: then)
+    onMenu()
+  }
+  /// For what has to be on disk before going on, such as a deletion. Nothing changes if it fails.
   @discardableResult func commit(_ updated: Library) -> Bool {
     guard !lockedLibrary else { return false }
     do {
-      let url = root.appendingPathComponent("Library.json")
-      try JSONEncoder().encode(updated).write(to: url, options: .atomic)
+      try writer.writeNow(updated)
       library = updated
       dataRevision += 1
       onMenu()
-      try? Files.fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
       return true
     } catch { message = "Couldn't save the local library. " + error.localizedDescription; return false }
   }
@@ -711,7 +734,7 @@ enum Page: String, CaseIterable {
     }
     switch effect {
     case .start:
-      if phase == .idle {
+      if canBegin {
         recordingLocked = false
         begin()
       }
@@ -734,7 +757,7 @@ enum Page: String, CaseIterable {
     startWaiting()
   }
   func startWaiting() {
-    guard !pasting, phase == .idle, let mode = afterPaste else { return }
+    guard !pasting, phase == .idle, !quitting, let mode = afterPaste else { return }
     afterPaste = nil
     begin(agent: mode == .magic)
   }
@@ -743,6 +766,8 @@ enum Page: String, CaseIterable {
     guard !agentTake, phase == .recording, !recordingLocked, !cancelling else { return }
     discardSilently()
   }
+  /// A press now starts a take, at once or as soon as the one before lets go.
+  var canBegin: Bool { phase == .idle || phase == .transcribing || phase == .cleaning }
   func act(_ action: Action) {
     // Escape gives up picking. The recording it belongs to goes on.
     if snapState == .picking, agentTake, phase != .idle, action == .cancel {
@@ -759,7 +784,7 @@ enum Page: String, CaseIterable {
       return
     }
     if action == .recall {
-      guard phase == .idle, !pasting else { return }
+      guard phase == .idle, !pasting, !delivering else { return }
       if shelf != nil {
         pasteShelf()
         return
@@ -784,17 +809,17 @@ enum Page: String, CaseIterable {
     }
     switch action {
     case .toggle:
-      if phase == .idle {
+      if canBegin {
         recordingLocked = true
         begin()
-      } else if phase == .recording || phase == .paused {
+      } else {
         finish()
       }
     case .lock:
-      if phase == .idle {
+      if canBegin {
         recordingLocked = true
         begin()
-      } else if phase == .recording || phase == .paused {
+      } else {
         recordingLocked = true
         onHUD(true)
       }
@@ -862,20 +887,39 @@ enum Page: String, CaseIterable {
     changes -= 1
     if changes == 0, reshapeReady == nil { await reshaper.stop() }
   }
+  /// Lets the last take go on by itself, so that the next one can start now. Not one that has more
+  /// to give than words for the app in front, or that is waiting for an answer: those use what
+  /// the next take would need too.
+  private func letGo() -> Bool {
+    guard let job = front, !job.agent, job.draft == nil, !(takesNote && noting), setup == nil,
+      !cancelling, !asking, reshapeReady == nil, state.handOver()
+    else { return false }
+    job.place = .aside
+    front = nil
+    file = nil
+    phase = state.phase
+    return true
+  }
   func begin(agent: Bool = false) {
+    guard canBegin, !quitting else { return }
     // A paste takes a few seconds when it has pictures. Keys still held then start the take.
-    guard !pasting else {
+    guard !pasting, phase == .idle || letGo() else {
       afterPaste = agent ? .magic : .speech
       return
     }
     // A video may be using the microphone, and the widget shows one thing at a time.
-    guard snapState == .off else {
-      if snapState == .saving, sessionFilm != nil { afterPaste = agent ? .magic : .speech }
+    switch snapState {
+    case .off: break
+    case .taking, .saving:
+      afterPaste = agent ? .magic : .speech
       return
+    case .filming: return pictureNote("Finish the video first", icon: "video")
+    case .picking: return toast("Finish the snap first", "camera.viewfinder")
     }
-    guard ready, !warming else {
-      log(.recordingFailed, outcome: warming ? "warming_models" : "models_unavailable")
-      toast(warming ? "Warming local models" : "Open Settings to prepare models", "cpu")
+    // The models are only needed once the take is over.
+    guard ready || warming else {
+      log(.recordingFailed, outcome: "models_unavailable")
+      toast("Open Settings to prepare models", "cpu")
       return
     }
     guard
@@ -949,7 +993,6 @@ enum Page: String, CaseIterable {
     remaining = 0
     ticket = nil
     salvaging = nil
-    sendFrom = nil
     elapsed = 0
     meter.reset()
     let app = NSWorkspace.shared.frontmostApplication
@@ -957,14 +1000,15 @@ enum Page: String, CaseIterable {
     capturedBundle = app?.bundleIdentifier ?? ""
     activePrefs = library.preferences
     activeTerms = library.terms
-    activeExamples = Array(library.entries.filter(\.approved).prefix(3))
+    activeExamples = Array(library.entries.lazy.filter(\.approved).prefix(3))
   }
   // Focus can briefly be unavailable while an app switches pages or renders an
   // editor. Resolve it at delivery time and let those transitions settle.
   private func currentDestination() async throws -> Destination? {
     for attempt in 0..<4 {
       try Task.checkCancellation()
-      if let target = destinationProvider() { return target }
+      let find = destinationProvider
+      if let target = await DeliveryQueue.run(on: deliveries, { find() }) { return target }
       if attempt < 3 { try await Task.sleep(nanoseconds: 100_000_000) }
     }
     return nil
@@ -1020,9 +1064,7 @@ enum Page: String, CaseIterable {
     finish(fixture: true)
   }
   /// The words are in the history now, so the draft has done its work.
-  private func salvaged() {
-    guard let draft = salvaging else { return }
-    salvaging = nil
+  private func salvaged(_ draft: Draft) {
     drafts.delete(draft)
     log(.salvaged, outcome: draft.kind.rawValue)
   }
@@ -1036,195 +1078,258 @@ enum Page: String, CaseIterable {
       return
     }
     guard state.apply(.toggle) else { return }
-    sendFrom = returnTo
     if !fixture {
       if phase != .paused { elapsed = recorder.elapsed }
       recorder.stop()
     }
     sync()
     onHUD(true)
-    process(path)
+    let job = TakeJob(
+      id: state.id, path: path, seconds: elapsed, prefs: activePrefs, terms: activeTerms,
+      examples: activeExamples, app: capturedApp, bundle: capturedBundle, heard: recorder.peak,
+      microphone: recorder.microphone, agent: agentTake, draft: salvaging, sendFrom: returnTo)
+    front = job
+    process(job)
   }
-  // Also the retry path when a failed transcription is kept.
-  private func process(_ path: URL, retry: Bool = false) {
-    let token = state.id
-    let duration = elapsed
-    let prefs = activePrefs
-    let terms = activeTerms
-    let agent = agentTake
+  /// Works on a finished take. Takes go one after the other, so their words arrive as they were
+  /// spoken. Also the retry path when a failed transcription is kept.
+  private func process(_ job: TakeJob, retry: Bool = false) {
+    let earlier = jobs.last { $0 !== job && $0.place != .dropped }?.task
+    jobs.append(job)
+    job.ownsFile = true
+    job.task = Task {
+      await earlier?.value
+      await run(job, retry: retry)
+      jobs.removeAll { $0 === job }
+      // A press waits, so what the widget shows now would be gone at once. It comes back later.
+      if afterPaste != nil, !receipt.isEmpty, offersDrafts || !previewText.isEmpty {
+        held.append(
+          HeldReceipt(text: receipt, icon: receiptIcon, words: previewText, drafted: offersDrafts))
+      }
+      startWaiting()
+    }
+  }
+  /// The widget is done with this take.
+  private func complete(_ job: TakeJob) {
+    guard job.place == .front, state.complete(job.id) else { return }
+    front = nil
+    file = nil
+    endTransform()
+  }
+  private func run(_ job: TakeJob, retry: Bool) async {
+    let token = job.id, path = job.path, prefs = job.prefs, terms = job.terms, agent = job.agent
     let profile: Profile =
-      agent ? .prompt : prefs.useProfiles ? prefs.profiles[capturedBundle] ?? .standard : .standard
-    let prompt = FormatterEngine.prompt(prefs.mode, profile, terms: terms, examples: activeExamples)
+      agent ? .prompt : prefs.useProfiles ? prefs.profiles[job.bundle] ?? .standard : .standard
+    let prompt = FormatterEngine.prompt(prefs.mode, profile, terms: terms, examples: job.examples)
     let model = prefs.mode == .verbatim ? "Verbatim" : selected?.name ?? "Local rules"
-    let app = capturedApp, heard = recorder.peak, microphone = recorder.microphone
-    inFlight = Task {
-      // This task owns the file once transcription starts, including cancellation.
-      // A failure hands it back so the take can still be kept.
-      var handedBack = false
-      defer { if !handedBack { try? Files.fm.removeItem(at: path) } }
-      do {
+    // It can go aside at any wait. What the widget is asking is then about another take.
+    var isFront: Bool { job.place == .front }
+    defer { if job.ownsFile { try? Files.fm.removeItem(at: path) } }
+    do {
+      while warming { try await Task.sleep(nanoseconds: 30_000_000) }
+      try Task.checkCancellation()
+      let started = uptime
+      var raw = "", words = [SpokenWord]()
+      do { (raw, words) = try await listen(path) } catch
+        where agent && !pictures.isEmpty && NoSpeech.matches(error)
+      {
+        // Pictures alone are still a prompt, but say that the words are missing.
+        log(.processingFailed, session: token, outcome: "noSpeech", decibels: job.heard)
+      }
+      guard !Task.isCancelled, !isFront || state.recognized(token) else { return }
+      if isFront { sync() }
+      let recognized = uptime
+      log(.transcribed, session: token, seconds: recognized - started)
+      var output = ""
+      var detail: String?
+      if !raw.isEmpty { do {
+        if prefs.mode != .verbatim {
+          guard let selected, let path = Files.model(selected, resources: resources) else {
+            throw Issue("Cleanup model unavailable.")
+          }
+          try await cleanup.prepare(model: path, runtime: runtime)
+        }
+        (output, detail) = try await cleanup.edit(
+          raw, mode: prefs.mode, terms: terms, instruction: prompt)
+      } catch {
+        output = FormatterEngine.baseline(raw, mode: prefs.mode, terms: terms)
+        detail = "Cleanup unavailable · light rules used"
+      } }
+      var cleanSeconds = uptime - recognized
+      // Finish the work during a countdown or an open Transform box, but
+      // deliver only if the take is kept and the box is submitted.
+      while isFront, cancelling || asking { try await Task.sleep(nanoseconds: 30_000_000) }
+      let shots = agent ? await collectPictures() : []
+      while isFront, cancelling { try await Task.sleep(nanoseconds: 30_000_000) }
+      guard !output.isEmpty || !shots.isEmpty else {
+        guard !Task.isCancelled else { return }
+        guard isFront else {
+          held.append(HeldReceipt(text: "No text to insert", icon: "text.badge.minus"))
+          return
+        }
+        complete(job)
+        if agent { endAgentTake(keepingPictures: false) }
+        sync()
+        toast("No text to insert", "text.badge.minus")
+        return
+      }
+      if detail != nil { log(.cleanupFallback, session: token) }
+      var final = output, usedModel = model, usedPrompt = prompt
+      var transformFailed = false
+      let request = isFront ? ask.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+      if isFront, let loading = reshapeReady, !request.isEmpty {
         let started = uptime
-        var raw = "", words = [SpokenWord]()
-        do { (raw, words) = try await speech.transcribe(path) } catch
-          where agent && !pictures.isEmpty && NoSpeech.matches(error)
-        {
-          // Pictures alone are still a prompt, but say that the words are missing.
-          log(.processingFailed, session: token, outcome: "noSpeech", decibels: heard)
-        }
-        guard state.recognized(token), !Task.isCancelled else { return }
-        sync()
-        let recognized = uptime
-        log(.transcribed, session: token, seconds: recognized - started)
-        var output = ""
-        var detail: String?
-        if !raw.isEmpty { do {
-          if prefs.mode != .verbatim {
-            guard let selected, let path = Files.model(selected, resources: resources) else {
-              throw Issue("Cleanup model unavailable.")
-            }
-            try await cleanup.prepare(model: path, runtime: runtime)
-          }
-          (output, detail) = try await cleanup.edit(
-            raw, mode: prefs.mode, terms: terms, instruction: prompt)
+        do {
+          let name = try await loading.value
+          final = try await reshaper.reshape(output, request: request)
+          usedModel = ReshapeNode.name + " · " + name
+          usedPrompt = ReshapeNode.prompt + "\nRequest: " + request
+          log(.transformed, session: token, seconds: uptime - started)
         } catch {
-          output = FormatterEngine.baseline(raw, mode: prefs.mode, terms: terms)
-          detail = "Cleanup unavailable · light rules used"
-        } }
-        var cleanSeconds = uptime - recognized
-        // Finish the work during a countdown or an open Transform box, but
-        // deliver only if the take is kept and the box is submitted.
-        while cancelling || asking { try await Task.sleep(nanoseconds: 30_000_000) }
-        let shots = agent ? await collectPictures() : []
-        while cancelling { try await Task.sleep(nanoseconds: 30_000_000) }
-        guard !output.isEmpty || !shots.isEmpty else {
-          guard !Task.isCancelled, state.complete(token) else { return }
-          endTransform()
-          file = nil
-          if agent { endAgentTake(keepingPictures: false) }
-          sync()
-          toast("No text to insert", "text.badge.minus")
-          return
+          try Task.checkCancellation()
+          transformFailed = true
+          log(.transformFailed, session: token, errorCode: (error as NSError).code)
         }
-        if detail != nil { log(.cleanupFallback, session: token) }
-        var final = output, usedModel = model, usedPrompt = prompt
-        var transformFailed = false
-        let request = ask.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let loading = reshapeReady, !request.isEmpty {
-          let started = uptime
-          do {
-            let name = try await loading.value
-            final = try await reshaper.reshape(output, request: request)
-            usedModel = ReshapeNode.name + " · " + name
-            usedPrompt = ReshapeNode.prompt + "\nRequest: " + request
-            log(.transformed, session: token, seconds: uptime - started)
-          } catch {
-            try Task.checkCancellation()
-            transformFailed = true
-            log(.transformFailed, session: token, errorCode: (error as NSError).code)
-          }
-          cleanSeconds += uptime - started
-          // A cancel pressed while the model was working still applies.
-          while cancelling { try await Task.sleep(nanoseconds: 30_000_000) }
-        }
-        let practice = setup != nil && !agent && salvaging == nil && NSApp.isActive
-        let forNote = takesNote && noting
+        cleanSeconds += uptime - started
+      }
+      // Practice and words for the feedback box never go aside, so these stay true.
+      let practice = isFront && setup != nil && !agent && job.draft == nil && NSApp.isActive
+      let forNote = isFront && takesNote && noting
+      let inserts = !agent && !practice && !forNote
+      // A cancel pressed while the model was working still applies, and two pastes at once
+      // would mix.
+      func mustWait() -> Bool {
+        job.place == .front && cancelling || inserts && (pasting || sessionPasting)
+      }
+      var target: Destination?
+      repeat {
+        while mustWait() { try await Task.sleep(nanoseconds: 30_000_000) }
         // A draft is opened from a list, so there is no text box waiting for its words.
-        let target =
-          agent || practice || forNote || salvaging != nil ? nil : try await currentDestination()
-        guard !Task.isCancelled, state.complete(token) else { return }
-        // Capture and insert without yielding back to the main run loop, so
-        // the focused field and selection are as recent as possible.
-        endTransform()
-        if practice {
-          practiceText = final
-          file = nil
-          sync()
-          return
-        }
-        if forNote {
-          addToNote(final)
-          file = nil
-          sync()
-          return
-        }
-        var result: DeliveryResult?
-        if agent {
-          // The pictures are safe in the prompt. What was said is not, so it waits in Drafts.
-          if raw.isEmpty, salvaging == nil {
-            _ = keepDraft(.noWords, kind: .speech, from: path)
-          }
-          putOnShelf(
-            final, words: words, shots: shots, unheard: raw.isEmpty ? microphone ?? "" : nil,
-            take: token)
-          endAgentTake(keepingPictures: true)
-        } else {
-          result = delivery.send(
-            final, id: token, to: target, clipboard: clipboard, now: uptime,
-            countdown: prefs.undoSeconds)
-        }
-        guard !final.isEmpty else {
-          file = nil
-          sync()
-          if agent { deliverPrompt() }
-          return
-        }
-        var e = Entry(
-          raw: raw, clean: final, model: detail.map { usedModel + " · " + $0 } ?? usedModel,
-          mode: prefs.mode, profile: profile, application: app, seconds: duration,
-          asrSeconds: recognized - started, cleanSeconds: cleanSeconds, dictionary: terms,
-          instruction: usedPrompt)
-        e.id = token
-        if prefs.keepAudio {
-          let name = e.id.uuidString + ".wav"
-          do {
-            try Files.fm.moveItem(at: path, to: root.appendingPathComponent("Recordings/" + name))
-            e.audioFile = name
-          } catch { message = "Recording could not be archived." }
-        }
-        library.entries.insert(e, at: 0)
-        if commit(library) { salvaged() }
-        file = nil
-        notice = detail ?? ""
+        if inserts, job.draft == nil { target = try await currentDestination() }
+      } while mustWait()
+      guard !Task.isCancelled else { return }
+      if practice {
+        practiceText = final
+        complete(job)
         sync()
-        guard let result else {
-          log(.delivery, session: token, seconds: e.cleanSeconds, model: model, outcome: "shelf")
+        return
+      }
+      if forNote {
+        complete(job)
+        addToNote(final)
+        sync()
+        return
+      }
+      var result: DeliveryResult?, reason = DeliveryReason.missingField
+      if agent {
+        complete(job)
+        // The pictures are safe in the prompt. What was said is not, so it waits in Drafts.
+        if raw.isEmpty, job.draft == nil { _ = keepDraft(.noWords, kind: .speech, from: path, of: job) }
+        putOnShelf(
+          final, words: words, shots: shots, unheard: raw.isEmpty ? job.microphone ?? "" : nil,
+          take: token)
+        endAgentTake(keepingPictures: true)
+        guard !final.isEmpty else {
+          sync()
           deliverPrompt()
           return
         }
-        log(.delivery, session: token, seconds: e.cleanSeconds, model: model, outcome: delivery.lastReason.rawValue)
-        show(result, reason: delivery.lastReason, text: final)
-        if let from = sendFrom, let target { pressReturn(after: result, into: target, finishedAt: from) }
-        sendFrom = nil
+      } else {
+        job.step = .delivering
+        let (delivery, clipboard, now) = (delivery, clipboard, uptime)
+        let countdown = isFront ? prefs.undoSeconds : 0
+        (result, reason) = await DeliveryQueue.run(on: deliveries) {
+          // The focused field and selection as they are at the very last moment.
+          let box = target.map { $0.atCurrentCaret() ?? $0 }
+          let result = delivery.send(
+            final, id: token, to: box, clipboard: clipboard, now: now, countdown: countdown)
+          return (result, delivery.lastReason)
+        }
+        job.step = .delivered
+      }
+      let shown = isFront
+      complete(job)
+      var e = Entry(
+        raw: raw, clean: final, model: detail.map { usedModel + " · " + $0 } ?? usedModel,
+        mode: prefs.mode, profile: profile, application: job.app, seconds: job.seconds,
+        asrSeconds: recognized - started, cleanSeconds: cleanSeconds, dictionary: terms,
+        instruction: usedPrompt)
+      e.id = token
+      if prefs.keepAudio {
+        let name = e.id.uuidString + ".wav"
+        do {
+          try Files.fm.moveItem(at: path, to: root.appendingPathComponent("Recordings/" + name))
+          e.audioFile = name
+        } catch { message = "Recording could not be archived." }
+      }
+      library.entries.insert(e, at: 0)
+      if !lockedLibrary {
+        // Until the words are on disk the recording stays, so a crash in between loses nothing.
+        job.ownsFile = false
+        save { [weak self] in
+          try? Files.fm.removeItem(at: path)
+          if let draft = job.draft { self?.salvaged(draft) }
+        }
+      }
+      if shown {
+        notice = detail ?? ""
+        sync()
+      }
+      guard let result else {
+        log(.delivery, session: token, seconds: e.cleanSeconds, model: model, outcome: "shelf")
+        deliverPrompt()
+        return
+      }
+      log(.delivery, session: token, seconds: e.cleanSeconds, model: model, outcome: reason.rawValue)
+      if shown {
+        show(result, reason: reason, text: final)
         if transformFailed, !receipt.isEmpty {
           receipt = "Couldn't transform · kept as spoken"
           receiptUntil = max(receiptUntil, uptime + 3)
           onHUD(true)
         }
-      } catch {
-        guard state.id == token else { return }
-        let empty = NoSpeech.matches(error)
-        message = error.localizedDescription
-        log(.processingFailed, session: token, outcome: empty ? "noSpeech" : phase.rawValue,
-            errorCode: (error as NSError).code, decibels: empty ? heard : nil)
-        // Keep can only help when a retry might succeed. A take with no words, or one
-        // whose retry already failed, goes to Drafts instead of asking again.
-        if salvaging != nil {
-          discardReceipt = empty
-            ? ("No words in this draft", "mic.slash") : ("Couldn't transcribe this draft", "exclamationmark.circle")
-          discard()
-          return
-        }
-        if empty || retry {
-          discardReceipt = empty
-            ? (Self.unheard(microphone), "mic.slash") : ("Couldn't transcribe this recording", "exclamationmark.circle")
-          draftReason = empty ? .noWords : .failed
-          saveDraft()
-          return
-        }
-        handedBack = true
-        needsRetry = true
-        startCancelling("Transcription stopped", "exclamationmark.circle", .failed)
+      } else {
+        holdReceipt(result, reason: reason, text: final)
       }
+      // The words of the next take wait for this, so Return sends only what was said here.
+      if let from = job.sendFrom, let target {
+        await pressReturn(after: result, into: target, finishedAt: from)
+      }
+    } catch {
+      guard job.place != .dropped else { return }
+      let empty = NoSpeech.matches(error)
+      message = error.localizedDescription
+      log(.processingFailed, session: token, outcome: empty ? "noSpeech" : isFront ? phase.rawValue : "aside",
+          errorCode: (error as NSError).code, decibels: empty ? job.heard : nil)
+      let why = empty
+        ? (Self.unheard(job.microphone), "mic.slash")
+        : ("Couldn't transcribe this recording", "exclamationmark.circle")
+      guard isFront else {
+        // The widget belongs to the next take, so nothing is asked.
+        let saved = keepDraft(empty ? .noWords : .failed, kind: .speech, from: path, of: job)
+        // One that could not be moved is tried again at the next launch.
+        if !saved, CancelCountdown.applies(to: job.seconds) { job.ownsFile = false }
+        if saved || !empty { held.append(HeldReceipt(text: why.0, icon: why.1, drafted: saved)) }
+        return
+      }
+      // Keep can only help when a retry might succeed. A take with no words, or one
+      // whose retry already failed, goes to Drafts instead of asking again. So does one
+      // that another take is waiting for.
+      if job.draft != nil {
+        discardReceipt = empty
+          ? ("No words in this draft", "mic.slash") : ("Couldn't transcribe this draft", "exclamationmark.circle")
+        discard()
+        return
+      }
+      if empty || retry || afterPaste != nil {
+        discardReceipt = why
+        draftReason = empty ? .noWords : .failed
+        saveDraft()
+        return
+      }
+      job.ownsFile = false
+      needsRetry = true
+      startCancelling("Transcription stopped", "exclamationmark.circle", .failed)
     }
   }
   func cancel() {
@@ -1236,11 +1341,13 @@ enum Page: String, CaseIterable {
   }
   /// Holds the take and asks what to do with it, so an accidental cancel loses nothing.
   private func startCancelling(_ receipt: String, _ icon: String, _ reason: Draft.Reason) {
-    guard phase != .idle else { return }
+    // Its words are going in right now. That is over in a moment, and Undo comes after it.
+    guard phase != .idle, front?.step != .delivering else { return }
     if snapState == .picking { snapPicker?.cancel() }
     discardReceipt = (receipt, icon)
-    // A take that was cancelled, even if kept after all, is not sent.
-    sendFrom = nil
+    // A take that was cancelled, even if kept after all, is not sent, and nothing follows it.
+    front?.sendFrom = nil
+    afterPaste = nil
     guard !cancelling else { return }
     draftReason = reason
     if phase == .recording || phase == .paused { elapsed = recorder.elapsed }
@@ -1275,7 +1382,7 @@ enum Page: String, CaseIterable {
       }
     case .transcribing, .cleaning:
       sync()
-      if retry, let file { process(file, retry: true) }
+      if retry, let front { process(front, retry: true) }
     case .idle: break
     }
   }
@@ -1301,7 +1408,7 @@ enum Page: String, CaseIterable {
   /// Ends the take and puts it in Drafts, unless it is too short to be worth it.
   func saveDraft() {
     if snapAsks { return draftSnap() }
-    guard phase != .idle else { return }
+    guard phase != .idle, front?.step != .delivering else { return }
     settleSession()
     if phase == .recording || phase == .paused {
       if !captureEnded { elapsed = recorder.elapsed }
@@ -1312,20 +1419,35 @@ enum Page: String, CaseIterable {
     discard()
     if saved { offerDrafts() }
   }
+  /// OpenCapture quits before this take was words.
+  private func leaveOpen(_ job: TakeJob) {
+    job.place = .dropped
+    job.task?.cancel()
+    // One that cannot be moved now is found at the next launch.
+    job.ownsFile = !CancelCountdown.applies(to: job.seconds)
+    _ = keepDraft(.leftOpen, kind: .speech, from: job.path, of: job)
+  }
   func offerDrafts() {
     offersDrafts = true
     receiptUntil = max(receiptUntil, uptime + 5)
     onHUD(true)
   }
-  private func keepDraft(_ reason: Draft.Reason, kind: Draft.Kind, from path: URL) -> Bool {
-    guard salvaging == nil, CancelCountdown.applies(to: elapsed) else { return false }
+  /// `job` is the take when it may not be the one the widget shows.
+  private func keepDraft(
+    _ reason: Draft.Reason, kind: Draft.Kind, from path: URL, of job: TakeJob? = nil
+  ) -> Bool {
+    let seconds = job?.seconds ?? elapsed
+    guard (job == nil ? salvaging : job?.draft) == nil, CancelCountdown.applies(to: seconds) else {
+      return false
+    }
     let draft = Draft(
-      kind: kind, reason: reason, seconds: elapsed, app: capturedApp, bundle: capturedBundle)
+      kind: kind, reason: reason, seconds: seconds, app: job?.app ?? capturedApp,
+      bundle: job?.bundle ?? capturedBundle)
     do { try drafts.add(draft, moving: path) } catch {
       message = "Couldn't save this recording in Drafts. " + error.localizedDescription
       return false
     }
-    log(.drafted, session: state.id, outcome: reason.rawValue)
+    log(.drafted, session: job?.id ?? state.id, outcome: reason.rawValue)
     guard kind == .magic, !pictures.isEmpty else { return true }
     let taken = pictures, folder = takeFolder, earlier = draftWork
     pictures = []
@@ -1342,6 +1464,7 @@ enum Page: String, CaseIterable {
   /// Drops the active take immediately.
   func discard() {
     if snapAsks { return dropSnap() }
+    guard front?.step != .delivering else { return }
     settleSession()
     let ownsFile = phase == .recording || phase == .paused || needsRetry
     let token = state.id
@@ -1352,7 +1475,9 @@ enum Page: String, CaseIterable {
     endCountdown()
     endTransform()
     log(.cancelled, session: token)
-    inFlight?.cancel()
+    front?.place = .dropped
+    front?.task?.cancel()
+    front = nil
     openingMicrophone = false
     recorder.stop()
     if ownsFile, let file { try? Files.fm.removeItem(at: file) }
@@ -1504,6 +1629,7 @@ enum Page: String, CaseIterable {
         onMenu()
       }
     }
+    followHeld()
     if ticket != nil {
       let left = max(0, Int(ceil(undoUntil - uptime)))
       if remaining != left {
@@ -1543,7 +1669,12 @@ enum Page: String, CaseIterable {
     trail.stop()
     if !cancelling { draftReason = .leftOpen }
     saveDraft()
+    for job in jobs where job.place != .dropped {
+      // Words that are going in now arrive and are saved. The rest goes to Drafts.
+      if job.step == .working { leaveOpen(job) } else { await job.task?.value }
+    }
     await draftWork?.value
+    writer.flush()
     await cleanup.stop()
     await reshaper.stop()
   }

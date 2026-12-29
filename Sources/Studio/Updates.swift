@@ -177,7 +177,7 @@ extension Studio {
   /// Something that a restart would end or lose.
   var holdsWork: Bool {
     let blank = noteDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    return phase != .idle || openingMicrophone || cancelling || asking || pasting || afterPaste != nil
+    return phase != .idle || !jobs.isEmpty || openingMicrophone || cancelling || asking || pasting || afterPaste != nil
       || snapState != .off || snapAsks || demo != nil || adding || working || changes > 0
       || noting || !blank || !unsaved.isEmpty || installing != nil || setup != nil
       // A waiting prompt is only safe when it is also in the Drive.

@@ -37,6 +37,8 @@ enum WorkflowCheck {
     _ = Clipboard(pb).put("Previous clipboard")
     s.clipboard = Clipboard(pb)
     s.destinationProvider = { Destination(field) }
+    // The practice field is a view, which only the main thread may touch.
+    s.deliveries = nil
     s.launch(interactive: false)
     while s.warming { try await Task.sleep(nanoseconds: 30_000_000) }
     guard s.ready else { throw Issue(s.message) }
@@ -73,6 +75,7 @@ enum WorkflowCheck {
       s.destinationProvider = { nil }
       s.act(.recall)
       guard pb.string(forType: .string) == e.clean else { throw Issue("Clipboard fallback failed") }
+      s.writer.flush()
       let db = try JSONDecoder().decode(
         Library.self, from: Data(contentsOf: root.appendingPathComponent("Library.json")))
       guard db.entries.count == 1, db.entries[0].raw == e.raw else { throw Issue("History failed") }

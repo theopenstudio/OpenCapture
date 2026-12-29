@@ -6,7 +6,7 @@ import Testing
 @testable import Studio
 
 /// Stands in for the local model server: the same socket and routes, and it answers only when told.
-private let fakeModel = """
+let fakeModel = """
   #!/usr/bin/python3
   import os, select, socket, sys, time
 

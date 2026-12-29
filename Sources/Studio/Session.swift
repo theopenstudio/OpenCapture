@@ -259,6 +259,7 @@ extension Studio {
     let session = sessionID
     Task {
       defer { sessionPasting = false }
+      while delivering { try? await Task.sleep(nanoseconds: 30_000_000) }
       await keysReleased()
       guard let target = await waitForTarget() else {
         if session == sessionID { note("Click in a text box first") }

@@ -46,6 +46,7 @@ import Testing
     defer { b.end() }
     try Files.dir(b.folder)
     b.s.choose(.microphone, head)
+    b.s.writer.flush()
     let saved = try JSONDecoder().decode(
       Library.self, from: Data(contentsOf: b.folder.appendingPathComponent("Library.json")))
     #expect(saved.preferences.microphone == head && saved.preferences.camera == nil)
