@@ -43,8 +43,6 @@ struct Preferences: Codable {
   var filmPreview: Bool?
   /// Where the pointer was and what was said, kept with each video. Nil is on.
   var filmNotes: Bool?
-  /// The picker opens on video, as it was last used.
-  var snapVideo: Bool?
   /// Nil uses the ones the Mac uses.
   var microphone: InputDevice?
   var camera: InputDevice?
@@ -272,7 +270,7 @@ enum Page: String, CaseIterable {
   var filmNoteIcon = "camera"
   var filmNoteUntil = 0.0
   /// The camera is being asked for before a recording, and what is picked is remembered.
-  var askingToRecord = false, remembersPick = false
+  var askingToRecord = false
   // Your face in the video. See FaceMode.swift.
   var faceSource: FaceSource?
   let faceFeed = FaceFeed()

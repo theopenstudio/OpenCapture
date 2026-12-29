@@ -187,6 +187,14 @@ extension Studio {
     practice.pictures = shots.map(\.thumbnail)
     happened(.spoke(handsFree: handsFree, pictures: shots.count))
   }
+  /// The step asks for a picture, and a video looks much the same while it starts.
+  func tourFilms() {
+    guard tourShowing, tour?.step == .snap, tour?.worked == false else { return }
+    let keys = pressShortcuts[.snap]?.label ?? "the keys"
+    tourHint = "This records a video. Click the checkmark in the bar, or press \(keys) for a picture."
+    onTour()
+    announce(tourHint)
+  }
   func practiceSnapped(_ picture: NSImage?) {
     practice.pictures = [picture].compactMap { $0 }
     happened(.snapped)
@@ -285,10 +293,10 @@ enum TourWords {
         ? "Hold these keys, say anything, then let go."
         : "Tap these keys, say anything, then tap them again."
     case .bar: "Point at the bar, click Speech, say something, then click the checkmark."
-    case .snap: "Press these keys, then drag over the cup."
+    case .snap: "Press these keys once and let go. Then drag a box over the cup with the mouse."
     case .show:
-      (holds ? "Hold the first keys and talk. " : "Tap the first keys and talk. ")
-        + "Hold the second too and circle the cup."
+      (holds ? "Hold the first keys and keep talking. " : "Tap the first keys and talk. ")
+        + "Hold the second too, and draw a circle around the cup with the mouse."
     case .paste: "Press these keys, and the last thing you said goes in again."
     case .ready:
       "Everything you capture is in the Drive, from the menu bar icon. To see this again, open Settings, then General."
