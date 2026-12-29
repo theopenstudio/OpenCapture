@@ -8,6 +8,13 @@
 - You can speak while the models are still loading after opening the app. The words follow when they are ready.
 - The history file is written in the background, so a long history no longer holds up your next press. The recording is kept until its words are safely on disk.
 
+## 1.30.1
+
+- While the microphone starts, the widget says **Starting…** instead of showing a line and a time that stands still at 0:00. The line and the time come together, when the first sound has arrived. Before, it could look ready for some seconds while what you said was lost.
+- The current microphone is kept prepared between recordings, without listening, so a press only has to start it.
+- A recording starts quickly when a Bluetooth headset is the Mac's microphone and speaker. OpenCapture now opens only the microphone it records from, and never the speaker.
+- A microphone you chose, such as a USB microphone, works again while a Bluetooth headset is connected. Before, it could fail with **Microphone not responding**.
+
 ## 1.30.0
 
 - **Talk and send** can sit on a mouse button itself. Choose it under **Settings → Shortcuts → Talk and send button**, then hold it to talk and let go to paste and press Return, or click to start and click again to finish. This works where mouse software only taps a keyboard shortcut.

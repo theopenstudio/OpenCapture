@@ -14,7 +14,7 @@ enum DiagnosticEvent: String, Codable {
   case launched, permissionsChanged, modelsReady, modelFailure, recordingStarted, recordingFailed
   case paused, resumed, cancelling, kept, cancelled, transcribed, cleanupFallback, delivery, pasteBack, undo
   case processingFailed, libraryChanged, transformRequested, transformed, transformFailed
-  case pictureFailed, promptPasted, microphoneOpened, microphoneQuiet, snapTaken, snapFailed
+  case pictureFailed, promptPasted, microphoneStarted, microphoneOpened, microphoneQuiet, snapTaken, snapFailed
   case drafted, salvaged
   case demoSaved, demoFailed, sendKey, filmStarted, cameraJoined, filmMoved, filmWords
 }

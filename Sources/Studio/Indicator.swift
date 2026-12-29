@@ -383,10 +383,15 @@ struct RecordingPill: View {
             .frame(width: 16).tip("Your camera is on")
             .accessibilityElement().accessibilityLabel("Your camera is on")
         }
-        wave(video: video).frame(width: Self.wave, height: 22)
-        Text(String(format: "%d:%02d", seconds / 60, seconds % 60))
-          .font(.system(size: 13, weight: .medium)).monospacedDigit()
-          .lineLimit(1).minimumScaleFactor(0.7).frame(width: Self.time)
+        if !video, s.openingMicrophone, s.phase != .paused {
+          // Words are lost until sound arrives, so there is no line and no time yet.
+          MicrophoneStarting().frame(width: Self.wave + Self.spacing + Self.time, height: 22)
+        } else {
+          wave(video: video).frame(width: Self.wave, height: 22)
+          Text(String(format: "%d:%02d", seconds / 60, seconds % 60))
+            .font(.system(size: 13, weight: .medium)).monospacedDigit()
+            .lineLimit(1).minimumScaleFactor(0.7).frame(width: Self.time)
+        }
         if session {
           if filming { filmChip }
           spaceButton
@@ -447,10 +452,6 @@ struct RecordingPill: View {
   @ViewBuilder private func wave(video: Bool) -> some View {
     if !video, s.phase == .paused {
       Image(systemName: "pause.fill").foregroundStyle(waitAmber).accessibilityLabel("Paused")
-    } else if !video, s.openingMicrophone {
-      // Words are lost until the microphone is on, so do not look ready.
-      ProgressView().controlSize(.small).scaleEffect(0.7)
-        .accessibilityLabel("Starting the microphone")
     } else {
       Wave(meter: s.meter, color: video ? cancelRed : jade).accessibilityHidden(true)
     }
@@ -470,6 +471,21 @@ struct RecordingPill: View {
         .font(.system(size: 13, weight: .medium))
         .frame(width: Self.button, height: 34).contentShape(Rectangle())
     }.tip(name).accessibilityLabel(name)
+  }
+}
+
+/// In place of the line and the time until the first sound arrives. It takes the same room, so
+/// nothing moves when they come. A quick start shows no words that would only flash.
+private struct MicrophoneStarting: View {
+  @State private var slow = false
+  var body: some View {
+    HStack(spacing: 7) {
+      ProgressView().controlSize(.small).scaleEffect(0.7).frame(width: 16, height: 16)
+      Text("Starting…").font(.system(size: 12.5, weight: .medium)).lineLimit(1)
+        .foregroundStyle(.white.opacity(0.8))
+    }.opacity(slow ? 1 : 0)
+      .onAppear { withAnimation(.linear(duration: 0.1).delay(0.15)) { slow = true } }
+      .accessibilityElement().accessibilityLabel("Starting the microphone")
   }
 }
 
