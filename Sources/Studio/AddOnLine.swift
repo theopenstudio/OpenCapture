@@ -5,7 +5,7 @@ import Security
 enum AddOnState: String, Sendable { case ready, working, paused, asks }
 
 /// What became of the words said for one.
-enum JobResult: Equatable, Sendable { case sent, busy, tooLong, unreachable }
+enum JobResult: Equatable, Sendable { case sent, tooLong, unreachable }
 
 /// Is the program at the other end of a socket this add-on, signed like us?
 enum AddOnPeer {
@@ -59,7 +59,11 @@ enum AddOnPeer {
   private let temporary: URL, wait: Double
   private var current: Session?
   private var stopped = false
+  /// Jobs are being taken for it.
+  private var taking = false
   var changed: (AddOnState?) -> Void = { _ in }
+  /// It was gone while jobs were being taken. True when it had connected.
+  var lost: (Bool) -> Void = { _ in }
   /// Nil until the add-on says, and again when it is gone.
   private(set) var state: AddOnState? { didSet { if state != oldValue { changed(state) } } }
 
@@ -72,9 +76,21 @@ enum AddOnPeer {
     (self.peer, self.bundle, self.copies) = (peer, bundle, copies)
   }
 
-  /// A job may come, so it loads what it needs.
-  func warm() {
-    if let session = session() { send("warm", session) }
+  /// On starts it, so that it shows itself and loads what it needs. Off starts nothing.
+  func turn(_ on: Bool) {
+    guard on else {
+      taking = false
+      if let current { send("off", current) }
+      return
+    }
+    guard let session = session() else { return }
+    taking = true
+    send("on", session)
+    Task { _ = await connected(by: deadline()) }
+  }
+  /// Says something to the one that runs.
+  func tell(_ line: String) {
+    if let current { send(line, current) }
   }
   /// Has it show itself.
   func open() async {
@@ -83,13 +99,9 @@ enum AddOnPeer {
   func job(_ words: String) async -> JobResult {
     let line = "job " + Self.plain(words)
     guard line.utf8.count <= Self.longest else { return .tooLong }
-    let limit = deadline()
-    guard let session = await connected(by: limit) else { return .unreachable }
-    // It says what it is doing right after it has connected.
-    while current === session, state == nil, Self.now < limit { await Self.pause() }
+    guard let session = await connected(by: deadline()) else { return .unreachable }
     receive(session)
     guard current === session else { return .unreachable }
-    guard state == .ready else { return .busy }
     send(line, session)
     return current === session ? .sent : .unreachable
   }
@@ -97,7 +109,10 @@ enum AddOnPeer {
   func stop() {
     stopped = true
     guard let session = current else { return }
-    if session.fd >= 0 { send("quit", session) }
+    if session.fd >= 0 {
+      if taking { send("off", session) }
+      send("quit", session)
+    }
     drop(session)
   }
 
@@ -226,7 +241,10 @@ enum AddOnPeer {
   }
   private func send(_ line: String, _ session: Session) {
     guard session.fd >= 0 else {
-      if !session.queued.contains(line) { session.queued.append(line) }
+      // The last of on and off, and of listening and quiet, is what holds.
+      let opposites = [["on", "off"], ["listening", "quiet"]].first { $0.contains(line) } ?? [line]
+      session.queued.removeAll(where: opposites.contains)
+      session.queued.append(line)
       return
     }
     // One that no longer reads gets no more.
@@ -298,7 +316,12 @@ enum AddOnPeer {
     stopListening(session)
     session.reading?.cancel()
     session.reading = nil
+    let connected = session.fd >= 0
     session.fd = -1
     state = nil
+    if taking, !stopped {
+      taking = false
+      lost(connected)
+    }
   }
 }

@@ -88,6 +88,19 @@ public enum SendShortcut {
   }
 }
 
+/// Turns taking jobs for an add-on on and off. It is only ours while there is such an add-on.
+public enum JobShortcut {
+  /// ⌃⇧Space
+  public static let standard = BindingKey(5, 49)
+  public static func resolve(
+    chosen: BindingKey?, bindings: [Action: BindingKey], agent: BindingKey?, taken: [BindingKey]
+  ) -> BindingKey? {
+    [chosen, standard].compactMap { $0 }.first {
+      !taken.contains($0) && SnapShortcut.isFree($0, bindings, agent: agent)
+    }
+  }
+}
+
 /// A mouse button for Talk and send, besides its keys. Never the left or right one.
 public struct MouseButton: Codable, Equatable, Sendable {
   /// As macOS counts them: 2 is the middle button.

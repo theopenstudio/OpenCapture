@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.42.0
+
+- Taking jobs for an add-on is now on or off. Click the round button at rest, or press ⌃⇧Space, and just talk: each pause makes the words since the last one a job, also while the add-on works on an earlier one. Click or press again to turn it off. A green button shows that it is on.
+- While it is on OpenCapture listens until it is turned off. It turns itself off after 3 minutes of silence, and when the Mac sleeps or locks. Dictation works as before.
+- For add-ons: new lines `on`, `off`, `listening` and `quiet`. `warm` is gone.
+
 ## 1.41.0
 
 - An add-on can now take spoken jobs. With such an add-on, the round button beside the pill takes a job when nothing is being recorded: click it, say what to do and click again. The words are saved in History and handed to the add-on instead of being pasted. During another recording the button still switches highlighting. Without such an add-on nothing changes.

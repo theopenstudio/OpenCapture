@@ -39,6 +39,8 @@ struct Preferences: Codable {
   var recordFaceBinding: BindingKey?
   /// Talk and send. Nil keys are the standard ones, nil Return is on.
   var sendBinding: BindingKey?
+  /// Turns jobs on and off, when an add-on takes them.
+  var jobBinding: BindingKey?
   var sendReturn: Bool?
   var sendButton: MouseButton?
   var previewBinding: BindingKey?
@@ -151,6 +153,7 @@ enum Page: String, CaseIterable {
   @Published var learningHighlight = false
   @Published var learningPress: PressShortcut?
   @Published var sendLearning = false
+  @Published var jobLearning = false
   @Published var buttonLearning = false
   /// This take's prompt opens to be added to instead of being pasted.
   var keepsPrompt = false
@@ -241,6 +244,7 @@ enum Page: String, CaseIterable {
       followPointer()
       if snapState != .filming { endArea() }
       syncGlow()
+      followEar()
       // After whoever ended it has said what became of it.
       if snapState == .off, afterPaste != nil { DispatchQueue.main.async { self.startWaiting() } }
       if snapState == .off, eyesWaiting != nil { DispatchQueue.main.async { self.followEyes() } }
@@ -279,12 +283,20 @@ enum Page: String, CaseIterable {
   var noteListens = false, noteHasKeyboard: () -> Bool = { false }
   /// This take's words go into the note.
   private(set) var takesNote = false
-  /// The add-on this take's words are for. They are not pasted.
-  private(set) var takesJob: AddOn?
-  /// Its add-on that takes jobs changes what the circle does, and what it says.
+  /// The add-on jobs are being taken for. Never remembered.
+  @Published var jobsOn: AddOn?
+  let ear = JobEar()
   var addOns: AddOns? {
     didSet {
-      addOnChanges = addOns?.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+      addOnChanges = addOns?.objectWillChange.sink { [weak self] in
+        self?.objectWillChange.send()
+        // The job keys are only ours while there is such an add-on.
+        Task { @MainActor in self?.updateAgentKey() }
+      }
+      addOns?.lost = { [weak self] helper, connected in
+        self?.stopJobs(saying: "\(helper.name) \(connected ? "stopped" : "did not answer")")
+      }
+      updateAgentKey()
     }
   }
   private var addOnChanges: AnyCancellable?
@@ -473,7 +485,8 @@ enum Page: String, CaseIterable {
   private(set) var capturedApp = "", capturedBundle = ""
   private var undoUntil: Double = 0,
     lastAccessCheck: Double = 0, lockedLibrary = false
-  private var timer: Timer?, observers = [NSObjectProtocol]()
+  private var timer: Timer?
+  var observers = [NSObjectProtocol]()
   private var activePrefs = Preferences(), activeTerms = [Term](), activeExamples = [Entry]()
   private var generation = UUID()
   var uptime: Double { ProcessInfo.processInfo.systemUptime }
@@ -584,7 +597,11 @@ enum Page: String, CaseIterable {
       return self.takesPictures && self.recordingLocked
     }
     keys.onPicture = { [weak self] in self?.quickPicture() }
-    keys.changing = { [weak self] in self?.working == true && self?.phase == .idle }
+    keys.changing = { [weak self] in
+      guard let self, self.phase == .idle else { return false }
+      return self.working || self.escapeStopsJobs
+    }
+    keys.onJob = { [weak self] in self?.toggleJobs() }
     keys.onSession = { [weak self] in self?.capture($0, video: $1) }
     updateAgentKey()
     trail.onCircle = { [weak self] loop, screen in
@@ -641,12 +658,16 @@ enum Page: String, CaseIterable {
             Task { @MainActor in
               self?.refreshInputs()
               // Usually an unrelated device; the recorder decides if ours came or went.
-              if sound { self?.recorder.reconnectIfStopped() }
+              if sound {
+                self?.recorder.reconnectIfStopped()
+                (self?.ear.mic as? Recorder)?.reconnectIfStopped()
+              }
             }
           })
       }
     }
     if interactive { beginClearing() }
+    if interactive { watchForAway() }
     timer = Timer.scheduledTimer(withTimeInterval: 0.09, repeats: true) { [weak self] _ in
       Task { @MainActor in self?.tick(interactive: interactive) }
     }
@@ -816,7 +837,7 @@ enum Page: String, CaseIterable {
     }
   }
   func stopLearning() {
-    guard learning != nil || learningAgent || learningHighlight || learningPress != nil || sendLearning || buttonLearning || keys.learn != nil
+    guard learning != nil || learningAgent || learningHighlight || learningPress != nil || sendLearning || jobLearning || buttonLearning || keys.learn != nil
     else { return }
     keys.endLearn()
     learning = nil
@@ -824,6 +845,7 @@ enum Page: String, CaseIterable {
     learningHighlight = false
     learningPress = nil
     sendLearning = false
+    jobLearning = false
     buttonLearning = false
   }
   func gesture(_ effect: HoldEffect) {
@@ -860,7 +882,6 @@ enum Page: String, CaseIterable {
     guard !pasting, phase == .idle, !quitting else { return }
     guard let mode = afterPaste else { return runAfterWriting() }
     afterPaste = nil
-    highlight.job = highlight.waitingJob
     begin(agent: mode == .magic)
   }
   /// How long a press is worth keeping.
@@ -894,6 +915,7 @@ enum Page: String, CaseIterable {
     }
     if action == .cancel { afterWriting = nil }
     if action == .cancel, working, phase == .idle { return stopChange() }
+    if action == .cancel, phase == .idle, escapeStopsJobs { return stopJobs() }
     if cancelling {
       switch action {
       case .cancel: saveDraft()
@@ -1013,7 +1035,6 @@ enum Page: String, CaseIterable {
   /// the next take would need too.
   private func letGo() -> Bool {
     guard let job = front, !job.agent, job.draft == nil, !(takesNote && noting), !job.practice,
-      job.helper == nil,
       !cancelling, !asking, reshapeReady == nil, state.handOver()
     else { return false }
     job.place = .aside
@@ -1023,16 +1044,12 @@ enum Page: String, CaseIterable {
     return true
   }
   func begin(agent: Bool = false) {
-    // Only the click that asked for a job gets one, now or when its turn comes.
-    let helper = tourShowing ? nil : highlight.job
-    highlight.job = nil
     guard canBegin, !quitting else { return }
     // Something else is being started, so an earlier picture or video key is forgotten.
     afterWriting = nil
     // A paste takes a few seconds when it has pictures. Keys still held then start the take.
     guard !pasting, phase == .idle || letGo() else {
       afterPaste = agent ? .magic : .speech
-      highlight.waitingJob = helper
       return
     }
     // A video may be using the microphone, and the widget shows one thing at a time.
@@ -1040,7 +1057,6 @@ enum Page: String, CaseIterable {
     case .off: break
     case .taking, .saving:
       afterPaste = agent ? .magic : .speech
-      highlight.waitingJob = helper
       return
     case .filming: return pictureNote("Finish the video first", icon: "video")
     case .picking: return toast("Finish the snap first", "camera.viewfinder")
@@ -1068,13 +1084,14 @@ enum Page: String, CaseIterable {
     practiceTake = tourShowing
     let path = root.appendingPathComponent("Temporary/\(UUID().uuidString).wav")
     file = path
+    // Theirs comes first, and none of its sound goes into a job.
+    putAwayEar()
     beginHighlight(agent: agent)
-    highlightOn = helper == nil && highlighted
-    takesJob = helper
+    highlightOn = highlighted
     // The recording takes over the widget. An older prompt stays folded afterwards.
     shelfOpen = false
     // Speaking somewhere else puts the feedback box away. Its words are kept.
-    takesNote = helper == nil && noting && !agent && (noteListens || noteHasKeyboard())
+    takesNote = noting && !agent && (noteListens || noteHasKeyboard())
     if !takesNote { noting = false }
     _ = state.apply(.toggle)
     let token = state.id, started = uptime
@@ -1083,8 +1100,6 @@ enum Page: String, CaseIterable {
       MainActor.assumeIsolated { self?.microphoneOpened(token, after: started, error) }
     }
     log(.recordingStarted, session: token, outcome: agent ? "agent" : nil)
-    // It loads what it needs while the person talks.
-    if let helper { addOns?.warm(helper) }
     sync()
     onHUD(true)
   }
@@ -1148,7 +1163,6 @@ enum Page: String, CaseIterable {
     remaining = 0
     ticket = nil
     salvaging = nil
-    takesJob = nil
     elapsed = 0
     if !keepingWave { meter.reset() }
     let app = NSWorkspace.shared.frontmostApplication
@@ -1246,14 +1260,13 @@ enum Page: String, CaseIterable {
       microphone: recorder.microphone, agent: agentTake, draft: salvaging, sendFrom: returnTo)
     job.practice = salvaging == nil && (practiceTake || tourShowing)
     job.handsFree = recordingLocked
-    job.helper = salvaging == nil && !job.practice ? takesJob : nil
     practiceTake = false
     front = job
     process(job)
   }
   /// Works on a finished take. Takes go one after the other, so their words arrive as they were
   /// spoken. Also the retry path when a failed transcription is kept.
-  private func process(_ job: TakeJob, retry: Bool = false) {
+  func process(_ job: TakeJob, retry: Bool = false) {
     let earlier = jobs.last { $0 !== job && $0.place != .dropped }?.task
     jobs.append(job)
     job.ownsFile = true
@@ -1278,10 +1291,8 @@ enum Page: String, CaseIterable {
   }
   private func run(_ job: TakeJob, retry: Bool) async {
     let token = job.id, path = job.path, prefs = job.prefs, terms = job.terms, agent = job.agent
-    // A job goes to no app, so the app in front has no say in how it is written.
-    let helper = job.helper
     let profile: Profile =
-      agent ? .prompt : helper == nil && prefs.useProfiles ? prefs.profiles[job.bundle] ?? .standard : .standard
+      agent ? .prompt : prefs.useProfiles && job.listened == nil ? prefs.profiles[job.bundle] ?? .standard : .standard
     let prompt = FormatterEngine.prompt(prefs.mode, profile, terms: terms, examples: job.examples)
     let model = prefs.mode == .verbatim ? "Verbatim" : selected?.name ?? "Local rules"
     // It can go aside at any wait. What the widget is asking is then about another take.
@@ -1324,7 +1335,7 @@ enum Page: String, CaseIterable {
       let shots = agent ? await collectPictures() : []
       while isFront, cancelling { try await Task.sleep(nanoseconds: 30_000_000) }
       guard !output.isEmpty || !shots.isEmpty else {
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, job.listened == nil else { return }
         guard isFront else {
           held.append(HeldReceipt(text: "No text to insert", icon: "text.badge.minus"))
           return
@@ -1357,7 +1368,8 @@ enum Page: String, CaseIterable {
       // Practice and words for the feedback box never go aside, so these stay true.
       let practice = job.practice
       let forNote = !practice && isFront && takesNote && noting
-      let inserts = !agent && !practice && !forNote && helper == nil
+      let listened = job.listened
+      let inserts = !agent && !practice && !forNote && listened == nil
       // A cancel pressed while the model was working still applies, and two pastes at once
       // would mix.
       func mustWait() -> Bool {
@@ -1399,7 +1411,7 @@ enum Page: String, CaseIterable {
           deliverPrompt()
           return
         }
-      } else if !practice, helper == nil {
+      } else if !practice, listened == nil {
         job.step = .delivering
         let (delivery, clipboard, now) = (delivery, clipboard, uptime)
         let countdown = isFront ? prefs.undoSeconds : 0
@@ -1416,7 +1428,7 @@ enum Page: String, CaseIterable {
       complete(job)
       var e = Entry(
         raw: raw, clean: final, model: detail.map { usedModel + " · " + CleanupEngine.says($0) } ?? usedModel,
-        mode: prefs.mode, profile: profile, application: helper?.name ?? job.app, seconds: job.seconds,
+        mode: prefs.mode, profile: profile, application: listened?.helper.name ?? job.app, seconds: job.seconds,
         asrSeconds: recognized - started, cleanSeconds: cleanSeconds, dictionary: terms,
         instruction: usedPrompt)
       e.id = token
@@ -1445,8 +1457,8 @@ enum Page: String, CaseIterable {
         toast("Saved in History", "clock")
         return
       }
-      if let helper {
-        handOver(final, to: helper, take: token, seconds: e.cleanSeconds, model: model)
+      if let listened {
+        handOver(final, listened, take: token, seconds: e.cleanSeconds, model: model)
         return
       }
       guard let result else {
@@ -1470,8 +1482,9 @@ enum Page: String, CaseIterable {
         await pressReturn(after: result, into: target, finishedAt: from)
       }
     } catch {
-      guard job.place != .dropped else { return }
       let empty = NoSpeech.matches(error)
+      // A cough or a door while listening for jobs is not worth a word.
+      guard job.place != .dropped, !(empty && job.listened != nil) else { return }
       message = error.localizedDescription
       log(.processingFailed, session: token, outcome: empty ? "noSpeech" : isFront ? phase.rawValue : "aside",
           errorCode: (error as NSError).code, decibels: empty ? job.heard : nil)
@@ -1682,6 +1695,7 @@ enum Page: String, CaseIterable {
     phase = state.phase
     if phase != .recording { quietMicrophone = nil }
     followPointer()
+    followEar()
     onMenu()
     onHUD(true)
   }
@@ -1768,6 +1782,8 @@ enum Page: String, CaseIterable {
   }
   func tick(interactive: Bool) {
     if afterWriting != nil { runAfterWriting() }
+    followEar()
+    hearJobs()
     if interactive { keys.followSecureInput() }
     if let countdown {
       cancelFraction = countdown.fraction(at: uptime)
@@ -1844,6 +1860,7 @@ enum Page: String, CaseIterable {
     while snapState != .off, uptime < limit { try? await Task.sleep(nanoseconds: 30_000_000) }
   }
   func shutdown() async {
+    dropEar()
     await settleSnap()
     for picture in filmPictures.values { _ = await picture.value }
     await settleDemo()

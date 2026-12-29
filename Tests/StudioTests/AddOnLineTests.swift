@@ -117,7 +117,7 @@ import Testing
     defer { b.end() }
     #expect(b.system.opened.isEmpty && b.folders.isEmpty)
     b.greeting = nil
-    b.addOns.warm(b.helper)
+    b.addOns.turn(true, b.helper)
     try await b.until { !b.system.opened.isEmpty }
     let arguments = try #require(b.system.opened.first?.arguments)
     #expect(arguments.count == 4 && Array(arguments.prefix(3)) == ["--add-on", "\(getpid())", "--socket"])
@@ -131,7 +131,7 @@ import Testing
     // Nothing of the socket stays behind once the line is there.
     try await b.until {
       client.read()
-      return client.heard == ["warm"]
+      return client.heard == ["on"]
     }
     #expect(b.folders.isEmpty)
     client.say("state ready\n")
@@ -142,7 +142,7 @@ import Testing
       client.read()
       return client.gone
     }
-    #expect(client.heard == ["warm", "job Tidy up.", "open", "quit"])
+    #expect(client.heard == ["on", "job Tidy up.", "open", "off", "quit"])
     #expect(b.system.opened.count == 1 && b.system.copies[0].asked && b.folders.isEmpty)
     // After that nothing starts it.
     #expect(await b.addOns.job("More.", b.helper) == .unreachable)
@@ -180,25 +180,22 @@ import Testing
     #expect(b.system.opened.isEmpty)
   }
 
-  @Test func oneThatIsNotReadyGetsNoJob() async throws {
+  @Test func aJobGoesWhateverItSaysItIsDoing() async throws {
     let b = try await AddOnBench()
     defer { b.end() }
-    b.addOns.warm(b.helper)
+    b.addOns.turn(true, b.helper)
     try await b.until { b.addOns.states[b.helper.id] == .ready }
     for state in [AddOnState.working, .paused, .asks] {
       try await b.says(state)
-      #expect(await b.addOns.job("Now this.", b.helper) == .busy)
+      #expect(await b.addOns.job("Now this.", b.helper) == .sent)
     }
-    // What it said last counts, also when that has not been read yet.
-    b.client.say("state ready\n")
-    #expect(await b.addOns.job("Now this.", b.helper) == .sent)
-    try await b.until { b.heard == ["warm", "job Now this."] }
+    try await b.until { b.heard == ["on"] + Array(repeating: "job Now this.", count: 3) }
   }
 
   @Test func unknownAndOverlongLinesFromItAreIgnored() async throws {
     let b = try await AddOnBench()
     defer { b.end() }
-    b.addOns.warm(b.helper)
+    b.addOns.turn(true, b.helper)
     try await b.until { b.addOns.states[b.helper.id] == .ready }
     let long = "state working" + String(repeating: " ", count: 200)
     b.client.say("hello\nstate sleeping\n" + long + "\nstate asks\n")
@@ -247,13 +244,6 @@ import Testing
     #expect(await b.addOns.job("Two.", b.helper) == .sent)
   }
 
-  @Test func oneThatConnectsAndSaysNothingIsNotReady() async throws {
-    let b = try await AddOnBench(wait: 0.2)
-    defer { b.end() }
-    b.greeting = ""
-    #expect(await b.addOns.job("One.", b.helper) == .busy)
-  }
-
   @Test func aSocketPathWithNoRoomIsNotTried() async throws {
     let b = try await AddOnBench()
     defer { b.end() }
@@ -282,7 +272,7 @@ import Testing
     let asked = Count()
     let b = try await AddOnBench(peer: { _, _ in asked.next() > 1 })
     defer { b.end() }
-    b.addOns.warm(b.helper)
+    b.addOns.turn(true, b.helper)
     try await b.until { !b.clients.isEmpty }
     let stranger = b.client
     try await b.until {
@@ -295,7 +285,7 @@ import Testing
     defer { client.close() }
     try await b.until {
       client.read()
-      return client.heard == ["warm"]
+      return client.heard == ["on"]
     }
   }
 
@@ -329,11 +319,11 @@ import Testing
       netcat.arguments = ["-U", arguments[3]]
       try? netcat.run()
     }
-    b.addOns.warm(b.helper)
+    b.addOns.turn(true, b.helper)
     try await b.until { !seen.all.isEmpty }
     #expect(seen.all == [[true, false, false, false]])
     let first = await Task.detached { output.fileHandleForReading.availableData }.value
-    #expect(String(decoding: first, as: UTF8.self) == "warm\n")
+    #expect(String(decoding: first, as: UTF8.self) == "on\n")
   }
 
   private final class Seen: @unchecked Sendable {
@@ -343,206 +333,4 @@ import Testing
     var all: [[Bool]] { lock.withLock { value } }
   }
 
-  // MARK: The take
-
-  private func take(wait: Double = 10) async throws -> (TakeBench, AddOnBench) {
-    let b = try TakeBench(), a = try await AddOnBench(wait: wait)
-    b.s.addOns = a.addOns
-    return (b, a)
-  }
-  private func end(_ b: TakeBench, _ a: AddOnBench) async {
-    a.end()
-    await b.end()
-  }
-
-  @Test func theWordsGoToTheAddOnAndAreNotPasted() async throws {
-    let (b, a) = try await take(), s = b.s
-    #expect(s.helper?.name == "Helper" && s.highlightClick == "Say a job")
-    #expect(s.highlightTip.name == "Say a job" && s.circlePrompt == nil)
-    s.clickHighlight()
-    #expect(s.phase == .recording && s.recordingLocked && !s.highlightOn && !s.agentTake)
-    #expect(s.recordsJob && s.highlightClick == "Do it" && s.highlightTip.name == "Do it")
-    #expect(s.circlePrompt == "Say what to do, then click again")
-    // It loads while the person talks.
-    try await a.until { a.heard == ["warm"] }
-    try b.finish()
-    #expect(!s.recordsJob && s.jobs.first?.helper?.name == "Helper")
-    b.answers = [.success("Tidy the desktop.")]
-    try await a.until { a.heard == ["warm", "job Tidy the desktop."] }
-    try await b.until { s.phase == .idle && s.jobs.isEmpty }
-    try await Task.sleep(nanoseconds: 100_000_000)
-    #expect(b.box.text.isEmpty && s.receipt.isEmpty && s.held.isEmpty && s.shelf == nil)
-    #expect(s.previewText.isEmpty && s.drafts.drafts.isEmpty)
-    #expect(s.library.entries.map(\.text) == ["Tidy the desktop."])
-    #expect(s.library.entries.first?.application == "Helper")
-    s.writer.flush()
-    #expect(b.saved == ["Tidy the desktop."] && b.temporary.isEmpty)
-    await end(b, a)
-  }
-
-  @Test func aJobThatIsNotTakenSaysWhereItsWordsAre() async throws {
-    let cases: [(String, String)] = [
-      ("Short.", "Still busy with a job · words are in History"),
-      (String(repeating: "word ", count: 900), "That job is too long · words are in History"),
-    ]
-    for (words, receipt) in cases {
-      let (b, a) = try await take(), s = b.s
-      s.clickHighlight()
-      try await a.until { a.addOns.states[a.helper.id] == .ready }
-      try await a.says(.working)
-      try b.finish()
-      b.answers = [.success(words)]
-      try await b.until { s.receipt == receipt }
-      #expect(b.box.text.isEmpty && s.library.entries.count == 1 && a.heard == ["warm"])
-      await end(b, a)
-    }
-    let (b, a) = try await take(wait: 0.3), s = b.s
-    a.greeting = nil
-    s.clickHighlight()
-    try b.finish()
-    b.answers = [.success("Anyone there?")]
-    try await b.until { s.receipt == "Helper did not answer · words are in History" }
-    #expect(b.box.text.isEmpty && s.library.entries.map(\.text) == ["Anyone there?"])
-    await end(b, a)
-  }
-
-  @Test func whileItIsBusyTheCircleShowsItAndRecordsNothing() async throws {
-    let (b, a) = try await take(), s = b.s
-    a.addOns.warm(a.helper)
-    try await a.until { a.addOns.states[a.helper.id] == .ready }
-    for state in [AddOnState.working, .paused, .asks] {
-      try await a.says(state)
-      #expect(s.highlightClick == "Show the job")
-      s.clickHighlight()
-      #expect(s.phase == .idle && s.file == nil)
-    }
-    try await a.until { a.heard == ["warm", "open", "open", "open"] }
-    // Gone, so a click says a job again.
-    a.client.close()
-    try await a.until { s.highlightClick == "Say a job" }
-    s.clickHighlight()
-    #expect(s.recordsJob)
-    s.discard()
-    await end(b, a)
-  }
-
-  /// The microphone of a test never opens, so the take ends as one let go too soon.
-  @Test func aSecondClickFinishesAsTheCheckmarkDoes() async throws {
-    let (b, a) = try await take(), s = b.s
-    for _ in 0..<2 {
-      s.clickHighlight()
-      #expect(s.recordsJob)
-      // Also when it is paused.
-      s.act(.pause)
-      s.clickHighlight()
-      #expect(s.phase == .idle && s.receipt == "Microphone was still starting")
-    }
-    await end(b, a)
-  }
-
-  @Test func aCancelledJobSendsNothing() async throws {
-    let (b, a) = try await take(), s = b.s
-    s.clickHighlight()
-    s.act(.cancel)
-    #expect(s.phase == .idle && s.receipt == "Cancelled")
-    // One that is long enough is kept, and written down later it is an ordinary paste.
-    s.clickHighlight()
-    b.answers = [.failure(Issue("The model stopped."))]
-    try b.finish()
-    try await b.until { s.cancelling }
-    s.saveDraft()
-    let draft = try #require(s.drafts.drafts.first)
-    try s.startSalvage(draft)
-    #expect(s.takesJob == nil && s.jobs.first?.helper == nil)
-    b.answers.append(.success("Later."))
-    try await b.until { s.library.entries.count == 1 && s.jobs.isEmpty }
-    #expect(!a.heard.contains { $0.hasPrefix("job ") })
-    await end(b, a)
-  }
-
-  @Test func theNextDictationIsAnOrdinaryOne() async throws {
-    let (b, a) = try await take(), s = b.s
-    s.clickHighlight()
-    try b.finish()
-    // Like other takes with something to give, it is not set aside. The press waits for it.
-    s.act(.toggle)
-    #expect(s.phase == .transcribing && s.afterPaste == .speech)
-    b.answers = [.success("A job.")]
-    try await b.until { s.phase == .recording }
-    #expect(s.takesJob == nil && !s.recordsJob && s.circlePrompt == nil)
-    try b.finish()
-    b.answers.append(.success("Plain words."))
-    try await b.until { b.box.text == "Plain words." && s.phase == .idle }
-    try await a.until { a.heard == ["warm", "job A job."] }
-    await end(b, a)
-  }
-
-  @Test func aJobThatHasToWaitIsStillOneAndALaterPressIsNot() async throws {
-    let (b, a) = try await take(), s = b.s
-    s.pasting = true
-    s.clickHighlight()
-    #expect(s.phase == .idle && s.afterPaste == .speech)
-    s.pasteEnded()
-    #expect(s.recordsJob)
-    s.discard()
-
-    // A press of the keys takes its place in the queue.
-    s.pasting = true
-    s.clickHighlight()
-    s.act(.toggle)
-    s.pasteEnded()
-    #expect(s.phase == .recording && s.takesJob == nil)
-    s.discard()
-
-    // Given up while it waited.
-    s.pasting = true
-    s.clickHighlight()
-    s.afterPaste = nil
-    s.pasteEnded()
-    s.act(.toggle)
-    #expect(s.phase == .recording && s.takesJob == nil && !s.highlightOn)
-    await end(b, a)
-  }
-
-  @Test func aJobTakesNothingButWords() async throws {
-    let (b, a) = try await take(), s = b.s
-    s.clickHighlight()
-    #expect(!s.takesPictures && !s.canMoveEyes && s.pointerLine == .gone && s.hintedKey == nil)
-    _ = s.keys.route(.flags(4))
-    try await b.until { s.highlightHeld }
-    #expect(try b.circle() == nil && s.captured.isEmpty && !s.agentTake && s.pointerLine == .gone)
-    _ = s.keys.route(.flags(0))
-    s.openEyes()
-    #expect(s.snapState == .off && s.sessionNote == "Finish the job first")
-    #expect(s.circlePrompt == nil)
-    s.quickPicture()
-    #expect(s.captured.isEmpty)
-    await end(b, a)
-  }
-
-  @Test func duringAnotherRecordingTheCircleStillHighlights() async throws {
-    let (b, a) = try await take(), s = b.s
-    s.act(.lock)
-    #expect(s.highlightClick == "Highlight" && s.circleSwitches)
-    s.clickHighlight()
-    #expect(s.highlightOn && s.phase == .recording && s.takesJob == nil)
-    s.clickHighlight()
-    #expect(!s.highlightOn && s.phase == .recording)
-    s.discard()
-    #expect(a.system.opened.isEmpty)
-    await end(b, a)
-  }
-
-  @Test func theTourIsAsItWas() async throws {
-    let (b, a) = try await take(), s = b.s
-    (s.mic, s.access, s.keysReady, s.screen) = (true, true, true, true)
-    s.startTour()
-    #expect(s.helper == nil && s.highlightClick == "Speak and highlight")
-    s.clickHighlight()
-    #expect(s.phase == .recording && s.highlightOn && s.takesJob == nil)
-    s.discard()
-    s.endTour()
-    #expect(s.highlightClick == "Say a job" && a.system.opened.isEmpty)
-    await end(b, a)
-  }
 }

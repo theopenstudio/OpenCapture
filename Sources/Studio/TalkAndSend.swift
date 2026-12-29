@@ -32,7 +32,7 @@ extension Studio {
         self.message = "Add a letter or number to the modifiers."
         return
       }
-      guard !self.pressShortcuts.values.contains(chord),
+      guard !self.pressShortcuts.values.contains(chord), chord != self.chosenJobKeys,
         SnapShortcut.isFree(chord, self.keys.bindings, agent: self.agentShortcut)
       else {
         self.message =

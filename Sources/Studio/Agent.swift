@@ -404,6 +404,7 @@ extension Studio {
     keys.sendKey = sendShortcut
     keys.sendButton = library.preferences.sendButton
     keys.previewKey = presses[.preview]
+    keys.jobKey = jobShortcut
     objectWillChange.send()
   }
   func setAgentMode(_ on: Bool) {
@@ -486,7 +487,7 @@ extension Studio {
   func circled(_ loop: LoopFinder.Loop, screen: CGRect, display: CGDirectDisplayID, scale: CGFloat)
     -> Int?
   {
-    guard highlights, !wordsOnly, phase == .recording else { return nil }
+    guard highlights, !takesNote, phase == .recording else { return nil }
     // From here on it is a prompt, with everything that was said before.
     defer { followHighlight() }
     guard screenAllowed() else {

@@ -29,7 +29,7 @@ import Testing
     return c.makeImage()!
   }
   /// Draws the widget at the panel's exact size on grey, at twice the points, so clipping shows.
-  private func capture(
+  func capture(
     _ s: Studio, _ name: String, tip: WidgetTip? = nil, scale: Int = 2, behind: Double = 0.55,
     appearance: NSAppearance.Name = .darkAqua
   ) throws {

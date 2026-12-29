@@ -287,6 +287,13 @@ struct Options: View {
           if s.buttonLearning { s.stopLearning() } else { s.learnSendButton() }
         }
       }
+      if let helper = s.addOns?.helper {
+        SettingRow(helper.name, "Press to turn it on or off", listed: false) {
+          KeyButton(name: helper.name, keys: s.jobShortcut?.label, learning: s.jobLearning) {
+            if s.jobLearning { s.stopLearning() } else { s.learnJob() }
+          }
+        }
+      }
       SettingSwitch(
         "Press Return after pasting", "Only for Talk and send, and only once the words are in the box",
         isOn: saved({ $0.sendReturn ?? true }, { $0.sendReturn = $1 }))
@@ -318,6 +325,7 @@ struct Options: View {
           for press in PressShortcut.allCases { s.library.preferences[keysOf: press] = nil }
           s.library.preferences.snapOff = nil
           s.library.preferences.sendBinding = nil
+          s.library.preferences.jobBinding = nil
           s.library.preferences.sendReturn = nil
           s.library.preferences.sendButton = nil
           s.updateAgentKey()

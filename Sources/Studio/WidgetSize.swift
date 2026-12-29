@@ -62,6 +62,7 @@ enum WidgetShows {
   }
   static func of(_ s: Studio) -> NSSize {
     switch shows(s) {
+    case .rest where s.jobsShown: return NSSize(width: 106, height: 28)
     case .picking, .rest: return NSSize(width: 50, height: 24)
     case .held: return NSSize(width: 44, height: 30)
     case .open:

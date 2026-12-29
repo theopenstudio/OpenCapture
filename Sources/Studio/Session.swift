@@ -64,7 +64,7 @@ struct Captured: Identifiable, Equatable {
 extension Studio {
   /// A recording runs that a picture can join: held or hands-free, also while it is paused.
   var takesPictures: Bool {
-    !cancelling && !wordsOnly && (phase == .recording || phase == .paused)
+    !cancelling && !takesNote && (phase == .recording || phase == .paused)
   }
   /// The camera button and the two taps: a picture of the display under the pointer.
   func quickPicture() {
@@ -122,7 +122,7 @@ extension Studio {
   func capture(
     _ pick: SessionShortcut.Pick, video: Bool = false, byButton: Bool = false, face: Bool? = nil
   ) {
-    guard speaking, !wordsOnly else { return }
+    guard speaking, !takesNote else { return }
     if video, pick == .screen { return toggleEyes(Eyes(face: face)) }
     guard snapState != .picking, snapState != .saving else { return }
     if snapState == .filming {

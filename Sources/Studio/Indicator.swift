@@ -114,6 +114,17 @@ extension View {
       .overlay(Capsule().strokeBorder(edge).allowsHitTesting(false))
   }
 }
+extension View {
+  /// Where the green button has no room, a green dot still says that jobs are on.
+  func jobsDot(_ on: Bool) -> some View {
+    overlay(alignment: .topLeading) {
+      if on {
+        Circle().fill(highlightGreen).frame(width: 8, height: 8).padding(2)
+          .accessibilityLabel("Taking jobs")
+      }
+    }
+  }
+}
 struct PaleButton: ButtonStyle {
   static let height: CGFloat = 26, side: CGFloat = 10
   @Environment(\.isEnabled) private var enabled
@@ -256,7 +267,8 @@ struct Indicator: View {
           Text(s.receipt).font(.system(size: 12, weight: .medium))
         }.padding(.bottom, 3)
       }
-    }.foregroundStyle(.white).environment(\.colorScheme, .dark).preferredColorScheme(.dark).frame(
+    }.jobsDot(s.jobsShown && ![.rest, .open, .held].contains(shows))
+    .foregroundStyle(.white).environment(\.colorScheme, .dark).preferredColorScheme(.dark).frame(
       maxWidth: .infinity, maxHeight: .infinity,
       // The panel grows upward, so the widget stays at its foot.
       alignment: shows == .shelf || shows == .asking || shows == .note ? .center : .bottom)
@@ -301,6 +313,14 @@ struct Indicator: View {
     }
   }
   private var resting: some View {
+    restingMark.overlay(alignment: .trailing) {
+      // While jobs are on, the green button stays in sight.
+      if s.jobsShown {
+        HighlightCircle(s: s, size: 24).offset(x: HighlightCircle.gap + 24)
+      }
+    }
+  }
+  private var restingMark: some View {
     Button {
       s.act(.lock)
     } label: {
@@ -314,7 +334,7 @@ struct Indicator: View {
     Button {
       s.openShelf()
     } label: {
-      TrayIcon(size: 16).heldDot().frame(width: 36, height: 24).onNightPill()
+      TrayIcon(size: 16).heldDot().jobsDot(s.jobsShown).frame(width: 36, height: 24).onNightPill()
         .contentShape(Capsule())
     }.buttonStyle(.plain).tip(Tip("Prompt held", keys: s.pasteLabel))
       .accessibilityLabel("Prompt held. \(s.pasteLabel) pastes it.")
@@ -364,7 +384,7 @@ struct RecordingPill: View {
     // What a session captured is in the stack beside it.
     if !s.inSession, !video, s.agentTake, s.circles > 0 { parts.append(chip(s.circles)) }
     // A dictation has a camera of its own, except for a note.
-    let camera: CGFloat = !video && !s.wordsOnly ? 1 : 0
+    let camera: CGFloat = !video && !s.takesNote ? 1 : 0
     let buttons = ((full ? 4 : 1) + camera) * button + (s.canMoveEyes ? eyesWide : 0)
     return parts.reduce(leading + trailing, +) + CGFloat(parts.count - 1) * spacing + 6
       + buttons
@@ -417,11 +437,11 @@ struct RecordingPill: View {
             ) { s.act(.pause) }
           }
         }
-        if !video, !s.wordsOnly { button(s.cameraTip.name, "camera", keys: s.cameraTip.keys) { s.quickPicture() } }
+        if !video, !s.takesNote { button(s.cameraTip.name, "camera", keys: s.cameraTip.keys) { s.quickPicture() } }
         if video { button("Cancel the video", "xmark") { s.cancelSnap() } } else { CancelButton(s: s) }
         if full {
           button(
-            s.recordsJob ? "Do it" : video || s.hasCaptures ? "Finish" : "Finish and insert", "checkmark",
+            video || s.hasCaptures ? "Finish" : "Finish and insert", "checkmark",
             keys: video ? s.pressShortcuts[.record]?.label : s.keys.bindings[.toggle]?.label
           ) {
             if video { s.finishSnap() } else { s.act(.toggle) }

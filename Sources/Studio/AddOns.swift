@@ -150,7 +150,10 @@ struct AddOnWorkspace: AddOnSystem {
 
   /// The one a job goes to.
   var helper: AddOn? { list.first(where: \.takesJobs) }
-  func warm(_ addOn: AddOn) { line(addOn)?.warm() }
+  /// It was gone while jobs were being taken. True when it had connected.
+  var lost: (AddOn, Bool) -> Void = { _, _ in }
+  func turn(_ on: Bool, _ addOn: AddOn) { line(addOn)?.turn(on) }
+  func tell(_ line: String, _ addOn: AddOn) { lines[addOn.id]?.tell(line) }
   func job(_ words: String, _ addOn: AddOn) async -> JobResult {
     await line(addOn)?.job(words) ?? .unreachable
   }
@@ -167,6 +170,7 @@ struct AddOnWorkspace: AddOnSystem {
       },
       copies: { [weak self] in self?.running($0) ?? [] })
     line.changed = { [weak self] in self?.states[addOn.id] = $0 }
+    line.lost = { [weak self] in self?.lost(addOn, $0) }
     lines[addOn.id] = line
     return line
   }

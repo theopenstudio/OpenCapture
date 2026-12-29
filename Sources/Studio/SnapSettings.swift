@@ -28,6 +28,9 @@ extension Studio {
     if let own = chosenSendKeys, !SnapShortcut.isFree(own, bindings, agent: agent) {
       return "\(chord.label) overlaps \(Self.sendTitle)'s \(own.label). Choose different keys."
     }
+    if let own = chosenJobKeys, !SnapShortcut.isFree(own, bindings, agent: agent) {
+      return "\(chord.label) overlaps \(own.label), which turns jobs on. Choose different keys."
+    }
     if let own = chosenHighlightKey, !HighlightShortcut.isFree(own, bindings) {
       return "\(chord.label) overlaps \(own.label), which highlights. Choose different keys."
     }
@@ -61,7 +64,7 @@ extension Studio {
       }
       let taken =
         PressShortcut.allCases.contains { $0 != press && self.chosenKeys($0) == chord }
-        || self.chosenSendKeys == chord
+        || self.chosenSendKeys == chord || self.chosenJobKeys == chord
       guard !taken, SnapShortcut.isFree(chord, self.keys.bindings, agent: self.agentShortcut) else {
         self.message =
           chord.mods == 0

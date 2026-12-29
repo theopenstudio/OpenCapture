@@ -372,9 +372,12 @@ final class Keys {
     CGMouseButton(rawValue: UInt32($0)).map { CGEventSource.buttonState(.combinedSessionState, button: $0) }
       ?? false
   }
+  /// Turns jobs on and off. Nil without an add-on that takes them, so other apps keep the keys.
+  var jobKey: BindingKey?
+  var onJob: () -> Void = {}
   private var snapHeld: Int?
   private var pressKeys: [BindingKey] {
-    [snapKey, recordKey, recordFaceKey, sendKey, previewKey].compactMap { $0 }
+    [snapKey, recordKey, recordFaceKey, sendKey, previewKey, jobKey].compactMap { $0 }
   }
   /// The modifiers last reported on their own. Some mouse software posts a key with its
   /// modifiers and never reports them.
@@ -689,11 +692,13 @@ final class Keys {
         ? nil
         : chord == snapKey
           ? { self.onSnap() }
-          : chord == sendKey
+          : chord == jobKey
+            ? { self.onJob() }
+            : chord == sendKey
             ? { self.onSend() }
             : chord == recordKey
               ? { self.onRecord(false) } : chord == recordFaceKey ? { self.onRecord(true) } : nil
-      let records = chord != snapKey && chord != sendKey
+      let records = chord != snapKey && chord != sendKey && chord != jobKey
       guard let press else {
         if key == snapHeld { snapHeld = nil }  // Its release was never seen.
         return false
@@ -702,6 +707,11 @@ final class Keys {
       passBy(input)
       if inSession {
         if records { recordHold.press(chord, at: time) }
+        DispatchQueue.main.async { press() }
+        return true
+      }
+      // It starts no take, so it does not wait for one.
+      if chord == jobKey {
         DispatchQueue.main.async { press() }
         return true
       }
@@ -867,7 +877,7 @@ final class Keys {
     systemChords.register(
       SecureInputChords.needed(
         phase: phase(), holding: usesHold, bindings: bindings, agent: agentKey, snap: snapKey,
-        record: [recordKey, recordFaceKey, filming() ? previewKey : nil].compactMap { $0 },
+        record: [recordKey, recordFaceKey, jobKey, filming() ? previewKey : nil].compactMap { $0 },
         send: sendKey, session: sessionOn(), changing: changing()))
   }
   func stop() {
