@@ -18,6 +18,7 @@ import SwiftUI
   private var cameraShelf: CameraShelf?
   private var demoBar: DemoBar?
   private var faceBubble: FaceBubble?
+  var tourLayer: TourLayer?
   private var tray: NSPopover?
   /// Who had the keyboard when the tray opened.
   private var previousApp: NSRunningApplication?
@@ -333,6 +334,18 @@ import SwiftUI
     ScreenContent.shared.changed = { [weak film] in film?.windowsChanged() }
     ScreenContent.shared.follow { [weak studio] in studio?.screenAllowed() == true }
     cameraShelf = CameraShelf(studio: studio)
+    // After the other windows, so it adds its own to what snaps leave out.
+    tourLayer = TourLayer(
+      studio, bar: { [weak self] in self?.hud },
+      icon: { [weak self] in
+        guard let item = self?.item, item.isVisible else { return nil }
+        return item.button?.window?.frame
+      },
+      stepAside: { [weak self] in
+        self?.closeTray(back: false)
+        self?.window.orderOut(nil)
+      },
+      activate: { NSApp.activate(ignoringOtherApps: true) })
     studio.startSetup(returning: returning)
     studio.beginUpdates()
     item.isVisible = studio.showsMenuIcon
@@ -343,7 +356,7 @@ import SwiftUI
     NSWorkspace.shared.notificationCenter.addObserver(
       self, selector: #selector(reposition), name: NSWorkspace.activeSpaceDidChangeNotification,
       object: nil)
-    if studio.setup != nil || !returning || !studio.access || !studio.mic {
+    if studio.setup != nil || !studio.touring && (!returning || !studio.access || !studio.mic) {
       openStudio()
       UserDefaults.standard.set(true, forKey: "hasOpenedStudio")
     }
@@ -424,9 +437,12 @@ import SwiftUI
     // Out of the way while the person chooses what to snap.
     if studio.snapState == .picking { return hud.orderOut(nil) }
     let size = WidgetSize.of(studio)
+    // In the tour the bar stays on its display, where the spotlight can find it.
     let screen =
-      NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
+      tourLayer?.screen
+      ?? NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
       ?? NSScreen.main
+    defer { if tourLayer?.screen != nil { tourLayer?.follow() } }
     if let screen {
       dockFrame = Dock.frame()
       hud.setFrame(
@@ -449,6 +465,8 @@ import SwiftUI
   }
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
   @objc func openStudio() {
+    // Asking for the window ends the tour, which would cover it.
+    if studio.tour != nil { studio.endTour() }
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
   }
@@ -484,8 +502,6 @@ import SwiftUI
   ) -> NSApplication.PresentationOptions { options.union([.fullScreen, .autoHideMenuBar, .autoHideToolbar]) }
   func windowWillClose(_ notification: Notification) {
     studio.stopLearning()
-    // Closing the window means "enough", unless OpenCapture cannot work yet.
-    if let step = studio.setup, step != .permissions { studio.endSetup() }
   }
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     Task {

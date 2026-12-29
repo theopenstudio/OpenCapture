@@ -116,9 +116,9 @@ extension Studio {
     set { prompts.folder = newValue }
   }
   var keepsPrompts: Bool { library.preferences.forgetsPrompts != true }
-  /// Runs whenever the waiting prompt changes. A practice one is not worth keeping.
+  /// Runs whenever the waiting prompt changes.
   func keepPrompt(after before: Shelf?) {
-    guard keepsPrompts, setup == nil, let shelf, !shelf.isEmpty,
+    guard keepsPrompts, let shelf, !shelf.isEmpty,
       before?.id != shelf.id || before?.text != shelf.text
         || before?.shots.map(\.number) != shelf.shots.map(\.number)
     else { return }

@@ -211,7 +211,7 @@ enum ScreenPicture {
       panel.hasShadow = false
       panel.ignoresMouseEvents = true
       panel.hidesOnDeactivate = false
-      panel.level = .statusBar
+      panel.level = TourLevel.line
       panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
       let view = NSView(frame: NSRect(origin: .zero, size: screen.frame.size))
       view.wantsLayer = true
@@ -556,12 +556,7 @@ extension Studio {
   ) {
     let marked = PromptText.place(
       text, words: words, circles: shots.map { ($0.number, $0.start, $0.end) })
-    if setup != nil {
-      if !practicedPrompt { waitingShelf = shelf }
-      practicedPrompt = true
-    } else if let shelf, !shelf.isEmpty {
-      pastedShelf = shelf
-    }
+    if let shelf, !shelf.isEmpty { pastedShelf = shelf }
     shelf = Shelf(
       take: take, text: marked, shots: shots, folder: takeFolder, missed: missedCircles,
       lost: lostCircles, unheard: unheard)
@@ -621,6 +616,7 @@ extension Studio {
   }
   /// `orOpen` shows the prompt when there is nowhere to paste it, instead of a hint.
   func pasteShelf(orOpen: Bool = false) {
+    if tourShowing { return tourPaste() }
     guard phase == .idle, !pasting, let waiting = shelf else { return }
     guard !waiting.isEmpty else { return clearShelf() }
     pasting = true

@@ -402,7 +402,7 @@ import Testing
   @Test func magicCaptureHoldsWhatNeedsALookFirst() async throws {
     let held: [(String, (Studio) -> Void)] = [
       ("setting off", { $0.library.preferences.magicPaste = false }),
-      ("setup", { $0.setup = .agent }),
+      ("setup", { $0.setup = .permissions }),
       ("words to add", { $0.keepsPrompt = true }),
       ("no words heard", { $0.shelf?.unheard = "" }),
       ("circles missed", { $0.shelf?.missed = true }),

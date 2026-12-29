@@ -23,6 +23,10 @@ import Foundation
   /// Where the caret was when Talk and send finished the take. Nil means no Return.
   var sendFrom: Destination?
   var place = Place.front, step = Step.working
+  /// It belongs to the tour, so its words go into no other app.
+  var practice = false
+  /// Locked, so no key was held. That is how the bar starts one.
+  var handsFree = false
   /// The recording is deleted when the work ends. Not when it is kept to try again.
   var ownsFile = true
   var task: Task<Void, Never>?

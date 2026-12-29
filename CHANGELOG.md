@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.32.0
+
+- A guided tour you take by doing. The screen dims, a spotlight moves to the one thing that matters, and your own shortcuts light up while you hold them. Talk, use the widget, take a picture, circle it while you talk and paste it again, in a practice window where nothing goes into another app. It takes about a minute and a half and closes by itself.
+- **Show me** on each card draws the step for you. **Skip**, **End tour** or **Esc** get you out at any time.
+- New users get the tour after the permissions page, which takes the place of the two practice pages. Everyone else is asked once, and **Not now** is remembered. Start it again from **Settings → General → Show me how it works**.
+
 ## 1.31.0
 
 - One recorder with fewer buttons. The widget now has **Speech**, **Screen** and **Settings**. **Magic Capture** is no longer a separate way to record: it is a switch, in the circle beside the widget.

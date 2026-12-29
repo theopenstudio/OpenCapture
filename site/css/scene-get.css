@@ -1,0 +1,82 @@
+/* The end: the drop becomes the app. Then what a Mac needs, questions and the foot of the page. */
+#get .stage { padding-top: 0; padding-bottom: clamp(70px, 10vh, 120px); }
+#get .finale { position: relative; margin: 0 calc(-1 * var(--side)); min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(14px, 3svh, 30px); padding: 90px 20px 50px; overflow-x: clip; text-align: center; }
+#get .finale > :not(.around) { position: relative; z-index: 1; }
+#get .around { position: absolute; inset: 0; pointer-events: none; }
+#get .around img { position: absolute; max-width: none; }
+#get .p1 { left: -5vw; top: 11%; width: min(22vw, 36svh); transform: rotate(-7deg); }
+#get .p2 { right: -4vw; top: 9%; width: min(30vw, 52svh); transform: rotate(5deg); }
+#get .p3 { left: 11vw; bottom: 1%; width: min(21vw, 36svh); transform: rotate(6deg); }
+#get .p4 { right: 6vw; bottom: 3%; width: min(25vw, 42svh); transform: rotate(-4deg); }
+#get .man.ask { left: -1.5vw; bottom: 0; width: min(25vw, 45svh); }
+#get .man.cave { right: 1vw; bottom: 0; width: min(14vw, 25svh); }
+
+#get .play { --tile: clamp(160px, min(19vw, 30svh), 264px); width: var(--tile); }
+#get .tile { position: relative; width: 100%; aspect-ratio: 1; }
+#get .tile > img { width: 100%; height: 100%; filter: none; }
+#get .hole { position: absolute; left: 26.6%; top: 26.6%; width: 46.8%; height: 46.8%; border-radius: 3px 50% 50% 50%; background: #0a110e; box-shadow: inset 0 3px 7px #000c; opacity: 0; }
+#get .perch { left: 24.25%; top: 24.25%; width: 51.5%; }
+html:not(.moves) #get .only-moving { display: none; }
+#get .bits { position: absolute; inset: 0; }
+#get .bits i { position: absolute; left: 50%; top: 50%; width: 26px; height: 15px; margin: -7px -13px; background: var(--paper); clip-path: polygon(0 15%, 55% 0, 100% 25%, 88% 100%, 30% 80%); opacity: 0; }
+#get .bits i:nth-child(1) { --x: -.82; --y: -.55; --a: -140deg; }
+#get .bits i:nth-child(2) { --x: .8; --y: -.62; --a: 120deg; }
+#get .bits i:nth-child(3) { --x: -.74; --y: .5; --a: 90deg; }
+#get .bits i:nth-child(4) { --x: .84; --y: .4; --a: -100deg; }
+.moves #get .hole { opacity: 1; transition: opacity .14s; }
+.moves #get.caught .hole { opacity: 0; }
+.moves #get.caught .tile { animation: get-squash .5s cubic-bezier(.3,1.4,.5,1); }
+.moves #get.caught .bits i { animation: get-fly .7s cubic-bezier(.16,.8,.3,1); }
+@keyframes get-squash { 25% { transform: scale(1.12, .88); } 55% { transform: scale(.95, 1.05); } }
+@keyframes get-fly { from { opacity: 1; transform: translate(0, 0); } 70% { opacity: 1; } to { opacity: 0; transform: translate(calc(var(--x) * var(--tile)), calc(var(--y) * var(--tile))) rotate(var(--a)); } }
+
+#get .typed { align-items: center; font: 500 clamp(2rem, min(8.4vw, 9svh), 4.6rem)/1.3 var(--type); margin-block: 6px; }
+#get .typed .strip { --r: -1.4deg; margin: 0; padding-inline: .4em; }
+#get .finale .act { margin: 0; }
+#get .finale .button { min-height: 68px; padding: 0 2em; font-size: clamp(1.125rem, 2vw, 1.375rem); }
+#get .size { margin: 0; padding: 4px 12px; background: var(--forest); font-size: var(--small); }
+
+/* before: two sheets of paper, torn top and bottom, taped to the table */
+#get .before { display: grid; gap: 44px; max-width: 1120px; margin: clamp(50px, 9vh, 100px) auto 0; align-items: start; }
+#get .before > div { position: relative; isolation: isolate; scroll-margin-top: 100px; padding: 46px clamp(22px, 3.4vw, 48px) 44px; color: var(--ink); transform: rotate(var(--r)); }
+#get .before > div::before { content: ''; position: absolute; inset: 0; z-index: -1; background: #f4efe1 url(../img/tile-cream.avif); filter: none;
+  clip-path: polygon(0 12px, 7% 4px, 13% 11px, 22% 2px, 31% 9px, 39% 3px, 48% 12px, 57% 1px, 66% 8px, 73% 3px, 84% 11px, 91% 2px, 100% 9px, 100% calc(100% - 8px), 93% calc(100% - 2px), 85% calc(100% - 12px), 76% calc(100% - 3px), 68% calc(100% - 10px), 59% 100%, 50% calc(100% - 9px), 41% calc(100% - 2px), 33% calc(100% - 11px), 24% calc(100% - 4px), 15% calc(100% - 10px), 8% 100%, 0 calc(100% - 7px)); }
+#get .before > div::after { content: ''; position: absolute; top: -13px; left: 50%; width: 160px; aspect-ratio: 426 / 80; margin-left: -80px; background: url(../img/tape-l.avif) 0 0 / 100% 100%; transform: rotate(-3deg); }
+#get #needs { --r: -1.1deg; }
+#get #first { --r: .9deg; }
+#get #first::after { background-image: url(../img/tape-s.avif); aspect-ratio: 423 / 117; transform: rotate(4deg); }
+#get .before h3 { margin-bottom: 18px; font: 400 var(--h3)/1.15 var(--head); }
+#get .before li { margin-top: 14px; }
+#get #needs li { position: relative; padding-left: 1.2em; }
+#get #needs li::before { content: ''; position: absolute; left: 0; top: .5em; width: .5em; height: .5em; background: var(--ink); transform: rotate(8deg); }
+#get #first ol { counter-reset: step; margin-top: 8px; }
+#get #first li { counter-increment: step; position: relative; padding-left: 2.3em; min-height: 1.8em; }
+#get #first li::before { content: counter(step); position: absolute; left: 0; top: -.12em; font: 400 1.7em/1.2 var(--head); }
+
+#get .questions { max-width: 44em; margin: clamp(70px, 11vh, 120px) auto 0; }
+#get .questions h3 { width: fit-content; margin-bottom: 28px; padding: .08em .5em .16em; background: var(--paper); color: var(--ink); font: 400 var(--h3)/1.2 var(--head); transform: rotate(-1.6deg); box-shadow: 0 2px 2px #0004; }
+#get details { border-bottom: 2px solid #f3eedf55; }
+#get summary { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 68px; padding: 14px 4px; font-size: clamp(1.2rem, 1rem + .8vw, 1.5rem); font-weight: 600; line-height: 1.3; cursor: pointer; list-style: none; }
+#get summary::-webkit-details-marker { display: none; }
+#get summary::after { content: '+'; flex: none; font: 400 2.4rem/1 var(--head); transition: transform .25s cubic-bezier(.3,1.6,.5,1); }
+#get details[open] summary::after { transform: rotate(45deg); }
+#get details p { padding: 0 4px 24px; max-width: 36em; }
+#get .more { margin-top: 30px; }
+#get .more a { display: inline-block; padding: 10px 0; }
+
+footer { padding: 46px var(--side) 56px; border-top: 2px solid #f3eedf33; font-size: var(--small); }
+footer > p, footer .credits { max-width: calc(44 * var(--body)); margin: 0 auto 14px; }
+footer .line { display: flex; flex-wrap: wrap; gap: 0 28px; }
+footer .line a { display: inline-block; padding: 10px 0; }
+footer .credits summary { padding: 10px 0; cursor: pointer; }
+footer .credits p, footer .credits ul { margin: 6px 0 12px; }
+footer .credits li { margin-bottom: 6px; overflow-wrap: anywhere; }
+
+@media (min-width: 900px) { #get .before { grid-template-columns: 1fr 1.1fr; gap: 40px; } #get #needs { margin-top: 30px; } }
+@media (max-width: 700px) {
+  #get .finale { min-height: 100svh; justify-content: flex-start; padding-top: clamp(96px, 14svh, 140px); }
+  #get .around .p1, #get .around .p3, #get .around .p4, #get .around .man.cave { display: none; }
+  #get .p2 { top: auto; bottom: 3%; right: -12vw; width: 62vw; }
+  #get .man.ask { left: -5vw; bottom: 0; width: min(56vw, 25svh); }
+}
+@media (min-width: 701px) and (max-aspect-ratio: 1/1) { #get .man.ask { width: 36vw; } #get .man.cave { width: 19vw; } #get .p3 { left: 24vw; width: 30vw; } #get .p4 { right: 10vw; width: 34vw; } #get .p1 { width: 30vw; } #get .p2 { width: 40vw; } }
