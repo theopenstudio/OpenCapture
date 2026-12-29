@@ -3,7 +3,7 @@
 ## 1.32.3
 
 - The highlight key is **⇧** now. Hold it while you record and draw. It was ⌃. A key you chose yourself stays. If ⇧ is part of your recording keys, the first free of ⌃, ⌥, ⌘ and fn is used.
-- Typing with ⇧ never highlights: a capital letter, ⇧ with an arrow, ⇧click, ⇧drag and ⇧⌘2 go where they always went.
+- Typing with ⇧ during a recording never highlights: a capital letter, ⇧ with an arrow, ⇧click, ⇧drag and ⇧⌘2 go where they always went.
 - The note at the pointer is now a small **Hold ⇧ to highlight** tip beside the arrow, the size of the other tips.
 - The circle beside the widget does more. At rest, one click starts hands-free **Speech** with highlighting on. During a recording it switches highlighting on or off. It is off again when the recording ends, so it is never green while nothing records.
 
