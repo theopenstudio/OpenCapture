@@ -385,6 +385,7 @@ extension Studio {
     filmZero = nil
     snapStarted = nil
     snapFilmRunning = false
+    tourFilmStep = nil
     addAfterSnap = false
     snapFate = .keep
     filmsFace = false
@@ -402,7 +403,7 @@ extension Studio {
   private func land(_ snap: Snap) {
     // A very short one can be over before the camera has shown anything.
     let add = addAfterSnap, faceless = faceNote != nil || filmsFace && !faceCame
-    let seconds = filmSeconds
+    let seconds = filmSeconds, practiced = tourFilmStep
     endSnap()
     log(.snapTaken, outcome: snap.kind.rawValue)
     // Its session has it now, or the Drive when that ended without it.
@@ -412,7 +413,13 @@ extension Studio {
     let alone = (copied ? "Copied" : "Saved") + " · without your camera"
     show(snap, sayWhere(snap) ?? (faceless ? alone : title))
     if add { return addWords() }
-    // In the tour nothing is pasted by itself.
+    // What was filmed in the tour is not pasted, and does not count for a later step.
+    if let practiced {
+      if tourShowing, tour?.step == practiced, tour?.worked == false {
+        practiceSnapped(snaps.thumbnail(snap))
+      }
+      return
+    }
     if tourShowing { return practiceSnapped(snaps.thumbnail(snap)) }
     let paste = library.preferences.snapPaste ?? .off
     guard paste != .off, !quitting else { return }

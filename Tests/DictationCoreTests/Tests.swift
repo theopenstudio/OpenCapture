@@ -180,6 +180,57 @@ struct FormattingTests {
       !FormatterEngine.faithful("Call Eve.", to: "Call Ayla.", terms: [Term("eye la", "Ayla")]))
     #expect(!FormatterEngine.faithful("Items one two", to: "Items\n• one\n• two", terms: []))
   }
+  /// What was said, and what the cleanup model may make of it.
+  @Test(arguments: [
+    ("I don't, I don't want it", "I don't want it."),
+    ("we can not do that today", "We cannot do that today."),
+    ("I cannot do it", "I can't do it."),
+    ("there is no reason to wait", "There isn't any reason to wait."),
+    ("Tuesday, no, Wednesday works for me", "Wednesday works for me."),
+    ("OK so we should go", "Okay, so we should go."),
+    ("give me five of them", "Give me 5 of them."),
+    ("it costs 1000 dollars", "It costs 1,000 dollars."),
+    ("it costs five thousand two hundred dollars", "It costs $5,200."),
+    ("about 5 million people", "About 5,000,000 people."),
+    ("a hundred people came by", "100 people came by."),
+    ("meet me at 10 30 tomorrow", "Meet me at 10:30 tomorrow."),
+    ("meet me at ten thirty tomorrow", "Meet me at 10:30 tomorrow."),
+    ("in twenty twenty six we moved", "In 2026 we moved."),
+    ("twenty-five percent of three point five", "25% of 3.5."),
+    ("between ten and twelve people", "Between 10 and 12 people."),
+    ("version 2 is the 2nd one", "Version two is the second one."),
+    ("it is called open capture and I like it", "It is called \"Open Capture\" and I like it."),
+    ("Here is the plan for today", "Here is the plan for today."),
+    ("Here's the plan for today", "Here's the plan for today."),
+    ("first we eat and then we go", "First we eat,\nand then we go."),
+  ]) func harmlessCleanupIsUsed(said: String, clean: String) {
+    #expect(FormatterEngine.accept(clean, for: said, terms: []).refusal == nil, "\(said)")
+  }
+  @Test(arguments: [
+    ("I cannot do it", "I can do it.", CleanupRefusal.negation),
+    ("there is no reason to wait", "There is a reason to wait.", .negation),
+    ("nothing is wrong with it", "Something is wrong with it.", .negation),
+    ("I don't want it", "I want it.", .negation),
+    ("I don't want it and I don't need it", "I don't want it and I need it.", .negation),
+    ("give me 5 of them", "Give me 6 of them.", .number),
+    ("give me five of them", "Give me 6 of them.", .number),
+    ("run 5 and then 6", "Run 6 and then 5.", .number),
+    ("rooms five six", "Rooms 56.", .number),
+    ("rooms 5 6", "Rooms 56.", .number),
+    ("it is 1.5 meters", "It is 15 meters.", .number),
+    ("dial 555 555 now", "Dial 555 now.", .number),
+    ("we pay 80 a month", "We pay a month.", .number),
+    ("it is a plan", "Here is it: it is a plan.", .unusable),
+    ("he said \"go\" and left", "He said go and left.", .mark),
+    ("shall we go?", "We shall go.", .question),
+    ("set MAX_SIZE to it", "Set the size to it.", .identifier),
+  ]) func aChangedMeaningIsNotUsed(said: String, clean: String, why: CleanupRefusal) {
+    #expect(FormatterEngine.accept(clean, for: said, terms: []).refusal == why, "\(said)")
+  }
+  @Test func aLineBreakNobodySaidIsASpaceAndAWrapperIsTakenOff() {
+    #expect(FormatterEngine.accept("One.\nTwo.", for: "one two", terms: []).text == "One. Two.")
+    #expect(FormatterEngine.accept("\"Let's go.\"", for: "let's go", terms: []).text == "Let's go.")
+  }
 }
 private final class FakeField: FieldAccess {
   var state = FieldState("hello 👋 world", NSRange(location: 6, length: 2))

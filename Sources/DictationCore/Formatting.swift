@@ -1,5 +1,4 @@
 import Foundation
-import NaturalLanguage
 
 extension String {
   public func replacing(pattern: String, with template: String) -> String {
@@ -152,47 +151,5 @@ public enum FormatterEngine {
         + String((e.correction ?? "").prefix(170))
     }
     return s
-  }
-  public static func faithful(_ candidate: String, to source: String, terms: [Term]) -> Bool {
-    let trimmed = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmed.isEmpty, trimmed.count <= max(32, source.count * 2),
-      trimmed.count >= source.count / 3,
-      !trimmed.contains("<think>"), !trimmed.hasPrefix("Here is"), !trimmed.hasPrefix("Here's the"),
-      !trimmed.contains("<|im_"), !trimmed.hasPrefix("\u{60}\u{60}\u{60}")
-    else { return false }
-    func tokens(_ s: String, _ pattern: String) -> [String] {
-      let ns = s as NSString
-      return (try? NSRegularExpression(pattern: pattern))?.matches(
-        in: s, range: NSRange(location: 0, length: ns.length)
-      ).map { ns.substring(with: $0.range) } ?? []
-    }
-    guard tokens(trimmed, #"\d+(?:[./:-]\d+)*"#) == tokens(source, #"\d+(?:[./:-]\d+)*"#),
-      tokens(trimmed, #"[\n•()"]"#) == tokens(source, #"[\n•()"]"#),
-      terms.allSatisfy({ !source.contains($0.written) || trimmed.contains($0.written) })
-    else { return false }
-    if source.hasSuffix("?") && !trimmed.hasSuffix("?") { return false }
-    let negation = #"(?i)\b(?:not|never|without|no longer)\b|n[’']t\b"#
-    guard tokens(source, negation).count == tokens(trimmed, negation).count else { return false }
-    let originalWords = Set(tokens(source.lowercased(), #"[\p{L}\p{N}]+"#))
-    let outputWords = Set(tokens(trimmed.lowercased(), #"[\p{L}\p{N}]+"#))
-    if originalWords.count >= 3,
-      originalWords.intersection(outputWords).count * 2 < originalWords.count
-    {
-      return false
-    }
-    for id in tokens(source, #"\b(?:[A-Z]{2,}[A-Z0-9]*|[A-Za-z_]+\d+\w*|\w+_\w+)\b"#)
-    where !trimmed.contains(id) { return false }
-    if source.count >= 40, trimmed.count >= 25 {
-      func language(_ s: String) -> NLLanguage? {
-        let r = NLLanguageRecognizer()
-        r.processString(s)
-        guard let best = r.languageHypotheses(withMaximum: 1).first, best.value > 0.8 else {
-          return nil
-        }
-        return best.key
-      }
-      if let a = language(source), let b = language(trimmed), a != b { return false }
-    }
-    return true
   }
 }

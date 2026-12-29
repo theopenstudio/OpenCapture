@@ -76,6 +76,8 @@ extension Studio {
     guard touring else { return }
     // Ending it in the middle of a take is an unusual end, so the take goes by the usual rules.
     if end == .over, tour != nil, phase == .recording || phase == .paused { saveDraft() }
+    // It can only have begun in the tour, and would go on filming with nothing saying so.
+    if end == .over, tour != nil { finishSnap() }
     tourAsking = false
     tour = nil
     tourAside = false
@@ -108,6 +110,7 @@ extension Studio {
     guard var next = tour else { return }
     // A take that is still running belongs to the step that is left.
     if phase == .recording || phase == .paused { saveDraft() }
+    finishSnap()
     switch next.skip(at: uptime) {
     case .ended: endTour()
     case .moved:
@@ -149,7 +152,8 @@ extension Studio {
     if heldModifiers != 0, !tourAside { next.activity(at: uptime) }
     let change = next.tick(at: uptime, busy: busy)
     switch change {
-    case .ended: endTour()
+    // Left while macOS was asked for something, so it goes on where it was another time.
+    case .ended: endTour(tourAside ? .interrupted : .over)
     case .moved:
       tour = next
       enteredStep()
@@ -163,6 +167,8 @@ extension Studio {
       tour = next
       onTour()
       announce("That’s it.")
+      // The tour waits for a video that still runs, and the step it was for is done.
+      finishSnap()
       return
     }
     tour = next
@@ -187,11 +193,26 @@ extension Studio {
     practice.pictures = shots.map(\.thumbnail)
     happened(.spoke(handsFree: handsFree, pictures: shots.count))
   }
-  /// The step asks for a picture, and a video looks much the same while it starts.
+  /// The take had no words in it, and the step waits for some.
+  func tourUnheard() {
+    guard tourShowing, let tour, !tour.worked, [.talk, .bar, .show].contains(tour.step) else { return }
+    tourHint =
+      tour.step == .bar
+      ? "I didn’t hear anything. Click Speech, say something, then click the checkmark."
+      : "I didn’t hear anything. "
+        + (keys.usesHold ? "Hold the keys, speak, then let go." : "Tap the keys, speak, then tap them again.")
+    onTour()
+    announce(tourHint)
+  }
+  /// No step asks for a video, and in the picture step it looks much the same while it starts.
   func tourFilms() {
-    guard tourShowing, tour?.step == .snap, tour?.worked == false else { return }
+    guard tourShowing, let tour else { return }
+    tourFilmStep = tour.step
+    guard !tour.worked else { return }
     let keys = pressShortcuts[.snap]?.label ?? "the keys"
-    tourHint = "This records a video. Click the checkmark in the bar, or press \(keys) for a picture."
+    tourHint =
+      "This records a video. Click the checkmark in the bar"
+      + (tour.step == .snap ? ", or press \(keys) for a picture." : " to finish it.")
     onTour()
     announce(tourHint)
   }
@@ -296,7 +317,8 @@ enum TourWords {
     case .snap: "Press these keys once and let go. Then drag a box over the cup with the mouse."
     case .show:
       (holds ? "Hold the first keys and keep talking. " : "Tap the first keys and talk. ")
-        + "Hold the second too, and draw a circle around the cup with the mouse."
+        + "Hold the second too, and draw a circle around the cup with the mouse. "
+        + (holds ? "Then let go." : "Then tap the first keys again.")
     case .paste: "Press these keys, and the last thing you said goes in again."
     case .ready:
       "Everything you capture is in the Drive, from the menu bar icon. To see this again, open Settings, then General."

@@ -321,6 +321,8 @@ enum Page: String, CaseIterable {
   @Published var tourAside = false
   @Published var practice = TourPractice()
   @Published var tourHint = ""
+  /// The step a video was started in. Such a video is practice too, also after the tour.
+  var tourFilmStep: TourStep?
   /// When "Show me" started.
   @Published var demoStarted: Double?
   @Published var heldModifiers = 0
@@ -1194,7 +1196,7 @@ enum Page: String, CaseIterable {
           raw, mode: prefs.mode, terms: terms, instruction: prompt)
       } catch {
         output = FormatterEngine.baseline(raw, mode: prefs.mode, terms: terms)
-        detail = "Cleanup unavailable · light rules used"
+        detail = CleanupEngine.unavailable
       } }
       var cleanSeconds = uptime - recognized
       // Finish the work during a countdown or an open Transform box, but
@@ -1214,7 +1216,7 @@ enum Page: String, CaseIterable {
         toast("No text to insert", "text.badge.minus")
         return
       }
-      if detail != nil { log(.cleanupFallback, session: token) }
+      if let detail { log(.cleanupFallback, session: token, outcome: detail) }
       var final = output, usedModel = model, usedPrompt = prompt
       var transformFailed = false
       let request = isFront ? ask.trimmingCharacters(in: .whitespacesAndNewlines) : ""
@@ -1294,7 +1296,7 @@ enum Page: String, CaseIterable {
       let shown = isFront
       complete(job)
       var e = Entry(
-        raw: raw, clean: final, model: detail.map { usedModel + " · " + $0 } ?? usedModel,
+        raw: raw, clean: final, model: detail.map { usedModel + " · " + CleanupEngine.says($0) } ?? usedModel,
         mode: prefs.mode, profile: profile, application: job.app, seconds: job.seconds,
         asrSeconds: recognized - started, cleanSeconds: cleanSeconds, dictionary: terms,
         instruction: usedPrompt)
@@ -1316,7 +1318,7 @@ enum Page: String, CaseIterable {
         }
       }
       if shown {
-        notice = detail ?? ""
+        notice = detail.map(CleanupEngine.says) ?? ""
         sync()
       }
       if practice, !agent {
@@ -1350,6 +1352,7 @@ enum Page: String, CaseIterable {
       message = error.localizedDescription
       log(.processingFailed, session: token, outcome: empty ? "noSpeech" : isFront ? phase.rawValue : "aside",
           errorCode: (error as NSError).code, decibels: empty ? job.heard : nil)
+      if empty { tourUnheard() }
       let why = empty
         ? (Self.unheard(job.microphone), "mic.slash")
         : ("Couldn't transcribe this recording", "exclamationmark.circle")

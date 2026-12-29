@@ -38,7 +38,8 @@ struct TourStepTests {
     #expect(TourStep.talk.need(none) == .microphone)
     #expect(TourStep.talk.need(TourFacts(accessibility: false)) == .accessibility)
     #expect(TourStep.bar.need(TourFacts(microphone: false)) == .microphone)
-    #expect(TourStep.snap.need(none) == .screen)
+    #expect(TourStep.snap.need(none) == .accessibility)
+    #expect(TourStep.snap.need(TourFacts(screen: false)) == .screen)
     #expect(TourStep.snap.need(TourFacts(microphone: false)) == nil)
     #expect(TourStep.show.need(TourFacts(screen: false)) == .screen)
     #expect(TourStep.paste.need(TourFacts(accessibility: false)) == .accessibility)
@@ -139,9 +140,9 @@ struct TourStepTests {
     _ = t.handle(.pasted, at: 10)
     let got22 = t.tick(at: 11.2, busy: false)
     #expect(got22 == .moved(.ready))
-    let got23 = t.tick(at: 16, busy: false)
+    let got23 = t.tick(at: 19, busy: false)
     #expect(got23 == nil)
-    let got24 = t.tick(at: 16.2, busy: false)
+    let got24 = t.tick(at: 19.2, busy: false)
     #expect(got24 == .ended)
   }
   @Test func itComesBackToTheSameStep() {

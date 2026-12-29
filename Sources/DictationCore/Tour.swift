@@ -45,7 +45,7 @@ extension TourStep {
     let wanted: [TourNeed] =
       switch self {
       case .talk, .bar: [.microphone, .accessibility]
-      case .snap: [.screen]
+      case .snap: [.accessibility, .screen]
       case .show: [.microphone, .accessibility, .screen]
       case .paste: [.accessibility]
       case .ready: []
@@ -79,7 +79,7 @@ public enum TourTarget: Equatable, Sendable {
 }
 
 public struct Tour: Equatable, Sendable {
-  public static let settle = 1.2, look = 2.6, offersAfter = 60.0, givesUp = 180.0, closes = 5.0
+  public static let settle = 1.2, look = 2.6, offersAfter = 60.0, givesUp = 180.0, closes = 8.0
   public let steps: [TourStep]
   public private(set) var place = 0
   private var workedAt: Double?
