@@ -192,7 +192,7 @@ extension Studio {
     let presses = pressShortcuts
     return FeatureCatalog.keys(
       keys.bindings, magic: agentShortcut, snap: presses[.snap], record: presses[.record],
-      recordFace: presses[.recordFace])
+      recordFace: presses[.recordFace], send: sendShortcut)
   }
 }
 

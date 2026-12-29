@@ -377,6 +377,7 @@ extension Studio {
     keys.snapKey = presses[.snap]
     keys.recordKey = presses[.record]
     keys.recordFaceKey = presses[.recordFace]
+    keys.sendKey = sendShortcut
     objectWillChange.send()
   }
   func setAgentMode(_ on: Bool) {
@@ -407,11 +408,13 @@ extension Studio {
         self.message = clash
         return
       }
-      let pressed = self.pressShortcuts
+      let pressed = self.pressShortcuts, sending = self.sendShortcut
       self.library.preferences.agentBinding = chord
       self.library.preferences.agentOff = nil
       self.updateAgentKey()
-      if let lost = self.lostKeys(since: pressed) { self.message = lost }
+      if let lost = self.lostKeys(since: pressed) ?? self.lostSendKeys(since: sending) {
+        self.message = lost
+      }
       self.save()
     }
   }

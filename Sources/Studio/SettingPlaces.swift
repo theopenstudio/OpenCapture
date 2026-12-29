@@ -58,6 +58,8 @@ struct SettingPlace: Identifiable {
     .init(title: "Pause / resume", section: .shortcuts, words: "keys hotkey"),
     .init(title: "Cancel", section: .shortcuts, words: "keys escape hotkey"),
     .init(title: "Paste Back", section: .shortcuts, words: "keys hotkey last transcript prompt"),
+    .init(title: "Talk and send", section: .shortcuts, words: "keys hotkey mouse button logitech"),
+    .init(title: "Press Return after pasting", section: .shortcuts, words: "enter submit send"),
     .init(title: "Magic Capture", section: .shortcuts, words: "keys hotkey agent"),
     .init(title: "Screen Snap", section: .shortcuts, words: "keys hotkey screenshot"),
     .init(title: "Record the screen", section: .shortcuts, words: "keys hotkey video screen recording"),

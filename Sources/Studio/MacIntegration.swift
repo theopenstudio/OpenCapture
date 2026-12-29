@@ -48,7 +48,7 @@ private func isWebField(_ field: AXUIElement) -> Bool {
   }
   return false
 }
-final class AXField: NativePasteAccess {
+final class AXField: NativePasteAccess, ReturnAccess {
   let pid: pid_t, app: AXUIElement, field: AXUIElement
   let window: AXUIElement?
   private(set) var direct: Bool
@@ -190,6 +190,18 @@ final class AXField: NativePasteAccess {
     return AXUIElementSetAttributeValue(
       field, kAXSelectedTextAttribute as CFString, text as CFString) == .success
   }
+  func pressReturn() -> Bool {
+    guard isPasteTargetCurrent(),
+      let down = CGEvent(keyboardEventSource: nil, virtualKey: 36, keyDown: true),
+      let up = CGEvent(keyboardEventSource: nil, virtualKey: 36, keyDown: false)
+    else { return false }
+    // Keys still held must not turn it into another command.
+    down.flags = []
+    up.flags = []
+    down.postToPid(pid)
+    up.postToPid(pid)
+    return true
+  }
   func paste(_ text: String, before: FieldState?) -> NativePasteResult {
     ClipboardPaste.perform(text, in: self, before: before, requireUnchanged: false)
   }
@@ -315,8 +327,16 @@ final class Keys {
   /// The record keys work the same way. `onRecord` is told whether your face was asked for.
   var recordKey: BindingKey?, recordFaceKey: BindingKey?
   var onRecord: (Bool) -> Void = { _ in }
+  /// Talk and send, a press like Snap. A mouse button can post it.
+  var sendKey: BindingKey?
+  var onSend: () -> Void = {}
   private var snapHeld: Int?
-  private var pressKeys: [BindingKey] { [snapKey, recordKey, recordFaceKey].compactMap { $0 } }
+  private var pressKeys: [BindingKey] {
+    [snapKey, recordKey, recordFaceKey, sendKey].compactMap { $0 }
+  }
+  /// The modifiers last reported on their own. Some mouse software posts a key with its
+  /// modifiers and never reports them.
+  private var reported = 0
   /// A hands-free Magic Capture is running, with keys of its own for pictures and videos.
   var sessionOn: () -> Bool = { false }
   var onSession: (SessionShortcut.Pick, Bool) -> Void = { _, _ in }
@@ -461,6 +481,8 @@ final class Keys {
         ? nil
         : chord == snapKey
           ? { self.onSnap() }
+          : chord == sendKey
+            ? { self.onSend() }
           : chord == recordKey
             ? { self.onRecord(false) } : chord == recordFaceKey ? { self.onRecord(true) } : nil
       guard let press else {
@@ -471,6 +493,21 @@ final class Keys {
       passBy(input)
       if inSession {
         DispatchQueue.main.async { press() }
+        return true
+      }
+      if chord == sendKey {
+        // Keys that began a hold on the way to this chord give way to it. Otherwise it
+        // finishes the take that is running.
+        let agent = agentTake()
+        let abandon =
+          phase() != .idle && !locked() && (agent || usesHold)
+          && now() - (agent ? agentStarted : holdStarted) < 1
+        hold.spend()
+        agentHold.spend()
+        DispatchQueue.main.async {
+          if abandon { if agent { self.onAgentInterrupted() } else { self.onHoldInterrupted() } }
+          press()
+        }
         return true
       }
       guard phase() == .idle else {
@@ -490,6 +527,20 @@ final class Keys {
       guard key == snapHeld else { return false }
       snapHeld = nil
       passBy(input)
+      // With no report of the modifiers there is none of their release either, and the holds
+      // would take them for still down and ignore the next one.
+      if reported == 0 {
+        if usesHold, let start = bindings[.toggle], let lock = bindings[.lock] {
+          _ = hold.handle(
+            .flags(0), phase: phase(forAgent: false), locked: false, start: start, lock: lock,
+            cancel: bindings[.cancel] ?? .escape)
+        }
+        if let agentKey {
+          _ = agentHold.handle(
+            .flags(0), phase: phase(forAgent: true), locked: false, start: agentKey,
+            lock: AgentShortcut.lock(for: agentKey, bindings), cancel: bindings[.cancel] ?? .escape)
+        }
+      }
       return true
     default: return false
     }
@@ -518,6 +569,7 @@ final class Keys {
   }
   /// Applies one keyboard event to the shortcuts. True means it was ours to swallow.
   func route(_ input: KeyEvent) -> Bool {
+    if case .flags(let mods) = input { reported = mods }
     if routeSnap(input) { return true }
     var regular = bindings
     if usesHold, let start = regular.removeValue(forKey: .toggle), let lock = regular[.lock],
@@ -565,7 +617,7 @@ final class Keys {
     systemChords.register(
       SecureInputChords.needed(
         phase: phase(), holding: usesHold, bindings: bindings, agent: agentKey, snap: snapKey,
-        record: [recordKey, recordFaceKey].compactMap { $0 }, session: sessionOn()))
+        record: [recordKey, recordFaceKey].compactMap { $0 }, send: sendKey, session: sessionOn()))
   }
   func stop() {
     systemChords.register([])

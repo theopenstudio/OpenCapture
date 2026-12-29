@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.26.0
+
+- **Talk and send**, a second dictation shortcut for a mouse button: **⌃⌥⌘D**. Press it to start a hands-free dictation and press it again to paste your words and press Return.
+- Return is pressed only when your words are seen to arrive in the text box you are in. Never after a copy to the clipboard, a cancelled take or a change of focus, and not in Terminal, where the words cannot be checked.
+- Change the keys, or turn **Press Return after pasting** off, under **Settings → Shortcuts**. Keyboard dictation never presses Return.
+
 ## 1.25.2
 
 - The shelf under the camera goes away as soon as the pointer leaves it. It used to wait about half a second.
