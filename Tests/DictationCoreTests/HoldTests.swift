@@ -123,7 +123,8 @@ struct HoldTests {
     }
     #expect(chords(.idle) == [.init(3, 49), .init(9, 9)])
     #expect(chords(.recording) == [.init(3, 49), .escape, .init(3, 53)])
-    #expect(chords(.cleaning) == [.escape, .init(3, 53)])
+    // Hands-free works while the last take is being worked on.
+    #expect(chords(.cleaning) == [.init(3, 49), .escape, .init(3, 53)])
     #expect(
       SecureInputChords.needed(
         phase: .idle, holding: false, bindings: [.toggle: .init(2, 49), .lock: .init(16, 49)])

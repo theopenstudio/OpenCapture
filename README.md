@@ -179,8 +179,8 @@ Pictures, videos and Magic Captures that are not pinned stay for at most 7 days,
 
 | Action | Default | Availability |
 |---|---|---|
-| Hold to speak | ⌥ ⌘ | Press together to record, release to insert |
-| Lock hands-free | ⌥ ⌘ Space | From idle or during a hold |
+| Hold to speak | ⌥ ⌘ | Press together to record, release to insert. Also [while the last words are still on their way](#one-after-another). |
+| Lock hands-free | ⌥ ⌘ Space | From idle, while the last words are on their way, or during a hold |
 | [Talk and send](#talk-and-send) | ⌃ ⌥ ⌘ D | Hold and let go, or tap and tap again, to paste and press Return |
 | Finish locked recording | ⌥ ⌘ tap | Recording or paused |
 | Pause or resume | Widget controls | Hands-free recording or paused |
@@ -197,6 +197,17 @@ Pictures, videos and Magic Captures that are not pinned stay for at most 7 days,
 **Settings → Shortcuts** records replacement chords and also offers tap-to-toggle. The default hold has a 65 ms arming interval to filter ordinary Option–Command shortcuts. Another key, an extra modifier or a pointer gesture disarms a pending hold. Once recording starts, ordinary typing passes through, including Space, Return, Backspace and Tab. Escape cancels the active dictation, and asks first if there is something to lose. Pause and resume can be assigned a shortcut with a modifier; by default, use the widget buttons.
 
 For hands-free dictation, press Space while holding ⌥⌘, then release all three keys. Keep speaking and tap ⌥⌘ again or click the checkmark to finish.
+
+### One after another
+
+You never have to wait for the last recording. Press again as soon as you let go: the new one starts at once, and OpenCapture finishes the one before in the background.
+
+- **In order.** The words arrive as you spoke them, each in the text box you are in when they are ready. **Talk and send** presses Return for its own words before the next ones go in.
+- **Esc** acts on the recording that is running. The one before it goes on.
+- **If the earlier one fails,** a recording of three seconds or more goes to [Drafts](#cancelled-and-lost-recordings), and OpenCapture says so when you are done speaking. With nothing after it, it asks as usual.
+- **Undo** is there for the last paste only when nothing was started before it arrived.
+
+Some things have to end first: a Magic Capture that is being finished or pasted, an open [Transform](#transform-a-take) box, a draft being turned into words, words for the feedback box, or a snap or video being saved. Your press is remembered, and recording starts as soon as that is done. Let go of the keys before that, or press Esc, and nothing starts. In an open Transform box, the hands-free keys and Talk and send submit the box.
 
 ### Talk and send
 
@@ -347,7 +358,7 @@ Undo targets the recorded field and inserted span. It checks the deadline, focus
 
 **Export approved…** writes a UTF-8 JSONL file with one conversation per line. Each has system, user and assistant messages containing the editing prompt, original speech transcript and approved target. A thumbs-up alone does not approve a record. Approved corrections can become short style examples in later cleanup prompts. Two or more matching word/phrase corrections produce a dictionary suggestion for review. Training runs are separate from dictation. No model parameters change automatically.
 
-Local files are under `~/Library/Application Support/Stilltype/`. Library.json stores history, settings, approval state and the dictionary. Models contains optional installed GGUFs. Temporary contains active takes. Drafts holds [cancelled and lost recordings](#cancelled-and-lost-recordings) for seven days. The audio of a completed take is removed unless audio retention is on. The next launch moves what a crash left in Temporary to Drafts. Retained WAVs are accessible from History. Model downloads are the app’s outbound network operation. Inference calls use a filesystem Unix socket in a private directory.
+Local files are under `~/Library/Application Support/Stilltype/`. Library.json stores history, settings, approval state and the dictionary. It is written in the background, and quitting waits for it. Models contains optional installed GGUFs. Temporary contains active takes, each until its words are in Library.json. Drafts holds [cancelled and lost recordings](#cancelled-and-lost-recordings) for seven days. The audio of a completed take is removed unless audio retention is on. The next launch moves what a crash left in Temporary to Drafts. Retained WAVs are accessible from History. Model downloads are the app’s outbound network operation. Inference calls use a filesystem Unix socket in a private directory.
 
 ## Memory and CPU use
 

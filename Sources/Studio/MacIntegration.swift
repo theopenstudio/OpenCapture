@@ -514,10 +514,11 @@ final class Keys {
   /// finishes the take that is running.
   private func pressSend(_ chord: BindingKey?, at time: Double) {
     let agent = agentTake()
+    let recording = phase() == .recording || phase() == .paused
     let abandon =
-      phase() != .idle && !locked() && (agent || usesHold)
+      recording && !locked() && (agent || usesHold)
       && now() - (agent ? agentStarted : holdStarted) < 1
-    sendDown = (chord, time, phase() == .idle || abandon)
+    sendDown = (chord, time, !recording || abandon)
     hold.spend()
     agentHold.spend()
     DispatchQueue.main.async {
@@ -554,7 +555,12 @@ final class Keys {
   }
   private func phase(forAgent agent: Bool) -> Phase {
     let now = phase()
-    return now == .idle || agentTake() == agent ? now : .transcribing
+    switch now {
+    case .idle: return .idle
+    // A take that is being worked on is not in the way of the next one, of either kind.
+    case .transcribing, .cleaning: return .idle
+    case .recording, .paused: return agentTake() == agent ? now : .transcribing
+    }
   }
   private func routeAgent(_ input: KeyEvent) -> Bool {
     guard let agentKey else { return false }

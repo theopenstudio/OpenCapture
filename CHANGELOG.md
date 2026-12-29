@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.30.2
+
+- Start the next recording right away. The dictation keys, hands-free, **Talk and send**, its mouse button and the Magic Capture keys now work while your last words are still being written down, cleaned up or pasted. Before, OpenCapture ignored you until that was done. On an Apple M3 Ultra that was about 0.7 seconds after a 13-second recording, and now the next one starts in under a millisecond (measured with the real models, without the time the microphone takes to open). The words arrive in the order you spoke them, each in the text box you are in when they are ready.
+- Esc cancels the recording that is running, never the one before it. **Talk and send** presses Return for its own words only, before the next ones go in. If the earlier recording cannot be turned into words it goes to Drafts, and OpenCapture says so once you are done speaking.
+- When the next recording really has to wait, your press is remembered and it starts as soon as it can: while a Magic Capture is being finished or pasted, while a snap or video is being saved, and while a draft is being turned into words.
+- You can speak while the models are still loading after opening the app. The words follow when they are ready.
+- The history file is written in the background, so a long history no longer holds up your next press. The recording is kept until its words are safely on disk.
+
 ## 1.30.0
 
 - **Talk and send** can sit on a mouse button itself. Choose it under **Settings → Shortcuts → Talk and send button**, then hold it to talk and let go to paste and press Return, or click to start and click again to finish. This works where mouse software only taps a keyboard shortcut.
