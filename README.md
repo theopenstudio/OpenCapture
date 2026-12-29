@@ -58,7 +58,7 @@ A tour of about a minute and a half that you take by doing. It dims the screen, 
 1. **Talk.** Hold the dictation shortcut, speak and let go. The words land in the practice box.
 2. **Or use the bar.** Click **Speech** on the widget, speak, then click the checkmark.
 3. **Take a picture.** Press the snap shortcut and drag over the cup.
-4. **Show what you mean.** Talk, hold the highlight key and circle the cup.
+4. **Show what you mean.** Hold your keys and talk, hold the highlight key as well, and circle the cup.
 5. **Paste it again.** Press the paste back shortcut.
 
 Each step goes on by itself once it worked, and the last card closes by itself. **Show me** draws the step without pressing keys or recording. **Skip** leaves a step out, and **End tour** or **Esc** ends the tour. While a take is running, Esc cancels the take as usual. A step whose shortcut is empty is left out, and a step that needs a permission offers **Allow**.
@@ -137,7 +137,7 @@ One recording can have your screen in it for as long as you want, and only then.
 <img src="Verification/Widget/snap.png" width="374" alt="A finished snap with buttons for Add a prompt, Path, Pin, Toss and Copy">
 
 1. **Press ⇧⌘2.** The screen darkens slightly. If another shortcut already uses those keys, choose others under **Settings → Shortcuts**.
-2. **Pick.** Drag an area, click a window, or press Return for the whole screen. A bar offers **Picture** (P), **Video** (V) and **Video + face** (C or F), and opens on the one you used last. Esc gives up.
+2. **Pick.** Drag an area, click a window, or press Return for the whole screen. A bar offers **Picture** (P), **Video** (V) and **Video + face** (C or F), and always opens on **Picture**. Esc gives up.
 3. **Picture** is taken when you let go. **Video** records until you press ⌥⌘2 or click the checkmark, with your voice if **Record my voice in videos** is on. **Video + face** adds [your face](#your-face-in-a-video). The × asks whether to [save it](#cancelled-and-lost-recordings). Esc is left to the app you are filming.
 4. **Use it.** The snap is copied, and a small card appears above the Dock with **Copy**. Rest the pointer on it to open it: the picture, **Add a prompt**, and icons for **Path**, **Pin** and **Toss**. Rest on the picture to see it large, or drag it into any app. **Add a prompt** takes your words and pastes them with the snap.
 

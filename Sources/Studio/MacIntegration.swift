@@ -557,6 +557,8 @@ final class Keys {
   }
   /// The highlight key may join the dictation keys while they are held.
   private var beside: Int { highlightKey?.mods ?? 0 }
+  /// Not when Agent mode is held with the highlight key.
+  private var joins: Bool { (agentKey?.mods ?? 0) & beside == 0 }
   /// Follows the highlight key next to all shortcuts. Moving over a page while it is held is fine,
   /// so a scroll does not count as a click.
   private func watchHighlight(_ input: KeyEvent, ours: Bool) {
@@ -703,7 +705,7 @@ final class Keys {
         if usesHold, let start = bindings[.toggle], let lock = bindings[.lock] {
           _ = hold.handle(
             .flags(0), phase: phase(forAgent: false), locked: false, start: start, lock: lock,
-            cancel: bindings[.cancel] ?? .escape, beside: beside)
+            cancel: bindings[.cancel] ?? .escape, beside: beside, joins: joins)
         }
         if let agentKey {
           _ = agentHold.handle(
@@ -722,7 +724,7 @@ final class Keys {
     if usesHold, let start = bindings[.toggle], let lock = bindings[.lock],
       hold.handle(
         input, phase: phase(forAgent: false), locked: !agentTake() && locked(), start: start,
-        lock: lock, cancel: escape, beside: beside
+        lock: lock, cancel: escape, beside: beside, joins: joins
       ).0 == .disarm
     {
       pending?.cancel()
@@ -752,7 +754,7 @@ final class Keys {
     {
       let (effect, consumed) = hold.handle(
         input, phase: phase(forAgent: false), locked: !agentTake() && locked(), start: start,
-        lock: lock, cancel: cancel, beside: beside)
+        lock: lock, cancel: cancel, beside: beside, joins: joins)
       if let effect {
         pending?.cancel()
         if effect == .arm {
@@ -760,6 +762,9 @@ final class Keys {
             guard let self, let action = self.hold.fire() else { return }
             self.holdStarted = self.now()
             self.onHold(action)
+            if self.highlightHold.began(key: self.highlightKey, beside: start.mods) {
+              self.onHighlight()
+            }
           }
           pending = work
           DispatchQueue.main.asyncAfter(deadline: .now() + 0.065, execute: work)

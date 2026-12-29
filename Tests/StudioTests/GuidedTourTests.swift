@@ -67,6 +67,25 @@ import Testing
     b.s.endTour()
   }
 
+  /// The keys of the step once opened on Video, which filmed the screen and left the tour waiting.
+  @Test func aVideoInThePictureStepSaysSoAndAPictureDuringItCounts() async throws {
+    let b = SnapBench()
+    defer { b.end() }
+    allow(b.s)
+    b.s.startTour(from: .snap)
+    b.s.snap()
+    #expect(b.picker.offered?.video == false)
+    b.picker.choose(SnapChoice(target: b.anywhere, video: true))
+    try await b.until { b.s.snapFilmRunning }
+    #expect(b.s.tourHint.contains("records a video") && b.s.tour?.worked == false)
+    b.s.snap()
+    try await b.until { b.s.tour?.worked == true }
+    #expect(b.s.tourHint.isEmpty && b.s.practice.pictures.count == 1 && b.s.snapState == .filming)
+    b.s.finishSnap()
+    try await b.until { b.s.snapState == .off }
+    b.s.endTour()
+  }
+
   @Test func endingDuringATakeKeepsItInDrafts() async throws {
     let b = SnapBench()
     defer { b.end() }

@@ -127,14 +127,12 @@ extension Studio {
     largeCapture = nil
   }
   /// During a hands-free Magic Capture it becomes part of that. See Session.swift.
-  /// Nil opens on picture or video as it was last used, and remembers what is picked.
-  func startSnap(video: Bool? = nil) {
+  /// It always opens on a picture, so the same keys always do the same.
+  func startSnap(video: Bool = false) {
     guard phase == .idle || inSession, !pasting, let snapPicker else { return }
     stopLearning()
     guard mayCapture() else { return }
     clearForCapture()
-    remembersPick = video == nil
-    let video = video ?? (library.preferences.snapVideo == true)
     pickingVideo = video
     snapState = .picking
     followPointer()
@@ -151,10 +149,6 @@ extension Studio {
       followPointer()
       onHUD(true)
       return
-    }
-    if remembersPick, choice.video != (library.preferences.snapVideo == true) {
-      library.preferences.snapVideo = choice.video ? true : nil
-      save()
     }
     if inSession {
       snapState = .off
@@ -189,6 +183,7 @@ extension Studio {
         let snap = try snaps.add(image)
         log(.snapTaken, outcome: snap.kind.rawValue)
         pictureNote(sayWhere(snap) ?? "Picture saved")
+        if tourShowing { practiceSnapped(snaps.thumbnail(snap)) }
       } catch {
         log(.snapFailed, errorCode: (error as NSError).code)
         message = error.localizedDescription
@@ -230,6 +225,7 @@ extension Studio {
     }
     let pressed = filmPressed ?? uptime
     snapState = .filming
+    tourFilms()
     syncPreview()
     showFace()
     snapStarted = uptime

@@ -242,7 +242,8 @@ import Testing
     bar.pick(.video)
     #expect(changes == [[true, true], [false, true], [true, false]])
   }
-  @Test func thePickerOpensOnTheLastChoice() async throws {
+  /// Somebody who once filmed must not film again when they want a picture.
+  @Test func thePickerAlwaysOpensOnAPicture() async throws {
     let (b, _) = bench()
     defer { b.end() }
     b.s.snap()
@@ -251,18 +252,13 @@ import Testing
     try await b.until { b.s.snapFilmRunning }
     b.s.record()
     try await finished(b)
-    #expect(b.s.library.preferences.snapVideo == true)
     b.s.snap()
-    #expect(b.picker.offered?.video == true)
-    // Giving up changes nothing.
-    b.picker.choose(nil)
-    #expect(b.s.library.preferences.snapVideo == true)
-    // A shortcut that asks for one of the two does not change what is remembered.
-    b.s.startSnap(video: false)
     #expect(b.picker.offered?.video == false)
-    b.picker.choose(SnapChoice(target: b.anywhere))
-    try await b.until { b.s.snapState == .off }
-    #expect(b.s.library.preferences.snapVideo == true)
+    b.picker.choose(nil)
+    // Only what asks for a video opens on one.
+    b.s.startSnap(video: true)
+    #expect(b.picker.offered?.video == true)
+    b.picker.choose(nil)
   }
 
   // MARK: The pill
