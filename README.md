@@ -4,7 +4,7 @@
 
 **OpenCapture is the open source capture tool that helps you capture your ideas and thoughts as they come (and actions, coming soon).**
 
-Talk, snap, film or circle anything on your screen, then use it anywhere. For Apple Silicon Macs, and all of it on your Mac.
+Start by transcribing the way you always do: hold the shortcut, talk, and the pill turns your words into text. If you want more, add your face, screenshots, or a recording of your screen and where you're pointing. Shortcuts turn each one on and off, so it all happens at the speed of your thoughts. You get the raw transcript, the screenshots and the video, each one on its own and transcribed, ready to paste into the app of your choice or send to your agent to get it done. For Apple Silicon Macs, and all of it on your Mac.
 
 **Free and open source for anybody ([MIT](LICENSE)). [opencapture.io](https://opencapture.io)**
 
@@ -485,7 +485,7 @@ CPU is measured like Activity Monitor: 100% is one full core. On Macs with less 
 
 ## Feedback, storage and deletion
 
-Rest the pointer on the widget, click **Settings** and then **Feedback** to leave an idea or a problem. Type it, or choose **Speak** and say it. Return saves and Escape closes. If you close it or start something else, the words are kept until OpenCapture quits. You can also right-click the widget and choose **Give Feedback…**.
+Rest the pointer on the widget, click **Settings** and then **Feedback** to leave an idea or a problem. Type it, or choose **Speak** and talk. Return saves and Escape closes. If you close it or start something else, the words are kept until OpenCapture quits. You can also right-click the widget and choose **Give Feedback…**.
 
 The **Feedback** page lists every note, and you can write one there too. Each note records the app version and stays on this Mac. To give your notes to a coding agent, run `python3 Scripts/feedback.py`. It prints only the notes, never your dictations.
 
