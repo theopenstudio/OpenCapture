@@ -166,7 +166,8 @@ private actor Ear {
     b.film.timing?(FilmTiming(asked: zero, found: zero, picture: zero))
     b.s.pointerScreen = { right }
     b.s.pointerPlace = { CGPoint(x: 2460, y: 480) }
-    try await Task.sleep(for: .milliseconds(150))
+    // After the first word, which starts at 0.2 seconds.
+    try await Task.sleep(for: .milliseconds(300))
     b.s.tick(interactive: false)
     click?(CGPoint(x: 2460, y: 480), 0)
     // Not on any display.
