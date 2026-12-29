@@ -105,9 +105,9 @@ Press ⌥⌘Space, or rest the pointer on the widget above the Dock and click **
 <a id="talk-and-send"></a>
 ### Talk and send with one button
 
-Press ⌃⌥⌘D, speak, and press it again. Your words are pasted and Return is pressed, so a message goes off in one go.
+Hold ⌃⌥⌘D, speak, and let go. Or tap it, speak, and tap it again. Your words are pasted and Return is pressed, so a message goes off in one go.
 
-- Put it on a mouse button. In Logi Options+, give a button the action **Keyboard shortcut** and press ⌃⌥⌘D.
+- Put it on a mouse button. In Logi Options+, give a button the action **Keyboard shortcut** and press ⌃⌥⌘D. Holding works if your mouse software holds the keys down.
 - Return is pressed only when OpenCapture sees your words arrive in the text box. In Terminal and other places it cannot check, the words are pasted and Return is yours.
 - Finish with the checkmark or the dictation keys and nothing is sent.
 - Turn **Press Return after pasting** off, or choose other keys, in **Settings → Shortcuts**.

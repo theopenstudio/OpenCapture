@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.27.0
+
+- **Talk and send** can be held. Hold **⌃⌥⌘D** or the mouse button, speak and let go: your words are pasted and Return is pressed. A short tap works as before.
+
 ## 1.26.0
 
 - **Talk and send**, a second dictation shortcut for a mouse button: **⌃⌥⌘D**. Press it to start a hands-free dictation and press it again to paste your words and press Return.

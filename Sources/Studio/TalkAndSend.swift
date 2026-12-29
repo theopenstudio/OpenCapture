@@ -57,9 +57,26 @@ extension Studio {
     case .recording, .paused:
       // A Magic Capture has its own endings, and its prompt is never sent for you.
       guard !agentTake else { return }
-      finish(returnTo: (library.preferences.sendReturn ?? true) ? destinationProvider() : nil)
+      finishAndSend()
     case .transcribing, .cleaning: break
     }
+  }
+  private func finishAndSend(press: Bool = true) {
+    let wanted = press && (library.preferences.sendReturn ?? true)
+    finish(returnTo: wanted ? destinationProvider() : nil)
+  }
+  /// Letting go sooner than this is a tap.
+  static let sendTap = 0.4
+  /// The keys came up. After a hold that ends the take the press began. A tap leaves it
+  /// hands-free. `held` is nil when the release was missed: the words are kept, not sent.
+  func sendKeysUp(after held: Double?, started: Bool) {
+    // Times only, to see whether a mouse button holds its keys or just taps them.
+    log(.sendKey, seconds: held, outcome: held.map { $0 >= Self.sendTap ? "hold" : "tap" } ?? "lost")
+    guard started, held.map({ $0 >= Self.sendTap }) ?? true else { return }
+    // Let go while an earlier paste was still going: nothing should start afterwards.
+    if phase == .idle { afterPaste = nil }
+    guard phase == .recording || phase == .paused, !agentTake, !cancelling else { return }
+    finishAndSend(press: held != nil)
   }
   /// Called once the words are in. Waits for the shortcut's keys to be up first.
   func pressReturn(after result: DeliveryResult, into box: Destination, finishedAt: Destination) {

@@ -174,7 +174,7 @@ Pictures, videos and Magic Captures that are not pinned stay for at most 7 days,
 |---|---|---|
 | Hold to speak | ⌥ ⌘ | Press together to record, release to insert |
 | Lock hands-free | ⌥ ⌘ Space | From idle or during a hold |
-| [Talk and send](#talk-and-send) | ⌃ ⌥ ⌘ D | Press to start hands-free, press again to paste and press Return |
+| [Talk and send](#talk-and-send) | ⌃ ⌥ ⌘ D | Hold and let go, or tap and tap again, to paste and press Return |
 | Finish locked recording | ⌥ ⌘ tap | Recording or paused |
 | Pause or resume | Widget controls | Hands-free recording or paused |
 | Cancel | Esc | Recording, paused, transcribing, or cleaning |
@@ -191,9 +191,9 @@ For hands-free dictation, press Space while holding ⌥⌘, then release all thr
 
 ### Talk and send
 
-A second dictation shortcut, made for a mouse button. Press **⌃⌥⌘D**, speak, and press it again: your words are pasted and Return is pressed. It works in either activation mode, and it also finishes a dictation you started with the keyboard. Keyboard dictation never presses Return.
+A second dictation shortcut, made for a mouse button. Hold **⌃⌥⌘D**, speak, and let go: your words are pasted and Return is pressed. A tap shorter than 0.4 seconds keeps recording hands-free, and the next press finishes and sends. It works in either activation mode, and it also finishes a dictation you started with the keyboard. Keyboard dictation never presses Return.
 
-- **Mouse button.** In Logi Options+ (MX Master and others), give a button the action **Keyboard shortcut** and press ⌃⌥⌘D. Press the button once to start and once to finish. Holding the button to talk is not supported.
+- **Mouse button.** In Logi Options+ (MX Master and others), give a button the action **Keyboard shortcut** and press ⌃⌥⌘D. Hold the button to talk, or click once to start and once to finish. Holding needs mouse software that keeps the keys down while the button is down.
 - **When Return is pressed.** Only when OpenCapture sees your words arrive in the text box, and you are still in the box where you finished. It is not pressed when the words were only copied or shown, the take was cancelled, or you moved elsewhere. Terminal and some other apps do not show what is in them, so there the words are pasted and you press Return yourself.
 - **Other endings.** Finish with the checkmark or the dictation keys and nothing is sent.
 - **Settings.** Under **Settings → Shortcuts**, choose other keys or turn **Press Return after pasting** off.

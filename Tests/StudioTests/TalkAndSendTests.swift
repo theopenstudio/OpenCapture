@@ -209,6 +209,45 @@ private final class Board: ClipboardSink {
     try await b.wait(3)
     #expect(b.log == ["dictate start", "hold interrupted", "send"] && b.phase == .recording)
   }
+  private func holdBench() -> (Bench, () -> [String]) {
+    let b = Bench()
+    b.keys.onSendUp = { [unowned b] held, started in
+      b.log.append("up \(held.map { $0 >= Studio.sendTap ? "hold" : "tap" } ?? "lost") \(started)")
+    }
+    return (b, { b.log.filter { $0 != "send" } })
+  }
+  @Test func aHoldAndATapAreToldApart() async throws {
+    // The key comes up first, the modifiers first, or no modifiers are reported at all.
+    for (held, word) in [(0.1, "tap"), (0.9, "hold")] {
+      for ending in 0..<3 {
+        let (b, ups) = holdBench()
+        if ending < 2 { _ = b.keys.route(.flags(11)) }
+        #expect(b.keys.route(.down(2, 11, false), at: 10))
+        // Autorepeat changes nothing.
+        #expect(b.keys.route(.down(2, 11, true), at: 10.5))
+        if ending == 1 {
+          _ = b.keys.route(.flags(3), at: 10 + held)
+          #expect(b.keys.route(.down(2, 3, true), at: 11))
+        }
+        #expect(b.keys.route(.up(2), at: 10 + held + (ending == 1 ? 0.6 : 0)))
+        _ = b.keys.route(.flags(0))
+        try await b.wait(2)
+        #expect(b.log == ["send", "up \(word) true"] && ups().count == 1, "\(word) \(ending)")
+      }
+    }
+  }
+  @Test func aLostReleaseIsNoticed() async throws {
+    let (b, _) = holdBench()
+    #expect(b.keys.route(.down(2, 11, false), at: 10))
+    b.keys.isKeyDown = { _ in true }
+    b.keys.checkSendHold()
+    try await b.wait(1)
+    #expect(b.log == ["send"])
+    b.keys.isKeyDown = { _ in false }
+    b.keys.checkSendHold()
+    try await b.wait(2)
+    #expect(b.log == ["send", "up lost true"])
+  }
   @Test func itReachesTheAppDuringSecureInputLikeTheOtherShortcuts() {
     for phase in [Phase.idle, .recording] {
       let chords = SecureInputChords.needed(
@@ -312,6 +351,18 @@ extension DesktopTests {
         s.keep()
       })
       #expect(box.returns == 0)
+      // Held: letting go sends. A tap leaves it recording.
+      try await take(s.talkAndSend, { s.sendKeysUp(after: 3, started: true) })
+      #expect(!box.text.isEmpty && box.returns == 1)
+      try await take(s.talkAndSend, {
+        s.sendKeysUp(after: 0.1, started: true)
+        #expect(s.phase == .recording)
+        s.talkAndSend()
+      })
+      #expect(box.returns == 1)
+      // A lost release keeps the words and sends nothing.
+      try await take(s.talkAndSend, { s.sendKeysUp(after: nil, started: true) })
+      #expect(!box.text.isEmpty && box.returns == 0)
       // Turned off.
       s.library.preferences.sendReturn = false
       try await take(s.talkAndSend, s.talkAndSend)

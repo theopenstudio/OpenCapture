@@ -420,6 +420,7 @@ enum Page: String, CaseIterable {
     keys.onSnap = { [weak self] in self?.snap() }
     keys.onRecord = { [weak self] in self?.record(face: $0) }
     keys.onSend = { [weak self] in self?.talkAndSend() }
+    keys.onSendUp = { [weak self] in self?.sendKeysUp(after: $0, started: $1) }
     keys.sessionOn = { [weak self] in self?.inSession ?? false }
     keys.onSession = { [weak self] in self?.capture($0, video: $1) }
     spaceFolded = defaults.bool(forKey: Self.foldedKey)
