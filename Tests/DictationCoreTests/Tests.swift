@@ -196,7 +196,7 @@ struct FormattingTests {
     ("meet me at 10 30 tomorrow", "Meet me at 10:30 tomorrow."),
     ("meet me at ten thirty tomorrow", "Meet me at 10:30 tomorrow."),
     ("in twenty twenty six we moved", "In 2026 we moved."),
-    ("twenty-five percent of three point five", "25% of 3.5."),
+    ("we keep twenty-five percent of three point five", "We keep 25% of 3.5."),
     ("between ten and twelve people", "Between 10 and 12 people."),
     ("version 2 is the 2nd one", "Version two is the second one."),
     ("it is called open capture and I like it", "It is called \"Open Capture\" and I like it."),
