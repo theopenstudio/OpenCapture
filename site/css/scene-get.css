@@ -34,7 +34,7 @@ html:not(.moves) #get .only-moving { display: none; }
 #get .typed .strip { --r: -1.4deg; margin: 0; padding-inline: .4em; }
 #get .finale .act { margin: 0; }
 #get .finale .button { min-height: 68px; padding: 0 2em; font-size: clamp(1.125rem, 2vw, 1.375rem); }
-#get .size { margin: 0; padding: 4px 12px; background: var(--forest); font-size: var(--small); }
+#get .size { margin: 0; max-width: 34em; padding: 4px 12px; background: var(--forest); font-size: var(--small); text-wrap: balance; }
 
 /* before: two sheets of paper, torn top and bottom, taped to the table */
 #get .before { display: grid; gap: 44px; max-width: 1120px; margin: clamp(50px, 9vh, 100px) auto 0; align-items: start; }

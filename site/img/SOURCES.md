@@ -37,6 +37,11 @@ Every picture in this folder, and where it came from. A new picture gets a row h
 | photo-reporters.avif | Congressional reporters using dictaphones, 1908 | [Library of Congress](https://www.loc.gov/item/2003654917/) | No known restrictions on publication |
 | wall.avif | A cave wall with hands on it | Drawn in code by tools/make-pictures.py | Own work |
 
+## Marks
+
+The GitHub mark is drawn inside `index.html`, taken unchanged from GitHub's own logo files. It belongs
+to GitHub, Inc. and marks the downloads and the link to the code.
+
 ## Fonts
 
 | File | Font | Right to use it |

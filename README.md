@@ -4,20 +4,26 @@
 
 **Say it, circle it, snap it or film it. Then use it anywhere. For Apple Silicon Macs, open source, and all of it on your Mac.**
 
+**Free and open source for anybody ([MIT](LICENSE)). [opencapture.io](https://opencapture.io)**
+
+**Get it:** [download 1.25.1](https://github.com/theopenstudio/OpenCapture/releases/download/v1.25.1/OpenCapture-1.25.1-macOS-arm64.zip) (1.98 GB ZIP, not notarized by Apple, see [First dictation](#first-dictation)). Or tell your agent: *"Read [SETUP.md](SETUP.md) in github.com/theopenstudio/OpenCapture and set up OpenCapture for me."*
+
+> **This page describes the newest code** (see the [changelog](CHANGELOG.md)). **The download is 1.25.1.** For it, read the [README](https://github.com/theopenstudio/OpenCapture/blob/v1.25.1/README.md) and [features](https://github.com/theopenstudio/OpenCapture/blob/v1.25.1/FEATURES.md) of 1.25.1 (but download it here: the link in that README is for an older version). A version number such as *(1.33)* below means you need that version or newer: build it [from source](SETUP.md#9-build-from-source). [Add-ons](#add-ons) need 1.36.
+
 OpenCapture was called OpenSpeech until 1.20.0. Your settings, history, captures and permissions stay, see [Updates](#updates).
 
 **Hold ⌥⌘, speak, and release to paste at your cursor.** OpenCapture is an open-source alternative to Wispr Flow for Apple Silicon Macs. It recognizes speech and edits the transcript on your Mac. Both dictation models come in the app, so everyday dictation works offline from the first launch. A third, optional model [transforms a take](#transform-a-take) on request.
 
 [**Download 1.25.1 for Mac · 1.98 GB ZIP**](https://github.com/theopenstudio/OpenCapture/releases/download/v1.25.1/OpenCapture-1.25.1-macOS-arm64.zip) · [Setup](#first-dictation) · [Spoken commands](#spoken-commands) · [Model choices](#models-and-writing) · [Troubleshooting](#troubleshooting)
 
-OpenCapture is one recorder, for what you say and for what is on your screen. While it records, hold ⇧ to highlight. Everything stays on your Mac.
+OpenCapture is one recorder, for what you say and for what is on your screen. While it records, hold ⇧ to highlight *(1.32.3)*. Everything stays on your Mac.
 
 | | Default | What you get |
 |---|---|---|
 | Speech | Hold ⌥⌘ | Your words, pasted |
-| Screen | Hold or tap ⌥⌘2 | A video of the display your pointer is on. [Drag for just an area, or click a window](#just-an-area-or-a-window) |
-| [Both](#add-the-screen-while-you-talk) | ⌥⌘2 while you speak | The screen comes and goes while your voice goes on |
-| [Highlight](#highlight-show-an-ai-what-you-mean) | Hold ⇧ while you record | What you circle, as pictures next to your words, or as a line in your video |
+| Screen | Hold *(1.28)* or tap ⌥⌘2 | A video of the display your pointer is on. [Drag for just an area, or click a window](#just-an-area-or-a-window) *(1.38)* |
+| [Both](#add-the-screen-while-you-talk) | ⌥⌘2 while you speak *(1.33)* | The screen comes and goes while your voice goes on |
+| [Highlight](#highlight-show-an-ai-what-you-mean) | Hold ⇧ while you record *(1.32.3; in 1.25.1, hold ⌃⌥)* | What you circle, as pictures next to your words, or as a line in your video |
 
 [FEATURES.md](FEATURES.md) lists everything OpenCapture can do. The **Features** page in the app has the same list with your own shortcuts, and can record a demo of any of them.
 
@@ -31,7 +37,7 @@ Open **Apple menu → About This Mac**. Check the chip, memory and macOS version
 |---|---|
 | Chip | Apple M1 or later, including Pro, Max and Ultra. Apple Silicon versions of MacBook Air, MacBook Pro, Mac mini, iMac, Mac Studio and Mac Pro are eligible. The download is arm64 only. Intel Macs, iPhone, iPad, Windows and Linux are unsupported. |
 | Operating system | macOS 15 Sequoia or later |
-| Unified memory (RAM) | **16 GB recommended** for the default setup with other apps open. On an **8 GB** Mac, start with Verbatim or the optional 0.8B model if memory is tight. See [measurements](#models-and-writing) below. |
+| Unified memory (RAM) | The default setup used up to 2.7 GB when measured. **10 GB or more suggested.** That is an estimate: we have not tested a Mac with 8 GB or 16 GB. With **8 GB**, start with Verbatim or Qwen3.5 0.8B. See [measurements](#optional-cleanup-models) below. |
 | Free disk space | Allow **5 GB** to download and unzip. The ZIP is 1.98 GB and the extracted app is about 2.10 GB. You can remove the ZIP after installation. Extra models and retained audio need additional space. |
 | Audio input | A working microphone. On a desktop Mac, check that a USB mic, headset or display microphone is selected under **System Settings → Sound → Input**, or [choose one in OpenCapture](#microphone-and-camera). |
 
@@ -41,8 +47,8 @@ The tested machine was an M3 Ultra Mac Studio with 96 GB of unified memory. The 
 
 1. **Install the app.** Download the ZIP above. If you’re on the releases page, choose **OpenCapture-1.25.1-macOS-arm64.zip** under Assets. The two “Source code” archives are for developers. Double-click the ZIP, drag the app to **Applications**, then open that copy.
 2. **Handle the first launch.** The app is signed with our own certificate and is not notarized by Apple. If macOS says it can’t verify the developer, first confirm that you downloaded the official release and trust it. After attempting to open the app, go to **System Settings → Privacy & Security → Open Anyway** and confirm. This applies to the unverified-developer prompt only. [Apple’s guide](https://support.apple.com/en-us/102445)
-3. **Follow the short setup.** It asks for the two permissions below, then starts [the guided tour](#the-guided-tour).
-4. **Allow the microphone.** Click **Allow** when asked. In OpenCapture, open **Settings → General** to check all three permission rows. If you missed a prompt, click **Allow** beside the relevant row.
+3. **Follow the short setup.** It asks for the two permissions below, then starts [the guided tour](#the-guided-tour) *(1.32)*.
+4. **Allow the microphone.** Click **Allow** when asked. In OpenCapture, open **Settings → General** to check the permission rows. If you missed a prompt, click **Allow** beside the relevant row.
 5. **Enable Accessibility** for OpenCapture under **System Settings → Privacy & Security**. On macOS 27, the pane may be called **Device Control and Data Access**. This lets OpenCapture listen for shortcuts, identify the selected text and insert the result. If **Keyboard** still shows **Allow**, click it and allow **Input Monitoring** if prompted. Reopen OpenCapture if macOS asks. [Apple’s permission guide](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac)
 6. **Wait until Home says “Ready to dictate.”** Parakeet and Utter load automatically. You can skip the Models tab. The packaged app needs no account, API key, Terminal commands, Xcode, Python or separate model server.
 7. **Try it in TextEdit.** Create a blank document and click inside it. Hold **Option + Command** together until the waveform appears. Say **“Hello comma John period”** and release either key. Keep the cursor in place while OpenCapture finishes. You should see **Hello, John.** in the document and a brief **Pasted** confirmation above the Dock.
@@ -52,6 +58,8 @@ To try **Paste Back**, click a different text field and press **Control + Comman
 To copy something you said earlier, click the menu bar icon. It opens on the last thing you captured, with everything before it below: words, pictures, videos and prompts, newest first. Click one to copy it. Click **Words**, **Pictures**, **Videos**, **Prompts** or **Pinned** to see only those, and **Clear filter** to see everything again. **Open the Drive…** shows [all of it](#drive-everything-you-captured), large and with a search. Right-click the icon for a plain menu.
 
 ### The guided tour
+
+*From 1.32.*
 
 A tour of about a minute and a half that you take by doing. It dims the screen, puts a spotlight on the one thing that matters, and shows your own shortcuts as keys that light up while you hold them. Everything happens in a small practice window with a text box and a picture of a cup. The real widget and the real snap picker work as usual.
 
@@ -83,7 +91,7 @@ Highlighting is a switch inside a recording. In a dictation it makes a prompt fo
 
 **In a video.** The line is in videos of a display or an area. A video of one window is made from that window alone, so the line cannot be in it, and OpenCapture says so. A video you make [while you talk](#capture-while-you-talk) does not have the line: there, circles become pictures.
 
-<a id="two-taps"></a>**Two taps for a picture.** During any recording, held, hands-free or a video, tap ⇧ twice quickly to take a picture of the display under the pointer. In a dictation the picture joins your words; in a video it is saved and the video goes on. The camera in the recording pill does the same. Press a picture or video key while your last words are still being written and it runs as soon as they are done, unless you cancel, start something else or ten seconds pass. A tap is down for less than a quarter of a second and the second follows within 0.4 seconds, with nothing typed, clicked or scrolled in between, so a capital letter or ⇧click never takes a picture. It follows the highlight key you chose, swallows nothing, and does nothing outside a recording or while a password field hides the keyboard. Where an app has its own double-⇧ shortcut, both happen.
+<a id="two-taps"></a>**Two taps for a picture** *(1.37)*. During any recording, held, hands-free or a video, tap ⇧ twice quickly to take a picture of the display under the pointer. In a dictation the picture joins your words; in a video it is saved and the video goes on. The camera in the recording pill does the same. Press a picture or video key while your last words are still being written and it runs as soon as they are done, unless you cancel, start something else or ten seconds pass. A tap is down for less than a quarter of a second and the second follows within 0.4 seconds, with nothing typed, clicked or scrolled in between, so a capital letter or ⇧click never takes a picture. It follows the highlight key you chose, swallows nothing, and does nothing outside a recording or while a password field hides the keyboard. Where an app has its own double-⇧ shortcut, both happen.
 
 A prompt with pictures is called a Magic Capture where it is kept. Before there was a switch, it had a shortcut of its own. That one still works: hold ⌃⌥, or ⌥⌘ if you dictate with ⌃⌥, and highlighting is on from beginning to end. Change it or turn it off under **Speech with highlighting** in **Settings → Shortcuts**.
 
@@ -109,6 +117,8 @@ If a window or the clipboard changes while pasting, OpenCapture stops and keeps 
 
 ### Capture while you talk
 
+*In 1.25.1 a session starts with hands-free Magic Capture (hold ⌃⌥, tap Space). The small stack is from 1.37.*
+
 <img src="Verification/Widget/session.png" width="620" alt="The working space opened from the stack beside the recording pill: seven captures in order, three of them chosen, and one shown large">
 
 Go hands-free with highlighting on and the recording becomes a session: one click on the circle beside the widget does both. In a hands-free dictation with highlighting off, it becomes one with your first circle or picture, and ⌃⇧A, W and S work from the start. It listens until you finish, while you circle things, take pictures and record videos.
@@ -127,6 +137,8 @@ Finish with the checkmark or by tapping ⌥⌘, and the words, pictures and vide
 
 ## Add the screen while you talk
 
+*From 1.33.*
+
 <img src="Verification/Widget/eyes.png" width="439" alt="The recording pill with the screen on: the icons for speech and screen at the left, a red waveform, the time of the whole recording, and the Screen button lit">
 
 One recording can have your screen in it for as long as you want, and only then. While you speak, click the closed eyes among the buttons in the recording pill, or press **⌥⌘2**. They open, and the display your pointer is on is recorded too. For a moment you can still [drag an area or click a window](#just-an-area-or-a-window), as with any video. Click it or press the keys again and the screen stops. Your voice goes on without a gap. Do it as often as you like.
@@ -139,6 +151,8 @@ One recording can have your screen in it for as long as you want, and only then.
 - **If something goes wrong,** such as a missing permission, a display that is unplugged or a video that cannot be saved, OpenCapture says so and your voice goes on. The other videos are kept.
 
 ## Screen Snap
+
+*Newer than 1.25.1: holding ⌥⌘2 (1.28), the preview and following your pointer to another display (1.29), words and pointer from videos (1.29), the glow, and dragging or clicking while it records (1.38). On the shelf under the camera, dropping by itself (1.37) and the count, Archive and Clear (1.39).*
 
 <img src="Verification/Widget/snap.png" width="374" alt="A finished snap with buttons for Add a prompt, Path, Pin, Toss and Copy">
 
@@ -184,7 +198,7 @@ Not there yet: pausing a video that began with **Screen**, recording sound from 
 
 ## The window
 
-> New look in 1.18.0. Build from source to use it.
+> New look in 1.18.0.
 
 <img src="Verification/Window/home.png" width="720" alt="The OpenCapture window with Home open: what needs you, what is happening now, what was just captured, and the day by the hour">
 
@@ -196,7 +210,7 @@ Not there yet: pausing a video that began with **Screen**, recording sound from 
 
 ## Drive: everything you captured
 
-> New in 1.13.0, names in 1.17.0. Build from source to use it.
+> New in 1.13.0, names in 1.17.0.
 
 Open **Drive** in the OpenCapture window for everything you said, circled, snapped and filmed, newest first. It is a library on your Mac, not a cloud service.
 
@@ -237,6 +251,8 @@ Pictures, videos and Magic Captures that are not pinned stay for at most 7 days,
 
 ## Shortcuts and widget
 
+*This table is for the newest code. [The keys of 1.25.1](SETUP.md#7-shortcuts-in-1251) differ.*
+
 | Action | Default | Availability |
 |---|---|---|
 | Hold to speak | ⌥ ⌘ | Press together to record, release to insert. Also [while the last words are still on their way](#one-after-another). |
@@ -261,6 +277,8 @@ For hands-free dictation, press Space while holding ⌥⌘, then release all thr
 
 ### One after another
 
+*From 1.30.2.*
+
 You never have to wait for the last recording. Press again as soon as you let go: the new one starts at once, and OpenCapture finishes the one before in the background.
 
 - **In order.** The words arrive as you spoke them, each in the text box you are in when they are ready. **Talk and send** presses Return for its own words before the next ones go in.
@@ -271,6 +289,8 @@ You never have to wait for the last recording. Press again as soon as you let go
 Some things have to end first: a prompt with pictures that is being finished or pasted, an open [Transform](#transform-a-take) box, a draft being turned into words, words for the feedback box, or a snap or video being saved. Your press is remembered, and recording starts as soon as that is done. Let go of the keys before that, or press Esc, and nothing starts. In an open Transform box, the hands-free keys and Talk and send submit the box.
 
 ### Talk and send
+
+*From 1.26.*
 
 A second dictation shortcut, made for a mouse button. Hold **⌃⌥⌘D**, speak, and let go: your words are pasted and Return is pressed. A tap shorter than 0.4 seconds keeps recording hands-free, and the next press finishes and sends. It works in either activation mode, and it also finishes a dictation you started with the keyboard. Keyboard dictation never presses Return.
 
@@ -286,7 +306,7 @@ The dormant widget sits above the Dock across Spaces, and follows the Dock when 
 
 ## Cancelled and lost recordings
 
-> New in 1.13.0. Build from source to use it.
+> New in 1.13.0.
 
 <img src="Verification/Widget/save-this.png" width="329" alt="The widget asks Save this? with the buttons Keep going, Save draft and Discard">
 
@@ -354,20 +374,20 @@ While recording hands-free, click the wand button. Recording stops and a small b
 
 This is the **Reshape** step. It runs on your Mac over a private socket. Download **Gemma 4 E4B** under **Settings → Models** for the best results, especially outside English. OpenCapture picks it automatically, and otherwise uses Qwen3.5 4B or 2B if one is installed. You do not need to **Select** it: that button changes the cleanup model. The model is loaded only while a take is being transformed. History keeps both what you said and the result. Check translations and rewritten facts before sending.
 
-Gemma was picked on seven short rewrite requests run on an M3 Ultra (email, bullets, checklist, formal tone, grammar, one line and Hebrew translation). It answered in 0.1 to 1.0 s once loaded and used up to 4.29 GiB while loaded, on top of the dictation models. That is a small informal check, mainly judged on the Hebrew translation, so read results before sending them. [Details](RESEARCH.md#transform-model)
+Gemma was picked on seven short rewrite requests run on an M3 Ultra (email, bullets, checklist, formal tone, grammar, one line and Hebrew translation). It answered in 0.1 to 1.0 s once loaded and used up to 4.6 GB (4.29 GiB) while loaded, on top of the dictation models. That is a small informal check, mainly judged on the Hebrew translation, so read results before sending them. [Details](RESEARCH.md#transform-model)
 
 ### Optional cleanup models
 
 For a different model, finish the current recording, open **Settings → Models**, click **Download** beside one model, then **Select** when the download finishes. Wait until it says **Ready**. Use Light or Polished to see the effect of changing models. To switch back, select **Utter 1.7B**. Parakeet stays in place throughout.
 
-| Cleanup model | Additional download | Observed peak RAM with Parakeet | When to try it |
+| Cleanup model | Additional download | Peak memory with Parakeet | When to try it |
 |---|---:|---:|---|
-| Utter 1.7B | Included | 2.49 GiB | Start here for everyday dictation. Matched 26 of 28 reference edits. |
-| Qwen3.5 0.8B | 533 MB | 0.99 GiB | Smallest cleanup model when memory is tight |
-| Qwen3.5 2B | 1.28 GB | 1.67 GiB | Try a larger Qwen with less memory use than Utter in this test |
-| Qwen3.5 4B | 2.74 GB | 3.28 GiB | Try a larger multilingual model if you have memory to spare |
+| Utter 1.7B | Included | 2.7 GB | Start here for everyday dictation. Matched 26 of 28 reference edits. |
+| Qwen3.5 0.8B | 533 MB | 1.1 GB | Smallest cleanup model when memory is tight |
+| Qwen3.5 2B | 1.28 GB | 1.8 GB | Try a larger Qwen with less memory use than Utter in this test |
+| Qwen3.5 4B | 2.74 GB | 3.6 GB | Try a larger multilingual model if you have memory to spare |
 
-These figures are the highest sampled sum of resident memory for OpenCapture 1.6 and its child processes during one short “Hello, John” workflow per model. We sampled roughly every 100 ms on the 96 GB test Mac. Shared pages may count twice, and longer recordings, GPU allocations and other apps change total memory needs. The figures describe a single workload.
+These figures are the highest sampled sum of resident memory of OpenCapture 1.25.1 and its model process, measured on December 29, 2026 on the 96 GB test Mac. With Verbatim, so no cleanup model, it was 0.7 GB. The app's own `--benchmark` mode ran Parakeet on 13 sound files, then each model on 28 texts and those 13 transcripts, sampled about every 0.1 s. No window was open, so with its windows the app can use a little more. Shared pages may count twice, and other apps change total memory needs. 1 GB is 1,000,000,000 bytes. [Details](BENCHMARK.md#memory)
 
 Only optional model downloads need internet access after installation. The app verifies each download against a pinned SHA-256 and stores it locally. Installed alternatives use disk space even while inactive. Check **Settings → Storage** for totals.
 

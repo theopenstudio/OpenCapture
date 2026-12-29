@@ -1,0 +1,50 @@
+name: Bug report
+description: Something does not work as described.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Do not paste private recordings, transcripts, screen captures or history files. Use made-up words in examples.
+        Security problem? Report it in private instead, see SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: OpenCapture version
+      description: At the bottom of the OpenCapture menu or in Finder's Get Info. Say if you built it yourself.
+      placeholder: "1.25.1"
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: Mac
+      placeholder: MacBook Air, M2
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "15.5"
+    validations:
+      required: true
+  - type: input
+    id: memory
+    attributes:
+      label: Memory
+      placeholder: 16 GB
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you got.
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: The app you pasted into, the microphone, the model you use.

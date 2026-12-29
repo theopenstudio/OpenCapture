@@ -7,6 +7,43 @@
     "size": "1.98 GB",
     "sha256": "2c080df4807f730d02942ada4f5f02c1d198337153ad05f64a2870f6830ff7a1"
   },
+  "memory": [
+    {
+      "model": "Nothing, your words as you said them",
+      "download": "None",
+      "peakGB": 0.7
+    },
+    {
+      "model": "Qwen3.5 0.8B",
+      "download": "0.53 GB",
+      "peakGB": 1.1
+    },
+    {
+      "model": "Qwen3.5 2B",
+      "download": "1.28 GB",
+      "peakGB": 1.8
+    },
+    {
+      "model": "Utter 1.7B, the standard setup",
+      "download": "Included",
+      "peakGB": 2.7
+    },
+    {
+      "model": "Qwen3.5 4B",
+      "download": "2.74 GB",
+      "peakGB": 3.6
+    }
+  ],
+  "rewriting": {
+    "model": "Gemma 4 E4B",
+    "download": "4.22 GB",
+    "addsGB": 4.6
+  },
+  "waiting": {
+    "version": "1.41.0",
+    "memoryGB": 2.7,
+    "activityMonitorGB": 1.1
+  },
   "posthog": {
     "key": "phc_qQrggQJPrDtdzueYRbpoimzNNLXLG53NT6Z9GonXGexZ",
     "apiHost": "/ingest",
