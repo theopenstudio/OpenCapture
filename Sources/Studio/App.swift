@@ -516,6 +516,8 @@ import SwiftUI
     addOns.stop()
     Task {
       await studio.shutdown()
+      // Files still on their way to the Trash get there.
+      await studio.snaps.moved()
       await studio.updates.finish()
       sender.reply(toApplicationShouldTerminate: true)
     }

@@ -29,8 +29,22 @@ struct SnapFolders: Codable, Equatable {
 @MainActor final class SnapStore: ObservableObject {
   /// Newest first.
   @Published private(set) var snaps = [Snap]()
-  /// The last snap that was tossed, and where it is in the Trash.
-  @Published private(set) var tossed: (snap: Snap, trash: URL)?
+  /// What Trash took and can still give back, oldest first. Quick clicks on the shelf make a run.
+  @Published private(set) var tossedRun = [Tossed]()
+  var tossed: Tossed? { tossedRun.last }
+  /// `trash` is nil while the file is still on its way.
+  struct Tossed { let snap: Snap; var trash: URL? }
+  /// Gone from the list, with the file still to be moved.
+  private var leaving = [String: Move]()
+  /// One file at a time and in order, off the main thread.
+  private let mover = DispatchQueue(label: "app.openspeech.trash", qos: .userInitiated)
+  private let archiveWriter = DispatchQueue(label: "app.openspeech.archive", qos: .utility)
+  /// Removals on the shelf this close together are undone together.
+  static let runGap = 8.0
+  var now: () -> Double = { ProcessInfo.processInfo.systemUptime }
+  private var tossedAt = -Double.infinity, archivedAt = -Double.infinity
+  /// The shelf's Undo is for the Trash, not for the archive.
+  private(set) var trashedLast = false
   var pinned: [Snap] { snaps.filter(\.pinned) }
   /// Taken off the shelf. The files are where they were.
   @Published private(set) var archived = Set<String>()
@@ -39,25 +53,34 @@ struct SnapFolders: Codable, Equatable {
   /// What the shelf holds.
   var shelved: [Snap] { snaps.filter { !isArchived($0.url) } }
   func isArchived(_ url: URL) -> Bool { !archived.isEmpty && archived.contains(pinKey(url)) }
-  /// Takes them off the shelf only, and says how many.
-  @discardableResult func archive(_ list: [Snap]) -> Int {
+  /// Takes them off the shelf only, and says how many. A `run` joins the one just before it, for
+  /// one Undo, and is written behind the window.
+  @discardableResult func archive(_ list: [Snap], run: Bool = false) -> Int {
     let new = Set(list.map { pinKey($0.url) }).subtracting(archived)
     guard !new.isEmpty else { return 0 }
-    lastArchived = new
+    let joins = run && now() - archivedAt <= Self.runGap
+    lastArchived = joins ? lastArchived.union(new) : new
+    archivedAt = run ? now() : -.infinity
+    trashedLast = false
     archived.formUnion(new)
-    saveArchive()
+    saveArchive(later: run)
     return new.count
   }
   func undoArchive() {
     guard !lastArchived.isEmpty else { return }
     archived.subtract(lastArchived)
     lastArchived = []
+    archivedAt = -.infinity
     saveArchive()
   }
-  private func saveArchive() {
+  /// Writes are made in the order they were asked for. Without `later` it is on disk on return.
+  private func saveArchive(later: Bool = false) {
     guard let data = try? JSONEncoder().encode(archived) else { return }
     try? Files.dir(archiveFile.deletingLastPathComponent())
-    try? data.write(to: archiveFile, options: .atomic)
+    let write: @Sendable () -> Void = { [archiveFile] in
+      try? data.write(to: archiveFile, options: .atomic)
+    }
+    if later { archiveWriter.async(execute: write) } else { archiveWriter.sync(execute: write) }
   }
   /// A file that is gone needs no mark. A folder that is not there, such as an unplugged drive,
   /// says nothing about its files.
@@ -88,9 +111,9 @@ struct SnapFolders: Codable, Equatable {
   private let thumbnails = NSCache<NSString, NSImage>()
   /// Moves a file to the Trash and says where it went.
   var trash: (URL) throws -> URL = SnapStore.moveToTrash
-  static let moveToTrash: (URL) throws -> URL = { url in
+  nonisolated static let moveToTrash: @Sendable (URL) throws -> URL = { url in
     var place: NSURL?
-    try Files.fm.trashItem(at: url, resultingItemURL: &place)
+    try FileManager.default.trashItem(at: url, resultingItemURL: &place)
     guard let place else { throw Issue("The Trash did not say where the file went.") }
     return place as URL
   }
@@ -157,6 +180,8 @@ struct SnapFolders: Codable, Equatable {
   }
   private func publish(_ found: [Snap]) {
     forgetGone()
+    // One that is on its way to the Trash is still in its folder.
+    let found = leaving.isEmpty ? found : found.filter { leaving[$0.id] == nil }
     if found != snaps { snaps = found }
   }
   private nonisolated static func scan(root: URL, folders: SnapFolders, pins: Set<String>) -> [Snap] {
@@ -317,10 +342,68 @@ struct SnapFolders: Codable, Equatable {
   }
   /// To the Trash, never deleted outright.
   func toss(_ snap: Snap) throws {
+    guard leaving[snap.id] == nil else { return }
     let place = try trash(snap.url)
     thumbnails.removeObject(forKey: snap.id as NSString)
-    tossed = (snap, place)
+    tossedRun = [Tossed(snap: snap, trash: place)]
+    (tossedAt, trashedLast) = (-.infinity, false)
     reload()
+  }
+  private final class Move: @unchecked Sendable {
+    let snap: Snap, failed: @MainActor (Error) -> Void
+    var result: Result<URL, Error>?
+    init(_ snap: Snap, _ failed: @escaping @MainActor (Error) -> Void) {
+      (self.snap, self.failed) = (snap, failed)
+    }
+  }
+  /// The same for quick clicks: off the list at once, and to the Trash behind the window. False
+  /// when it is not there to be taken. When the move fails it comes back and `failed` is told.
+  @discardableResult func tossLater(
+    _ snap: Snap, failed: @escaping @MainActor (Error) -> Void = { _ in }
+  ) -> Bool {
+    guard leaving[snap.id] == nil, snaps.contains(where: { $0.id == snap.id }) else { return false }
+    let job = Move(snap, failed)
+    leaving[snap.id] = job
+    if now() - tossedAt > Self.runGap { tossedRun = [] }
+    (tossedAt, trashedLast) = (now(), true)
+    tossedRun.append(Tossed(snap: snap))
+    // A read that is under way still has it.
+    reads += 1
+    thumbnails.removeObject(forKey: snap.id as NSString)
+    snaps.removeAll { $0.id == snap.id }
+    nonisolated(unsafe) let move = trash
+    mover.async {
+      job.result = Result { try move(snap.url) }
+      DispatchQueue.main.async { MainActor.assumeIsolated { self.settle(job) } }
+    }
+    return true
+  }
+  private func settle(_ job: Move) {
+    guard leaving[job.snap.id] === job, let result = job.result else { return }
+    leaving[job.snap.id] = nil
+    reads += 1
+    switch result {
+    case .success(let place):
+      if let index = tossedRun.lastIndex(where: { $0.snap.id == job.snap.id && $0.trash == nil }) {
+        tossedRun[index].trash = place
+      }
+    case .failure(let error):
+      tossedRun.removeAll { $0.snap.id == job.snap.id && $0.trash == nil }
+      reload()
+      job.failed(error)
+    }
+  }
+  /// Waits here for what is still on its way.
+  private func finishMoves() {
+    guard !leaving.isEmpty else { return }
+    mover.sync {}
+    leaving.values.forEach(settle)
+  }
+  /// Returns when every move and write asked for so far is done. Quitting waits for this.
+  func moved() async {
+    await withCheckedContinuation { done in mover.async { done.resume() } }
+    leaving.values.forEach(settle)
+    await withCheckedContinuation { done in archiveWriter.async { done.resume() } }
   }
   /// Clearing an old one. What the person tossed themselves can still be undone.
   /// The list is read again by the caller, once for all of them.
@@ -328,15 +411,22 @@ struct SnapFolders: Codable, Equatable {
     _ = try trash(snap.url)
     thumbnails.removeObject(forKey: snap.id as NSString)
   }
+  /// Brings the whole run back.
   @discardableResult func undoToss() -> Bool {
-    guard let last = tossed, !Files.fm.fileExists(atPath: last.snap.url.path),
-      (try? Files.fm.moveItem(at: last.trash, to: last.snap.url)) != nil
-    else { return false }
-    tossed = nil
+    finishMoves()
+    var back = false
+    for item in tossedRun.reversed() {
+      guard let place = item.trash, !Files.fm.fileExists(atPath: item.snap.url.path),
+        (try? Files.fm.moveItem(at: place, to: item.snap.url)) != nil
+      else { continue }
+      back = true
+    }
+    guard back else { return false }
+    forgetToss()
     reload()
     return true
   }
-  func forgetToss() { tossed = nil }
+  func forgetToss() { (tossedRun, tossedAt) = ([], -.infinity) }
   /// Small enough to keep, large enough for the big preview.
   func thumbnail(_ snap: Snap) -> NSImage? {
     if let ready = thumbnails.object(forKey: snap.id as NSString) { return ready }
