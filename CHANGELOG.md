@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.30.1
+
+- A recording starts quickly when a Bluetooth headset is the Mac's microphone and speaker. OpenCapture now opens only the microphone it records from, and never the speaker.
+- A microphone you chose, such as a USB microphone, works again while a Bluetooth headset is connected. Before, it could fail with **Microphone not responding**.
+
 ## 1.30.0
 
 - **Talk and send** can sit on a mouse button itself. Choose it under **Settings → Shortcuts → Talk and send button**, then hold it to talk and let go to paste and press Return, or click to start and click again to finish. This works where mouse software only taps a keyboard shortcut.

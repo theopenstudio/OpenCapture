@@ -8,25 +8,29 @@ struct MicrophoneStuck: LocalizedError {
   var errorDescription: String? { "The microphone is not responding. Try again." }
 }
 
-/// Both hardware input and the muted acceptance-test player use the same tap,
-/// file writer, meter, pause gate, and stop path.
+/// Both hardware input and the muted acceptance-test player use the same file
+/// writer, meter, pause gate, and stop path.
 ///
 /// Call it from the main thread. Core Audio can block for a long time while a
 /// device changes, so graphs are opened and closed on a queue of their own and
 /// the main thread never waits for them.
 final class Recorder {
-  /// One running graph. Only `queue` opens, inspects and closes it.
+  /// One open input. Only `queue` opens, inspects and closes it.
   final class Capture {
-    let engine = AVAudioEngine()
+    /// A real microphone, or the player that stands in for one in tests.
+    fileprivate var input: (any Microphone)?, engine: AVAudioEngine?
     fileprivate var node: AVAudioNode?, observer: NSObjectProtocol?, name: String?
     /// The chosen microphone at the time, or nil for the one the Mac uses.
     fileprivate var asked: AudioDeviceID?
+    /// The one that was opened, and whether that was because the Mac uses it.
+    fileprivate var device: AudioDeviceID?, followsMac = false
     fileprivate func close() {
       if let observer { NotificationCenter.default.removeObserver(observer) }
       observer = nil
-      engine.stop()
+      engine?.stop()
       node?.removeTap(onBus: 0)
       node = nil
+      input?.stop()
     }
   }
   private let lock = NSLock()
@@ -41,7 +45,13 @@ final class Recorder {
   private(set) var chosen: String?
   /// Whether a chosen microphone is connected, and its number.
   var find: (String) -> AudioDeviceID? = InputDevices.audioDevice
+  /// Opens one microphone, and the one the Mac uses. Tests stand in for both.
+  var openMicrophone: (AudioDeviceID, Bool, @escaping @Sendable () -> Void) throws -> any Microphone = {
+    try HALMicrophone($0, followsMac: $1, changed: $2)
+  }
+  var macMicrophone: () -> AudioDeviceID? = HALMicrophone.macInput
   // Guarded by `lock`.
+  private var flowing: (any Microphone)?  // The one whose audio is wanted.
   private var current = 0  // The attempt whose audio is wanted. Late ones are ignored.
   private var converter: AVAudioConverter?
   private var writer: AVAudioFile?
@@ -59,6 +69,7 @@ final class Recorder {
   /// Stands in for a driver that does not return, in tests.
   var beforeOpening: () -> Void = {}
   var onFailure: (String) -> Void = { _ in }
+  /// The fixture player of a test.
   var engine: AVAudioEngine? { capture?.engine }
   var elapsed: Double { lock.withLock { Double(frames) / sampleRate } }
   var power: Double { lock.withLock { level } }
@@ -169,57 +180,42 @@ final class Recorder {
       then(.failure(MicrophoneStuck()))
     }
   }
-  /// Builds and starts a graph for the current input. The first one of a take also
-  /// creates its file, once the format is known and before any audio arrives.
+  /// Opens and starts the current input. The first one of a take also creates its
+  /// file, once the format is known and before any audio arrives.
   private func connect(
     _ next: Capture, _ id: Int, _ path: URL?, _ fixture: URL?, _ device: AudioDeviceID?
   ) throws {
-    let graph = next.engine
-    let tapNode: AVAudioNode
-    var player: AVAudioPlayerNode?
     if let fixture {
-      let source = try AVAudioFile(forReading: fixture)
-      let p = AVAudioPlayerNode()
-      graph.attach(p)
-      graph.connect(p, to: graph.mainMixerNode, format: source.processingFormat)
-      graph.mainMixerNode.outputVolume = 0
-      p.scheduleFile(source, at: nil)
-      player = p
-      tapNode = p
-    } else {
-      let input = graph.inputNode
-      if let device { try input.auAudioUnit.setDeviceID(device) }
-      next.name = Self.name(device) ?? AVCaptureDevice.default(for: .audio)?.localizedName
-      guard input.inputFormat(forBus: 0).channelCount > 0 else {
-        throw Issue("No microphone is connected.")
-      }
-      tapNode = input
+      try play(next, id, path, fixture)
+      return
     }
-    var format = tapNode.outputFormat(forBus: 0)
-    if device != nil, fixture == nil {
-      // The node goes on describing the Mac's microphone. A tap in a format that the chosen
-      // one does not have would crash.
-      let real = tapNode.inputFormat(forBus: 0)
-      format = AVAudioFormat(standardFormatWithSampleRate: real.sampleRate, channels: real.channelCount) ?? real
+    // Only the wanted device is opened. The Mac's is not looked at when another was chosen.
+    guard let wanted = device ?? macMicrophone() else { throw Issue("No microphone is connected.") }
+    let input = try openMicrophone(wanted, device == nil) { [weak self] in
+      // The thread that reports this must not wait for the main thread.
+      DispatchQueue.main.async { self?.reconnectIfStopped() }
     }
-    guard format.sampleRate > 0, format.channelCount > 0 else {
-      throw Issue("The audio input has no available channels.")
-    }
-    if let path {
-      try lock.withLock {
-        guard current == id else { throw CancellationError() }
-        writer = try AVAudioFile(
-          forWriting: path,
-          settings: [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: format.sampleRate,
-            AVNumberOfChannelsKey: format.channelCount, AVLinearPCMBitDepthKey: 16,
-            AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false,
-          ], commonFormat: format.commonFormat, interleaved: format.isInterleaved)
-        sampleRate = format.sampleRate
-      }
-    }
-    next.node = tapNode
-    tapNode.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
+    next.input = input
+    next.device = wanted
+    next.followsMac = device == nil
+    next.name = input.name
+    try create(path, input.format, id)
+    lock.withLock { if current == id { flowing = input } }
+    try input.start { [weak self] buffer in self?.receive(buffer, id) }
+  }
+  private func play(_ next: Capture, _ id: Int, _ path: URL?, _ fixture: URL) throws {
+    let graph = AVAudioEngine()
+    next.engine = graph
+    let source = try AVAudioFile(forReading: fixture)
+    let player = AVAudioPlayerNode()
+    graph.attach(player)
+    graph.connect(player, to: graph.mainMixerNode, format: source.processingFormat)
+    graph.mainMixerNode.outputVolume = 0
+    player.scheduleFile(source, at: nil)
+    let format = player.outputFormat(forBus: 0)
+    try create(path, format, id)
+    next.node = player
+    player.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
       self?.receive(buffer, id)
     }
     // With `queue: .main` the audio thread that posts this waits for the main
@@ -231,25 +227,41 @@ final class Recorder {
     }
     graph.prepare()
     try graph.start()
-    player?.play()
+    player.play()
   }
-  private static func name(_ device: AudioDeviceID?) -> String? {
-    guard let device else { return nil }
-    var address = AudioObjectPropertyAddress(
-      mSelector: kAudioObjectPropertyName, mScope: kAudioObjectPropertyScopeGlobal,
-      mElement: kAudioObjectPropertyElementMain)
-    var name: Unmanaged<CFString>?, size = UInt32(MemoryLayout<CFString?>.size)
-    guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &name) == noErr else { return nil }
-    return name?.takeRetainedValue() as String?
+  private func create(_ path: URL?, _ format: AVAudioFormat, _ id: Int) throws {
+    guard format.sampleRate > 0, format.channelCount > 0 else {
+      throw Issue("The audio input has no available channels.")
+    }
+    guard let path else { return }
+    var settings: [String: Any] = [
+      AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: format.sampleRate,
+      AVNumberOfChannelsKey: format.channelCount, AVLinearPCMBitDepthKey: 16,
+      AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false,
+    ]
+    if format.channelCount > 2, let layout = format.channelLayout {
+      settings[AVChannelLayoutKey] = Data(
+        bytes: layout.layout, count: MemoryLayout<AudioChannelLayout>.size)
+    }
+    try lock.withLock {
+      guard current == id else { throw CancellationError() }
+      writer = try AVAudioFile(
+        forWriting: path, settings: settings, commonFormat: format.commonFormat,
+        interleaved: format.isInterleaved)
+      sampleRate = format.sampleRate
+    }
   }
-  /// Bluetooth microphones change mode moments after capture starts, which stops
-  /// the engine. Reconnect to the current input and keep writing the same take.
+  /// Bluetooth microphones change mode moments after capture starts, which changes
+  /// their format or stops them. Reconnect to the current input and keep writing the same take.
   /// The same when another microphone was chosen, or the chosen one came or went.
   func reconnectIfStopped() {
     guard let capture, recording, !opening else { return }
-    let chosen = chosen, find = find
+    let chosen = chosen, find = find, mac = macMicrophone
     queue.async { [weak self] in
-      let right = capture.engine.isRunning && capture.asked == chosen.flatMap(find)
+      let running =
+        capture.engine?.isRunning
+        ?? (capture.input?.isRunning == true && (!capture.followsMac || capture.device == mac()))
+      let right = running && capture.asked == chosen.flatMap(find)
       DispatchQueue.main.async {
         guard let self, !right, self.capture === capture else { return }
         self.reconnect(attempt: 1, take: self.take)
@@ -321,7 +333,10 @@ final class Recorder {
     }
     if let failure { DispatchQueue.main.async { [weak self] in self?.onFailure(failure) } }
   }
+  /// Writes what has arrived, before something changes what happens to it.
+  private func flush() { lock.withLock { flowing }?.flush() }
   func pause() {
+    flush()
     lock.withLock {
       paused = true
       level = 0
@@ -329,6 +344,7 @@ final class Recorder {
   }
   func resume() throws {
     guard recording else { throw Issue("Microphone disconnected.") }
+    flush()  // What came in while paused is dropped, not written after all.
     lock.withLock { paused = false }
     reconnectIfStopped()
   }
@@ -336,8 +352,10 @@ final class Recorder {
     take += 1  // Abandons any reconnect still waiting to run.
     recording = false
     opening = false
+    flush()
     disconnect()
     lock.withLock {
+      flowing = nil
       current = 0
       writer = nil
       converter = nil
@@ -347,6 +365,7 @@ final class Recorder {
   private func disconnect() {
     guard let old = capture else { return }
     capture = nil
+    flush()
     queue.async { old.close() }
   }
 }
