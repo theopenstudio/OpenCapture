@@ -112,8 +112,8 @@ struct ClipView: NSViewRepresentable {
 extension Studio {
   static let archived = "Archived"
   /// Off the shelf, and nowhere else: no file is moved or deleted.
-  func archiveSnaps(_ list: [Snap]) {
-    guard snaps.archive(list) > 0, phase == .idle, snapState == .off, !showsResult else { return }
+  func archiveSnaps(_ list: [Snap], run: Bool = false) {
+    guard snaps.archive(list, run: run) > 0, phase == .idle, snapState == .off, !showsResult else { return }
     toast(Self.archived, "archivebox")
     receiptUntil = uptime + 5
   }

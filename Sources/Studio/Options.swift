@@ -398,6 +398,10 @@ struct Options: View {
         isOn: Binding(
           get: { preferences.highlightHint ?? true }, set: { s.setHighlightHint($0) }))
       SettingSwitch(
+        "Show the sound wave under the pointer", "While you record. A red dot too while a video records",
+        isOn: Binding(
+          get: { preferences.pointerMark ?? true }, set: { s.setPointerMark($0) }))
+      SettingSwitch(
         "Paste when I let go", "Your words and pictures. With no text box, they wait above the Dock",
         isOn: Binding(
           get: { s.magicPastes },

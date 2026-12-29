@@ -203,6 +203,7 @@ enum FeatureCatalog {
         "In a dictation each circle gets a number and becomes a picture next to the words you were saying. In a video of the screen the line is in the video. A video of one window cannot have it.",
         "{highlight} types nothing and keeps its own job in the app you are in: a capital letter, an arrow or a click with it down goes there and draws nothing. Choose another key next to **Highlight** in **Settings → Shortcuts**.",
         "A note under the pointer reminds you of the key. Turn it off with **Show the key under the pointer** in **Settings → Highlight**.",
+        "While you record, a small sound wave sits under the pointer and moves with your voice, with a red dot before it while a video records. It is never in a video or a picture. Turn it off with **Show the sound wave under the pointer** in **Settings → Highlight**.",
         "Pictures need **Screen Recording**. Without it, your words are still kept.",
       ],
       intents: ["circle", "draw on screen", "highlight something", "green line", "numbered pictures", "annotate a video"],
@@ -580,7 +581,8 @@ enum FeatureCatalog {
         "Rest the pointer on the camera at the top of your screen. Pinned and recent snaps drop down. Drag one into any app.",
       highlights: [
         "The number of captures shows at the top: a small pill on a display without a camera housing, or just under the camera. With nothing on the shelf there is no number.",
-        "Rest the pointer on a capture and click **Archive** to take it off the shelf, or click **Clear** for everything. **Undo** brings them back. No file is moved or deleted.",
+        "Rest the pointer on a capture and click **Archive** to take it off the shelf, or click **Clear** for everything. No file is moved or deleted.",
+        "Under the large preview, **Archive** and **Toss** go straight on to the next capture, so you can clear many with the pointer in one place. **Undo** at the top brings the whole run back.",
         "A video plays when the pointer rests on it, with buttons to mute it and open it large. It is silent while you record. With Reduce Motion, click **Play**.",
         "After a recording that captured something, it drops down by itself and shows what was saved. **Last recording** and **All** switch between the two. Turn that off with **Drop the shelf after a recording** in **Settings → Screen Snap**.",
         "It also opens while you record.",

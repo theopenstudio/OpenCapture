@@ -481,7 +481,7 @@ extension Studio {
     guard tracksPointer else { return }
     trail.numbered = phase != .idle
     trail.show(pointerLine)
-    highlight.hint.follow(hintedKey)
+    highlight.hint.follow(hintedKey, mark: pointerMark)
   }
   /// Returns the picture's number, or nil when macOS does not allow pictures yet.
   func circled(_ loop: LoopFinder.Loop, screen: CGRect, display: CGDirectDisplayID, scale: CGFloat)

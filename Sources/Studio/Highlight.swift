@@ -86,6 +86,7 @@ extension Studio {
     return own == highlightShortcut ? own : nil
   }
   func setUpHighlight() {
+    highlight.hint.meter = meter
     keys.onHighlight = { [weak self] in
       self?.followPointer()
       // A capital letter holds ⇧ for a moment, and that is nothing to explain.
@@ -214,82 +215,27 @@ extension Studio {
   }
 }
 
-/// Carries the note about the highlight key under the pointer. Clicks pass through it.
-@MainActor final class PointerHint {
-  /// Over the widget it would cover what the person came for.
-  var isOurs: (CGPoint) -> Bool = { _ in false }
-  private(set) var key: String?
-  private var note = HighlightNote(), timer: Timer?, panel: NSPanel?
-  /// Left out of every picture and video.
-  var windows: [CGWindowID] { [panel?.captureID].compactMap { $0 } }
-  /// Nil takes it away at once.
-  func follow(_ key: String?) {
-    guard key != self.key else { return }
-    self.key = key
-    note = HighlightNote()
-    timer?.invalidate()
-    timer = nil
-    panel?.close()
-    panel = nil
-    guard key != nil else { return }
-    let next = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
-      MainActor.assumeIsolated { self?.move() }
-    }
-    RunLoop.main.add(next, forMode: .common)
-    timer = next
-  }
-  private func move() {
-    guard let key else { return }
-    let pointer = NSEvent.mouseLocation, now = ProcessInfo.processInfo.systemUptime
-    guard note.see(pointer, at: now, wanted: !isOurs(pointer)),
-      let screen = NSScreen.screens.first(where: { NSMouseInRect(pointer, $0.frame, false) })
-    else {
-      if panel?.isVisible == true { panel?.orderOut(nil) }
-      return
-    }
-    let panel = panel ?? Self.make(key)
-    self.panel = panel
-    panel.setFrame(
-      HighlightNote.place(panel.frame.size, pointer: pointer, screen: screen.frame), display: false)
-    if !panel.isVisible { panel.orderFrontRegardless() }
-  }
-  static func make(_ key: String) -> NSPanel {
-    let view = NSHostingView(rootView: HighlightHint(key: key))
-    let panel = NSPanel(
-      contentRect: NSRect(origin: .zero, size: view.fittingSize),
-      styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-    panel.isReleasedWhenClosed = false
-    panel.isOpaque = false
-    panel.backgroundColor = .clear
-    panel.hasShadow = false
-    panel.ignoresMouseEvents = true
-    panel.hidesOnDeactivate = false
-    panel.level = TourLevel.line
-    panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
-    panel.contentView = view
-    return panel
-  }
-}
-
 /// A small tip at the pointer while you record: which key highlights.
 struct HighlightHint: View {
   let key: String
   static func text(_ key: String) -> String { "Hold \(key) to highlight" }
   /// Its own, smaller than a tooltip: it follows the pointer over what the person is doing.
-  var body: some View { SmallNote(text: Self.text(key)) }
+  static let size: CGFloat = 10, height: CGFloat = 20
+  var body: some View { SmallNote(text: Self.text(key), size: Self.size, height: Self.height) }
 }
 
 /// One small line in the dark, at the pointer or over the pill.
 struct SmallNote: View {
   let text: String
+  var size: CGFloat = 11, height = SmallNote.height
   static let height: CGFloat = 24, side: CGFloat = 8
   static func width(_ text: String) -> CGFloat {
     (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 11, weight: .medium)])
       .width.rounded(.up) + 2 * side
   }
   var body: some View {
-    Text(text).font(.system(size: 11, weight: .medium)).foregroundStyle(.white)
-      .lineLimit(1).fixedSize().padding(.horizontal, Self.side).frame(height: Self.height)
+    Text(text).font(.system(size: size, weight: .medium)).foregroundStyle(.white)
+      .lineLimit(1).fixedSize().padding(.horizontal, Self.side).frame(height: height)
       .onNight(7)
       .environment(\.colorScheme, .dark)
   }

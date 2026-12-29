@@ -282,7 +282,9 @@ struct Indicator: View {
   private var tossed: some View {
     let name = s.snaps.tossed.map { s.names.addedName(.snap($0.snap)) ?? $0.snap.name }
     return SlimCard(
-      title: s.receipt, detail: name ?? "", button: "Undo", help: "Bring the snap back"
+      title: s.receipt,
+      detail: s.snaps.tossedRun.count > 1 ? "\(s.snaps.tossedRun.count) snaps" : name ?? "",
+      button: "Undo", help: "Bring the snap back"
     ) {
       s.undoToss()
     } icon: {
