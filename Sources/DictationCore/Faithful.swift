@@ -58,7 +58,9 @@ extension FormatterEngine {
     let negations = found(negation, in: text).count
     guard negations == found(negation, in: source).count || negations == found(negation, in: once).count
     else { return .negation }
+    // Numbers were compared above, and a word such as "dollars" can be a sign now.
     let original = Set(found(#"[\p{L}\p{N}]+"#, in: source.lowercased()))
+      .subtracting(SpokenNumber.vocabulary)
     let output = Set(found(#"[\p{L}\p{N}]+"#, in: text.lowercased()))
     if original.count >= 3, original.intersection(output).count * 2 < original.count { return .words }
     for id in found(#"\b(?:[A-Z]{2,}[A-Z0-9]*|[A-Za-z_]+\d+\w*|\w+_\w+)\b"#, in: source)
@@ -125,6 +127,9 @@ struct SpokenNumber: Equatable {
     "ninety": 90,
   ]
   private static let scales = ["thousand": 1000, "million": 1_000_000, "billion": 1_000_000_000]
+
+  static let vocabulary = Set(ones.keys).union(tens.keys).union(scales.keys)
+    .union(["hundred", "point", "percent", "dollar", "dollars", "euro", "euros"])
 
   static func all(in text: String) -> [SpokenNumber] {
     // Digits, words, and whatever else stands between them.
