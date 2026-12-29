@@ -47,7 +47,7 @@ import Testing
     defer { window.close() }
     host.frame = NSRect(origin: .zero, size: size)
     host.layoutSubtreeIfNeeded()
-    RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+    RunLoop.current.run(until: Date().addingTimeInterval(s.openingMicrophone ? 0.4 : 0.15))
     let image = try #require(
       NSBitmapImageRep(
         bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2,
