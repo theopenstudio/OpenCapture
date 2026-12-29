@@ -90,7 +90,7 @@ import Testing
     defer { t.b.end() }
     t.s.record()
     // It is there with the recording, not after it, and it does not hold it up.
-    #expect(t.s.snapState == .filming && t.area.asked == [t.left] && t.area.isOpen)
+    #expect(t.s.snapState == .filming && t.area.asked.map(ObjectIdentifier.init) == [t.left].map(ObjectIdentifier.init) && t.area.isOpen)
     try await t.running()
     if case .screen = t.film.target {} else { Issue.record("Not the whole display") }
     #expect(t.film.mayNarrows == 1 && t.s.asksArea)
@@ -206,7 +206,7 @@ import Testing
     }
     #expect(t.film.moved.isEmpty)
     t.area.isPressed = false
-    try await t.until { t.film.moved == [72] && t.area.asked == [t.left, t.right] }
+    try await t.until { t.film.moved == [72] && t.area.asked.map(ObjectIdentifier.init) == [t.left, t.right].map(ObjectIdentifier.init) }
     #expect(t.shows.last == GlowShows(frame: t.right.frame, whole: true))
     _ = try await t.saved()
   }
@@ -240,7 +240,7 @@ import Testing
     defer { t.b.end() }
     try await t.speak()
     s.toggleEyes()
-    #expect(t.area.asked == [t.left] && s.captured.first?.kind == .screen)
+    #expect(t.area.asked.map(ObjectIdentifier.init) == [t.left].map(ObjectIdentifier.init) && s.captured.first?.kind == .screen)
     try await t.running()
     t.area.choose(.area(t.part))
     try await t.until { s.captured.first?.kind == .area && s.narrowing == nil }

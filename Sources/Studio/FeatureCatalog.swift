@@ -268,7 +268,7 @@ enum FeatureCatalog {
       highlights: [
         "Press Esc to give up.",
         "The widget and the picker are never in the picture.",
-        "**Area or Window…** in the menu bar opens the same picker.",
+        "**Take a Picture…** in the menu bar opens the same picker.",
         "Snaps are ordinary files in **Recordings/Snaps** in your home folder, or in a folder you choose. Old ones that are not pinned go to the Trash.",
         "It needs **Screen Recording** permission.",
       ],
@@ -277,8 +277,9 @@ enum FeatureCatalog {
     Feature(
       slug: "snap-record", topic: .snap, title: "Record your screen with one shortcut",
       summary:
-        "Hold {record} and the whole display under the pointer is recorded until you let go. Or tap it, and press {record} again to finish.",
+        "Hold {record} and the display under the pointer is recorded until you let go. Or tap it, and press {record} again to finish.",
       highlights: [
+        "Drag to make it just an area, or click a window, in the first 3 seconds.",
         "While you hold, press Space to lock the recording. Let go and use your hands, then press {record} to finish.",
         "Esc while you hold cancels it. After 3 seconds it asks first.",
         "{recordFace} works the same and adds your face, which joins as soon as the camera is ready. {record} is always without it, whatever **Show my face in videos** says.",
@@ -293,6 +294,36 @@ enum FeatureCatalog {
         "hold to record", "lock a recording",
       ],
       since: "1.23.0", icon: .symbol("record.circle"), destination: .settings,
+      section: "Screen Snap"),
+    Feature(
+      slug: "record-area", topic: .snap, title: "Record just an area or a window",
+      summary:
+        "Start with {record} or **Screen**. The whole screen records at once. In the first 3 seconds, drag to make it just that area, or click a window to make it just that window.",
+      highlights: [
+        "Do nothing and the whole screen goes on. Esc or any other key does the same, and still reaches your app.",
+        "It works while you hold {record}, with {recordFace}, and when you add the screen while you talk.",
+        "You get one file in the shape of what you chose, without the rest of your screen. Your voice is in it from the start.",
+        "Only the press that chooses stays with OpenCapture. Every click after it goes to your app.",
+        "If the choice cannot be recorded, the whole screen goes on and you are told.",
+      ],
+      intents: [
+        "record part of the screen", "record a window", "film an area", "crop a video",
+        "select a region", "screen or area",
+      ],
+      since: "1.38.0", icon: .symbol("rectangle.dashed"), destination: .settings,
+      section: "Screen Snap"),
+    Feature(
+      slug: "record-glow", topic: .snap, title: "See that your screen is recorded",
+      summary:
+        "While the screen is recorded, a soft red glow runs around what is in the video: the display, the area or the window.",
+      highlights: [
+        "It moves along with the window, and to another display when the video does.",
+        "It is dim while the recording is paused, and gone as soon as the screen stops.",
+        "It is never in a video or a picture, and clicks go through it.",
+        "Turn it off with **Glow around what is recorded** in **Settings → Screen Snap**.",
+      ],
+      intents: ["red border", "am I recording", "recording frame", "red edge", "turn off the glow"],
+      since: "1.38.0", icon: .symbol("rectangle.inset.filled"), destination: .settings,
       section: "Screen Snap"),
     Feature(
       slug: "add-screen", topic: .snap, title: "Add your screen while you talk",
@@ -364,9 +395,10 @@ enum FeatureCatalog {
     Feature(
       slug: "snap-video", topic: .snap, title: "Film your screen with your voice",
       summary:
-        "Press {snap}, choose **Video**, and pick an area, a window or the whole screen. Press {record} or click the checkmark to finish.",
+        "Press {record} or click **Screen**, and talk. Your screen and your voice are in one video. Press {record} again or click the checkmark to finish.",
       highlights: [
         "Turn your voice off with **Record my voice in videos** in **Settings → Screen Snap**.",
+        "Drag in the first 3 seconds for just an area, or click a window.",
         "The wand finishes the video and lets you add a prompt to it.",
         "The menu bar icon finishes the video too.",
       ],
@@ -387,10 +419,10 @@ enum FeatureCatalog {
     Feature(
       slug: "snap-face", topic: .snap, title: "Show your face in a video",
       summary:
-        "Press {snap} and choose **Video + face**. Your face appears in a round bubble. Drag it where you want it, also while recording.",
+        "Press {recordFace} and the screen records with your face in a round bubble. Drag it where you want it, also while recording.",
       highlights: [
-        "Your choice is remembered. **Video** turns it off again, and the switch is also **Show my face in videos** in **Settings → Screen Snap**.",
-        "{recordFace} records the screen with your face for one video only.",
+        "**Show my face in videos** in **Settings → Screen Snap** is for videos you start in the {snap} picker. The two record shortcuts decide for themselves.",
+        "{recordFace} is for one video only. The next one is as you had it.",
         "It works for an area, a window and the whole screen. In a window video the bubble sits inside the window.",
         "The camera is on only while such a video is set up or recorded, and you are mirrored, as on screen.",
         "Without a camera, or with it unplugged or not allowed, the screen is still recorded and OpenCapture says so.",

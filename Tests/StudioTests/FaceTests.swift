@@ -86,6 +86,41 @@ private func tone(at time: CMTime, channels: Int) -> CMSampleBuffer {
   return made!
 }
 
+/// The bytes of a microphone with whole numbers, the way it really sends them.
+private func raw(
+  _ samples: [Double], bits: Int, bytes: Int, flags: AudioFormatFlags = 0, channels: Int = 1, at time: CMTime = .zero
+) -> CMSampleBuffer {
+  let high = flags & kAudioFormatFlagIsAlignedHigh != 0, big = flags & kAudioFormatFlagIsBigEndian != 0
+  var data = [UInt8]()
+  for sample in samples {
+    for channel in 0..<channels {
+      // Only the first channel has the sound.
+      var value = Int64(((channel == 0 ? sample : 0) * Double(Int64(1) << (bits - 1))).rounded())
+      if high { value <<= Int64(bytes * 8 - bits) }
+      let parts = (0..<bytes).map { UInt8(truncatingIfNeeded: value >> Int64(8 * $0)) }
+      data += big ? parts.reversed() : parts
+    }
+  }
+  let frame = UInt32(bytes * channels)
+  var format = AudioStreamBasicDescription(
+    mSampleRate: 48_000, mFormatID: kAudioFormatLinearPCM,
+    mFormatFlags: flags | kAudioFormatFlagIsSignedInteger | (bits == bytes * 8 ? kAudioFormatFlagIsPacked : 0),
+    mBytesPerPacket: frame, mFramesPerPacket: 1, mBytesPerFrame: frame, mChannelsPerFrame: UInt32(channels),
+    mBitsPerChannel: UInt32(bits), mReserved: 0)
+  var description: CMAudioFormatDescription?, block: CMBlockBuffer?, made: CMSampleBuffer?
+  CMAudioFormatDescriptionCreate(
+    allocator: nil, asbd: &format, layoutSize: 0, layout: nil, magicCookieSize: 0, magicCookie: nil,
+    extensions: nil, formatDescriptionOut: &description)
+  CMBlockBufferCreateWithMemoryBlock(
+    allocator: nil, memoryBlock: nil, blockLength: data.count, blockAllocator: nil, customBlockSource: nil,
+    offsetToData: 0, dataLength: data.count, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block)
+  CMBlockBufferReplaceDataBytes(with: data, blockBuffer: block!, offsetIntoDestination: 0, dataLength: data.count)
+  CMAudioSampleBufferCreateReadyWithPacketDescriptions(
+    allocator: nil, dataBuffer: block!, formatDescription: description!, sampleCount: samples.count,
+    presentationTimeStamp: time, packetDescriptions: nil, sampleBufferOut: &made)
+  return made!
+}
+
 /// Red, green and blue at a place counted from the bottom left.
 private func color(_ image: CGImage, _ x: CGFloat, _ y: CGFloat) -> (r: Int, g: Int, b: Int) {
   var pixel = [UInt8](repeating: 0, count: 4)
@@ -131,7 +166,7 @@ struct FaceLayoutTests {
 struct FaceMovieTests {
   private func render(
     sound: Bool, channels: Int = 2, spoken: Bool = true, spot: FaceSpot = .standard,
-    lostAfter: Int? = nil, to url: URL
+    lostAfter: Int? = nil, microphone: ((CMTime) -> CMSampleBuffer)? = nil, to url: URL
   ) async throws {
     let feed = FaceFeed(), queue = DispatchQueue(label: "face.test")
     feed.spot = spot
@@ -145,7 +180,7 @@ struct FaceMovieTests {
         if let lostAfter, i >= lostAfter { feed.clear() } else { feed.push(camera, at: time) }
         if i == 0 { movie.picture(screen) }
         movie.face(at: time)
-        if sound, spoken { movie.sound(tone(at: time, channels: channels)) }
+        if sound, spoken { movie.sound(microphone?(time) ?? tone(at: time, channels: channels)) }
       }
       try await Task.sleep(nanoseconds: 12_000_000)
     }
@@ -364,6 +399,35 @@ struct FaceMovieTests {
       samples[at..<at + 4800].reduce(0) { max($0, abs(Int($1))) }
     }
     #expect(spans.count > 25 && spans.allSatisfy { $0 > 6000 }, "\(spans)")
+  }
+  /// Many USB microphones record in 24 bits. Every video with one of them was silent.
+  @Test func soundOfEveryKindIsRead() throws {
+    let wave = [0, 0.5, -0.5, 0.25, -1]
+    let kinds: [(bits: Int, bytes: Int, flags: AudioFormatFlags, channels: Int)] = [
+      (16, 2, 0, 1), (24, 3, 0, 1), (32, 4, 0, 1), (24, 4, 0, 1), (24, 4, kAudioFormatFlagIsAlignedHigh, 1),
+      (16, 2, kAudioFormatFlagIsBigEndian, 1), (24, 3, kAudioFormatFlagIsBigEndian, 1), (24, 3, 0, 2), (24, 3, 0, 4),
+    ]
+    for kind in kinds {
+      let buffer = raw(wave, bits: kind.bits, bytes: kind.bytes, flags: kind.flags, channels: kind.channels)
+      let read = try #require(FaceMovie.samples(buffer), "\(kind)")
+      #expect(read.count == wave.count && zip(read, wave).allSatisfy { abs(Double($0) - $1) < 0.001 }, "\(kind) \(read)")
+      #expect(FaceMovie.mono(buffer)?.numSamples == wave.count, "\(kind)")
+    }
+  }
+  @Test func aMicrophoneWith24BitsIsHeardInTheVideo() async throws {
+    let folder = try folder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("usb.mp4"), wave = (0..<1600).map { sin(Double($0) * 0.06) * 0.4 }
+    try await render(sound: true, microphone: { raw(wave, bits: 24, bytes: 3, at: $0) }, to: url)
+    let asset = AVURLAsset(url: url)
+    let track = try #require(try await asset.loadTracks(withMediaType: .audio).first)
+    #expect(try await track.load(.timeRange).duration.seconds > 1.5)
+    // The wave itself, not only a track.
+    let file = try AVAudioFile(forReading: url)
+    let sound = try #require(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 48_000))
+    try file.read(into: sound)
+    let loudest = (0..<Int(sound.frameLength)).map { abs(sound.floatChannelData![0][$0]) }.max() ?? 0
+    #expect(loudest > 0.3 && loudest < 0.6, "\(loudest)")
   }
   @Test func manyChannelsBecomeOne() throws {
     let mono = try #require(FaceMovie.mono(tone(at: .zero, channels: 2)))

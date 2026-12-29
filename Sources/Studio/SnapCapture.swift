@@ -577,32 +577,9 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
 
   /// The same scale as the dictation wave: 0 at -55 dB and below, 1 at full.
   private static func loudness(_ buffer: CMSampleBuffer) -> Double? {
-    guard let format = buffer.formatDescription?.audioStreamBasicDescription else { return nil }
-    let isFloat = format.mFormatFlags & kAudioFormatFlagIsFloat != 0
-    let step =
-      format.mFormatFlags & kAudioFormatFlagIsNonInterleaved != 0
-      ? 1 : max(1, Int(format.mChannelsPerFrame))
-    let rms: Float? = try? buffer.withAudioBufferList { list, _ in
-      guard let first = list.first, let data = first.mData else { return nil }
-      var samples: [Float]
-      if isFloat, format.mBitsPerChannel == 32 {
-        samples = Array(
-          UnsafeBufferPointer(
-            start: data.assumingMemoryBound(to: Float.self),
-            count: Int(first.mDataByteSize) / 4))
-      } else if !isFloat, format.mBitsPerChannel == 16 {
-        let raw = UnsafeBufferPointer(
-          start: data.assumingMemoryBound(to: Int16.self), count: Int(first.mDataByteSize) / 2)
-        samples = raw.map { Float($0) / 32768 }
-      } else {
-        return nil
-      }
-      guard !samples.isEmpty else { return nil }
-      var rms: Float = 0
-      vDSP_rmsqv(&samples, step, &rms, vDSP_Length(samples.count / step))
-      return rms
-    }
-    guard let rms else { return nil }
+    guard let samples = FaceMovie.samples(buffer) else { return nil }
+    var rms: Float = 0
+    vDSP_rmsqv(samples, 1, &rms, vDSP_Length(samples.count))
     return max(0, min(1, (20 * log10(Double(max(rms, 0.00001))) + 55) / 55))
   }
 }
