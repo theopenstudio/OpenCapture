@@ -4,7 +4,7 @@ OpenCapture is a free, open source Mac app that catches what you say and what is
 
 ## Links
 
-- [Website](https://opencapture.dev/)
+- [Website](https://opencapture.io/)
 - [Download 1.25.1, 1.98 GB ZIP](https://github.com/theopenstudio/OpenCapture/releases/download/v1.25.1/OpenCapture-1.25.1-macOS-arm64.zip)
 - [Source code](https://github.com/theopenstudio/OpenCapture)
 - [Everything it can do](https://github.com/theopenstudio/OpenCapture/blob/v1.25.1/FEATURES.md)

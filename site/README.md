@@ -2,8 +2,7 @@
 
 One page of plain HTML, CSS and JavaScript. No build step and no dependencies.
 
-**It is not online. It does not go online until the maintainer says yes.** The address in
-`site.json`, `https://opencapture.dev`, is a placeholder: that domain has not been bought.
+It is online at [opencapture.io](https://opencapture.io). `site.json` holds the address.
 
 ## Look at it
 
@@ -57,18 +56,18 @@ The pill is one part: `js/pill.js` draws it and `css/pill.css` styles it. Keep w
 ## Counting
 
 `js/count.js` does nothing and loads nothing without a key, on localhost, or opened as a file.
-To switch it on:
-
-1. Make a PostHog project and switch on cookieless mode in its settings. Without that, every
-   event is dropped.
-2. Put the project key in `site.json` and in the `count-key` meta tag.
-3. On the host, forward `/ingest/static/*` and `/ingest/array/*` to
-   `https://us-assets.i.posthog.com`, and the rest of `/ingest/*` to `https://us.i.posthog.com`.
+The key is in `site.json` and in the `count-key` meta tag. It can only send events, so it is safe
+in public. Cookieless mode has to stay on in the PostHog project: without it, every event is
+dropped. `vercel.json` forwards `/ingest/*` to PostHog.
 
 It sends `$pageview`, `scroll_depth`, `cta_click`, `download_click` and web vitals. No cookies,
 no names, no email addresses.
 
-## Before going online
+## Put a change online
 
-- Buy a domain, or change the address in `site.json`, `index.html`, `robots.txt`, `sitemap.xml`
-  and `llms.txt`.
+Merge it first. Then, from `site/`, with access to the Vercel project `opencapture`:
+
+    vercel deploy --prod
+
+A merge does not publish by itself. `vercel.json` holds the forwarding, the `www` redirect and the
+caching. `.vercelignore` keeps the tests, tools and notes off the site.

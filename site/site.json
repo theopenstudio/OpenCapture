@@ -1,5 +1,5 @@
 {
-  "address": "https://opencapture.dev",
+  "address": "https://opencapture.io",
   "release": {
     "version": "1.25.1",
     "url": "https://github.com/theopenstudio/OpenCapture/releases/download/v1.25.1/OpenCapture-1.25.1-macOS-arm64.zip",
@@ -8,7 +8,7 @@
     "sha256": "2c080df4807f730d02942ada4f5f02c1d198337153ad05f64a2870f6830ff7a1"
   },
   "posthog": {
-    "key": "",
+    "key": "phc_qQrggQJPrDtdzueYRbpoimzNNLXLG53NT6Z9GonXGexZ",
     "apiHost": "/ingest",
     "uiHost": "https://us.posthog.com"
   }

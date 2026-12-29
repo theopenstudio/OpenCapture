@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://opencapture.dev/sitemap.xml
+Sitemap: https://opencapture.io/sitemap.xml
