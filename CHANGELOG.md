@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.36.0
+
+- Add-ons: a place for local add-on apps. One signed with the same certificate as OpenCapture gets a row in the menu bar list. None is included.
+
 ## 1.32.3
 
 - The highlight key is **⇧** now. Hold it while you record and draw. It was ⌃. A key you chose yourself stays. If ⇧ is part of your recording keys, the first free of ⌃, ⌥, ⌘ and fn is used.
