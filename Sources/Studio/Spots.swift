@@ -78,7 +78,7 @@ struct ScreenLook {
       guard old.number < number, old.display == new.display, !removed.contains(old.number),
         let seen = old.look, old.url.map({ Files.fm.fileExists(atPath: $0.path) }) == true,
         SameSpot.about(old.circle, circle),
-        seen.area.contains(circle) || look.area.contains(old.circle)
+        SameSpot.shows(seen.area, circle) || SameSpot.shows(look.area, old.circle)
       else { return false }
       return seen.same(look, in: old.circle.union(circle).insetBy(dx: -8, dy: -8))
     }

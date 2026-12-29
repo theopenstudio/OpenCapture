@@ -344,13 +344,23 @@ public struct LoopFinder {
 public enum SameSpot {
   /// A circle no wider or taller than this is small.
   static let small: CGFloat = 130
-  /// Whether two circles on one display surround about the same thing: they share much of their
-  /// area, which needs a comparable size, or both are small with nearly the same middle. A small
-  /// thing inside a large circle is neither.
+  /// Whether two circles on one display surround about the same thing. Two circles by hand around
+  /// one thing are seldom alike, so they need to share only a good part of their area, with the
+  /// middle of each inside the other. Two small ones need nearly the same middle. A small thing
+  /// inside a large circle, and the thing next to it, are neither.
   public static func about(_ a: CGRect, _ b: CGRect) -> Bool {
-    if LoopFinder.overlap(a, b) >= 0.45 { return true }
+    if LoopFinder.overlap(a, b) >= 0.3, a.contains(CGPoint(x: b.midX, y: b.midY)),
+      b.contains(CGPoint(x: a.midX, y: a.midY))
+    {
+      return true
+    }
     return [a, b].allSatisfy { max($0.width, $0.height) <= small }
       && hypot(a.midX - b.midX, a.midY - b.midY) <= 30
+  }
+  /// Whether a picture of `area` shows what was circled. An edge of the line may fall outside it.
+  public static func shows(_ area: CGRect, _ circle: CGRect) -> Bool {
+    let part = area.intersection(circle)
+    return !part.isNull && part.width * part.height >= circle.width * circle.height * 0.85
   }
 }
 

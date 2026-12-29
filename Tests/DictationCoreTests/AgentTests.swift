@@ -245,6 +245,13 @@ struct AgentTests {
     let first = CGRect(x: 100, y: 100, width: 200, height: 120)
     #expect(SameSpot.about(first, first.offsetBy(dx: 25, dy: 15)))
     #expect(SameSpot.about(first, first.insetBy(dx: -20, dy: -15)))
+    // The same thing again by a hand in a hurry: further left, lower and narrower.
+    let hasty = CGRect(x: 60, y: 130, width: 190, height: 110)
+    #expect(SameSpot.about(first, hasty))
+    #expect(SameSpot.shows(first.insetBy(dx: -48, dy: -48), hasty))
+    #expect(!SameSpot.shows(first, first.offsetBy(dx: 60, dy: 0)))
+    // The button next to it.
+    #expect(!SameSpot.about(first, first.offsetBy(dx: 110, dy: 0)))
     // Something small inside it, and something beside it.
     #expect(!SameSpot.about(first, CGRect(x: 140, y: 130, width: 60, height: 40)))
     #expect(!SameSpot.about(first, first.offsetBy(dx: 150, dy: 0)))

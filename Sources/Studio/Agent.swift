@@ -532,7 +532,7 @@ extension Studio {
           let same = spots.match(number, circle: loop.bounds, look: look, without: removed)
         {
           // The first picture stays, unless this circle reaches further than it shows.
-          if !same.area.contains(loop.bounds), let url = same.url {
+          if !same.area.contains(loop.bounds), SameSpot.shows(look.area, same.circle), let url = same.url {
             try ScreenPicture.save(marked, to: url)
             spots.replace(same.number, circle: loop.bounds, look: look, thumbnail: thumbnail)
           }
