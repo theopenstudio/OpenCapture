@@ -117,7 +117,12 @@ enum Page: String, CaseIterable {
   /// The pointer rests on the recording pill, so the preview shows.
   @Published var previewNear = false
   let filmPicture = FilmPicture()
-  var previewWait: DispatchWorkItem?, previewRuns = false
+  var previewWait: DispatchWorkItem?, previewParts = Set<PreviewPart>()
+  /// How often pictures are made for the preview now. Nil when none are.
+  var previewPace: Double?
+  /// The panel stays tall for a moment while the preview slides back down.
+  @Published var previewSettling = false
+  var previewSettle: DispatchWorkItem?
   @Published var recordingLocked = false
   @Published var previewText = ""
   @Published var previewFraction = 1.0
@@ -166,14 +171,21 @@ enum Page: String, CaseIterable {
   let highlight = Highlighter()
   @Published var circles = 0
   // A hands-free Magic Capture with pictures and videos. See Session.swift.
-  @Published var captured = [Captured]()
+  @Published var captured = [Captured]() { didSet { if captured.isEmpty { trayOpen = false } } }
   @Published var picked = Set<Int>()
   @Published var largeCapture: Int? { didSet { if largeCapture != oldValue { onHUD(true) } } }
-  /// The tray over the small stack of captures. See CaptureStack.swift.
-  @Published var trayOpen = false { didSet { if trayOpen != oldValue { onHUD(true) } } }
-  var trayHover = TrayHover(), trayParts = Set<TrayPart>(), trayDragging = false
-  var trayWork: DispatchWorkItem?
-  @Published var sessionNote: String? { didSet { if !trayShown, sessionNote != oldValue { onHUD(true) } } }
+  /// The strip the small stack of captures opens. See CaptureStack.swift.
+  @Published var trayOpen = false {
+    didSet {
+      guard trayOpen != oldValue else { return }
+      if !trayOpen { largeCapture = nil }
+      watchOutside(trayOpen)
+      // The strip is where the preview is.
+      syncPreview()
+    }
+  }
+  var trayMonitors = [Any]()
+  @Published var sessionNote: String? { didSet { if sessionNote != oldValue { onHUD(true) } } }
   /// What the last recording saved, newest first. See LastTake.swift.
   @Published var lastTake = [Snap]()
   /// Counts the recordings that began, and names the one the shelf has already heard about.
@@ -463,7 +475,11 @@ enum Page: String, CaseIterable {
     guard widgetHovered != hover else { return }
     if hover { refreshInputs() }
     widgetHovered = hover
-    hoverPreview(hover && snapState == .filming)
+    // The bar and the picture say themselves when the pointer comes. Leaving the widget is certain.
+    if !hover {
+      previewParts = []
+      hoverPreview(false)
+    }
     if phase == .idle && receipt.isEmpty { onHUD(true) }
   }
   func openFromWidget(_ page: Page) {

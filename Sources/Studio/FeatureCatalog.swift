@@ -230,9 +230,9 @@ enum FeatureCatalog {
         "Click the circle beside the widget: it turns green and hands-free **Speech** starts. Keep talking. Press ⌃⇧A for an area, ⌃⇧W for the window under the pointer or ⌃⇧S for the whole screen. Add ⌘ for a video. When you finish, it is all one prompt.",
       highlights: [
         "In any hands-free dictation the same keys work from the start.",
-        "What you capture is a small stack beside the recording pill. Rest the pointer on it for all of it, or click it to keep it open.",
+        "What you capture is a small stack beside the recording pill. Click it for all of it, where the live preview is. Click it again, or anywhere else, to close it.",
         "Click to choose several, then **Paste**, **Copy** or drag them into any app. Recording goes on.",
-        "To finish a video, press its keys again or click the open eyes that are lit in the pill.",
+        "To finish a video and go on talking, press its ⌃⇧ keys again or click the open eyes that are lit in the pill. {record} ends the whole recording.",
         "Pictures and videos are saved in the **Drive** at once, also if you cancel.",
       ],
       intents: [
@@ -289,7 +289,7 @@ enum FeatureCatalog {
         "Move the pointer to another display and rest it there, and the same video goes on with that display.",
         "Either of the two finishes a video that runs, however it was started.",
         "Or click **Screen** in the widget, the menu bar or on **Home**.",
-        "While you speak, {record} adds the screen to what you are saying, and stops it again.",
+        "While you speak, {record} adds the screen to what you are saying. Pressed again, it finishes it all.",
         "Change both under **Settings → Shortcuts**.",
       ],
       intents: [
@@ -331,9 +331,10 @@ enum FeatureCatalog {
     Feature(
       slug: "add-screen", topic: .snap, title: "Add your screen while you talk",
       summary:
-        "While you speak, click the closed eyes in the recording pill or press {record}. They open, and the display under the pointer is recorded too. Do it again and the screen stops, while your voice goes on.",
+        "While you speak, click the closed eyes in the recording pill or press {record}. They open, and the display under the pointer is recorded too. Click the eyes again and the screen stops, while your voice goes on. {record} then ends the whole recording.",
       highlights: [
         "As often as you like, in one recording. Your voice has no gaps.",
+        "While the screen is recorded, {record} finishes your voice and the screen together, as the checkmark does. A line under the pill says which keys end it.",
         "The left of the pill shows what is being recorded now: your voice, or your voice and the screen.",
         "It works for a recording that began with **Screen** too, when **Record my voice in videos** is on.",
         "When you finish it is one prompt: your words in order, with a mark where each video began. The videos are in the **Drive** too.",
@@ -371,11 +372,11 @@ enum FeatureCatalog {
     Feature(
       slug: "snap-preview", topic: .snap, title: "See what is being recorded",
       summary:
-        "While a video records, rest the pointer on the pill. A small live picture of the video opens above it, and closes when you leave.",
+        "While a video records, the top of a live picture looks out over the pill. Rest the pointer on it or on the pill, or click it, and it grows. Leave, and it goes back.",
       highlights: [
-        "Click the picture, or press {preview}, to keep it open. Do it again to hide it.",
+        "Click the grown picture, or press {preview}, to pin it open. Do it again to let it go back.",
         "Next time it is as you left it.",
-        "It is never in the video, and nothing is drawn for it while it is hidden.",
+        "While only its top shows, it is redrawn less often. It is never in the video.",
       ],
       intents: ["live preview", "what am I recording", "check my face", "monitor the recording"],
       since: "1.29.0", icon: .symbol("eye"), destination: .settings, section: "Screen Snap"),

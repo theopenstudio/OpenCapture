@@ -240,9 +240,9 @@ import Testing
     try await start(b)
     // Highlighting is on and nothing is circled, so the pill says what to do.
     #expect(!s.showsStack && s.circlePrompt != nil)
-    #expect(WidgetSize.of(s).height == 48 + SmallNote.height + 6)
+    #expect(WidgetSize.of(s).height == 48 + SmallNote.height + 6 + KeysLine.room)
     s.note("Hello")
-    #expect(WidgetSize.of(s).height == 86 && s.foldedNote == "Hello")
+    #expect(WidgetSize.of(s).height == 86 + KeysLine.room && s.foldedNote == "Hello")
     s.discard()
     #expect(s.sessionNote == nil && s.captured.isEmpty)
   }

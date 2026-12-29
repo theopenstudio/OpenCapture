@@ -250,3 +250,42 @@ extension Studio {
     return "Draw a circle around something"
   }
 }
+
+extension Studio {
+  /// Which keys end what is being recorded, in the person's own shortcuts. Left out in the tour,
+  /// which has its own words there.
+  var keysLine: String? {
+    guard !tourShowing else { return nil }
+    // Down long enough that letting go now ends what they began.
+    let held =
+      heldFilm == filmID && keys.holdsRecordKeys
+      && filmPressed.map { uptime - $0 >= RecordHold.tap } == true
+    let record = (pressShortcuts[.record] ?? pressShortcuts[.recordFace])?.label
+    func ends(_ keys: String?) -> String? { keys.map { "\($0) ends the recording" } }
+    if speaking {
+      if held, snapState == .filming { return "Let go to stop the screen" }
+      if !recordingLocked { return "Let go to finish" }
+      let finish = keys.bindings[.toggle]?.label
+      return ends(eyesOpen ? record ?? finish : finish)
+    }
+    guard snapState == .filming else { return nil }
+    return held ? "Let go to finish" : ends(record)
+  }
+  /// The room under the pill. It stays while the pill asks whether to save.
+  var keysLineRoom: CGFloat {
+    guard phase == .recording || phase == .paused || snapState == .filming else { return 0 }
+    let asks = cancelling || snapAsks
+    return (asks ? !tourShowing : keysLine != nil) ? KeysLine.room : 0
+  }
+}
+
+/// One quiet line under the pill.
+struct KeysLine: View {
+  let text: String
+  static let height: CGFloat = 16, gap: CGFloat = 3, room = height + gap
+  var body: some View {
+    Text(text).font(.system(size: 10.5, weight: .medium)).foregroundStyle(.white.opacity(0.72))
+      .lineLimit(1).fixedSize().padding(.horizontal, 8).frame(height: Self.height)
+      .background(night.opacity(0.86), in: Capsule())
+  }
+}

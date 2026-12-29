@@ -143,7 +143,7 @@ import Testing
     let held = WidgetSize.of(s)
     try capture(s, "07-recording-speech-held")
     s.recordingLocked = true
-    #expect(WidgetSize.of(s).width > held.width && WidgetSize.of(s).height == 48)
+    #expect(WidgetSize.of(s).width > held.width && WidgetSize.of(s).height == 48 + KeysLine.room)
     try capture(s, "08-recording-speech")
     // Starting takes the place of the line and the time, so nothing moves when they come.
     let running = WidgetSize.of(s)
@@ -152,7 +152,7 @@ import Testing
     try capture(s, "07-recording-starting")
     s.openingMicrophone = false
     s.quietMicrophone = "MacBook Pro Microphone"
-    #expect(WidgetSize.of(s).height == 86)
+    #expect(WidgetSize.of(s).height == 86 + KeysLine.room)
     try capture(s, "08-recording-quiet")
     s.quietMicrophone = nil
     let speech = WidgetSize.of(s).width
@@ -179,7 +179,7 @@ import Testing
     try capture(s, "11-filming")
     s.previewNear = true
     s.filmPicture.image = snapImage(480, 270)
-    size(s, video, 48 + FilmPreview.height + 6)
+    size(s, video, 48 + FilmPreview.height + 6 + KeysLine.room)
     try capture(s, "11-filming-preview")
     s.previewNear = false
     s.filmPicture.image = nil
@@ -203,10 +203,10 @@ import Testing
     s.recordingLocked = true
     s.elapsed = 4
     // With nothing captured there is no stack and no bar above the pill.
-    #expect(!s.showsStack && WidgetSize.of(s).height == 48)
+    #expect(!s.showsStack && WidgetSize.of(s).height == 48 + KeysLine.room)
     try capture(s, "40-session-empty")
     s.note("No window under the pointer")
-    #expect(WidgetSize.of(s).height == 86)
+    #expect(WidgetSize.of(s).height == 86 + KeysLine.room)
     try capture(s, "41-session-note")
     s.sessionNote = nil
 
@@ -224,7 +224,7 @@ import Testing
       _ = await SnapPictures.load(Snap(url: url, kind: .picture, made: .distantPast))
     }
     s.elapsed = 252
-    #expect(WidgetSize.of(s).height == 48)
+    #expect(WidgetSize.of(s).height == 48 + KeysLine.room)
     try capture(s, "42-session-stack")
     let all = s.captured
     s.captured = Array(all.prefix(1))
@@ -233,11 +233,11 @@ import Testing
     try capture(s, "42-session-stack-5")
     s.captured = all
     s.clickStack()
-    size(s, 871, 228)
+    size(s, 871, 228 + KeysLine.room)
     try capture(s, "42-session")
     s.picked = [3, 4, 5]
     s.largeCapture = 4
-    size(s, 871, 620)
+    size(s, 871, 620 + KeysLine.room)
     try capture(s, "43-session-large")
     s.largeCapture = 3
     try capture(s, "44-session-large-tall")
@@ -251,10 +251,10 @@ import Testing
     let width = WidgetSize.recording(s).width
     try capture(s, "45-session-filming")
     s.closeTray()
-    #expect(WidgetSize.of(s) == NSSize(width: width, height: 48))
+    #expect(WidgetSize.of(s) == NSSize(width: width, height: 48 + FilmPreview.peek + KeysLine.room))
     try capture(s, "46-session-closed")
     s.note("No window under the pointer")
-    #expect(WidgetSize.of(s).height == 86)
+    #expect(WidgetSize.of(s).height == 86 + FilmPreview.peek + KeysLine.room)
     try capture(s, "46-session-closed-note")
     s.sessionNote = nil
     s.snapState = .off
@@ -470,7 +470,7 @@ import Testing
           with: type,
           location: NSPoint(
             x: (size.width - RecordingPill.width(s)) / 2 + RecordingPill.cancelCenter(s),
-            y: size.height / 2), modifierFlags: [], timestamp: s.uptime,
+            y: (size.height + s.keysLineRoom) / 2), modifierFlags: [], timestamp: s.uptime,
           windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
         panel.sendEvent(event)
       }

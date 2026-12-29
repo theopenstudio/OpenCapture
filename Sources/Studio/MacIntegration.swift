@@ -345,6 +345,8 @@ final class Keys {
   /// They can also be held. This follows a press that `onRecord` was told about.
   var onRecordHold: (RecordHold.Effect) -> Void = { _ in }
   private var recordHold = RecordHold()
+  /// A record key is down, and letting it go after a moment still ends what it began.
+  var holdsRecordKeys: Bool { recordHold.held != nil }
   /// Whether a key is down right now, for when the events about it were missed.
   var isKeyDown: (Int) -> Bool = { CGEventSource.keyState(.combinedSessionState, key: CGKeyCode($0)) }
   /// Shows or hides the preview. Other apps keep these keys while no video records.

@@ -65,7 +65,8 @@ import Testing
     (before, self.url) = (self.url, url)
   }
   var looks: (@MainActor (CGImage) -> Void)?
-  func look(_ show: (@MainActor (CGImage) -> Void)?) { looks = show }
+  var lookEvery = 0.0
+  func look(_ show: (@MainActor (CGImage) -> Void)?, every: Double) { (looks, lookEvery) = (show, every) }
   var safely = 0
   func writeSafely() { safely += 1 }
   var face: FaceOverlay?

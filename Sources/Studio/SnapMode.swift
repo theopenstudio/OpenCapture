@@ -55,15 +55,17 @@ extension Studio {
     case .cancel: cancelSnap()
     case .lock:
       let keys = pressShortcuts[filmsFace && faceAsked == true ? .recordFace : .record]
-      let how = keys.map { "Locked · \($0.label) " + (speaking ? "stops the screen" : "finishes") } ?? "Locked"
+      let how = keys.map { "Locked · \($0.label) finishes" } ?? "Locked"
       if speaking { note(how) } else { pictureNote(how, icon: "lock") }
     }
   }
   /// The record keys: the display under the pointer at once, and again to finish. In a recording of
-  /// your voice they add the screen and take it away. `face` puts you in this one video and leaves
-  /// the setting alone.
+  /// your voice they add the screen, and while the screen is on they finish all of it. Only the eyes
+  /// in the pill take the screen away alone. `face` puts you in this one video and leaves the setting
+  /// alone.
   func record(face: Bool = false) {
-    if phase != .idle, eyesOpen { return closeEyes() }
+    // What Finish in the pill does.
+    if speaking, eyesOpen { return act(.toggle) }
     switch snapState {
     case .filming: return finishSnap()
     case .saving where speaking: return openEyes(Eyes(face: face))

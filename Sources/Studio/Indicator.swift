@@ -216,12 +216,12 @@ struct Indicator: View {
     let shows = WidgetSize.shows(s)
     Group {
       switch shows {
-      case .cancelling: SavePill(s: s)
+      // Where the pill was, so a second tap on Cancel lands on it.
+      case .cancelling: SavePill(s: s).padding(.bottom, s.keysLineRoom)
       case .asking: TransformField(s: s)
       case .picking: Color.clear.accessibilityHidden(true)
       case .filming, .recording, .session:
         VStack(spacing: 6) {
-          if s.trayShown { CaptureSpace(s: s).padding(.bottom, SpaceBox.apart - 6) }
           if let prompt = s.circlePrompt { SmallNote(text: prompt) }
           if let note = s.foldedNote { FaceNotePill(note: note, icon: "info.circle") }
           if s.snapState == .filming, let note = s.faceNote { FaceNotePill(note: note) }
@@ -229,8 +229,21 @@ struct Indicator: View {
             FaceNotePill(note: note, icon: s.filmNoteIcon)
           }
           if let quiet = s.quietMicrophone { QuietPill(s: s, microphone: quiet) }
-          if s.showsPreview { FilmPreview(s: s, picture: s.filmPicture) }
-          RecordingPill(s: s).besideHighlight(s)
+          // The strip of captures takes the preview's place, so there is never both.
+          if s.trayShown {
+            CaptureSpace(s: s).padding(.bottom, SpaceBox.apart - 6)
+          } else if s.showsPreview || s.showsPeek {
+            FilmPreview(s: s, picture: s.filmPicture, grown: s.showsPreview)
+              // Peeking, it sits on the pill.
+              .padding(.bottom, s.showsPreview ? 0 : -6)
+          }
+          VStack(spacing: KeysLine.gap) {
+            RecordingPill(s: s)
+              .pointerWatched { s.previewPointer(.bar, inside: $0) }
+              .onDisappear { s.previewPointer(.bar, inside: false) }
+              .besideHighlight(s)
+            if let line = s.keysLine { KeysLine(text: line) }
+          }
         }.padding(.bottom, 3)
       case .snapping:
         pill {
@@ -457,7 +470,7 @@ struct RecordingPill: View {
   }
   private func eyesButton(_ on: Bool) -> some View {
     Button {
-      s.toggleEyes()
+      s.clickEyes()
     } label: {
       ModeIcon(mode: .snap, size: 16, closed: !on).frame(width: Self.eyesWide - 3, height: 26)
         .background(.white.opacity(on ? 0.2 : 0), in: RoundedRectangle(cornerRadius: 8))
@@ -465,7 +478,8 @@ struct RecordingPill: View {
     }.tip(
       Tip(
         on ? "Stop the screen. Your voice goes on." : "Add the screen",
-        keys: s.pressShortcuts[.record]?.label))
+        // While the screen is on the record keys end it all, so they are not this button's.
+        keys: on ? nil : s.pressShortcuts[.record]?.label))
       .accessibilityLabel("Screen").accessibilityValue(on ? "On" : "Off").accessibilityAddTraits(.isToggle)
   }
   @ViewBuilder private func wave(eyes: Bool) -> some View {
