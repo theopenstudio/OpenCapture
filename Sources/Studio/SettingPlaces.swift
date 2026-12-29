@@ -76,6 +76,7 @@ struct SettingPlace: Identifiable {
     .init(title: "Hold to highlight", section: .magic, words: "keys shortcut hotkey circle magic capture"),
     .init(title: "Pictures arrive as", section: .magic, words: "paste images photos links paths files attach"),
     .init(title: "Show the key under the pointer", section: .magic, words: "note hint hide mouse"),
+    .init(title: "Show the sound wave under the pointer", section: .magic, words: "recording mark red dot microphone heard mouse"),
     .init(title: "Paste when I let go", section: .magic, words: "prompt automatic"),
     .init(title: "Keep Magic Captures in the Drive", section: .magic, words: "delete 24 hours forget"),
     .init(title: "Screen Snap", section: .snap, words: "screenshot picture video on off"),

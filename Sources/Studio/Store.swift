@@ -26,6 +26,7 @@ struct Preferences: Codable {
   /// Highlights while it is held. Nil is ⌃, or what is free. The note about it is on when nil.
   var highlightBinding: BindingKey?
   var highlightHint: Bool?
+  var pointerMark: Bool?
   /// Nil means the standard choice, so older libraries keep opening.
   var magicPaste: Bool?
   var snapBinding: BindingKey?
