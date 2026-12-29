@@ -12,6 +12,9 @@
 - New icons for what you say and what you see. **Speech** is a face from the side, talking. **Screen** is two eyes.
 - Tooltips come almost at once, and at once when you move to the next control. They fade in briefly, or not at all with **Reduce Motion**.
 - Tooltips look like the widget, and show your own shortcuts as keys.
+- **⇧⌘2** always opens on **Picture**. It used to open on what you used last, so somebody who had filmed once got a video when they wanted a picture. **V** is still one key away.
+- The picture step of the tour can no longer get stuck on a video. It says when a video is recording, and a picture you take during one counts. The steps say more clearly what to press and what to do with the mouse.
+- The highlight key also works when you press it first, or at the same moment as the keys you talk with.
 
 ## 1.32.0
 

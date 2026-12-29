@@ -51,6 +51,15 @@ public struct HighlightHold {
     isOn = on
     return on
   }
+  /// Holding the keys to talk started a recording. A highlight key that went down before or
+  /// together with them counts too. True when it is on now.
+  public mutating func began(key: BindingKey?, beside: Int) -> Bool {
+    guard let key = key?.mods, key != 0, mods & key == key, !spent, !isOn,
+      mods & ~(key | beside) == 0
+    else { return false }
+    (counts, isOn) = (true, true)
+    return true
+  }
   /// True when it was on.
   public mutating func reset() -> Bool {
     let was = isOn
