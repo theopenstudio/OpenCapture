@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.44.1
+
+- **Say it.** now stands beside the name, at the top of the window and on the first setup screen.
+
+## 1.44.0
+
+- **Your camera is in the recording bar.** While the screen records, click the button with a person in a frame to show your live face in the bottom right corner, and click again to hide it. The arrow beside it picks the camera, and another one takes over if it is unplugged. The picture button now looks like a picture, not a camera.
+- **The record keys end the whole recording.** While the screen is recording, ⌥⌘2 finishes everything. The eyes button alone stops the screen and leaves your voice going. A line under the bar says which keys end the recording.
+- **Fewer pictures.** Circle the same thing again and it stays one picture, with its number at both places in your words. A changed screen still gets a new picture. Zigzags, arrows, wedges and scribbles no longer count as circles.
+- A click or a scroll with ⇧ held no longer ends highlighting while you record.
+- **Delete** in the strip of captures, for all of them or the ones you chose, with **Undo**. After a recording that saved two or more captures you can delete some or all of them, or keep them. Escape and doing nothing keep them.
+- The strip opens with a click on the small stack, no longer when the pointer passes over it. It takes the place of the live preview and is only as wide as it needs to be.
+- The top of the live preview looks out over the bar while a video records, and grows when you rest on it or click it.
+- **Clearing the shelf is fast.** **Archive** is now also under the large preview. After **Archive** or **Toss** the next capture takes its place at once, so you can go through many without moving the pointer. **Undo** brings back the whole run.
+- A small sound wave beside the pointer moves with your voice while something records, with a red dot while a video does. Turn it off with **Show the sound wave under the pointer** in **Settings → Highlight**.
+- **Hold ⇧ to highlight** is a little smaller.
+- Circled pictures you remove go to the Trash.
+
+## 1.42.0
+
+- Taking jobs for an add-on is now on or off. Click the round button at rest, or press ⌃⇧Space, and just talk: each pause makes the words since the last one a job, also while the add-on works on an earlier one. Click or press again to turn it off. A green button shows that it is on.
+- While it is on OpenCapture listens until it is turned off. It turns itself off after 3 minutes of silence, and when the Mac sleeps or locks. Dictation works as before.
+- For add-ons: new lines `on`, `off`, `listening` and `quiet`. `warm` is gone.
+
+## 1.41.0
+
+- An add-on can now take spoken jobs. With such an add-on, the round button beside the pill takes a job when nothing is being recorded: click it, say what to do and click again. The words are saved in History and handed to the add-on instead of being pasted. During another recording the button still switches highlighting. Without such an add-on nothing changes.
+- An add-on of this kind starts the first time it is needed, not with OpenCapture.
+
+## 1.40.1
+
+- The highlight button is back beside the pill, as it was before 1.40.0. Click it at rest to speak with highlighting on, or during a recording to switch highlighting on and off.
+- An add-on no longer has a button beside the pill. It is opened from the menu bar list only.
+
 ## 1.40.0
 
 - Each add-on now has a round button beside the pill that opens it. With no add-on there is no round button.

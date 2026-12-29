@@ -105,7 +105,7 @@ import Testing
     #expect(s.phase == .recording && !s.recordingLocked && !s.showsStack)
     s.quickPicture()
     #expect(s.captured.map(\.kind) == [.screen] && s.agentTake && s.showsStack)
-    #expect(WidgetSize.shows(s) == .recording && WidgetSize.of(s).height == 48)
+    #expect(WidgetSize.shows(s) == .recording && WidgetSize.of(s).height == 48 + KeysLine.room)
     try await b.until { s.captured.first?.url != nil }
     try b.finish()
     b.answers = [.success("Make this bigger.")]
@@ -159,9 +159,9 @@ import Testing
     defer { b.end() }
     for _ in 0..<2 {
       try await dictate(b)
-      #expect(!s.showsStack && !s.trayShown && WidgetSize.of(s).height == 48)
+      #expect(!s.showsStack && !s.trayShown && WidgetSize.of(s).height == 48 + KeysLine.room)
       s.quickPicture()
-      #expect(s.showsStack && !s.trayShown && WidgetSize.of(s).height == 48)
+      #expect(s.showsStack && !s.trayShown && WidgetSize.of(s).height == 48 + KeysLine.room)
       #expect(CaptureStack.height <= WidgetSize.pill && CaptureStack.width <= 60)
       s.clickStack()
       #expect(s.trayShown && WidgetSize.of(s).height > SpaceBox.height)
@@ -169,32 +169,45 @@ import Testing
       #expect(!s.trayShown && !s.trayOpen)
     }
   }
-  @Test func thePointerRestingOnTheStackOpensTheTrayAndLeavingClosesIt() async throws {
+  @Test func onlyAClickOpensTheStripAndAnotherOrOneElsewhereClosesIt() async throws {
     let b = try bench(), s = b.s
     defer { b.end() }
     try await dictate(b)
     s.quickPicture()
     try await run(b) { s.captured.first?.url != nil }
-    s.trayPointer(.stack, inside: true)
-    #expect(!s.trayShown)
-    try await run(b) { s.trayShown }
-    // From the stack to the tray.
-    s.trayPointer(.stack, inside: false)
-    s.trayPointer(.tray, inside: true)
+    s.clickStack()
+    #expect(s.trayShown && s.trayMonitors.count == 2)
+    s.clickStack()
+    #expect(!s.trayShown && s.trayMonitors.isEmpty)
+    s.clickStack()
+    // Chosen ones stay chosen, for when it is opened again.
     s.pick(1)
-    s.trayPointer(.tray, inside: false)
-    try await Task.sleep(nanoseconds: 500_000_000)
-    #expect(s.trayShown)
-    s.pick(1)
-    try await run(b) { !s.trayShown }
-    s.trayPointer(.stack, inside: true)
-    try await run(b) { s.trayShown }
-    s.trayPointer(.stack, inside: false)
-    s.trayDragging = true
-    try await Task.sleep(nanoseconds: 500_000_000)
-    #expect(s.trayShown)
-    s.trayDragging = false
-    try await run(b) { !s.trayShown }
+    s.largeCapture = 1
+    s.clickedOutside()
+    #expect(!s.trayShown && s.largeCapture == nil && s.picked == [1] && s.trayMonitors.isEmpty)
+    s.discard()
+  }
+  @Test func theStripIsAsWideAsItNeeds() async throws {
+    let b = try bench(), s = b.s
+    defer { b.end() }
+    try await dictate(b)
+    var widths = [CGFloat]()
+    for count in 1...9 {
+      s.captured.append(Captured(number: count, kind: .screen, start: 0))
+      widths.append(SpaceBox.fit(s).width)
+    }
+    // Two need no more than the buttons, and seven tiles are as wide as it gets.
+    #expect(widths[0] == widths[1] && widths[1] < 520)
+    #expect(widths[6] == SpaceBox.most && widths[8] == SpaceBox.most && widths == widths.sorted())
+    #expect(!SpaceBox.fit(s).hint)
+    s.captured = Array(s.captured.prefix(2))
+    #expect(!SpaceBox.fit(s).names)
+    s.clickStack()
+    #expect(WidgetSize.of(s).width < SpaceBox.most)
+    // What it has to say still fits.
+    let usual = SpaceBox.fit(s).width
+    s.note("Pictures and videos need Screen Recording")
+    #expect(SpaceBox.fit(s).width > usual)
     s.discard()
   }
 
@@ -221,29 +234,34 @@ import Testing
     try await pause()
     #expect(pictures == 1 && !keys.highlighting)
   }
-  @Test func twoTapsDoNotLeaveHighlightingOn() async throws {
+  @Test func twoTapsDoNotSwitchHighlighting() async throws {
     let b = try bench(), s = b.s
     defer { b.end() }
     try await dictate(b)
-    (s.keys.highlightKey, s.keys.hidesKeys) = (BindingKey(4), { false })
-    taps(s.keys)
-    try await pause()
-    s.followHighlight()
-    #expect(!s.highlightHeld)
+    for on in [false, true] {
+      if on { s.clickHighlight() }
+      (s.keys.highlightKey, s.keys.hidesKeys) = (BindingKey(4), { false })
+      taps(s.keys)
+      try await pause()
+      s.followHighlight()
+      #expect(s.highlightOn == on && !s.highlightHeld && s.highlights == on)
+    }
     s.discard()
   }
 
   // MARK: The pill
 
-  @Test func withTheKeyHeldThePillSaysWhatToDoUntilTheFirstCircle() async throws {
+  @Test func afterAClickAtRestThePillSaysWhatToDoUntilTheFirstCircle() async throws {
     let b = try TakeBench(), s = b.s
-    s.act(.lock)
-    #expect(s.circlePrompt == nil && WidgetSize.of(s).height == 48)
-    s.holdHighlight()
+    s.clickHighlight()
     #expect(s.circlePrompt == "Draw a circle around something")
-    #expect(WidgetSize.of(s).height == 48 + SmallNote.height + 6)
+    #expect(WidgetSize.of(s).height == 48 + SmallNote.height + 6 + KeysLine.room)
     #expect(try b.circle() == 1)
     #expect(s.circlePrompt == nil)
+    s.discard()
+    // Not without highlighting.
+    s.act(.lock)
+    #expect(s.circlePrompt == nil && WidgetSize.of(s).height == 48 + KeysLine.room)
     s.discard()
     await b.end()
   }
@@ -251,12 +269,13 @@ import Testing
     let b = try bench(), s = b.s
     defer { b.end() }
     try await dictate(b)
+    s.clickHighlight()
     s.quickPicture()
     #expect(s.showsStack && s.takesPictures)
     let pill = RecordingPill.width(s), room = RecordingPill.room(s)
     #expect(pill <= room && room < 420)
     // The stack ends one gap before the pill begins.
-    #expect(WidgetSize.of(s).width >= room + 2 * (CaptureStack.gap + CaptureStack.width))
+    #expect(WidgetSize.of(s).width >= room + 2 * (HighlightCircle.gap + CaptureStack.width))
     s.discard()
   }
 
@@ -287,8 +306,9 @@ import Testing
     try await run(b) { s.snapState == .off && s.captured.allSatisfy { $0.url != nil } }
     #expect(s.phase == .recording && s.captured.count == 3 && s.showsStack)
     s.discard()
-    try await run(b) { seen.drops == 1 }
-    #expect(s.lastTake.count == 3)
+    // Three were saved: they stay over the bar, and the shelf does not drop as well.
+    try await run(b) { s.kept != nil }
+    #expect(s.lastTake.count == 3 && s.kept?.snaps.count == 3 && seen.drops == 0)
   }
   @Test func theStacksPicturesPasteAsPictures() async throws {
     let b = try bench(), s = b.s
@@ -386,8 +406,8 @@ import Testing
     s.quickPicture()
     try await run(b) { s.captured.allSatisfy { $0.url != nil } }
     s.discard()
-    try await run(b) { seen.drops == 1 }
-    #expect(s.lastTake.count == 2)
+    try await run(b) { s.kept != nil }
+    #expect(s.lastTake.count == 2 && seen.drops == 0)
     // A video counts, with the pictures taken while it ran, and comes first.
     s.record()
     try await run(b) { s.snapFilmRunning }
@@ -396,8 +416,81 @@ import Testing
     try await run(b) { s.captured.first?.url != nil }
     #expect(s.showsStack)
     s.finishSnap()
-    try await run(b) { seen.drops == 2 }
-    #expect(s.lastTake.map(\.kind) == [.video, .picture] && s.captured.isEmpty)
+    try await run(b) { s.kept != nil }
+    #expect(s.lastTake.map(\.kind) == [.video, .picture] && s.captured.isEmpty && seen.drops == 0)
+  }
+  /// Two or more stay over the resting bar, to be kept or thrown away in one go.
+  @Test func whatWasSavedCanBeDeletedAfterwardsAndBroughtBack() async throws {
+    let b = try bench(), s = b.s
+    defer { b.end() }
+    func record(_ count: Int) async throws {
+      try await dictate(b)
+      for _ in 0..<count { s.quickPicture() }
+      try await run(b) { s.captured.count == count && s.captured.allSatisfy { $0.url != nil } }
+      s.discard()
+    }
+    func shows() -> Bool { WidgetSize.shows(s) == .kept }
+    // One is not worth asking about.
+    try await record(1)
+    try await run(b) { s.lastTake.count == 1 }
+    #expect(s.kept == nil)
+    try await record(3)
+    try await run(b) { s.kept != nil }
+    s.dismissReceipt()
+    let files = s.kept!.snaps.map(\.url)
+    func there() -> [Bool] { files.map { FileManager.default.fileExists(atPath: $0.path) } }
+    #expect(shows() && there() == [true, true, true])
+    try drawn(Indicator(s: s), WidgetSize.of(s), "after-the-end")
+    // It stays under the pointer, and leaves by itself without it, with everything kept.
+    s.keptPointer(inside: true)
+    s.kept?.until = s.uptime - 1
+    s.tick(interactive: false)
+    #expect(shows())
+    s.keptPointer(inside: false)
+    #expect(s.kept!.until > s.uptime + 7)
+    s.kept?.until = s.uptime - 1
+    s.tick(interactive: false)
+    #expect(s.kept == nil && there() == [true, true, true])
+    // Two picked go, one stays, and Undo brings both back.
+    #expect(s.offerKept(s.lastTake, of: s.recordings))
+    s.pickKept(files[0].path)
+    s.pickKept(files[2].path)
+    try drawn(Indicator(s: s), WidgetSize.of(s), "after-the-end-two-picked")
+    s.deleteKept()
+    #expect(there() == [false, true, false] && s.kept?.gone.count == 2 && s.lastTake.count == 1 && shows())
+    try drawn(Indicator(s: s), WidgetSize.of(s), "after-deleting")
+    s.undoKept()
+    #expect(there() == [true, true, true] && s.kept == nil && s.snaps.snaps.count == 4)
+    // All of them.
+    #expect(s.offerKept(files.compactMap(s.snap(at:)), of: s.recordings))
+    s.deleteKept()
+    #expect(there() == [false, false, false])
+    s.kept?.until = s.uptime - 1
+    s.tick(interactive: false)
+    #expect(s.kept == nil && there() == [false, false, false])
+    // Keep folds it at once, and so does the next recording.
+    try await record(2)
+    try await run(b) { s.kept != nil }
+    s.keepAll()
+    #expect(s.kept == nil)
+    try await record(2)
+    try await run(b) { s.kept != nil }
+    let saved = s.kept!.snaps.map(\.url)
+    try await dictate(b)
+    #expect(s.kept == nil && saved.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
+    s.discard()
+  }
+  @Test func escapeKeepsThemAndDoesNothingElse() async throws {
+    let keys = Keys()
+    var offered = true, kept = 0, actions = 0
+    keys.offersKeep = { offered }
+    keys.onKeep = { kept += 1 }
+    keys.onAction = { _ in actions += 1 }
+    #expect(keys.route(.down(53, 0, false)) && keys.route(.up(53)))
+    try await pause()
+    #expect(kept == 1 && actions == 0)
+    offered = false
+    #expect(!keys.route(.down(53, 0, false)) && !keys.route(.up(53)))
   }
   @Test func itDoesNotDropWithTheSettingOffOrOverTheNextRecording() async throws {
     let seen = Seen()

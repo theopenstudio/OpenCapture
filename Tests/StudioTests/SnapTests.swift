@@ -65,11 +65,19 @@ import Testing
     (before, self.url) = (self.url, url)
   }
   var looks: (@MainActor (CGImage) -> Void)?
-  func look(_ show: (@MainActor (CGImage) -> Void)?) { looks = show }
+  var lookEvery = 0.0
+  func look(_ show: (@MainActor (CGImage) -> Void)?, every: Double) { (looks, lookEvery) = (show, every) }
   var safely = 0
   func writeSafely() { safely += 1 }
   var face: FaceOverlay?
   func use(_ face: FaceOverlay?) { self.face = face }
+  /// What the running recording was told about you, and whether it cannot draw you in.
+  var later: FaceFeed?, shows = [Bool](), faceless = false
+  func mayShowFace(_ feed: FaceFeed) { later = feed }
+  func showFace(_ on: Bool) async throws {
+    if faceless { throw Issue("No") }
+    shows.append(on)
+  }
   func stop() async throws {
     stopped += 1
     if breaks { throw Issue("No") }
@@ -281,7 +289,7 @@ func snapImage(_ width: Int = 60, _ height: Int = 40) -> CGImage {
     b.s.promptTarget = { target }
     b.s.screenLimit = 0.05
     b.s.takePicture = { _ in throw Issue("No") }
-    b.s.highlightHeld = true
+    b.s.highlightOn = true
     b.s.phase = .recording
     var finder = LoopFinder(), found: LoopFinder.Loop?
     for i in 0...60 where found == nil {

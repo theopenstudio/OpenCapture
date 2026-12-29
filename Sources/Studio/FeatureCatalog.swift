@@ -125,7 +125,7 @@ enum FeatureCatalog {
         "It works while you dictate. The same recording goes on with the new microphone.",
         "The choice is only for OpenCapture. Your Mac's sound input stays as it is.",
         "If the one you chose is unplugged, the Mac's is used until it is back.",
-        "A video keeps the microphone and camera it started with.",
+        "A video keeps the microphone it started with. The camera can be changed while it records, with the arrow beside your face button.",
         "Both are also in the small settings of the widget, and in **Settings → General** and **Settings → Screen Snap**.",
       ],
       intents: [
@@ -197,11 +197,14 @@ enum FeatureCatalog {
       summary:
         "Record with {dictate} or {record}. While you do, hold {highlight} and draw a circle around something with the pointer. No clicking. Let go of {highlight} and the line is gone.",
       highlights: [
-        "Until the first circle, a small line over the pill says to draw one.",
-        "A green line follows the pointer, so you see what you draw. Come back near the start and the circle closes by itself.",
+        "The circle beside the widget does it without holding a key. At rest, one click starts hands-free **Speech** with highlighting on, and a small line over the pill says to draw a circle until you do. During a recording it switches highlighting on or off. It is off again when the recording ends.",
+        "With an add-on that takes jobs, a click on the circle at rest, or ⌃⇧Space, turns taking jobs on: it listens until you turn it off, and each pause hands your words to the add-on. Holding {highlight} still highlights.",
+        "A green line follows the pointer, so you see what you draw. Come back near the start and the circle closes by itself. Circles, ovals and boxes count, however sloppy. A zigzag, an arrow or a wedge does not.",
+        "Circle the same thing again and it stays one picture, with its number at both places in your words. If the screen there has changed, or you circle something small inside a large circle, that is a new picture.",
         "In a dictation each circle gets a number and becomes a picture next to the words you were saying. In a video of the screen the line is in the video. A video of one window cannot have it.",
-        "{highlight} types nothing and keeps its own job in the app you are in: a capital letter, an arrow or a click with it down goes there and draws nothing. Choose another key next to **Highlight** in **Settings → Shortcuts**.",
+        "{highlight} types nothing and keeps its own job in the app you are in: a capital letter or an arrow with it down goes there and draws nothing. A click or a scroll goes there too, and you can go on circling. Dragging draws nothing. Choose another key next to **Highlight** in **Settings → Shortcuts**.",
         "A note under the pointer reminds you of the key. Turn it off with **Show the key under the pointer** in **Settings → Highlight**.",
+        "While you record, a small sound wave sits under the pointer and moves with your voice, with a red dot before it while a video records. It is never in a video or a picture. Turn it off with **Show the sound wave under the pointer** in **Settings → Highlight**.",
         "Pictures need **Screen Recording**. Without it, your words are still kept.",
       ],
       intents: ["circle", "draw on screen", "highlight something", "green line", "numbered pictures", "annotate a video"],
@@ -224,12 +227,13 @@ enum FeatureCatalog {
     Feature(
       slug: "capture-session", topic: .magic, title: "Take pictures and videos while you talk",
       summary:
-        "Start hands-free **Speech** with {lock} and keep talking. Press ⌃⇧A for an area, ⌃⇧W for the window under the pointer or ⌃⇧S for the whole screen. Add ⌘ for a video. When you finish, it is all one prompt.",
+        "Click the circle beside the widget: it turns green and hands-free **Speech** starts. Keep talking. Press ⌃⇧A for an area, ⌃⇧W for the window under the pointer or ⌃⇧S for the whole screen. Add ⌘ for a video. When you finish, it is all one prompt.",
       highlights: [
         "In any hands-free dictation the same keys work from the start.",
-        "What you capture is a small stack beside the recording pill. Rest the pointer on it for all of it, or click it to keep it open.",
+        "What you capture is a small stack beside the recording pill. Click it for all of it, where the live preview is. Click it again, or anywhere else, to close it.",
         "Click to choose several, then **Paste**, **Copy** or drag them into any app. Recording goes on.",
-        "To finish a video, press its keys again or click the open eyes that are lit in the pill.",
+        "**Delete all**, or **Delete 2** with two chosen, moves them to the Trash. **Undo** over the pill brings them back.",
+        "To finish a video and go on talking, press its ⌃⇧ keys again or click the open eyes that are lit in the pill. {record} ends the whole recording.",
         "Pictures and videos are saved in the **Drive** at once, also if you cancel.",
       ],
       intents: [
@@ -286,7 +290,7 @@ enum FeatureCatalog {
         "Move the pointer to another display and rest it there, and the same video goes on with that display.",
         "Either of the two finishes a video that runs, however it was started.",
         "Or click **Screen** in the widget, the menu bar or on **Home**.",
-        "While you speak, {record} adds the screen to what you are saying, and stops it again.",
+        "While you speak, {record} adds the screen to what you are saying. Pressed again, it finishes it all.",
         "Change both under **Settings → Shortcuts**.",
       ],
       intents: [
@@ -328,9 +332,10 @@ enum FeatureCatalog {
     Feature(
       slug: "add-screen", topic: .snap, title: "Add your screen while you talk",
       summary:
-        "While you speak, click the closed eyes in the recording pill or press {record}. They open, and the display under the pointer is recorded too. Do it again and the screen stops, while your voice goes on.",
+        "While you speak, click the closed eyes in the recording pill or press {record}. They open, and the display under the pointer is recorded too. Click the eyes again and the screen stops, while your voice goes on. {record} then ends the whole recording.",
       highlights: [
         "As often as you like, in one recording. Your voice has no gaps.",
+        "While the screen is recorded, {record} finishes your voice and the screen together, as the checkmark does. A line under the pill says which keys end it.",
         "The left of the pill shows what is being recorded now: your voice, or your voice and the screen.",
         "It works for a recording that began with **Screen** too, when **Record my voice in videos** is on.",
         "When you finish it is one prompt: your words in order, with a mark where each video began. The videos are in the **Drive** too.",
@@ -347,32 +352,32 @@ enum FeatureCatalog {
         "While you record anything, tap {highlight} twice quickly. A picture of the display under the pointer is taken.",
       highlights: [
         "In a dictation the picture joins your words. In a video it is saved and the video goes on.",
-        "The camera in the recording pill does the same.",
+        "The picture button in the recording pill does the same.",
         "A capital letter, or a click or an arrow with {highlight} down, never takes one.",
         "Holding {highlight} still highlights.",
         "A picture or video key pressed while your last words are still being written runs as soon as they are done.",
       ],
       intents: ["double tap", "quick picture", "screenshot while talking", "camera button", "shift twice"],
-      since: "1.37.0", icon: .symbol("camera"), destination: .settings, section: "Highlight"),
+      since: "1.37.0", icon: .symbol("photo"), destination: .settings, section: "Highlight"),
     Feature(
       slug: "snap-during-video", topic: .snap, title: "Take a picture while you record",
       summary:
-        "While a video records, press {snap} or click the camera in the pill. A picture of the display under the pointer is saved, and the video goes on.",
+        "While a video records, press {snap} or click the picture button in the pill. A picture of the display under the pointer is saved, and the video goes on.",
       highlights: [
         "Tapping {highlight} twice takes one too.",
         "Take as many as you like. Each one is an ordinary snap.",
         "**Picture saved** shows over the pill.",
       ],
       intents: ["screenshot while recording", "photo during video", "picture in a recording"],
-      since: "1.23.0", icon: .symbol("camera"), destination: .settings, section: "Screen Snap"),
+      since: "1.23.0", icon: .symbol("photo"), destination: .settings, section: "Screen Snap"),
     Feature(
       slug: "snap-preview", topic: .snap, title: "See what is being recorded",
       summary:
-        "While a video records, rest the pointer on the pill. A small live picture of the video opens above it, and closes when you leave.",
+        "While a video records, the top of a live picture looks out over the pill. Rest the pointer on it or on the pill, or click it, and it grows. Leave, and it goes back.",
       highlights: [
-        "Click the picture, or press {preview}, to keep it open. Do it again to hide it.",
+        "Click the grown picture, or press {preview}, to pin it open. Do it again to let it go back.",
         "Next time it is as you left it.",
-        "It is never in the video, and nothing is drawn for it while it is hidden.",
+        "While only its top shows, it is redrawn less often. It is never in the video.",
       ],
       intents: ["live preview", "what am I recording", "check my face", "monitor the recording"],
       since: "1.29.0", icon: .symbol("eye"), destination: .settings, section: "Screen Snap"),
@@ -422,9 +427,11 @@ enum FeatureCatalog {
         "Press {recordFace} and the screen records with your face in a round bubble. Drag it where you want it, also while recording.",
       highlights: [
         "**Show my face in videos** in **Settings → Screen Snap** is for videos you start in the {snap} picker. The two record shortcuts decide for themselves.",
+        "While the screen records, click the person button in the pill to show your live face in the bottom right corner, or where you left it. Click again to hide it. The video goes on.",
+        "The small arrow beside it picks the camera. It takes the one you chose, else the Mac's, else any that is connected.",
         "{recordFace} is for one video only. The next one is as you had it.",
         "It works for an area, a window and the whole screen. In a window video the bubble sits inside the window.",
-        "The camera is on only while such a video is set up or recorded, and you are mirrored, as on screen.",
+        "The camera is on only while your face is set up or in a video, and you are mirrored, as on screen.",
         "Without a camera, or with it unplugged or not allowed, the screen is still recorded and OpenCapture says so.",
         "It needs **Camera** permission, asked when you first turn it on. The picture stays on this Mac.",
       ],
@@ -579,9 +586,11 @@ enum FeatureCatalog {
         "Rest the pointer on the camera at the top of your screen. Pinned and recent snaps drop down. Drag one into any app.",
       highlights: [
         "The number of captures shows at the top: a small pill on a display without a camera housing, or just under the camera. With nothing on the shelf there is no number.",
-        "Rest the pointer on a capture and click **Archive** to take it off the shelf, or click **Clear** for everything. **Undo** brings them back. No file is moved or deleted.",
+        "Rest the pointer on a capture and click **Archive** to take it off the shelf, or click **Clear** for everything. No file is moved or deleted.",
+        "Under the large preview, **Archive** and **Toss** go straight on to the next capture, so you can clear many with the pointer in one place. **Undo** at the top brings the whole run back.",
         "A video plays when the pointer rests on it, with buttons to mute it and open it large. It is silent while you record. With Reduce Motion, click **Play**.",
-        "After a recording that captured something, it drops down by itself and shows what was saved. **Last recording** and **All** switch between the two. Turn that off with **Drop the shelf after a recording** in **Settings → Screen Snap**.",
+        "After a recording that saved two or more captures, a small space over the pill says how many, with **Delete** and **Keep**. Doing nothing keeps them, and **Undo** brings deleted ones back.",
+        "After other recordings that captured something, it drops down by itself and shows what was saved. **Last recording** and **All** switch between the two. Turn that off with **Drop the shelf after a recording** in **Settings → Screen Snap**.",
         "It also opens while you record.",
         "Turn it off with **Show snaps under the camera** in **Settings → Screen Snap**.",
       ],
@@ -658,7 +667,7 @@ enum FeatureCatalog {
     Feature(
       slug: "widget", topic: .app, title: "Start anything from the widget",
       summary:
-        "Rest the pointer on the small bar above the Dock. It opens with **Speech**, **Screen** and **Settings**. Click one to start.",
+        "Rest the pointer on the small bar above the Dock. It opens with **Speech**, **Screen** and **Settings**, and the highlight circle beside them. Click one to start. The circle starts **Speech** with highlighting on.",
       highlights: [
         "The name of each icon and your keys for it show above it.",
         "**Screen** records the display the pointer is on, right away. Click the checkmark or press {record} to finish.",
@@ -891,7 +900,7 @@ extension WidgetTip {
     case .speech: return "hands-free"
     case .snap: return "snap-record"
     case .settings: return "quick-settings"
-    case .addOn: return "widget"
+    case .highlight: return "circle-things"
     }
   }
 }

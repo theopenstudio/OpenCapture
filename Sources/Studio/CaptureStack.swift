@@ -1,49 +1,44 @@
 import DictationCore
 import SwiftUI
 
-/// The parts the pointer can rest on to keep the tray open.
-enum TrayPart { case stack, tray }
-
-/// While a recording runs, what it captured is one small stack at the pill. The pointer on it opens
-/// the whole tray above the pill, which closes again once the pointer is gone.
+/// While a recording runs, what it captured is one small stack at the pill. A click on it opens the
+/// whole strip above the pill, where the live preview is. Another click, or a click anywhere else,
+/// closes it again.
 extension Studio {
   var showsStack: Bool {
     !captured.isEmpty && !cancelling
       && (phase == .recording || phase == .paused || snapState == .filming)
   }
   var trayShown: Bool { trayOpen && showsStack }
-  func trayPointer(_ part: TrayPart, inside: Bool) {
-    if inside { trayParts.insert(part) } else { trayParts.remove(part) }
-    trayHover.pointer(inside: !trayParts.isEmpty, at: uptime)
-    followTray()
-  }
   func clickStack() {
-    trayHover.click()
-    followTray()
+    guard showsStack else { return }
+    trayOpen.toggle()
   }
-  /// Opens or closes what is due, and comes back when something else will be.
-  func followTray() {
-    trayWork?.cancel()
-    trayWork = nil
-    trayHover.look(at: uptime, held: trayDragging || !picked.isEmpty)
-    if trayOpen != trayHover.isOpen {
-      trayOpen = trayHover.isOpen
-      if !trayOpen { largeCapture = nil }
-    }
-    guard let due = trayHover.due else { return }
-    let work = DispatchWorkItem { [weak self] in self?.followTray() }
-    trayWork = work
-    DispatchQueue.main.asyncAfter(deadline: .now() + max(0.01, due - uptime), execute: work)
+  /// A click that was not in the widget.
+  func clickedOutside() {
+    trayOpen = false
   }
   /// Small again, as every recording begins.
   func closeTray() {
-    trayWork?.cancel()
-    trayWork = nil
-    trayHover = TrayHover()
-    trayParts = []
-    trayDragging = false
     trayOpen = false
     largeCapture = nil
+  }
+  /// Watches for clicks elsewhere only while the strip is open. A drag out of it presses nothing
+  /// outside, so it goes on. Clicks on the widget itself leave it open.
+  func watchOutside(_ on: Bool) {
+    trayMonitors.forEach(NSEvent.removeMonitor)
+    trayMonitors = []
+    guard on else { return }
+    let presses: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+    // Clicks in other apps, and then in our own other windows.
+    let others = NSEvent.addGlobalMonitorForEvents(matching: presses) { [weak self] _ in
+      MainActor.assumeIsolated { self?.clickedOutside() }
+    }
+    let ours = NSEvent.addLocalMonitorForEvents(matching: presses) { [weak self] event in
+      MainActor.assumeIsolated { if !(event.window is DockPanel) { self?.clickedOutside() } }
+      return event
+    }
+    trayMonitors = [others, ours].compactMap { $0 }
   }
   /// What the camera in the pill does, with the two taps that do the same.
   var cameraTip: Tip {
@@ -54,24 +49,11 @@ extension Studio {
   }
 }
 
-extension View {
-  /// What the recording captured sits at the left of the pill, no taller than the pill.
-  func withCaptureStack(_ s: Studio) -> some View {
-    overlay(alignment: .leading) {
-      if s.showsStack {
-        // The pill keeps room at its left for the eyes while they are closed.
-        CaptureStack(s: s).offset(
-          x: RecordingPill.room(s) - RecordingPill.width(s) - CaptureStack.gap - CaptureStack.width)
-      }
-    }
-  }
-}
-
 /// The last thing captured, as a tiny picture with a count. No taller than the pill.
 struct CaptureStack: View {
   @ObservedObject var s: Studio
   @Environment(\.accessibilityReduceMotion) private var still
-  static let width: CGFloat = 60, height: CGFloat = 40, gap: CGFloat = 6
+  static let width: CGFloat = 60, height: CGFloat = 40
   static let picture = CGSize(width: 40, height: 28)
   var body: some View {
     let count = s.captured.count, last = s.captured.last
@@ -101,8 +83,6 @@ struct CaptureStack: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .pointerWatched { s.trayPointer(.stack, inside: $0) }
-    .onDisappear { s.trayPointer(.stack, inside: false) }
     .accessibilityLabel(count == 1 ? "1 capture" : "\(count) captures")
     .accessibilityHint(s.trayOpen ? "Closes them" : "Shows them")
   }

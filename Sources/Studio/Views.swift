@@ -65,11 +65,12 @@ struct StudioView: View {
       HStack(spacing: 8) {
         BrandMark()
         Text(BrandMark.name).font(.system(size: 13, weight: .semibold))
+        Text(BrandMark.line).font(.system(size: 12)).foregroundStyle(muted)
         Spacer()
       }.padding(.leading, 86).accessibilityElement(children: .combine)
       GeometryReader { box in
         // In the middle, unless that is where the name is.
-        let x = max(200, (box.size.width - SearchBar.width) / 2)
+        let x = max(246, (box.size.width - SearchBar.width) / 2)
         SearchBar(open: $searching).frame(width: min(SearchBar.width, box.size.width - x - 16))
           .offset(x: x, y: (Self.bar - 30) / 2)
       }

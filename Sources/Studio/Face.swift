@@ -84,8 +84,10 @@ final class FaceFeed: @unchecked Sendable {
 
 /// A camera. The real one is `FaceCamera`; tests use one that only pretends.
 @MainActor protocol FaceSource: AnyObject {
-  /// Returns when the first picture is in the feed.
-  func start(into feed: FaceFeed) async throws
+  /// Returns when the first picture is in the feed. `lost` are cameras that stopped giving pictures.
+  func start(into feed: FaceFeed, without lost: Set<String>) async throws
+  /// The camera in use. Nil while off.
+  var camera: String? { get }
   /// Off at once, also while it is still starting.
   func stop()
   /// Your own picture, mirrored, for the bubble on screen. Nil while off.

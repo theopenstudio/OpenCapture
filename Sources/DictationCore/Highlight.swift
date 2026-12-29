@@ -41,10 +41,12 @@ public struct HighlightHold {
         counts = recording
       }
       mods = next
-    // Typing, ⇧ and an arrow or ⇧click are for the app in front, until the key comes up.
+    // Typing and ⇧ with an arrow are for the app in front, until the key comes up.
     case .down: if was, !keeps { spent = true }
-    case .pointer: if was { spent = true }
-    case .down, .up: break
+    // A click or a scroll goes to the app in front too, and highlighting goes on: people click
+    // while they show something. Before a recording it is another app's shortcut.
+    case .pointer: if was, !recording { spent = true }
+    case .up: break
     }
     let on = counts && !spent && mods & ~(key | beside) == 0
     guard on != isOn else { return nil }
@@ -112,43 +114,6 @@ public struct HighlightTaps {
   }
   private mutating func spoil() { (down, tapped) = (nil, nil) }
   public mutating func reset() { self = HighlightTaps() }
-}
-
-/// When the tray of captures opens over the small stack, and when it closes again.
-public struct TrayHover {
-  public static let opens = 0.15, closes = 0.3
-  public private(set) var isOpen = false
-  /// Clicked, so it stays until the next click.
-  public private(set) var isPinned = false
-  private var inside = false
-  /// When to look again. Nil when nothing is waiting.
-  public private(set) var due: Double?
-  public init() {}
-  public mutating func pointer(inside next: Bool, at now: Double) {
-    guard next != inside else { return }
-    inside = next
-    if next { due = isOpen ? nil : now + Self.opens } else {
-      due = isOpen && !isPinned ? now + Self.closes : nil
-    }
-  }
-  public mutating func click() {
-    isPinned.toggle()
-    isOpen = isPinned
-    due = nil
-  }
-  /// `held` while something is dragged out of it or chosen in it.
-  public mutating func look(at now: Double, held: Bool) {
-    guard let due, now >= due - 0.001 else { return }
-    if inside {
-      isOpen = true
-      self.due = nil
-    } else if held {
-      self.due = now + Self.closes
-    } else {
-      isOpen = false
-      self.due = nil
-    }
-  }
 }
 
 /// When the note about the highlight key shows: once the pointer clearly goes somewhere, until it

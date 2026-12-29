@@ -264,6 +264,13 @@ extension Studio {
     if let film = sessionFilm, film.session == sessionID, let url = snapFile {
       pictures.append(.init(number: film.number, start: film.start, end: film.start, file: url.path))
     }
+    // Numbered as the prompt would number them, with every time each one was circled.
+    pictures = pictures.map { picture in
+      var next = picture
+      next.number = circleSpots.number(picture.number)
+      next.again = circleSpots.mentions[picture.number]
+      return next
+    }
     TakeRecord(app: capturedApp, bundle: capturedBundle, folder: takeFolder?.path, pictures: pictures)
       .write(beside: file)
     recorded = file
@@ -328,25 +335,24 @@ extension Studio {
       note(!done ? "Paste stopped" : files.count == 1 ? "Pasted" : "Pasted \(files.count)")
     }
   }
-  /// Out of the session and its prompt. A snap goes to the Trash, where it can be taken back.
-  func dropCaptured(_ number: Int) {
-    guard let item = captured.first(where: { $0.number == number }), let url = item.url else { return }
-    if item.kind != .circle {
-      do {
-        if let snap = snaps.snaps.first(where: { $0.id == url.path }) {
-          try snaps.toss(snap)
-        } else {
-          _ = try snaps.trash(url)
-        }
-      } catch {
-        message = error.localizedDescription
-        return note("Could not move it to the Trash")
+  /// Out of the session and its prompt, and to the Trash, where it can be taken back. Says where
+  /// it went there.
+  @discardableResult func dropCaptured(_ number: Int) -> URL? {
+    guard let item = captured.first(where: { $0.number == number }), let url = item.url else { return nil }
+    let place: URL
+    do {
+      if let snap = snaps.snaps.first(where: { $0.id == url.path }) {
+        try snaps.toss(snap)
+        place = snaps.tossed?.trash ?? url
+      } else {
+        place = try snaps.trash(url)
       }
-      note(Self.tossed)
-    } else {
-      try? Files.fm.removeItem(at: url)
-      note("Removed")
+    } catch {
+      message = error.localizedDescription
+      note("Could not move it to the Trash")
+      return nil
     }
+    note(item.kind == .circle ? "Removed" : Self.tossed)
     dropped.insert(number)
     picked.remove(number)
     captured.removeAll { $0.number == number }
@@ -354,5 +360,6 @@ extension Studio {
     if largeCapture == number { largeCapture = nil }
     keepRecord()
     onHUD(true)
+    return place
   }
 }

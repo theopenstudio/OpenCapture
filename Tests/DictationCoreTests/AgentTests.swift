@@ -190,6 +190,88 @@ struct AgentTests {
     #expect(circle(&slow, CGPoint(x: 500, y: 500), 300, 200, seconds: 12).isEmpty)
   }
 
+  /// A made-up pointer path through these corners, a point every few units.
+  private func finds(_ corners: [(Double, Double)], bow: Double = 0) -> Int {
+    var finder = LoopFinder(), found = 0, time = 0.0
+    for (a, b) in zip(corners, corners.dropFirst()) {
+      let dx = b.0 - a.0, dy = b.1 - a.1, length = max(hypot(dx, dy), 1)
+      for i in 0..<20 {
+        let t = Double(i) / 20, out = bow * sin(t * .pi)
+        time += 0.008
+        let point = CGPoint(x: a.0 + dx * t + dy / length * out, y: a.1 + dy * t - dx / length * out)
+        if finder.add(point, at: time) != nil { found += 1 }
+      }
+    }
+    return found
+  }
+  private func traced(_ count: Int = 60, _ point: (Double) -> (Double, Double)) -> Int {
+    var finder = LoopFinder()
+    return (0...count).count {
+      let p = point(Double($0) / Double(count))
+      return finder.add(CGPoint(x: p.0.rounded(), y: p.1.rounded()), at: Double($0) / Double(count)) != nil
+    }
+  }
+  @Test func whatAPointerLeavesByMovingAroundIsNotACircle() {
+    // A zigzag back to where it began.
+    #expect(finds([(100, 100), (150, 220), (200, 120), (250, 220), (300, 100), (200, 85), (100, 100)]) == 0)
+    // An arrow: along the shaft, around the head, and back.
+    #expect(finds([(100, 200), (300, 190), (280, 140), (380, 205), (280, 270), (300, 215), (100, 205)]) == 0)
+    // Thin wedges, wide and at an angle.
+    #expect(finds([(420, 170), (420, 240), (100, 200), (420, 170)]) == 0)
+    #expect(finds([(100, 100), (330, 270), (290, 310), (100, 100)]) == 0)
+    // Two arcs that meet in points, drawn from the middle, and two lines crossing.
+    #expect(finds([(100, 160), (400, 240), (400, 160), (100, 240), (100, 160)]) == 0)
+    // A scribble through itself.
+    #expect(finds([(100, 100), (300, 220), (300, 100), (180, 230), (150, 90), (320, 170), (100, 105)]) == 0)
+  }
+  @Test func sloppyCirclesOvalsAndBoxesStillCount() {
+    // A lumpy circle, and one that is more of an egg.
+    #expect(traced { t in
+      let a = t * 2.05 * .pi, r = 90 * (1 + 0.09 * sin(3 * a) + 0.03 * sin(11 * a))
+      return (500 + r * cos(a), 400 + r * sin(a) * 0.8)
+    } == 1)
+    // Around one line of text, about 8 to 1.
+    for (rx, ry) in [(200.0, 25.0), (320, 40), (100, 14)] {
+      #expect(traced { t in (600 + rx * cos(t * 2.05 * .pi), 300 + ry * sin(t * 2.05 * .pi)) } == 1, "\(rx)")
+    }
+    // A rounded rectangle and a plain one.
+    #expect(traced(90) { t in
+      let a = t * 2.05 * .pi, x = cos(a), y = sin(a)
+      return (500 + 180 * pow(abs(x), 0.35) * (x < 0 ? -1 : 1), 400 + 70 * pow(abs(y), 0.35) * (y < 0 ? -1 : 1))
+    } == 1)
+    #expect(finds([(100, 100), (420, 104), (416, 220), (104, 216), (101, 108)]) == 1)
+  }
+  @Test func circlesAroundAboutTheSameThingAreTheSameSpot() {
+    let first = CGRect(x: 100, y: 100, width: 200, height: 120)
+    #expect(SameSpot.about(first, first.offsetBy(dx: 25, dy: 15)))
+    #expect(SameSpot.about(first, first.insetBy(dx: -20, dy: -15)))
+    // The same thing again by a hand in a hurry: further left, lower and narrower.
+    let hasty = CGRect(x: 60, y: 130, width: 190, height: 110)
+    #expect(SameSpot.about(first, hasty))
+    #expect(SameSpot.shows(first.insetBy(dx: -48, dy: -48), hasty))
+    #expect(!SameSpot.shows(first, first.offsetBy(dx: 60, dy: 0)))
+    // The button next to it.
+    #expect(!SameSpot.about(first, first.offsetBy(dx: 110, dy: 0)))
+    // Something small inside it, and something beside it.
+    #expect(!SameSpot.about(first, CGRect(x: 140, y: 130, width: 60, height: 40)))
+    #expect(!SameSpot.about(first, first.offsetBy(dx: 150, dy: 0)))
+    // Two small ones around the same middle, of unlike size.
+    let small = CGRect(x: 400, y: 400, width: 50, height: 34)
+    #expect(SameSpot.about(small, small.insetBy(dx: -28, dy: -20)))
+    #expect(!SameSpot.about(small, small.offsetBy(dx: 70, dy: 0)))
+  }
+  @Test func theSameThingTwiceWithNoWordsBetweenIsSaidOnce() {
+    let spoken = words("Make this red and then this too")
+    #expect(
+      PromptText.place("Make this red and then this too", words: spoken, circles: [(1, 0.3, 0.6), (1, 2.0, 2.3)])
+        == "Make this [image 1] red and then this [image 1] too")
+    // Both after the last word said before them, so one mark.
+    #expect(
+      PromptText.place("Look at it", words: words("Look at it"), circles: [(1, 3, 3.5), (1, 4, 4.5)])
+        == "Look at it [image 1]")
+    #expect(PromptText.place("", words: [], circles: [(1, 0, 1), (1, 1, 2), (2, 2, 3)]) == "[image 1] [image 2]")
+  }
+
   // MARK: Placing pictures
   private func words(_ text: String, every: Double = 0.4) -> [SpokenWord] {
     text.split(separator: " ").enumerated().map {

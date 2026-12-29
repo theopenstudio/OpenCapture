@@ -74,11 +74,12 @@ import Testing
     try press(s.inputMenu(.camera), "Show my face in videos")
     #expect(s.library.preferences.snapFace == true)
     #expect(ticked(s.inputMenu(.camera)).first == "Show my face in videos")
-    // A video keeps the devices it began with, and the menu says so.
+    // A video keeps the microphone it began with, and the menu says so. The camera can change.
     s.snapState = .filming
     let menu = s.inputMenu(.camera)
     #expect(menu.items.first?.isEnabled == false)
-    #expect(menu.indexOfItem(withTitle: "Starts with the next video") > 0)
+    #expect(menu.indexOfItem(withTitle: "Starts with the next video") < 0)
+    #expect(s.inputMenu(.microphone).indexOfItem(withTitle: "Starts with the next video") == 0)
     s.snapState = .off
   }
   @Test func theOtherCommandsAreStillThere() {

@@ -334,6 +334,50 @@ import Testing
     try await b.until { s.snapState == .off }
   }
 
+  @Test func theFaceButtonHoldsForTheNextPartOfTheSameRecording() async throws {
+    let b = try bench(), s = b.s, camera = FakeCamera()
+    defer { b.end() }
+    s.faceSource = camera
+    s.cameraAccess = { .authorized }
+    s.onFace = { $0 == nil ? nil : 4242 }
+    try await speak(b)
+    s.toggleEyes()
+    try await run(b) { s.snapFilmRunning }
+    s.toggleFace()
+    try await run(b) { s.faceCame }
+    age(s)
+    s.toggleEyes()
+    try await run(b) { s.snapState == .off }
+    #expect(!camera.on)
+    s.toggleEyes()
+    try await run(b) { s.snapFilmRunning && s.faceCame }
+    #expect(s.filmsFace && camera.on && b.film.face != nil)
+    // Taken out again it stays out, also after a pause and although the shortcut had asked for you.
+    s.toggleFace()
+    age(s)
+    s.act(.pause)
+    try await run(b) { s.snapState == .off }
+    s.act(.pause)
+    try await run(b) { s.snapFilmRunning }
+    #expect(!s.filmsFace && !camera.on)
+    // The key that asks for your face still does.
+    age(s)
+    s.toggleEyes()
+    try await run(b) { s.snapState == .off }
+    s.record(face: true)
+    try await run(b) { s.snapFilmRunning && s.faceCame }
+    #expect(s.filmsFace && s.library.preferences.snapFace == nil)
+    s.discard()
+    try await b.until { s.snapState == .off }
+    // The next recording starts as the setting says.
+    try await speak(b)
+    s.toggleEyes()
+    try await run(b) { s.snapFilmRunning }
+    #expect(!s.filmsFace && !camera.on && s.keptFace == nil)
+    s.discard()
+    try await b.until { s.snapState == .off }
+  }
+
   // MARK: When something fails
 
   @Test func aScreenThatDoesNotStartLeavesTheVoiceAlone() async throws {
@@ -570,11 +614,10 @@ import Testing
 
   // MARK: The keys
 
-  @Test func theScreenKeysAddItAndTakeItAway() async throws {
-    let b = try bench(), s = b.s
-    defer { b.end() }
+  /// The record keys as the keyboard sends them.
+  private func keyboard(_ b: SnapBench) -> (press: (Double) async -> Void, later: (Double) -> Void) {
+    let s = b.s, keys = s.keys
     var clock = 1000.0
-    let keys = s.keys
     s.updateAgentKey()
     keys.now = { clock }
     keys.phase = { s.phase }
@@ -584,37 +627,142 @@ import Testing
     keys.onRecord = { s.recordPressed(face: $0) }
     keys.onRecordHold = { s.recordHeld($0) }
     let chord = PressShortcut.record.standard
-    func press(_ held: Double = 0.1) async {
+    func settle() async {
+      await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+    }
+    let press: (Double) async -> Void = { held in
       _ = keys.route(.flags(chord.mods))
       #expect(keys.route(.down(chord.key!, chord.mods, false)))
-      await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+      await settle()
       clock += held
       #expect(keys.route(.up(chord.key!)))
       _ = keys.route(.flags(0))
-      await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+      await settle()
     }
+    return (press, { clock += $0 })
+  }
+  @Test func theScreenKeysAddItAndThenEndEverything() async throws {
+    let b = try bench(), s = b.s
+    defer { b.end() }
+    s.library.preferences.mode = .verbatim
+    s.listen = { _ in ("Hello there", [SpokenWord("Hello", 0, 0.1), SpokenWord("there", 0.1, 0.2)]) }
+    let keys = keyboard(b)
+    let finish = try #require(s.keys.bindings[.toggle]?.label)
     try await speak(b)
-    await press()
+    #expect(s.keysLine == "\(finish) ends the recording")
+    await keys.press(0.1)
     #expect(s.eyesOpen && s.phase == .recording)
     try await run(b) { s.snapFilmRunning }
+    let record = try #require(s.pressShortcuts[.record]?.label)
+    #expect(s.keysLine == "\(record) ends the recording")
     age(s)
-    clock += 5
-    await press()
-    #expect(!s.eyesOpen && s.phase == .recording)
-    try await run(b) { s.snapState == .off && s.captured.first?.url != nil }
-    // Held down it shows the screen for as long as it is held.
-    clock += 5
-    await press(3)
-    #expect(!s.eyesOpen && s.phase == .recording && s.captured.count == 2)
+    keys.later(5)
+    await keys.press(0.1)
+    #expect(s.phase != .recording && !s.eyesOpen)
+    try await run(b) { s.phase == .idle && s.snapState == .off && (s.shelf ?? s.shownPrompt) != nil }
+    // One result with the video in it, and nothing new began.
+    #expect((s.shelf ?? s.shownPrompt)?.shots.count == 1 && b.film.starts == 1 && s.snaps.snaps.count == 1)
+  }
+  /// Held on a voice recording, the screen is there for as long as the keys are.
+  @Test func aHoldShowsTheScreenOnlyWhileTheKeysAreDown() async throws {
+    let b = try bench(), s = b.s
+    defer { b.end() }
+    let keys = keyboard(b)
+    try await speak(b)
+    await keys.press(3)
+    #expect(!s.eyesOpen && s.phase == .recording && s.captured.count == 1)
     s.discard()
-    // While you hold to speak as well, after the first moment.
+    // While you hold to speak as well, after the first moment. Pressed again, all of it ends.
     try await b.until { s.snapState == .off && s.phase == .idle }
     s.gesture(.start)
     try await run(b) { s.elapsed > 0.2 }
-    clock += 5
-    await press()
+    #expect(s.keysLine == "Let go to finish")
+    keys.later(5)
+    await keys.press(0.1)
     #expect(s.eyesOpen && s.phase == .recording && !s.recordingLocked)
+    #expect(s.keysLine == "Let go to finish")
+    try await run(b) { s.snapFilmRunning }
+    keys.later(5)
+    await keys.press(0.1)
+    #expect(s.phase != .recording && !s.eyesOpen && b.film.starts == 2)
     s.discard()
+  }
+  /// However the recording came to have the screen.
+  @Test func theRecordKeysEndItInEveryState() async throws {
+    for state in ["added", "paused", "saving", "was a video"] {
+      let b = try bench(), s = b.s
+      defer { b.end() }
+      s.library.preferences.mode = .verbatim
+      s.listen = { _ in ("Hello there", [SpokenWord("Hello", 0, 0.1), SpokenWord("there", 0.1, 0.2)]) }
+      if state == "was a video" {
+        try await film(b)
+        age(s)
+        s.clickEyes()
+        try await run(b) { s.captured.first?.url != nil && s.elapsed > 0.8 }
+        // The voice alone: the keys add the screen.
+        s.record()
+        try await run(b) { s.snapFilmRunning }
+        age(s)
+      } else {
+        try await speak(b, 0.4)
+        s.toggleEyes()
+        try await run(b) { s.snapFilmRunning }
+        age(s)
+      }
+      if state == "paused" { s.act(.pause) }
+      if state == "saving" {
+        // The part before is still on its way to disk, and the screen already asked for again.
+        b.film.waits = true
+        s.toggleEyes()
+        s.toggleEyes()
+        #expect(s.snapState == .saving && s.eyesWaiting != nil)
+      }
+      #expect(s.eyesOpen, "\(state)")
+      let starts = b.film.starts
+      s.record()
+      #expect(s.phase != .recording && s.phase != .paused && !s.eyesOpen, "\(state)")
+      b.film.waits = false
+      try await run(b) { s.phase == .idle && s.snapState == .off && (s.shelf ?? s.shownPrompt) != nil }
+      let videos = (s.shelf ?? s.shownPrompt)?.shots.count
+      #expect(videos == (state == "was a video" ? 2 : 1) && b.film.starts == starts, "\(state)")
+    }
+  }
+  @Test func onlyTheEyesInThePillLeaveTheVoiceGoingAndTheySaySo() async throws {
+    let b = try bench(), s = b.s
+    defer { b.end() }
+    try await speak(b)
+    s.clickEyes()
+    #expect(s.eyesOpen && s.sessionNote == nil)
+    try await run(b) { s.snapFilmRunning }
+    age(s)
+    s.clickEyes()
+    #expect(!s.eyesOpen && s.phase == .recording)
+    #expect(s.sessionNote == "The screen stopped. Your voice is still recording.")
+    #expect(s.foldedNote == s.sessionNote)
+    s.discard()
+  }
+  @Test func aVideoSaysWhichKeysEndIt() async throws {
+    let b = try bench(), s = b.s
+    defer { b.end() }
+    let keys = keyboard(b)
+    #expect(s.keysLine == nil)
+    await keys.press(0.1)
+    try await run(b) { s.snapFilmRunning }
+    let record = try #require(s.pressShortcuts[.record]?.label)
+    #expect(s.keysLine == "\(record) ends the recording" && s.keysLineRoom == KeysLine.room)
+    // The person's own keys, not fixed text.
+    s.library.preferences[keysOf: .record] = BindingKey(10, 20)
+    #expect(s.keysLine == "\(BindingKey(10, 20).label) ends the recording")
+    s.library.preferences[keysOf: .record] = nil
+    // The tour has its own words.
+    s.tour = Tour(s.tourFacts, at: s.uptime)
+    #expect(s.tourShowing && s.keysLine == nil)
+    s.tour = nil
+    age(s)
+    keys.later(5)
+    await keys.press(0.1)
+    try await b.until { s.shownSnap?.kind == .video }
+    #expect(s.keysLine == nil && s.keysLineRoom == 0 && b.film.starts == 1)
   }
 
   // MARK: What comes after

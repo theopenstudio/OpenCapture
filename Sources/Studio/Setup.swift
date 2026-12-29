@@ -55,6 +55,7 @@ struct SetupView: View {
       HStack(spacing: 9) {
         BrandMark(height: 17)
         Text(BrandMark.name).font(.heading)
+        Text(BrandMark.line).foregroundStyle(muted)
         Spacer()
       }.frame(width: Self.width).accessibilityElement(children: .combine)
       Spacer(minLength: 18)

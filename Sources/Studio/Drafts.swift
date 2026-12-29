@@ -10,6 +10,8 @@ struct Draft: Codable, Identifiable, Equatable {
     var number: Int, start: Double, end: Double
     /// Where it is, when it has a place of its own. A picture or video from Screen Snap stays there.
     var file: String?
+    /// The later times the same thing was circled.
+    var again: [Mention]?
   }
   /// What it has besides words.
   var shows: String {
@@ -94,11 +96,12 @@ struct Draft: Codable, Identifiable, Equatable {
     for shot in shots {
       // One that was removed on the way is not missed.
       guard Files.fm.fileExists(atPath: shot.url.path) else { continue }
+      let again = shot.again.isEmpty ? nil : shot.again
       if !shot.isIn(own) {
         draft.pictures.append(
-          .init(number: shot.number, start: shot.start, end: shot.end, file: shot.url.path))
+          .init(number: shot.number, start: shot.start, end: shot.end, file: shot.url.path, again: again))
       } else if (try? Files.fm.moveItem(at: shot.url, to: picture(shot.number, draft))) != nil {
-        draft.pictures.append(.init(number: shot.number, start: shot.start, end: shot.end))
+        draft.pictures.append(.init(number: shot.number, start: shot.start, end: shot.end, again: again))
       }
     }
     try? write(draft)
@@ -241,9 +244,11 @@ extension Studio {
         if let record {
           let shots = record.pictures.compactMap { picture -> Shot? in
             guard let file = picture.file, Files.fm.fileExists(atPath: file) else { return nil }
-            return Shot(
+            var shot = Shot(
               number: picture.number, url: URL(fileURLWithPath: file), start: picture.start,
               end: picture.end)
+            shot.again = picture.again ?? []
+            return shot
           }
           let own = record.folder.map { URL(fileURLWithPath: $0, isDirectory: true) }
           drafts.add(shots, to: draft.id, from: own)

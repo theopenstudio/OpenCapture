@@ -13,8 +13,10 @@ struct SnapActions: View {
   var keeps: Bool
   /// Told what was copied, where no result card says so.
   var copied: (String) -> Void
+  /// On the shelf there is Archive too, and both leave the list at once.
+  var shelf: ShelfRemoval?
   init(
-    s: Studio, snap: Snap, compact: Bool = false, keeps: Bool = true,
+    s: Studio, snap: Snap, compact: Bool = false, keeps: Bool = true, shelf: ShelfRemoval? = nil,
     copied: @escaping (String) -> Void = { _ in }
   ) {
     self.s = s
@@ -23,6 +25,7 @@ struct SnapActions: View {
     self.compact = compact
     self.keeps = keeps
     self.copied = copied
+    self.shelf = shelf
   }
   private var pinned: Bool { store.snaps.first { $0.id == snap.id }?.pinned ?? snap.pinned }
   var body: some View {
@@ -36,12 +39,20 @@ struct SnapActions: View {
       action("Path", "link", "Copy where the file is") {
         if s.copyPath(snap) { copied("Path copied") }
       }
-      if keeps {
-        action(
-          pinned ? "Unpin" : "Pin", pinned ? "pin.fill" : "pin",
-          pinned ? "Unpin" : "Pin it, to find it fast", on: pinned
-        ) { s.pinSnap(snap, !pinned) }
-        action("Toss", "trash", "Move to the Trash") { s.tossSnap(snap) }
+      // The shelf keeps the room, so Copy and Path never move under the pointer.
+      if keeps || shelf != nil {
+        Group {
+          action(
+            pinned ? "Unpin" : "Pin", pinned ? "pin.fill" : "pin",
+            pinned ? "Unpin" : "Pin it, to find it fast", on: pinned
+          ) { s.pinSnap(snap, !pinned) }
+          if let shelf {
+            action("Archive", "archivebox", ShelfRemoval.archiveHelp, shelf.archive)
+          }
+          action("Toss", "trash", "Move to the Trash") {
+            if let shelf { shelf.trash() } else { s.tossSnap(snap) }
+          }
+        }.opacity(keeps ? 1 : 0).disabled(!keeps).accessibilityHidden(!keeps)
       }
     }.buttonStyle(.plain)
   }

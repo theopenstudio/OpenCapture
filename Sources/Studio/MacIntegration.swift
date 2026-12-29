@@ -345,12 +345,17 @@ final class Keys {
   /// They can also be held. This follows a press that `onRecord` was told about.
   var onRecordHold: (RecordHold.Effect) -> Void = { _ in }
   private var recordHold = RecordHold()
+  /// A record key is down, and letting it go after a moment still ends what it began.
+  var holdsRecordKeys: Bool { recordHold.held != nil }
   /// Whether a key is down right now, for when the events about it were missed.
   var isKeyDown: (Int) -> Bool = { CGEventSource.keyState(.combinedSessionState, key: CGKeyCode($0)) }
   /// Shows or hides the preview. Other apps keep these keys while no video records.
   var previewKey: BindingKey?
   var filming: () -> Bool = { false }
   var onPreview: () -> Void = {}
+  /// What was just saved is on offer to be deleted. Escape keeps it, and does nothing else.
+  var offersKeep: () -> Bool = { false }
+  var onKeep: () -> Void = {}
   /// A new recording still offers an area or a window. Any key means the whole screen, and does what
   /// it always does. Only Escape does nothing else then.
   var choosing: () -> Bool = { false }
@@ -372,9 +377,12 @@ final class Keys {
     CGMouseButton(rawValue: UInt32($0)).map { CGEventSource.buttonState(.combinedSessionState, button: $0) }
       ?? false
   }
+  /// Turns jobs on and off. Nil without an add-on that takes them, so other apps keep the keys.
+  var jobKey: BindingKey?
+  var onJob: () -> Void = {}
   private var snapHeld: Int?
   private var pressKeys: [BindingKey] {
-    [snapKey, recordKey, recordFaceKey, sendKey, previewKey].compactMap { $0 }
+    [snapKey, recordKey, recordFaceKey, sendKey, previewKey, jobKey].compactMap { $0 }
   }
   /// The modifiers last reported on their own. Some mouse software posts a key with its
   /// modifiers and never reports them.
@@ -689,11 +697,13 @@ final class Keys {
         ? nil
         : chord == snapKey
           ? { self.onSnap() }
-          : chord == sendKey
+          : chord == jobKey
+            ? { self.onJob() }
+            : chord == sendKey
             ? { self.onSend() }
             : chord == recordKey
               ? { self.onRecord(false) } : chord == recordFaceKey ? { self.onRecord(true) } : nil
-      let records = chord != snapKey && chord != sendKey
+      let records = chord != snapKey && chord != sendKey && chord != jobKey
       guard let press else {
         if key == snapHeld { snapHeld = nil }  // Its release was never seen.
         return false
@@ -702,6 +712,11 @@ final class Keys {
       passBy(input)
       if inSession {
         if records { recordHold.press(chord, at: time) }
+        DispatchQueue.main.async { press() }
+        return true
+      }
+      // It starts no take, so it does not wait for one.
+      if chord == jobKey {
         DispatchQueue.main.async { press() }
         return true
       }
@@ -794,6 +809,14 @@ final class Keys {
     case .down(let key, _, true): return key == choiceKey
     case .down(let key, let mods, false):
       choiceKey = nil
+      if learn == nil, offersKeep() {
+        let own = BindingKey(mods, key)
+        if own == .escape || own == bindings[.cancel] {
+          DispatchQueue.main.async { self.onKeep() }
+          choiceKey = key
+          return true
+        }
+      }
       guard learn == nil, choosing() else { return false }
       DispatchQueue.main.async { self.onChoosing() }
       // With the record keys still down, their modifiers are too.
@@ -867,7 +890,7 @@ final class Keys {
     systemChords.register(
       SecureInputChords.needed(
         phase: phase(), holding: usesHold, bindings: bindings, agent: agentKey, snap: snapKey,
-        record: [recordKey, recordFaceKey, filming() ? previewKey : nil].compactMap { $0 },
+        record: [recordKey, recordFaceKey, jobKey, filming() ? previewKey : nil].compactMap { $0 },
         send: sendKey, session: sessionOn(), changing: changing()))
   }
   func stop() {

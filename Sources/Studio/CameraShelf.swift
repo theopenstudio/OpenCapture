@@ -446,6 +446,10 @@ struct ShelfDrop: View {
   @ViewState private var picked: String?
   /// The thumbnail the pointer is on.
   @ViewState private var over: String?
+  /// The choice between the last recording and all of them was there, so it stays.
+  @ViewState private var chose: Bool
+  /// Goes up when the last thumbnail of the strip left, which may move the one before it.
+  @ViewState private var looks = 0
   @ObservedObject private var player: ShelfPlayer
 
   init(
@@ -456,6 +460,7 @@ struct ShelfDrop: View {
     player = s.shelfPlayer
     _over = ViewState(initialValue: over)
     _filter = ViewState(initialValue: filter)
+    _chose = ViewState(initialValue: !Self.recent(s).isEmpty)
     // The last one is picked, ready to drag.
     _picked = ViewState(
       initialValue: picked ?? (filter == .last ? Self.recent(s).first?.id : nil))
@@ -484,17 +489,28 @@ struct ShelfDrop: View {
   }
   var body: some View {
     let recent = Self.recent(s)
-    let last = filter == .last && !recent.isEmpty
+    // A recording whose captures are all cleared stays on show: falling through to older ones
+    // would put them under a pointer that is still clicking.
+    let last = filter == .last && (!recent.isEmpty || chose)
     let snaps = last ? recent : SnapList.shelf(store.shelved)
     VStack(alignment: .leading, spacing: 7) {
       HStack(spacing: 12) {
-        Text(
-          last
-            ? "\(recent.count) saved"
-            : SnapList.heading(pinned: snaps.filter(\.pinned).count, snaps: snaps.count)
-        )
-        .foregroundStyle(.white.opacity(last ? 0.95 : 0.62))
-        .fontWeight(last ? .semibold : .regular)
+        // Undo takes the place of the heading, so nothing below moves.
+        if let undo = undoing {
+          HStack(spacing: 8) {
+            Text(undo.said).foregroundStyle(.white.opacity(0.75))
+            Button("Undo") { s.undoShelf() }.fontWeight(.bold).tip("Put it back on the shelf")
+              .accessibilityLabel(undo.label)
+          }.lineLimit(1)
+        } else {
+          Text(
+            last
+              ? "\(recent.count) saved"
+              : SnapList.heading(pinned: snaps.filter(\.pinned).count, snaps: snaps.count)
+          )
+          .foregroundStyle(.white.opacity(last ? 0.95 : 0.62))
+          .fontWeight(last ? .semibold : .regular)
+        }
         Spacer()
         Button("Show in Finder") {
           close()
@@ -516,30 +532,21 @@ struct ShelfDrop: View {
             .accessibilityLabel("New snap")
         }
       }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(paleFill)
-      if !store.lastArchived.isEmpty {
-        HStack {
-          Text("\(store.lastArchived.count) archived").foregroundStyle(.white.opacity(0.75))
-          Spacer()
-          Button("Undo") { s.undoArchive() }.buttonStyle(.plain).fontWeight(.bold)
-            .foregroundStyle(paleFill).tip("Put it back on the shelf")
-            .accessibilityLabel("Undo archiving")
-        }.font(.system(size: 11.5))
-      }
-      if !recent.isEmpty {
+      if !recent.isEmpty || chose {
         HStack(spacing: 2) {
           choice(s.recordsNow ? "This recording" : "Last recording", .last, on: last)
           choice("All", .all, on: !last)
         }.padding(2).background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
       }
       if snaps.isEmpty {
-        Text("Snaps you take appear here.").font(.system(size: 12))
+        Text(last ? "Nothing left from this recording." : "Snaps you take appear here.").font(.system(size: 12))
           .foregroundStyle(.white.opacity(0.75)).frame(maxWidth: .infinity, minHeight: 56)
       } else if scrolls {
         ScrollView(.horizontal, showsIndicators: false) {
-          LazyHStack(alignment: .top, spacing: 9) { ForEach(snaps) { item($0) } }.padding(2)
+          LazyHStack(alignment: .top, spacing: 9) { ForEach(snaps) { item($0, in: snaps) } }.padding(2)
         }.frame(height: 82)
       } else {
-        HStack(alignment: .top, spacing: 9) { ForEach(snaps.prefix(5)) { item($0) } }.padding(2)
+        HStack(alignment: .top, spacing: 9) { ForEach(snaps.prefix(5)) { item($0, in: snaps) } }.padding(2)
           .frame(width: CameraPlace.width - 28, alignment: .leading).clipped()
       }
       if let snap = snaps.first(where: { $0.id == picked }) {
@@ -559,7 +566,10 @@ struct ShelfDrop: View {
           // A circled picture belongs to its prompt, so it cannot be pinned or tossed alone.
           SnapActions(
             s: s, snap: snap, compact: true,
-            keeps: store.snaps.contains { $0.id == snap.id })
+            keeps: store.snaps.contains { $0.id == snap.id },
+            shelf: ShelfRemoval(
+              archive: { remove(snap, from: snaps) { s.shelveAway($0) } },
+              trash: { remove(snap, from: snaps) { s.trashAway($0) } }))
         }
       }
     }
@@ -567,6 +577,9 @@ struct ShelfDrop: View {
     .frame(width: CameraPlace.width)
     .background(.black, in: UnevenRoundedRectangle(bottomLeadingRadius: 20, bottomTrailingRadius: 20))
     .foregroundStyle(.white).environment(\.colorScheme, .dark)
+    .onChange(of: recent.isEmpty) { _, empty in
+      if !empty { chose = true }
+    }
     .accessibilityElement(children: .contain)
     .accessibilityAction(.escape) { close() }
   }
@@ -582,7 +595,7 @@ struct ShelfDrop: View {
         .contentShape(Rectangle())
     }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
   }
-  private func item(_ snap: Snap) -> some View {
+  private func item(_ snap: Snap, in snaps: [Snap]) -> some View {
     let spot = "strip " + snap.id
     return VStack(alignment: .leading, spacing: 3) {
       SnapThumb(snap: snap, size: CGSize(width: 96, height: 62))
@@ -600,18 +613,22 @@ struct ShelfDrop: View {
     .accessibilityLabel(SnapList.label(snap))
     .accessibilityAddTraits(.isButton)
     .accessibilityAction { picked = snap.id }
-    .accessibilityAction(named: "Archive") { archive(snap) }
+    .accessibilityAction(named: "Archive") {
+      remove(snap, from: snaps) { s.shelveAway($0) }
+    }
     .videoActions(snap, spot: spot, player: player)
     // Over the picture only, and after the drag, so a click on a button is a click.
     .overlay(alignment: .top) {
       ZStack(alignment: .topTrailing) {
         controls(snap, spot: spot)
         if over == snap.id {
-          small("archivebox", "Archive", "Take it off the shelf. The file stays.") { archive(snap) }
-            .padding(3)
+          small("archivebox", "Archive", ShelfRemoval.archiveHelp) {
+            remove(snap, from: snaps, underPointer: true) { s.shelveAway($0) }
+          }.padding(3)
         }
       }.frame(width: 96, height: 62, alignment: .topTrailing)
     }
+    .background(PointerRecheck(tick: looks) { (picked, over) = (snap.id, snap.id) })
     .pointerWatched { inside in
       if inside {
         (picked, over) = (snap.id, snap.id)
@@ -622,10 +639,30 @@ struct ShelfDrop: View {
       }
     }
   }
-  private func archive(_ snap: Snap) {
+  /// What the shelf's Undo is for, if there is anything.
+  private var undoing: (said: String, label: String)? {
+    if store.trashedLast, !store.tossedRun.isEmpty {
+      return ("\(store.tossedRun.count) moved to Trash", "Undo moving to the Trash")
+    }
+    guard !store.lastArchived.isEmpty else { return nil }
+    return ("\(store.lastArchived.count) archived", "Undo archiving")
+  }
+  /// Takes one off the list and picks the one that moves into its place. `underPointer` when the
+  /// button was on the thumbnail itself, so the next one shows its button without a move.
+  private func remove(
+    _ snap: Snap, from snaps: [Snap], underPointer: Bool = false, by take: (Snap) -> Bool
+  ) {
     player.stop()
-    s.archiveSnaps([snap])
-    if picked == snap.id { picked = nil }
+    guard take(snap) else { return }
+    let after = ShelfNext(removing: snap.id, from: snaps.map(\.id))
+    if underPointer || picked == snap.id { picked = after.id }
+    if underPointer {
+      // macOS says nothing when something moves under a pointer that is still.
+      over = after.wasLast ? nil : after.id
+      if after.wasLast { looks += 1 }
+    } else if over == snap.id {
+      over = nil
+    }
   }
   @ViewBuilder private func playing(_ spot: String) -> some View {
     if player.playing == spot, let picture = player.clip?.picture {

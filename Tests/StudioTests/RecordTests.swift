@@ -219,9 +219,9 @@ import Testing
     s.snap()
     try await b.until { s.captured.count == 2 && s.captured[1].url != nil }
     #expect(s.snapState == .filming && s.filmNote == nil)
-    s.record()
+    s.clickEyes()
     try await b.until { s.snapState == .off && s.captured[0].url != nil }
-    #expect(s.inSession)
+    #expect(s.inSession && s.phase == .recording)
     s.discard()
   }
 
@@ -268,7 +268,8 @@ import Testing
     defer { b.end() }
     try await recording(b)
     let width = RecordingPill.width(b.s)
-    let expected: CGFloat = 14 + 7 + 24 + 56 + 38 + 2 * 10 + 6 + 4 * 28
+    // Your face and the arrow to the cameras are two of them.
+    let expected: CGFloat = 14 + 7 + 24 + 56 + 38 + 2 * 10 + 6 + 4 * 28 + 28 + 14
     #expect(width == expected)
     #expect(RecordingPill.cancelCenter(b.s) == width - 7 - 28 * 1.5)
   }
