@@ -108,8 +108,7 @@ import Testing
   @Test func aCancelledTakeWithNothingCircledIsSpeech() async throws {
     let b = try bench()
     defer { b.end() }
-    b.s.highlightOn = true
-    b.s.act(.lock)
+    b.s.clickHighlight()
     try await run(b) { b.s.elapsed > 3.2 }
     #expect(b.s.agentTake && b.s.pointerLine == .drawn)
     b.s.act(.cancel)

@@ -378,7 +378,7 @@ struct Options: View {
 
   @ViewBuilder private var magic: some View {
     SettingGroup("While you record") {
-      SettingRow("Hold to highlight", "Or click the circle beside the widget to keep it on") { highlightKey }
+      SettingRow("Hold to highlight", "Or click the circle beside the widget while you record") { highlightKey }
       SettingSwitch(
         "Show the key under the pointer", "While highlighting is off and you move the pointer",
         isOn: Binding(

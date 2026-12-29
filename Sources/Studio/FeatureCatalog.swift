@@ -196,10 +196,10 @@ enum FeatureCatalog {
       summary:
         "Record with {dictate} or {record}. While you do, hold {highlight} and draw a circle around something with the pointer. No clicking. Let go of {highlight} and the line is gone.",
       highlights: [
-        "To keep it on, click the circle beside the widget. Green means it is on, and it stays on until you click it again.",
+        "The circle beside the widget does it without holding a key. At rest, one click starts hands-free **Speech** with highlighting on. During a recording it switches highlighting on or off. It is off again when the recording ends.",
         "A green line follows the pointer, so you see what you draw. Come back near the start and the circle closes by itself.",
         "In a dictation each circle gets a number and becomes a picture next to the words you were saying. In a video of the screen the line is in the video. A video of one window cannot have it.",
-        "{highlight} types nothing and keeps its own job in the app you are in. Choose another key next to **Highlight** in **Settings → Shortcuts**.",
+        "{highlight} types nothing and keeps its own job in the app you are in: a capital letter, an arrow or a click with it down goes there and draws nothing. Choose another key next to **Highlight** in **Settings → Shortcuts**.",
         "A note under the pointer reminds you of the key while you record. Turn it off with **Show the key under the pointer** in **Settings → Highlight**.",
         "Pictures need **Screen Recording**. Without it, your words are still kept.",
       ],
@@ -221,7 +221,7 @@ enum FeatureCatalog {
     Feature(
       slug: "capture-session", topic: .magic, title: "Take pictures and videos while you talk",
       summary:
-        "Click the circle beside the widget so it is green, then click **Speech** and keep talking. Press ⌃⇧A for an area, ⌃⇧W for the window under the pointer or ⌃⇧S for the whole screen. Add ⌘ for a video. When you finish, it is all one prompt.",
+        "Click the circle beside the widget: it turns green and hands-free **Speech** starts. Keep talking. Press ⌃⇧A for an area, ⌃⇧W for the window under the pointer or ⌃⇧S for the whole screen. Add ⌘ for a video. When you finish, it is all one prompt.",
       highlights: [
         "In any hands-free dictation the same keys work from your first circle on.",
         "Everything you capture is lined up above the recording pill. Rest the pointer on one to see it large.",
@@ -589,7 +589,7 @@ enum FeatureCatalog {
     Feature(
       slug: "widget", topic: .app, title: "Start anything from the widget",
       summary:
-        "Rest the pointer on the small bar above the Dock. It opens with **Speech**, **Screen** and **Settings**, and the highlight circle beside them. Click one to start.",
+        "Rest the pointer on the small bar above the Dock. It opens with **Speech**, **Screen** and **Settings**, and the highlight circle beside them. Click one to start. The circle starts **Speech** with highlighting on.",
       highlights: [
         "The name and shortcut of each icon show above it.",
         "**Screen** records the display the pointer is on, right away. Click the checkmark or press {record} to finish.",

@@ -561,7 +561,10 @@ final class Keys {
   /// so a scroll does not count as a click.
   private func watchHighlight(_ input: KeyEvent, ours: Bool) {
     var keeps = false
-    if ours, case .down(let key, _, _) = input { keeps = key == bindings[.lock]?.key }
+    // Space held on after going hands-free repeats, and is still not typing.
+    if case .down(let key, _, let repeated) = input, ours || repeated {
+      keeps = key == bindings[.lock]?.key
+    }
     let now = phase(), start = bindings[.toggle]?.mods ?? 0
     let changed = highlightHold.handle(
       input, key: highlightKey, beside: start,

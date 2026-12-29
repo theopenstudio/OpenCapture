@@ -45,9 +45,6 @@ import Testing
     for (tip, name) in [(WidgetTip.speech, "speech"), (.snap, "screen"), (.settings, "settings"), (.highlight, "highlight")] {
       try pill("tip-" + name, tip: tip)
     }
-    s.highlightOn = true
-    try pill("tip-highlight-on", tip: .highlight)
-    s.highlightOn = false
     s.shelf = Shelf(text: "Why is this bar so low?")
     try pill("open-held", tip: .highlight)
     s.shelf = nil
@@ -63,9 +60,10 @@ import Testing
     try pill("speech")
     s.highlightOn = true
     try pill("speech-on")
+    s.snapState = .filming
     s.phase = .idle
     s.recordingLocked = false
-    s.snapState = .filming
+    s.highlightOn = true
     s.snapSeconds = 64
     try pill("screen-on")
     s.highlightOn = false
@@ -74,6 +72,8 @@ import Testing
       .foregroundStyle(.white.opacity(0.85)).frame(width: 36, height: 36).background(night, in: Circle())
       .overlay(Circle().strokeBorder(.white.opacity(0.17)))
     try draw(bulb, NSSize(width: 36, height: 36), "bulb")
-    try draw(HighlightHint(key: "⌃").padding(6), NSSize(width: 330, height: 70), "hint")
+    try draw(
+      HighlightHint(key: HighlightShortcut.standard.label).padding(6), NSSize(width: 160, height: 36),
+      "hint")
   }
 }
