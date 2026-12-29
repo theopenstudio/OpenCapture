@@ -205,6 +205,7 @@ import Testing
     keys.bindings[.toggle] = BindingKey(3)
     keys.bindings[.lock] = BindingKey(3, 49)
     keys.highlightKey = BindingKey(4)
+    keys.hidesKeys = { false }
     var pictures = 0, highlighted = false
     keys.phase = { .recording }
     keys.locked = { true }
@@ -226,7 +227,7 @@ import Testing
     try await dictate(b)
     for on in [false, true] {
       if on { s.clickHighlight() }
-      s.keys.highlightKey = BindingKey(4)
+      (s.keys.highlightKey, s.keys.hidesKeys) = (BindingKey(4), { false })
       taps(s.keys)
       try await pause()
       s.followHighlight()
@@ -275,7 +276,10 @@ import Testing
     s.mic = true
     s.record()
     try await run(b) { s.snapFilmRunning && s.recorder.elapsed > 0.2 }
-    s.keys.highlightKey = BindingKey(4)
+    // What launching the app sets up.
+    (s.keys.highlightKey, s.keys.hidesKeys) = (BindingKey(4), { false })
+    s.keys.filming = { s.snapState == .filming }
+    s.keys.onPicture = { s.quickPicture() }
     taps(s.keys)
     try await run(b) { s.captured.first?.url != nil }
     s.snapStarted = s.uptime - 5
