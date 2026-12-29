@@ -8,7 +8,7 @@
 
 **Get it:** [download 1.25.1](https://github.com/theopenstudio/OpenCapture/releases/download/v1.25.1/OpenCapture-1.25.1-macOS-arm64.zip) (1.98 GB ZIP, not notarized by Apple, see [First dictation](#first-dictation)). Or tell your agent: *"Read [SETUP.md](SETUP.md) in github.com/theopenstudio/OpenCapture and set up OpenCapture for me."*
 
-> **This page describes the newest code** (see the [changelog](CHANGELOG.md)). **The download is 1.25.1.** For it, read the [README](https://github.com/theopenstudio/OpenCapture/blob/v1.25.1/README.md) and [features](https://github.com/theopenstudio/OpenCapture/blob/v1.25.1/FEATURES.md) of 1.25.1 (but download it here: the link in that README is for an older version). A version number such as *(1.33)* below means you need that version or newer: build it [from source](SETUP.md#9-build-from-source).
+> **This page describes the newest code** (see the [changelog](CHANGELOG.md)). **The download is 1.25.1.** For it, read the [README](https://github.com/theopenstudio/OpenCapture/blob/v1.25.1/README.md) and [features](https://github.com/theopenstudio/OpenCapture/blob/v1.25.1/FEATURES.md) of 1.25.1 (but download it here: the link in that README is for an older version). A version number such as *(1.33)* below means you need that version or newer: build it [from source](SETUP.md#9-build-from-source). [Add-ons](#add-ons) need 1.36.
 
 OpenCapture was called OpenSpeech until 1.20.0. Your settings, history, captures and permissions stay, see [Updates](#updates).
 
@@ -76,8 +76,6 @@ Nothing you practice is pasted into another app. Practice dictations are kept in
 New users get it right after the permissions. If you already use OpenCapture, it asks once, and **Not now** is remembered. Start it any time with **Settings → General → Show me how it works**.
 
 ## Highlight: show an AI what you mean
-
-*The ⇧ highlight key is from 1.32.3. In 1.25.1 this is Magic Capture: hold ⌃⌥, talk and circle.*
 
 You highlight inside a recording, by holding a key. In a dictation it makes a prompt for an AI agent from what you say and what you point at. In a [video of the screen](#screen-snap) the line you draw is in the video.
 
@@ -400,8 +398,6 @@ Only optional model downloads need internet access after installation. The app v
 - To change the app itself, open the Swift package in Xcode or your preferred editor. The [command parser and cleanup prompts](Sources/DictationCore/Formatting.swift) are a starting point for changes with your AI coding assistant.
 
 ## Add-ons
-
-*From 1.36.*
 
 An add-on is a separate app that OpenCapture starts. It gets a row in the menu bar list and a round button beside the pill in the open widget, with its symbol. Both open it. None is included.
 
