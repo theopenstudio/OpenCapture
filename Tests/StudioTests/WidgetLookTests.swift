@@ -29,7 +29,9 @@ import Testing
     return c.makeImage()!
   }
   /// Draws the widget at the panel's exact size on grey, at twice the points, so clipping shows.
-  private func capture(_ s: Studio, _ name: String, tip: WidgetTip? = nil) throws {
+  private func capture(
+    _ s: Studio, _ name: String, tip: WidgetTip? = nil, scale: Int = 2
+  ) throws {
     guard let folder = ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"] else { return }
     let size = WidgetSize.of(s)
     let host = NSHostingView(
@@ -50,7 +52,7 @@ import Testing
     RunLoop.current.run(until: Date().addingTimeInterval(s.openingMicrophone ? 0.4 : 0.15))
     let image = try #require(
       NSBitmapImageRep(
-        bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2,
+        bitmapDataPlanes: nil, pixelsWide: Int(size.width) * scale, pixelsHigh: Int(size.height) * scale,
         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
     image.size = size
@@ -566,22 +568,17 @@ import Testing
     let b = SnapBench()
     defer { b.end() }
     b.s.widgetHovered = true
-    let size = WidgetSize.of(b.s)
-    let bar = Indicator(s: b.s, tip: .speech).frame(width: size.width, height: size.height)
-    let view = VStack(spacing: 18) {
-      bar
-      bar.scaleEffect(3).frame(width: size.width * 3, height: size.height * 3)
-      HStack(spacing: 10) {
-        TipView(tip: Tip("Screen", keys: "⇧⌘2"))
-        TipView(tip: Tip("Highlight", keys: "⌃", hold: true))
-        TipView(tip: "Settings")
-      }.scaleEffect(2).frame(height: 60)
-    }.padding(20).background(Color(white: 0.55)).environment(\.colorScheme, .dark)
-    let renderer = ImageRenderer(content: view)
-    renderer.scale = 2
+    try capture(b.s, "00-bar-normal", tip: .speech)
+    try capture(b.s, "00-bar-large", tip: .speech, scale: 6)
+    let tips = HStack(spacing: 10) {
+      TipView(tip: Tip("Screen", keys: "⇧⌘2"))
+      TipView(tip: Tip("Highlight", keys: "⌃", hold: true))
+      TipView(tip: "Settings")
+    }.padding(12).background(Color(white: 0.55))
+    let renderer = ImageRenderer(content: tips)
+    renderer.scale = 4
     let image = try #require(renderer.cgImage)
-    try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
     try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(
-      to: URL(fileURLWithPath: folder).appendingPathComponent("00-bar.png"))
+      to: URL(fileURLWithPath: folder).appendingPathComponent("00-tips.png"))
   }
 }
