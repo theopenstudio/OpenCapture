@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.35.0
+
+- Tap the highlight key twice during any recording, held, hands-free or a video, to take a picture of the display under the pointer. In a dictation it joins your words. A capital letter, ⇧click or ⇧ with an arrow never takes one.
+- The camera button is in the pill during a dictation too, and the tip at the pointer now reads **⇧ highlight · ⇧⇧ picture**.
+- What you capture while recording is now a small stack beside the pill, so it no longer covers what you type in. Rest the pointer on it, or click it, for everything.
+- When a recording that captured something ends, the shelf under the camera drops down and shows what was saved, with a switch between **Last recording** and **All**. Turn it off with **Drop the shelf after a recording** in **Settings → Screen Snap**. You can also open the shelf during a recording.
+- ⌃⇧A, ⌃⇧W and ⌃⇧S work from the start of a hands-free dictation, not only after the first circle.
+
 ## 1.32.0
 
 - A guided tour you take by doing. The screen dims, a spotlight moves to the one thing that matters, and your own shortcuts light up while you hold them. Talk, use the widget, take a picture, circle it while you talk and paste it again, in a practice window where nothing goes into another app. It takes about a minute and a half and closes by itself.

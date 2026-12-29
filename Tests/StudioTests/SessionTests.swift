@@ -210,14 +210,13 @@ import Testing
     #expect(await s.collectPictures().map(\.number) == [3])
     s.discard()
   }
-  @Test func foldingIsRemembered() async throws {
+  @Test func whatTheTrayWouldSayShowsWhileItIsClosed() async throws {
     let b = try bench(), s = b.s
     defer { b.end() }
     try await start(b)
-    s.foldSpace(true)
-    #expect(s.defaults.bool(forKey: Studio.foldedKey) && WidgetSize.of(s).height == 48)
+    #expect(!s.showsStack && WidgetSize.of(s).height == 48)
     s.note("Hello")
-    #expect(WidgetSize.of(s).height == 86)
+    #expect(WidgetSize.of(s).height == 86 && s.foldedNote == "Hello")
     s.discard()
     #expect(s.sessionNote == nil && s.captured.isEmpty)
   }

@@ -73,7 +73,7 @@ import Testing
       .overlay(Circle().strokeBorder(.white.opacity(0.17)))
     try draw(bulb, NSSize(width: 36, height: 36), "bulb")
     try draw(
-      HighlightHint(key: HighlightShortcut.standard.label).padding(6), NSSize(width: 160, height: 36),
+      HighlightHint(key: HighlightShortcut.standard.label).padding(6), NSSize(width: 200, height: 36),
       "hint")
   }
 }

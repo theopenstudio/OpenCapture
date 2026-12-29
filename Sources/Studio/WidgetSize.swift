@@ -37,8 +37,10 @@ enum WidgetShows {
   static func openWidth(held: Bool) -> CGFloat { held ? 380 : 260 }
   /// The recording pill, and what it has to say above it.
   static func recording(_ s: Studio) -> NSSize {
+    // Both sides are as wide, so the pill stays in the middle.
+    let side = max(pill, s.showsStack ? CaptureStack.width : 0)
     var size = NSSize(
-      width: RecordingPill.width(s) + 8 + 2 * (HighlightCircle.gap + pill), height: pill + 6)
+      width: RecordingPill.width(s) + 8 + 2 * (HighlightCircle.gap + side), height: pill + 6)
     if let quiet = s.quietMicrophone {
       size.width = max(size.width, QuietPill.width(quiet) + 8)
       size.height += QuietPill.height + 6
@@ -64,8 +66,7 @@ enum WidgetShows {
       return s.showsQuickSettings
         ? NSSize(width: max(width, QuickSettings.width + 6), height: QuickSettings.height + 48)
         : NSSize(width: width, height: 74)
-    case .filming, .recording: return recording(s)
-    case .session: return SpaceBox.size(s)
+    case .filming, .recording, .session: return SpaceBox.size(s)
     case .snapping: return NSSize(width: 56, height: pill + 6)
     case .pasting: return NSSize(width: 130, height: pill + 6)
     case .shelf: return ShelfBox.size(s.shelf ?? Shelf())

@@ -88,6 +88,7 @@ struct SettingPlace: Identifiable {
     .init(title: "Show my face in videos", section: .snap, words: "camera webcam bubble"),
     .init(title: "Camera to use", section: .snap, words: "webcam device face choose change"),
     .init(title: "Show snaps under the camera", section: .snap, words: "notch shelf"),
+    .init(title: "Drop the shelf after a recording", section: .snap, words: "notch saved pictures"),
     .init(title: "Pictures are saved in", section: .snap, words: "folder location change"),
     .init(title: "Videos are saved in", section: .snap, words: "folder location change"),
     .init(title: "Cleanup model", section: .models, words: "download gemma qwen utter transform"),

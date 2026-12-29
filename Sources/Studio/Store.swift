@@ -49,6 +49,8 @@ struct Preferences: Codable {
   var microphone: InputDevice?
   var camera: InputDevice?
   var cameraShelf: Bool?
+  /// Off stops the shelf from dropping by itself after a recording.
+  var shelfDrops: Bool?
   var forgetsPrompts: Bool?
   /// How many pictures, videos and Magic Captures stay, and for how many days. Nil is the standard,
   /// 0 is no limit. See Clearing.swift.
@@ -152,8 +154,17 @@ enum Page: String, CaseIterable {
   @Published var captured = [Captured]()
   @Published var picked = Set<Int>()
   @Published var largeCapture: Int? { didSet { if largeCapture != oldValue { onHUD(true) } } }
-  @Published var spaceFolded = false { didSet { if spaceFolded != oldValue { onHUD(true) } } }
-  @Published var sessionNote: String? { didSet { if spaceFolded, sessionNote != oldValue { onHUD(true) } } }
+  /// The tray over the small stack of captures. See CaptureStack.swift.
+  @Published var trayOpen = false { didSet { if trayOpen != oldValue { onHUD(true) } } }
+  var trayHover = TrayHover(), trayParts = Set<TrayPart>(), trayDragging = false
+  var trayWork: DispatchWorkItem?
+  @Published var sessionNote: String? { didSet { if !trayShown, sessionNote != oldValue { onHUD(true) } } }
+  /// What the last recording saved, newest first. See LastTake.swift.
+  @Published var lastTake = [Snap]()
+  /// Counts the recordings that began, and names the one the shelf has already heard about.
+  var recordings = 0, toldOf: UUID?
+  /// Drops the shelf.
+  var onLastTake: () -> Void = {}
   @Published var sessionPasting = false
   /// The sound that has a `TakeRecord` beside it.
   var recorded: URL?
@@ -268,7 +279,7 @@ enum Page: String, CaseIterable {
   var watchClicks: (@escaping (CGPoint, Int) -> Void) -> () -> Void = { _ in {} }
   var stopClicks: () -> Void = {}
   /// Pictures taken during a video that macOS is still working on.
-  var filmPictures = [UUID: Task<Void, Never>]()
+  var filmPictures = [UUID: Task<URL?, Never>]()
   @Published var filmNote: String?
   var filmNoteIcon = "camera"
   var filmNoteUntil = 0.0
@@ -332,7 +343,7 @@ enum Page: String, CaseIterable {
   var reducesMotion = false
   var tourAsked = 0.0, tourAllowing: TourNeed?
   /// The take that runs began in the tour.
-  private var practiceTake = false
+  private(set) var practiceTake = false
   /// The windows of the tour follow what it is doing.
   var onTour: () -> Void = {}
   var onTourActivate: () -> Void = {}
@@ -520,10 +531,13 @@ enum Page: String, CaseIterable {
     keys.onSendUp = { [weak self] in self?.sendKeysUp(after: $0, started: $1) }
     keys.filming = { [weak self] in self?.snapState == .filming }
     keys.onPreview = { [weak self] in self?.togglePreview() }
-    keys.sessionOn = { [weak self] in self?.inSession ?? false }
+    keys.sessionOn = { [weak self] in
+      guard let self else { return false }
+      return self.takesPictures && self.recordingLocked
+    }
+    keys.onPicture = { [weak self] in self?.quickPicture() }
     keys.changing = { [weak self] in self?.working == true && self?.phase == .idle }
     keys.onSession = { [weak self] in self?.capture($0, video: $1) }
-    spaceFolded = defaults.bool(forKey: Self.foldedKey)
     updateAgentKey()
     trail.onCircle = { [weak self] loop, screen in
       let id = screen.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID
@@ -971,6 +985,8 @@ enum Page: String, CaseIterable {
       return
     }
     captureContext()
+    recordings += 1
+    lastTake = []
     practiceTake = tourShowing
     let path = root.appendingPathComponent("Temporary/\(UUID().uuidString).wav")
     file = path
@@ -1110,7 +1126,7 @@ enum Page: String, CaseIterable {
   }
   func finish(fixture: Bool = false, returnTo: Destination? = nil) {
     guard let path = file else { return }
-    settleSession()
+    settleSession(keeping: true)
     if !fixture, recorder.opening, recorder.elapsed == 0 {
       // Let go before the microphone was on. There is nothing to transcribe.
       discardReceipt = ("Microphone was still starting", "mic.slash")
@@ -1713,7 +1729,7 @@ enum Page: String, CaseIterable {
   }
   func shutdown() async {
     await settleSnap()
-    for picture in filmPictures.values { await picture.value }
+    for picture in filmPictures.values { _ = await picture.value }
     await settleDemo()
     faceSource?.stop()
     timer?.invalidate()

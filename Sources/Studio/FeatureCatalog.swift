@@ -200,7 +200,7 @@ enum FeatureCatalog {
         "A green line follows the pointer, so you see what you draw. Come back near the start and the circle closes by itself.",
         "In a dictation each circle gets a number and becomes a picture next to the words you were saying. In a video of the screen the line is in the video. A video of one window cannot have it.",
         "{highlight} types nothing and keeps its own job in the app you are in: a capital letter, an arrow or a click with it down goes there and draws nothing. Choose another key next to **Highlight** in **Settings → Shortcuts**.",
-        "A note under the pointer reminds you of the key while you record. Turn it off with **Show the key under the pointer** in **Settings → Highlight**.",
+        "A note under the pointer reminds you of the key, and that two taps take a picture. Turn it off with **Show the key under the pointer** in **Settings → Highlight**.",
         "Pictures need **Screen Recording**. Without it, your words are still kept.",
       ],
       intents: ["circle", "draw on screen", "highlight something", "green line", "numbered pictures", "annotate a video"],
@@ -223,12 +223,11 @@ enum FeatureCatalog {
       summary:
         "Click the circle beside the widget: it turns green and hands-free **Speech** starts. Keep talking. Press ⌃⇧A for an area, ⌃⇧W for the window under the pointer or ⌃⇧S for the whole screen. Add ⌘ for a video. When you finish, it is all one prompt.",
       highlights: [
-        "In any hands-free dictation the same keys work from your first circle on.",
-        "Everything you capture is lined up above the recording pill. Rest the pointer on one to see it large.",
+        "In any hands-free dictation the same keys work from the start.",
+        "What you capture is a small stack beside the recording pill. Rest the pointer on it for all of it, or click it to keep it open.",
         "Click to choose several, then **Paste**, **Copy** or drag them into any app. Recording goes on.",
         "To finish a video, press its keys again or click the red time in the pill.",
         "Pictures and videos are saved in the **Drive** at once, also if you cancel.",
-        "Click **captured** in the pill to fold the pictures away.",
       ],
       intents: [
         "session", "several screenshots", "record screen while talking", "working space",
@@ -293,10 +292,23 @@ enum FeatureCatalog {
       since: "1.23.0", icon: .symbol("record.circle"), destination: .settings,
       section: "Screen Snap"),
     Feature(
+      slug: "tap-picture", topic: .snap, title: "Two taps take a picture",
+      summary:
+        "While you record anything, tap {highlight} twice quickly. A picture of the display under the pointer is taken.",
+      highlights: [
+        "In a dictation the picture joins your words. In a video it is saved and the video goes on.",
+        "The camera in the recording pill does the same.",
+        "A capital letter, or a click or an arrow with {highlight} down, never takes one.",
+        "Holding {highlight} still highlights.",
+      ],
+      intents: ["double tap", "quick picture", "screenshot while talking", "camera button", "shift twice"],
+      since: "1.35.0", icon: .symbol("camera"), destination: .settings, section: "Highlight"),
+    Feature(
       slug: "snap-during-video", topic: .snap, title: "Take a picture while you record",
       summary:
         "While a video records, press {snap} or click the camera in the pill. A picture of the display under the pointer is saved, and the video goes on.",
       highlights: [
+        "Tapping {highlight} twice takes one too.",
         "Take as many as you like. Each one is an ordinary snap.",
         "**Picture saved** shows over the pill.",
       ],
@@ -514,6 +526,8 @@ enum FeatureCatalog {
         "Rest the pointer on the camera at the top of your screen. Pinned and recent snaps drop down. Drag one into any app.",
       highlights: [
         "A display without a camera housing has a thin tab at the top, shown when there are snaps.",
+        "After a recording that captured something, it drops down by itself and shows what was saved. **Last recording** and **All** switch between the two. Turn that off with **Drop the shelf after a recording** in **Settings → Screen Snap**.",
+        "It also opens while you record.",
         "Turn it off with **Show snaps under the camera** in **Settings → Screen Snap**.",
       ],
       intents: ["notch", "recent screenshots", "shelf", "top of the screen"],

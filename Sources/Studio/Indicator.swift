@@ -210,7 +210,7 @@ struct Indicator: View {
       case .picking: Color.clear.accessibilityHidden(true)
       case .filming, .recording, .session:
         VStack(spacing: 6) {
-          if shows == .session, !s.spaceFolded { CaptureSpace(s: s).padding(.bottom, SpaceBox.apart - 6) }
+          if s.trayShown { CaptureSpace(s: s).padding(.bottom, SpaceBox.apart - 6) }
           if let note = s.foldedNote { FaceNotePill(note: note, icon: "info.circle") }
           if s.snapState == .filming, let note = s.faceNote { FaceNotePill(note: note) }
           if s.snapState == .filming, let note = s.filmNote {
@@ -332,12 +332,6 @@ struct RecordingPill: View {
     (pictures(count) as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 11.5)])
       .width.rounded(.up) + 15
   }
-  /// The chip of a session, which opens and folds its working space.
-  private static func captures(_ count: Int) -> String { count == 0 ? "Captures" : "\(count) captured" }
-  static func spaceChip(_ count: Int) -> CGFloat {
-    (captures(count) as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 11.5)])
-      .width.rounded(.up) + 15
-  }
   /// How long the video of a session runs, and the button that finishes it.
   static let film: CGFloat = 74
   /// Each part has a set width, so the panel can be sized before it is drawn.
@@ -346,13 +340,12 @@ struct RecordingPill: View {
     let video = filming && !session, full = video || s.recordingLocked
     var parts = [icon, wave, time]
     if filming, s.filmsFace { parts.append(16) }
-    if session {
-      if filming { parts.append(film) }
-      parts.append(spaceChip(s.captured.count))
-    } else if !video, s.agentTake, s.circles > 0 {
-      parts.append(chip(s.circles))
-    }
-    let buttons: CGFloat = full ? 4 : 1
+    if session, filming { parts.append(film) }
+    // What a session captured is in the stack beside it.
+    if !session, !video, s.agentTake, s.circles > 0 { parts.append(chip(s.circles)) }
+    // A dictation has a camera of its own, except for a note.
+    let camera: CGFloat = !video && !s.takesNote ? 1 : 0
+    let buttons: CGFloat = (full ? 4 : 1) + camera
     return parts.reduce(leading + trailing, +) + CGFloat(parts.count - 1) * spacing + 6
       + buttons * button
   }
@@ -392,7 +385,6 @@ struct RecordingPill: View {
         }
         if session {
           if filming { filmChip }
-          spaceButton
         } else if !video, s.agentTake, s.circles > 0 {
           Text(Self.pictures(s.circles)).font(.system(size: 11.5)).lineLimit(1)
             .foregroundStyle(.white.opacity(0.9))
@@ -406,12 +398,13 @@ struct RecordingPill: View {
         if full {
           button("Add a prompt", "wand.and.stars") { wand(video: video) }
           if video {
-            button("Take a picture. The video goes on.", "camera") { s.pictureWhileFilming() }
+            button(s.cameraTip, "camera") { s.quickPicture() }
           } else {
             let paused = s.phase == .paused
             button(paused ? "Resume" : "Pause", paused ? "play.fill" : "pause.fill") { s.act(.pause) }
           }
         }
+        if !video, !s.takesNote { button(s.cameraTip, "camera") { s.quickPicture() } }
         if video { button("Cancel the video", "xmark") { s.cancelSnap() } } else { CancelButton(s: s) }
         if full {
           button(video || s.hasCaptures ? "Finish" : "Finish and insert", "checkmark") {
@@ -421,19 +414,6 @@ struct RecordingPill: View {
       }.foregroundStyle(.white.opacity(0.92))
     }.buttonStyle(.plain).padding(.leading, Self.leading).padding(.trailing, Self.trailing)
       .frame(width: Self.width(s), height: WidgetSize.pill).onNightPill()
-  }
-  private var spaceButton: some View {
-    let count = s.captured.count
-    return Button {
-      s.foldSpace(!s.spaceFolded)
-    } label: {
-      Text(Self.captures(count)).font(.system(size: 11.5)).monospacedDigit().lineLimit(1)
-        .foregroundStyle(.white.opacity(0.92))
-        .frame(width: Self.spaceChip(count), height: 20)
-        .background(.white.opacity(s.spaceFolded ? 0.1 : 0.18), in: RoundedRectangle(cornerRadius: 6))
-        .contentShape(Rectangle())
-    }.tip(s.spaceFolded ? "Show what you captured" : "Fold it away. It goes on capturing.")
-      .accessibilityLabel(s.spaceFolded ? "Show captures, \(count)" : "Hide captures, \(count)")
   }
   private var filmChip: some View {
     Button {

@@ -39,6 +39,12 @@ extension View {
     overlay(alignment: .trailing) {
       HighlightCircle(s: s, size: WidgetSize.pill).offset(x: HighlightCircle.gap + WidgetSize.pill)
     }
+    // What the recording captured sits at its left, no taller than the pill.
+    .overlay(alignment: .leading) {
+      if s.showsStack {
+        CaptureStack(s: s).offset(x: -(HighlightCircle.gap + CaptureStack.width))
+      }
+    }
   }
 }
 
@@ -246,6 +252,8 @@ extension Studio {
 /// A small tip at the pointer while you record: which key highlights.
 struct HighlightHint: View {
   let key: String
-  static func text(_ key: String) -> String { "Hold \(key) to highlight" }
+  /// One key, two uses. A chosen pair of keys is not written twice.
+  static func picture(_ key: String) -> String { key.count == 1 ? key + key : key + " twice" }
+  static func text(_ key: String) -> String { "\(key) highlight · \(picture(key)) picture" }
   var body: some View { TipView(text: Self.text(key)) }
 }

@@ -24,7 +24,7 @@ extension Studio {
     switch snapState {
     case .off: startSnap()
     case .picking: snapPicker?.cancel()
-    case .filming: if inSession { capture(.screen) } else { pictureWhileFilming() }
+    case .filming: if takesPictures { capture(.screen) } else { pictureWhileFilming() }
     case .taking, .saving: break
     }
   }
@@ -55,7 +55,7 @@ extension Studio {
     case .lock:
       let keys = pressShortcuts[filmsFace && faceAsked == true ? .recordFace : .record]
       let how = keys.map { "Locked · \($0.label) finishes" } ?? "Locked"
-      if inSession { note(how) } else { pictureNote(how, icon: "lock") }
+      if takesPictures { note(how) } else { pictureNote(how, icon: "lock") }
     }
   }
   /// The record keys: the display under the pointer at once, and again to finish. `face` puts you
@@ -105,7 +105,7 @@ extension Studio {
   /// Without Screen Recording it says so and opens that permission.
   private func mayCapture() -> Bool {
     if screenAllowed() { return true }
-    if inSession {
+    if takesPictures {
       note("Pictures and videos need Screen Recording", seconds: 8)
     } else {
       toast("Allow Screen Recording, then snap again", "rectangle.dashed.badge.record")
@@ -115,18 +115,18 @@ extension Studio {
   }
   /// The widget gets out of the way. A session keeps what it shows.
   private func clearForCapture() {
-    if !inSession {
+    if !takesPictures {
       dismissReceipt()
       foldShelf()
       closeNote()
     }
     widgetHovered = false
-    largeCapture = nil
+    closeTray()
   }
   /// During a hands-free Magic Capture it becomes part of that. See Session.swift.
   /// Nil opens on picture or video as it was last used, and remembers what is picked.
   func startSnap(video: Bool? = nil) {
-    guard phase == .idle || inSession, !pasting, let snapPicker else { return }
+    guard phase == .idle || takesPictures, !pasting, let snapPicker else { return }
     stopLearning()
     guard mayCapture() else { return }
     clearForCapture()
@@ -153,7 +153,7 @@ extension Studio {
       library.preferences.snapVideo = choice.video ? true : nil
       save()
     }
-    if inSession {
+    if takesPictures {
       snapState = .off
       followPointer()
       return choice.video ? film(choice.target) : takeForSession(choice.target)
@@ -179,17 +179,27 @@ extension Studio {
     guard snapState == .filming, mayCapture() else { return }
     guard let screen = pointerScreen() else { return pictureNote("No display to capture") }
     let take = snapPicture, hidden = ownWindows() + trail.windows, limit = screenLimit, id = UUID()
+    let number = (captured.last?.number ?? 0) + 1, video = recordings
+    captured.append(Captured(number: number, kind: .screen, start: Double(snapSeconds)))
+    onHUD(true)
     filmPictures[id] = Task {
       defer { filmPictures[id] = nil }
       do {
         let image = try await screenAnswer(within: limit) { try await take(.screen(screen), hidden) }
         let snap = try snaps.add(image)
         log(.snapTaken, outcome: snap.kind.rawValue)
+        if video == recordings, let at = captured.firstIndex(where: { $0.number == number }) {
+          captured[at].url = snap.url
+          onHUD(true)
+        }
         pictureNote(sayWhere(snap) ?? "Picture saved")
+        return snap.url
       } catch {
         log(.snapFailed, errorCode: (error as NSError).code)
         message = error.localizedDescription
+        if video == recordings { captured.removeAll { $0.number == number } }
         pictureNote("Couldn't save the picture")
+        return nil
       }
     }
   }
@@ -205,12 +215,23 @@ extension Studio {
     }
   }
   /// The line is in a video. In a session it belongs to the prompt instead.
-  private var hiddenInFilm: [CGWindowID] { ownWindows() + (inSession ? trail.windows : []) }
+  private var hiddenInFilm: [CGWindowID] { ownWindows() + (takesPictures ? trail.windows : []) }
   /// `follows` goes along when the pointer moves to another display.
   func film(_ target: SnapTarget, face: Bool? = nil, follows: Bool = false) {
     guard let snapFilm else { return snapFailed(Issue("Video is not available.")) }
-    let session = inSession
-    if session { sessionFilmStarted(target) }
+    let session = takesPictures
+    if session {
+      sessionFilmStarted(target)
+    } else {
+      // A video of its own counts and keeps what is pictured while it runs.
+      recordings += 1
+      lastTake = []
+      captured = []
+      picked = []
+      largeCapture = nil
+      sessionNote = nil
+      closeTray()
+    }
     highlight.oneWindow = false
     if case .window = target { highlight.oneWindow = true }
     faceAsked = face
@@ -337,6 +358,7 @@ extension Studio {
       if snapFate == .draft {
         let draft = Draft(kind: .video, reason: .cancelled, seconds: seconds)
         if (try? drafts.add(draft, moving: url)) != nil {
+          videoEnded(nil)
           endSnap()
           sessionFilmEnded(nil, seconds: 0, failed: false)
           snaps.reload()
@@ -350,6 +372,7 @@ extension Studio {
       let file = snapFate == .toss ? url : await snaps.place(url, .video)
       let snap = try snaps.added(file)
       if snapFate == .toss {
+        videoEnded(nil)
         endSnap()
         tossSnap(snap)
         sessionFilmEnded(nil, seconds: 0, failed: false)
@@ -368,6 +391,7 @@ extension Studio {
     log(.snapFailed, errorCode: (error as NSError).code)
     message = error.localizedDescription
     let session = sessionFilm != nil
+    videoEnded(nil)
     endSnap()
     snaps.reload()
     if session { return sessionFilmEnded(nil, seconds: 0) }
@@ -407,6 +431,7 @@ extension Studio {
     // A very short one can be over before the camera has shown anything.
     let add = addAfterSnap, faceless = faceNote != nil || filmsFace && !faceCame
     let seconds = filmSeconds
+    if snap.kind == .video { videoEnded(snap.url) }
     endSnap()
     log(.snapTaken, outcome: snap.kind.rawValue)
     // Its session has it now, or the Drive when that ended without it.

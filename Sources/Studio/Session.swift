@@ -60,7 +60,14 @@ struct Captured: Identifiable, Equatable {
 /// pictures and record videos. Everything is saved the moment it is made, and becomes part of the
 /// prompt when the session ends.
 extension Studio {
-  static let foldedKey = "captureSpaceFolded"
+  /// A recording runs that a picture can join: held or hands-free, also while it is paused.
+  var takesPictures: Bool {
+    !cancelling && !takesNote && (phase == .recording || phase == .paused)
+  }
+  /// The camera button and the two taps: a picture of the display under the pointer.
+  func quickPicture() {
+    if takesPictures { capture(.screen) } else if snapState == .filming { pictureWhileFilming() }
+  }
   /// Hands-free and running, also while it is paused.
   var inSession: Bool {
     agentTake && recordingLocked && !cancelling && (phase == .recording || phase == .paused)
@@ -72,6 +79,7 @@ extension Studio {
     dropped = []
     largeCapture = nil
     sessionNote = nil
+    closeTray()
   }
   /// The working space goes. What was captured is in the prompt, the Drive or the draft.
   func endSession() {
@@ -81,11 +89,13 @@ extension Studio {
     startSession()
   }
   /// Every way a take can end comes past here first, so picking stops and a video is saved.
-  func settleSession() {
+  func settleSession(keeping: Bool = false) {
     (highlight.byAgent, highlight.whole) = (false, false)
-    guard agentTake else { return }
+    guard agentTake || phase == .recording || phase == .paused else { return }
     if snapState == .picking { snapPicker?.cancel() }
     if snapState == .filming { finishSnap() }
+    tellCaptures(keeping: keeping)
+    guard agentTake else { return }
     // Nothing was circled or taken, so these are ordinary words.
     if !hasCaptures { endAgentTake(keepingPictures: false) }
   }
@@ -108,7 +118,7 @@ extension Studio {
   func capture(
     _ pick: SessionShortcut.Pick, video: Bool = false, byButton: Bool = false, face: Bool? = nil
   ) {
-    guard inSession, snapState != .picking, snapState != .saving else { return }
+    guard takesPictures, snapState != .picking, snapState != .saving else { return }
     if snapState == .filming {
       if video { return finishSnap() }
       guard pick != .area else { return note("Finish the video to pick an area") }
@@ -139,6 +149,8 @@ extension Studio {
     let number = lastNumber + 1, start = recorder.elapsed, session = sessionID
     lastNumber = number
     captured.append(Captured(number: number, kind: .init(target), start: start))
+    // With the first one it is a prompt.
+    followHighlight()
     onHUD(true)
     let take = snapPicture, hidden = ownWindows() + trail.windows, limit = screenLimit
     pictures.append(
@@ -168,6 +180,7 @@ extension Studio {
     let film = SessionFilm(number: number, session: session, start: start)
     sessionFilm = film
     pictures.append(Task { await film.result() })
+    followHighlight()
   }
   /// Without a snap it failed, or the person cancelled it. Always called, because the session waits
   /// for it.
@@ -200,7 +213,9 @@ extension Studio {
   func missing(_ number: Int, in session: UUID, failed: Bool = true) {
     guard session == sessionID, captured.contains(where: { $0.number == number }) else { return }
     captured.removeAll { $0.number == number }
-    if inSession, failed { note("macOS did not give this one. Try again.") }
+    // With nothing left in it, these are ordinary words again.
+    followHighlight()
+    if takesPictures, failed { note("macOS did not give this one. Try again.") }
     onHUD(true)
   }
   /// What a crash would need to put the session back together.
@@ -219,11 +234,6 @@ extension Studio {
 
   // MARK: The working space
 
-  func foldSpace(_ on: Bool) {
-    spaceFolded = on
-    largeCapture = nil
-    defaults.set(on, forKey: Self.foldedKey)
-  }
   func pick(_ number: Int) {
     if picked.contains(number) { picked.remove(number) } else { picked.insert(number) }
   }
@@ -257,7 +267,7 @@ extension Studio {
   /// Pastes into the app in front while the recording goes on.
   func pasteCaptured() {
     let files = pickedFiles
-    guard inSession, !files.isEmpty, !sessionPasting else { return }
+    guard takesPictures || snapState == .filming, !files.isEmpty, !sessionPasting else { return }
     sessionPasting = true
     let session = sessionID
     Task {

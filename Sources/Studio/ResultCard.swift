@@ -9,15 +9,19 @@ struct SnapActions: View {
   @ObservedObject var store: SnapStore
   let snap: Snap
   var compact: Bool
+  /// Off for a picture that is no snap of its own, so it cannot be pinned or tossed.
+  var keeps: Bool
   /// Told what was copied, where no result card says so.
   var copied: (String) -> Void
   init(
-    s: Studio, snap: Snap, compact: Bool = false, copied: @escaping (String) -> Void = { _ in }
+    s: Studio, snap: Snap, compact: Bool = false, keeps: Bool = true,
+    copied: @escaping (String) -> Void = { _ in }
   ) {
     self.s = s
     store = s.snaps
     self.snap = snap
     self.compact = compact
+    self.keeps = keeps
     self.copied = copied
   }
   private var pinned: Bool { store.snaps.first { $0.id == snap.id }?.pinned ?? snap.pinned }
@@ -32,11 +36,13 @@ struct SnapActions: View {
       action("Path", "link", "Copy where the file is") {
         if s.copyPath(snap) { copied("Path copied") }
       }
-      action(
-        pinned ? "Unpin" : "Pin", pinned ? "pin.fill" : "pin",
-        pinned ? "Unpin" : "Pin it, to find it fast", on: pinned
-      ) { s.pinSnap(snap, !pinned) }
-      action("Toss", "trash", "Move to the Trash") { s.tossSnap(snap) }
+      if keeps {
+        action(
+          pinned ? "Unpin" : "Pin", pinned ? "pin.fill" : "pin",
+          pinned ? "Unpin" : "Pin it, to find it fast", on: pinned
+        ) { s.pinSnap(snap, !pinned) }
+        action("Toss", "trash", "Move to the Trash") { s.tossSnap(snap) }
+      }
     }.buttonStyle(.plain)
   }
   private func action(

@@ -34,6 +34,7 @@ This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text th
 
 - [Take a picture of your screen](#snap-picture)
 - [Record your screen with one shortcut](#snap-record)
+- [Two taps take a picture](#tap-picture)
 - [Take a picture while you record](#snap-during-video)
 - [See what is being recorded](#snap-preview)
 - [Read what you said in a video](#snap-said)
@@ -232,13 +233,13 @@ Open **Dictionary**. Type how you say it, then how it should be written, and cli
 <a id="circle-things"></a>
 ### Circle things while you record
 
-Record with ⌥⌘ or ⌥⌘2. While you do, hold ⌃ and draw a circle around something with the pointer. No clicking. Let go of ⌃ and the line is gone.
+Record with ⌥⌘ or ⌥⌘2. While you do, hold ⇧ and draw a circle around something with the pointer. No clicking. Let go of ⇧ and the line is gone.
 
-- To keep it on, click the circle beside the widget. Green means it is on, and it stays on until you click it again.
+- The circle beside the widget does it without holding a key. At rest, one click starts hands-free **Speech** with highlighting on. During a recording it switches highlighting on or off. It is off again when the recording ends.
 - A green line follows the pointer, so you see what you draw. Come back near the start and the circle closes by itself.
 - In a dictation each circle gets a number and becomes a picture next to the words you were saying. In a video of the screen the line is in the video. A video of one window cannot have it.
-- ⌃ types nothing and keeps its own job in the app you are in. Choose another key next to **Highlight** in **Settings → Shortcuts**.
-- A note under the pointer reminds you of the key while you record. Turn it off with **Show the key under the pointer** in **Settings → Highlight**.
+- ⇧ types nothing and keeps its own job in the app you are in: a capital letter, an arrow or a click with it down goes there and draws nothing. Choose another key next to **Highlight** in **Settings → Shortcuts**.
+- A note under the pointer reminds you of the key, and that two taps take a picture. Turn it off with **Show the key under the pointer** in **Settings → Highlight**.
 - Pictures need **Screen Recording**. Without it, your words are still kept.
 
 *New in 1.31.0*
@@ -246,7 +247,7 @@ Record with ⌥⌘ or ⌥⌘2. While you do, hold ⌃ and draw a circle around s
 <a id="magic-capture"></a>
 ### Show an AI what you mean
 
-Click in the text box of an AI app. Hold ⌥⌘ and talk. Hold ⌃ as well and circle what you mean. Let go, and your words and pictures are pasted.
+Click in the text box of an AI app. Hold ⌥⌘ and talk. Hold ⇧ as well and circle what you mean. Let go, and your words and pictures are pasted.
 
 - It works in the Claude and ChatGPT apps, and in coding agents in a terminal.
 - You can decide halfway. What you said before the first circle is in the prompt too.
@@ -259,14 +260,13 @@ Click in the text box of an AI app. Hold ⌥⌘ and talk. Hold ⌃ as well and c
 <a id="capture-session"></a>
 ### Take pictures and videos while you talk
 
-Click the circle beside the widget so it is green, then click **Speech** and keep talking. Press ⌃⇧A for an area, ⌃⇧W for the window under the pointer or ⌃⇧S for the whole screen. Add ⌘ for a video. When you finish, it is all one prompt.
+Click the circle beside the widget: it turns green and hands-free **Speech** starts. Keep talking. Press ⌃⇧A for an area, ⌃⇧W for the window under the pointer or ⌃⇧S for the whole screen. Add ⌘ for a video. When you finish, it is all one prompt.
 
-- In any hands-free dictation the same keys work from your first circle on.
-- Everything you capture is lined up above the recording pill. Rest the pointer on one to see it large.
+- In any hands-free dictation the same keys work from the start.
+- What you capture is a small stack beside the recording pill. Rest the pointer on it for all of it, or click it to keep it open.
 - Click to choose several, then **Paste**, **Copy** or drag them into any app. Recording goes on.
 - To finish a video, press its keys again or click the red time in the pill.
 - Pictures and videos are saved in the **Drive** at once, also if you cancel.
-- Click **captured** in the pill to fold the pictures away.
 
 *New in 1.21.0*
 
@@ -322,11 +322,24 @@ Hold ⌥⌘2 and the whole display under the pointer is recorded until you let g
 
 *New in 1.23.0*
 
+<a id="tap-picture"></a>
+### Two taps take a picture
+
+While you record anything, tap ⇧ twice quickly. A picture of the display under the pointer is taken.
+
+- In a dictation the picture joins your words. In a video it is saved and the video goes on.
+- The camera in the recording pill does the same.
+- A capital letter, or a click or an arrow with ⇧ down, never takes one.
+- Holding ⇧ still highlights.
+
+*New in 1.35.0*
+
 <a id="snap-during-video"></a>
 ### Take a picture while you record
 
 While a video records, press ⇧⌘2 or click the camera in the pill. A picture of the display under the pointer is saved, and the video goes on.
 
+- Tapping ⇧ twice takes one too.
 - Take as many as you like. Each one is an ordinary snap.
 - **Picture saved** shows over the pill.
 
@@ -540,6 +553,8 @@ Click the menu bar icon, then **Words**, **Pictures**, **Videos**, **Prompts** o
 Rest the pointer on the camera at the top of your screen. Pinned and recent snaps drop down. Drag one into any app.
 
 - A display without a camera housing has a thin tab at the top, shown when there are snaps.
+- After a recording that captured something, it drops down by itself and shows what was saved. **Last recording** and **All** switch between the two. Turn that off with **Drop the shelf after a recording** in **Settings → Screen Snap**.
+- It also opens while you record.
 - Turn it off with **Show snaps under the camera** in **Settings → Screen Snap**.
 
 *New in 1.10.0*
@@ -614,7 +629,7 @@ In the OpenCapture window, press **⌘K** or click the search bar at the top. Ty
 <a id="widget"></a>
 ### Start anything from the widget
 
-Rest the pointer on the small bar above the Dock. It opens with **Speech**, **Screen** and **Settings**, and the highlight circle beside them. Click one to start.
+Rest the pointer on the small bar above the Dock. It opens with **Speech**, **Screen** and **Settings**, and the highlight circle beside them. Click one to start. The circle starts **Speech** with highlighting on.
 
 - The name and shortcut of each icon show above it.
 - **Screen** records the display the pointer is on, right away. Click the checkmark or press ⌥⌘2 to finish.
