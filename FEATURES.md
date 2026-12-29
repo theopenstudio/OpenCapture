@@ -73,7 +73,7 @@ This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text th
 - [Change settings from the widget](#quick-settings)
 - [Find every setting](#settings)
 - [Pick the model that edits](#models)
-- [Take the short tour again](#setup)
+- [Take the guided tour again](#setup)
 - [Leave an idea or a problem](#feedback)
 - [See and delete what is stored](#storage)
 - [Update with one click](#update)
@@ -667,11 +667,12 @@ Open **Settings → Models**. Click **Download** next to a model, then **Select*
 *Since 1.6 or earlier*
 
 <a id="setup"></a>
-### Take the short tour again
+### Take the guided tour again
 
-Open **Settings → General** and click **Show me how it works**. You can try speaking and circling right there.
+Open **Settings → General** and click **Show me how it works**. A spotlight leads you through speaking, snapping and circling, and you try each one.
 
 - Words you practice with are not pasted anywhere.
+- **Esc** or **End tour** ends it. It also closes by itself.
 
 *New in 1.9.0*
 

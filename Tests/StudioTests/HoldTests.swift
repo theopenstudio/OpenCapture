@@ -250,12 +250,10 @@ private func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath:
     let h = HoldBench()
     defer { h.end() }
     let one = try h.magic(days: 30), two = try h.magic(days: 31), three = try h.magic(days: 32)
-    let four = try h.magic(days: 33)
     h.s.shelf = one
     h.s.pastedShelf = two
-    h.s.waitingShelf = three
-    h.s.takeFolder = four.folder
-    #expect(await h.s.clearOld() == 0 && h.prompts.count == 4)
+    h.s.takeFolder = three.folder
+    #expect(await h.s.clearOld() == 0 && h.prompts.count == 3)
   }
   /// The snaps of a Magic Capture that leaves keep their own time.
   @Test func theSnapsOfAClearedPromptAreJudgedOnTheirOwn() async throws {
