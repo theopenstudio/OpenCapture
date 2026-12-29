@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.30.0
+
+- **Talk and send** can sit on a mouse button itself. Choose it under **Settings → Shortcuts → Talk and send button**, then hold it to talk and let go to paste and press Return, or click to start and click again to finish. This works where mouse software only taps a keyboard shortcut.
+
 ## 1.29.1
 
 - Press Esc, or your own Cancel keys, while the card says **Working on it** to stop changing your words. The card and the clipboard keep what they had, and the model stops working on it at once. Before, Esc did nothing there.

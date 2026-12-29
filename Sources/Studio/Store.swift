@@ -34,6 +34,7 @@ struct Preferences: Codable {
   /// Talk and send. Nil keys are the standard ones, nil Return is on.
   var sendBinding: BindingKey?
   var sendReturn: Bool?
+  var sendButton: MouseButton?
   var previewBinding: BindingKey?
   /// The live preview stays open while a video records.
   var filmPreview: Bool?
@@ -133,6 +134,7 @@ enum Page: String, CaseIterable {
   @Published var learningAgent = false
   @Published var learningPress: PressShortcut?
   @Published var sendLearning = false
+  @Published var buttonLearning = false
   /// This take's prompt opens to be added to instead of being pasted.
   var keepsPrompt = false
   /// Agent mode: talk and circle things. The result waits on the shelf.
@@ -678,12 +680,14 @@ enum Page: String, CaseIterable {
     }
   }
   func stopLearning() {
-    guard learning != nil || learningAgent || learningPress != nil || sendLearning || keys.learn != nil else { return }
+    guard learning != nil || learningAgent || learningPress != nil || sendLearning || buttonLearning || keys.learn != nil
+    else { return }
     keys.endLearn()
     learning = nil
     learningAgent = false
     learningPress = nil
     sendLearning = false
+    buttonLearning = false
   }
   func gesture(_ effect: HoldEffect) {
     if cancelling {
