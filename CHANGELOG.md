@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.35.0
+
+- The tour no longer waits for a video. When a step is done, or you skip it or end the tour, a video that still records is finished and saved. It says so when you film by accident in any step, and when it heard no words it tells you what to do.
+- Videos you made in the tour are not pasted into another app, also when they finish after it.
+- Cleanup is used more often. It used to be thrown away when it wrote "five" as 5 or 1000 as 1,000, put quotes around a name, or wrote "I don't, I don't" once.
+- Cleanup can no longer turn "I cannot do it" into "I can do it", or "there is no reason" into "there is a reason". The words you said are used instead.
+
 ## 1.32.3
 
 - The highlight key is **⇧** now. Hold it while you record and draw. It was ⌃. A key you chose yourself stays. If ⇧ is part of your recording keys, the first free of ⌃, ⌥, ⌘ and fn is used.

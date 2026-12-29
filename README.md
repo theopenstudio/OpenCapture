@@ -62,7 +62,7 @@ A tour of about a minute and a half that you take by doing. It dims the screen, 
 
 Each step goes on by itself once it worked, and the last card closes by itself. **Show me** draws the step without pressing keys or recording. **Skip** leaves a step out, and **End tour** or **Esc** ends the tour. While a take is running, Esc cancels the take as usual. A step whose shortcut is empty is left out, and a step that needs a permission offers **Allow**.
 
-Nothing you practice is pasted into another app. Practice dictations are kept in History like any other. If you end the tour while recording, the take follows the usual rules and goes to Drafts. The dim layer and the cards are not in your snaps or videos, and an update waits until the tour is over. After 3 minutes with nothing happening, the tour ends.
+Nothing you practice is pasted into another app. Practice dictations are kept in History like any other. If you end the tour while recording, the take follows the usual rules and goes to Drafts. The dim layer and the cards are not in your snaps or videos, and an update waits until the tour is over. A video you start during the tour is finished when the step is done, when you skip it and when the tour ends. It is saved with your other captures. After 3 minutes with nothing happening, the tour ends.
 
 New users get it right after the permissions. If you already use OpenCapture, it asks once, and **Not now** is remembered. Start it any time with **Settings → General → Show me how it works**.
 
@@ -310,6 +310,8 @@ Go to **Settings → Words**.
 | Polished | Also smooths sentence structure and flow. Review names, numbers and technical wording in History when precision matters. |
 
 For example, *“Um, let’s schedule it for Tuesday, actually no, Wednesday at five period”* can become **“Let’s schedule it for Wednesday at five.”** The model is instructed to preserve the original language. OpenCapture checks details such as numbers, negation and dictionary spellings and can fall back to the rule-based version. Ambiguous edits may still need correction.
+
+OpenCapture checks every cleanup before using it. If it changes a number, drops a “not”, answers a question or loses a dictionary word, you get your own words with only filler words removed.
 
 ### Transform a take
 
