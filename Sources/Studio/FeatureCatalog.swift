@@ -46,6 +46,7 @@ enum FeatureCatalog {
       highlights: [
         "The words go to the text box you are in when they are ready, so you can move on while you speak.",
         "You can type with the other hand. Ordinary keys still work while it records.",
+        "Speak again right away. The next recording starts while the last words are still on their way, and they arrive in order.",
         "Your voice becomes text on this Mac. No account and no internet needed.",
       ],
       intents: ["voice typing", "dictate", "speech to text", "how do I start", "talk instead of typing"],

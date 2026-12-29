@@ -71,12 +71,11 @@ extension Studio {
     if cancelling { return draftAndBegin(locked: true) }
     if asking { return submitTransform() }
     switch phase {
-    case .idle:
+    case .idle, .transcribing, .cleaning:
       recordingLocked = true
       begin()
     case .recording, .paused:
       finishAndSend()
-    case .transcribing, .cleaning: break
     }
   }
   private func finishAndSend(press: Bool = true) {
@@ -92,25 +91,26 @@ extension Studio {
     // Times only, to see whether a mouse button holds its keys or just taps them.
     log(.sendKey, seconds: held, outcome: held.map { $0 >= Self.sendTap ? "hold" : "tap" } ?? "lost")
     guard started, held.map({ $0 >= Self.sendTap }) ?? true else { return }
-    // Let go while an earlier paste was still going: nothing should start afterwards.
-    if phase == .idle { afterPaste = nil }
+    // Let go while an earlier take or paste was in the way: nothing should start afterwards.
+    if phase != .recording, phase != .paused { afterPaste = nil }
     guard phase == .recording || phase == .paused, !cancelling else { return }
     finishAndSend(press: held != nil)
   }
   /// Called once the words are in. Waits for the shortcut's keys to be up first.
-  func pressReturn(after result: DeliveryResult, into box: Destination, finishedAt: Destination) {
+  func pressReturn(after result: DeliveryResult, into box: Destination, finishedAt: Destination) async {
     guard case .inserted = result else { return }
-    Task {
-      await keysReleased()
-      // Web editors take in a paste a moment after they show it.
-      try? await Task.sleep(nanoseconds: 60_000_000)
-      guard box.pressReturn(after: result, finishedAt: finishedAt) else { return }
-      // What was sent cannot be taken back.
-      forgetUndo()
-      if phase == .idle {
-        toast("Sent", "paperplane")
-        receiptUntil = uptime + 0.95
-      }
+    await keysReleased()
+    // Web editors take in a paste a moment after they show it.
+    try? await Task.sleep(nanoseconds: 60_000_000)
+    let sent = await DeliveryQueue.run(on: deliveries) {
+      box.pressReturn(after: result, finishedAt: finishedAt)
+    }
+    guard sent else { return }
+    // What was sent cannot be taken back.
+    forgetUndo()
+    if phase == .idle {
+      toast("Sent", "paperplane")
+      receiptUntil = uptime + 0.95
     }
   }
 }

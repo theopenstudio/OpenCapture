@@ -521,10 +521,11 @@ final class Keys {
   /// finishes the take that is running.
   private func pressSend(_ chord: BindingKey?, at time: Double) {
     let agent = agentTake()
+    let recording = phase() == .recording || phase() == .paused
     let abandon =
-      phase() != .idle && !locked() && (agent || usesHold)
+      recording && !locked() && (agent || usesHold)
       && now() - (agent ? agentStarted : holdStarted) < 1
-    sendDown = (chord, time, phase() == .idle || abandon)
+    sendDown = (chord, time, !recording || abandon)
     hold.spend()
     agentHold.spend()
     DispatchQueue.main.async {
@@ -559,7 +560,7 @@ final class Keys {
     let now = phase(), start = bindings[.toggle]?.mods ?? 0
     let changed = highlightHold.handle(
       input, key: highlightKey, beside: start,
-      recording: now == .recording || now == .paused || filming(), keeps: keeps)
+      recording: now == .recording || now == .paused || filming() || hold.isHeld, keeps: keeps)
     if changed != nil { DispatchQueue.main.async { self.onHighlight() } }
   }
   private func resetHighlight() {
@@ -577,7 +578,12 @@ final class Keys {
   }
   private func phase(forAgent agent: Bool) -> Phase {
     let now = phase()
-    return now == .idle || agentTake() == agent ? now : .transcribing
+    switch now {
+    case .idle: return .idle
+    // A take that is being worked on is not in the way of the next one, of either kind.
+    case .transcribing, .cleaning: return .idle
+    case .recording, .paused: return agentTake() == agent ? now : .transcribing
+    }
   }
   private func routeAgent(_ input: KeyEvent) -> Bool {
     guard let agentKey else { return false }

@@ -235,7 +235,7 @@ extension Studio {
   }
   /// Nothing is cleared while something is being made or used, or while the settings are unknown.
   var mayClear: Bool {
-    canChangeData && !openingMicrophone && !cancelling && !asking && !pasting && !sessionPasting
+    canChangeData && jobs.isEmpty && !openingMicrophone && !cancelling && !asking && !pasting && !sessionPasting
       && afterPaste == nil && snapState == .off && !quitting && !updates.restarting && demo == nil
       && setup == nil
   }

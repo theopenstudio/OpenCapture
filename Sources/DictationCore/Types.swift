@@ -5,11 +5,12 @@ public enum Action: String, Codable, CaseIterable {
   case toggle, lock, pause, cancel, recall
   public func available(in phase: Phase) -> Bool {
     switch self {
-    case .lock: return phase == .idle || phase == .recording
+    case .lock: return phase != .paused
     case .pause: return phase == .recording || phase == .paused
     case .cancel: return phase != .idle
     case .recall: return phase == .idle
-    case .toggle: return phase == .idle || phase == .recording || phase == .paused
+    // While the last take is being worked on it starts the next one.
+    case .toggle: return true
     }
   }
 }
@@ -44,6 +45,13 @@ public struct Session {
       phase = .idle
     default: return false
     }
+    return true
+  }
+  /// The take is worked on elsewhere from now on, so that the next one can start.
+  public mutating func handOver() -> Bool {
+    guard phase == .transcribing || phase == .cleaning else { return false }
+    id = UUID()
+    phase = .idle
     return true
   }
   public mutating func recognized(_ token: UUID) -> Bool {
@@ -114,7 +122,7 @@ public enum SecureInputChords {
       if holding && action == .toggle { continue }
       add(chord)
     }
-    if let agent, phase == .idle || phase == .recording {
+    if let agent, phase != .paused {
       let lock = AgentShortcut.lock(for: agent, bindings)
       if lock.isAllowed(for: .lock) { add(lock) }
     }

@@ -52,6 +52,12 @@ struct HotkeyTests {
     #expect(resolved[.pause] == .init(3, 49))
     #expect(run([.down(49, 3, false)], phase: .paused, bindings: resolved)[0].0 == .pause)
   }
+  @Test func theNextTakeCanStartWhileTheLastOneIsWorkedOn() {
+    for phase in [Phase.transcribing, .cleaning] {
+      #expect(run([.down(49, 10, false)], phase: phase)[0].0 == .lock)
+      #expect(run([.flags(2), .flags(10), .flags(0)], phase: phase).last?.0 == .toggle)
+    }
+  }
   @Test func customizedKeysAndRecall() {
     var bindings = BindingKey.defaults
     bindings[.toggle] = .init(3, 36)
@@ -99,6 +105,25 @@ struct SessionTests {
     #expect(countdown.fraction(at: 10) == 0 && countdown.fraction(at: 12.5) == 0.5)
     #expect(!countdown.expired(at: 14.9) && countdown.expired(at: 15))
     #expect(countdown.fraction(at: 20) == 1)
+  }
+  @Test func aFinishedTakeMakesRoomForTheNext() {
+    var s = Session()
+    #expect((s.handOver()) == false)
+    _ = s.apply(.toggle)
+    #expect((s.handOver()) == false)
+    #expect(s.phase == .recording)
+    for cleaned in [false, true] {
+      let old = s.id
+      _ = s.apply(.toggle)
+      if cleaned { _ = s.recognized(old) }
+      #expect((s.handOver()) == true)
+      #expect(s.phase == .idle && s.id != old)
+      _ = s.apply(.toggle)
+      // Its last steps no longer reach the take that records now.
+      #expect((s.recognized(old)) == false)
+      #expect((s.complete(old)) == false)
+      #expect(s.phase == .recording)
+    }
   }
   @Test func cancellationInvalidatesEachStage() {
     for p in [Phase.recording, .paused, .transcribing, .cleaning] {

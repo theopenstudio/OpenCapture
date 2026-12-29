@@ -84,7 +84,8 @@ struct Draft: Codable, Identifiable, Equatable {
       try? Files.fm.removeItem(at: folder(draft.id))
       throw error
     }
-    reload()
+    // The next take may be waiting for this, so the others are not read again.
+    drafts.insert(draft, at: drafts.firstIndex { $0.made <= draft.made } ?? drafts.count)
   }
   /// Pictures can still be on their way when the take ends, so they follow. The take's own
   /// pictures move in. Anything else stays where it is.

@@ -450,7 +450,7 @@ extension Studio {
     let active = highlight.byAgent && (phase == .recording || phase == .paused)
     switch effect {
     case .start, .lock:
-      if phase == .idle {
+      if canBegin {
         recordingLocked = effect == .lock
         begin(agent: true)
       } else if active, effect == .lock {
@@ -629,7 +629,7 @@ extension Studio {
     onHUD(true)  // Hands the keyboard back when the words were being edited.
     Task {
       // Pictures from the working space go first. Two pastes at once would mix.
-      while sessionPasting { try? await Task.sleep(nanoseconds: 30_000_000) }
+      while sessionPasting || delivering { try? await Task.sleep(nanoseconds: 30_000_000) }
       await keysReleased()
       guard let target = await waitForTarget() else {
         pasteEnded()

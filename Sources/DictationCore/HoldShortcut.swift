@@ -9,6 +9,8 @@ public struct HoldShortcut {
   private var mods = 0, pressed = Set<Int>(), consumed = Set<Int>()
   private var dirty = false
   public init() {}
+  /// The keys are held to talk, also while the take still has to wait for its turn.
+  public var isHeld: Bool { contact == .speaking }
   public mutating func fire() -> HoldEffect? {
     guard contact == .pending else { return nil }
     contact = .speaking

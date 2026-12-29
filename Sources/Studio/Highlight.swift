@@ -74,7 +74,7 @@ extension Studio {
   }
   /// The circle. During a take that highlights throughout it turns that off as well.
   func toggleHighlight() {
-    highlightOn = !(highlightOn || highlight.whole)
+    highlightOn = !(highlightOn || highlightHeld && highlight.whole)
     highlight.whole = false
     defaults.set(highlightOn, forKey: Self.highlightKept)
     followPointer()
