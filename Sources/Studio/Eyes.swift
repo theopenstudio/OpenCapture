@@ -5,6 +5,8 @@ import SwiftUI
 /// What the eyes see: a display, a window or an area. Nil is the display the pointer is on.
 struct Eyes {
   var target: SnapTarget?, face: Bool? = false, follows = true
+  /// Offers an area or a window in the first seconds. Not again after a pause.
+  var asks = true
 }
 
 /// The voice of a video that began with Screen. It is recorded beside the video from the first
@@ -49,7 +51,7 @@ extension Studio {
     guard let target = eyes.follows ? pointerScreen().map({ .screen($0) }) : eyes.target else {
       return note("No display to record. Your voice goes on.")
     }
-    film(target, face: eyes.face, follows: eyes.follows)
+    film(target, face: eyes.face, follows: eyes.follows, asks: eyes.asks)
   }
   func closeEyes() {
     eyesWaiting = nil
@@ -76,6 +78,7 @@ extension Studio {
   func restEyes() {
     guard snapState == .filming, var eyes = filmed else { return }
     if eyes.follows { eyes.target = nil }
+    eyes.asks = false
     eyesWaiting = eyes
     endPart()
   }

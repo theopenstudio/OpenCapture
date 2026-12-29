@@ -117,7 +117,7 @@ extension PressShortcut {
   /// The name people read.
   var title: String {
     switch self {
-    case .snap: return "Screen Snap"
+    case .snap: return "Take a picture"
     case .record: return "Record the screen"
     case .recordFace: return "Record with your face"
     case .preview: return "Recording preview"

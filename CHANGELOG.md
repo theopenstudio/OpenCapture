@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.40.0
+
+- Each add-on now has a round button beside the pill that opens it. With no add-on there is no round button.
+- The highlight circle is gone: hold ⇧, or your own highlight key, to highlight. One click on the circle at rest used to start speech with highlighting on, and that goes away with the button.
+- The tip at the pointer now reads **Hold ⇧ to highlight**. Two taps still take a picture.
+
+## 1.39.0
+
+- The shelf is easy to find. On a display without a camera housing, the thin line at the top is now a small dark pill with the number of captures in it. Under a camera housing, the number peeks out just below it. It bumps once when the number goes up, unless Reduce Motion is on.
+- **Archive** takes one capture off the shelf: rest the pointer on it and click the box button. **Clear** takes off everything at once. Both have **Undo**. No file is moved or deleted, pinned ones included, and what you archived stays off after a restart. **Toss** still moves a file to the Trash.
+- A video plays with sound when the pointer rests on it, small or large, with buttons to mute it (remembered) and to open it large. It is silent while you record, and stops when a recording begins. With Reduce Motion it waits for **Play**.
+- The shelf now holds every capture that is not archived, not only the first 12.
+
+## 1.38.0
+
+- **Screen** is one thing now. Press **⌥⌘2** or click **Screen** and the whole display records at once. For about 3 seconds you can drag to make it just an area, or click a window to make it just that window. Do nothing and the whole screen goes on. It works while you hold the keys, with your face, and when you add the screen while you talk.
+- You get one file in the shape of what you chose, without bars and without the rest of your screen, and your voice is in it from the start. If the choice cannot be recorded, the whole screen goes on and OpenCapture says so.
+- A soft red glow runs around what is being recorded: along the edges of the display, or around the area or window. It is dim while paused and gone as soon as the screen stops. It is never in a video or a picture. Turn it off with **Glow around what is recorded** in **Settings → Screen Snap**.
+- The list at the pill has one row for **Screen**. **⇧⌘2** works as before, and is called **Take a picture** in the settings and the menu bar.
+- **Highlight** in that list shows **+ ⇧**: you add Shift while you record.
+
 ## 1.37.1
 
 - Screen videos have your voice again with every microphone. Since 1.29.0 a microphone that records in 24 bits, as many USB ones do, gave a video without sound, and the level in the pill did not move.

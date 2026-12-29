@@ -105,7 +105,7 @@ extension Studio {
     guard phase == .idle, !pasting else { return }
     clearForCapture()
     guard let screen = pointerScreen() else { return toast("No display to capture", "video.slash") }
-    film(.screen(screen), face: face, follows: true)
+    film(.screen(screen), face: face, follows: true, asks: true)
   }
   /// Without Screen Recording it says so and opens that permission.
   private func mayCapture() -> Bool {
@@ -220,9 +220,10 @@ extension Studio {
     }
   }
   /// The line is in a video. In a session it belongs to the prompt instead.
-  private var hiddenInFilm: [CGWindowID] { ownWindows() + (phase == .idle ? [] : trail.windows) }
-  /// `follows` goes along when the pointer moves to another display.
-  func film(_ target: SnapTarget, face: Bool? = nil, follows: Bool = false) {
+  var hiddenInFilm: [CGWindowID] { ownWindows() + (phase == .idle ? [] : trail.windows) }
+  /// `follows` goes along when the pointer moves to another display. `asks` offers an area or a window
+  /// in the first seconds.
+  func film(_ target: SnapTarget, face: Bool? = nil, follows: Bool = false, asks: Bool = false) {
     guard let snapFilm else { return snapFailed(Issue("Video is not available.")) }
     let session = speaking
     if session {
@@ -252,8 +253,12 @@ extension Studio {
       filmDisplay = DisplayFollower(on: number)
     }
     let pressed = filmPressed ?? uptime
+    areaMissed = false
     snapState = .filming
     tourFilms()
+    // The tour has its own words on the screen.
+    if asks, follows, !tourShowing { askArea(on: target.screen) }
+    let narrows = asksArea
     syncPreview()
     showFace()
     snapStarted = uptime
@@ -273,6 +278,7 @@ extension Studio {
         snapFilm.use(faceOverlay())
         if session { snapFilm.writeSafely() }
         if filmDisplay != nil { snapFilm.mayMove() }
+        if narrows { snapFilm.mayNarrow() }
         snapFilm.timed { [weak self] in self?.filmBegan($0, pressed: pressed) }
         try await snapFilm.start(
           target, to: url, sound: filmSound, hidden: hiddenInFilm,
@@ -290,7 +296,8 @@ extension Studio {
   }
   /// The video goes to the display the pointer has settled on.
   func followDisplay() {
-    guard snapFilmRunning, snapState == .filming, displayMove == nil, !faceHeld,
+    guard snapFilmRunning, snapState == .filming, displayMove == nil, !faceHeld, narrowing == nil,
+      !asksArea || areaLayer?.isPressed != true,
       filmDisplay != nil, let snapFilm, let screen = pointerScreen(),
       filmDisplay?.see(screen.number, at: uptime) == true
     else { return }
@@ -302,6 +309,10 @@ extension Studio {
         guard filmID == film, snapState == .filming else { return }
         log(.filmMoved, seconds: uptime - asked)
         notesFilm(.screen(screen))
+        filmed?.target = .screen(screen)
+        syncGlow()
+        // The offer comes along. Something may have been chosen while macOS was changing over.
+        if asksArea { askArea(on: screen) }
         guard filmsFace else { return }
         faceArea = faceRect(.screen(screen))
         showFace()
@@ -360,6 +371,8 @@ extension Studio {
     finishSnap()
   }
   private func saveFilm() async {
+    // What was chosen just before is still what they get.
+    await narrowing?.value
     guard let url = snapFile else { return }
     let seconds = snapStarted.map { uptime - $0 } ?? 0
     filmSeconds = seconds
@@ -461,14 +474,14 @@ extension Studio {
   private func land(_ snap: Snap) {
     // A very short one can be over before the camera has shown anything.
     let add = addAfterSnap, faceless = faceNote != nil || filmsFace && !faceCame
-    let seconds = filmSeconds, practiced = tourFilmStep
+    let seconds = filmSeconds, practiced = tourFilmStep, missed = areaMissed
     if snap.kind == .video { videoEnded(snap.url) }
     endSnap()
     log(.snapTaken, outcome: snap.kind.rawValue)
     // Its session has it now, or the Drive when that ended without it.
     if sessionFilm != nil { return sessionFilmEnded(snap, seconds: seconds) }
     let copied = put(snap)
-    let title = copied ? "Copied to clipboard" : "Saved"
+    let title = missed ? (copied ? "Copied" : "Saved") + " · the whole screen" : copied ? "Copied to clipboard" : "Saved"
     let alone = (copied ? "Copied" : "Saved") + " · without your camera"
     show(snap, sayWhere(snap) ?? (faceless ? alone : title))
     if add { return addWords() }

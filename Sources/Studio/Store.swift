@@ -1,5 +1,6 @@
 import AVFoundation
 import AppKit
+import Combine
 import DictationCore
 import SwiftUI
 
@@ -45,6 +46,8 @@ struct Preferences: Codable {
   var filmPreview: Bool?
   /// Where the pointer was and what was said, kept with each video. Nil is on.
   var filmNotes: Bool?
+  /// A glow around what is being recorded. Nil is on.
+  var filmGlow: Bool?
   /// Nil uses the ones the Mac uses.
   var microphone: InputDevice?
   var camera: InputDevice?
@@ -108,6 +111,10 @@ enum Page: String, CaseIterable {
   let diagnostics: LocalDiagnostics
   var canChangeData: Bool { phase == .idle && !lockedLibrary }
   @Published var widgetHovered = false
+  /// Each has a round button beside the pill. `follow` in AddOns.swift keeps the list.
+  @Published var addOns = [AddOn]() { didSet { if addOns != oldValue { onHUD(true) } } }
+  var openAddOn: (AddOn) -> Void = { _ in }
+  var addOnWatch: AnyCancellable?
   /// The pointer rests on the recording pill, so the preview shows.
   @Published var previewNear = false
   let filmPicture = FilmPicture()
@@ -119,7 +126,6 @@ enum Page: String, CaseIterable {
   @Published var page = Page.desk
   @Published var phase = Phase.idle {
     didSet {
-      endHighlight()
       // After whoever ended the last words has finished with them.
       if phase == .idle, afterWriting != nil { DispatchQueue.main.async { self.runAfterWriting() } }
     }
@@ -153,8 +159,7 @@ enum Page: String, CaseIterable {
   var keepsPrompt = false
   /// Agent mode: talk and circle things. The result waits on the shelf.
   @Published var agentTake = false
-  /// Highlighting: switched on with the circle for one recording, or on while its key is held.
-  @Published var highlightOn = false
+  /// Highlighting: on while its key is held, or throughout with the old Magic Capture keys.
   @Published var highlightHeld = false
   let highlight = Highlighter()
   @Published var circles = 0
@@ -232,10 +237,11 @@ enum Page: String, CaseIterable {
   @Published var snapState = SnapState.off {
     didSet {
       guard snapState != oldValue else { return }
-      endHighlight()
       onMenu()
       syncFace()
       followPointer()
+      if snapState != .filming { endArea() }
+      syncGlow()
       // After whoever ended it has said what became of it.
       if snapState == .off, afterPaste != nil { DispatchQueue.main.async { self.startWaiting() } }
       if snapState == .off, eyesWaiting != nil { DispatchQueue.main.async { self.followEyes() } }
@@ -281,12 +287,22 @@ enum Page: String, CaseIterable {
   }
   var snapFile: URL?, snapStarted: Double?, addAfterSnap = false
   var snapFilmRunning = false, filmSeconds = 0.0
+  /// Plays the video the pointer rests on in the shelf.
+  lazy var shelfPlayer = ShelfPlayer(self)
   /// The video that is being recorded, and the one a record key is still held for.
   var filmID = UUID(), heldFilm: UUID?
   /// When its key was pressed, to know how long the start takes.
   var filmPressed: Double?
   /// Which display a video shows, when it follows the pointer.
   var filmDisplay: DisplayFollower?, displayMove: Task<Void, Never>?, faceHeld = false
+  // An area or a window, chosen after the start. See AreaStep.swift.
+  var areaLayer: AreaChoosing?
+  /// The display that is being asked about, and until when.
+  var areaScreen: NSScreen?, areaUntil: Double?
+  var narrowing: Task<Void, Never>?, areaMissed = false
+  /// The glow that is on show, and what shows it. See RecordingGlow.swift.
+  var glow: GlowShows?, onGlow: (GlowShows?) -> Void = { _ in }
+  var windowPlace: (CGWindowID) -> CGRect? = { SnapWindow.place($0) }
   /// The key is held while macOS asks for the camera.
   var heldQuestion = false, cameraQuestion: UUID?
   /// Where the pointer is while a video records, and when its first picture was. See FilmWords.swift.
@@ -552,6 +568,8 @@ enum Page: String, CaseIterable {
     keys.onSend = { [weak self] in self?.talkAndSend() }
     keys.onSendUp = { [weak self] in self?.sendKeysUp(after: $0, started: $1) }
     keys.filming = { [weak self] in self?.snapState == .filming }
+    keys.choosing = { [weak self] in self?.asksArea ?? false }
+    keys.onChoosing = { [weak self] in self?.endArea() }
     keys.onPreview = { [weak self] in self?.togglePreview() }
     keys.sessionOn = { [weak self] in
       guard let self else { return false }
@@ -1012,8 +1030,6 @@ enum Page: String, CaseIterable {
     case .filming: return pictureNote("Finish the video first", icon: "video")
     case .picking: return toast("Finish the snap first", "camera.viewfinder")
     }
-    let highlighted = highlight.wanted
-    highlight.wanted = false
     // The models are only needed once the take is over.
     guard ready || warming else {
       log(.recordingFailed, outcome: "models_unavailable")
@@ -1036,7 +1052,6 @@ enum Page: String, CaseIterable {
     let path = root.appendingPathComponent("Temporary/\(UUID().uuidString).wav")
     file = path
     beginHighlight(agent: agent)
-    highlightOn = highlighted
     // The recording takes over the widget. An older prompt stays folded afterwards.
     shelfOpen = false
     // Speaking somewhere else puts the feedback box away. Its words are kept.
@@ -1745,9 +1760,11 @@ enum Page: String, CaseIterable {
       let seconds = Int(uptime - snapStarted)
       if snapSeconds != seconds { snapSeconds = seconds }
       followFace()
+      followArea()
       followDisplay()
       notePointer()
     }
+    syncGlow()
     tickDemo()
     if phase == .idle && !receipt.isEmpty {
       if showsResult {
@@ -1756,7 +1773,7 @@ enum Page: String, CaseIterable {
           receiptUntil = uptime + previewFraction * receiptSpan
         }
         previewFraction = min(1, max(0, (receiptUntil - uptime) / receiptSpan))
-      } else if widgetHovered, offersDrafts || receipt == Self.tossed {
+      } else if widgetHovered, offersDrafts || receipt == Self.tossed || receipt == Self.archived {
         // A card with a button never leaves while someone reaches for it.
         receiptUntil = max(receiptUntil, uptime + 1.5)
       }

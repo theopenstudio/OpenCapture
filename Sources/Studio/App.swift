@@ -19,6 +19,7 @@ import SwiftUI
   private var cameraShelf: CameraShelf?
   private var demoBar: DemoBar?
   private var faceBubble: FaceBubble?
+  private let recordingGlow = RecordingGlow(), areaLayer = AreaLayer()
   var tourLayer: TourLayer?
   private var tray: NSPopover?
   /// Who had the keyboard when the tray opened.
@@ -31,7 +32,7 @@ import SwiftUI
     "Open OpenCapture": "Open the OpenCapture window",
     "Speech": "Dictate hands-free, or finish and insert the words",
     "Screen": "Record the display the pointer is on, or finish the video",
-    "Area or Window…": "Choose what to take a picture or video of",
+    "Take a Picture…": "Of an area, a window or the whole screen",
     "Paste Back": "Paste the waiting prompt, or the last thing you said",
     "Bring Back Last Prompt": "Hold the last prompt again, to edit or paste it",
     "Show Snaps in Finder": "Open the folder your snaps are in",
@@ -47,7 +48,7 @@ import SwiftUI
       ("Open OpenCapture", #selector(openStudio), ""),
       ("Speech", #selector(toggle), ""),
       ("Screen", #selector(recordScreen), ""),
-      ("Area or Window…", #selector(snap), ""),
+      ("Take a Picture…", #selector(snap), ""),
       ("Paste Back", #selector(recall), ""),
       ("Bring Back Last Prompt", #selector(bringBack), ""),
       ("Show Snaps in Finder", #selector(showSnaps), ""),
@@ -304,6 +305,8 @@ import SwiftUI
     let bubble = FaceBubble()
     faceBubble = bubble
     studio.onFace = { bubble.show($0) }
+    studio.areaLayer = areaLayer
+    studio.onGlow = { [weak self] in self?.recordingGlow.show($0) }
     studio.snapPicture = SnapCapture.picture
     setUpDemos()
     studio.ownWindows = { [weak self] in
@@ -311,6 +314,7 @@ import SwiftUI
       var windows = [self.hud.captureID].compactMap(\.self) + (self.cameraShelf?.windows ?? [])
       windows += self.demoBar?.windows ?? []
       windows += self.faceBubble?.windows ?? []
+      windows += self.recordingGlow.windows + self.areaLayer.windows
       windows += self.studio.highlight.hint.windows
       if let tip = Tips.shared.window { windows.append(tip) }
       if let tray = self.tray?.contentViewController?.view.window?.captureID {
@@ -351,6 +355,7 @@ import SwiftUI
       activate: { NSApp.activate(ignoringOtherApps: true) })
     studio.startSetup(returning: returning)
     studio.beginUpdates()
+    studio.follow(addOns)
     Task { await addOns.start() }
     item.isVisible = studio.showsMenuIcon
     presentHUD(true)

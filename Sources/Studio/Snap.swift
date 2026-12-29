@@ -32,6 +32,46 @@ struct SnapFolders: Codable, Equatable {
   /// The last snap that was tossed, and where it is in the Trash.
   @Published private(set) var tossed: (snap: Snap, trash: URL)?
   var pinned: [Snap] { snaps.filter(\.pinned) }
+  /// Taken off the shelf. The files are where they were.
+  @Published private(set) var archived = Set<String>()
+  /// What the last Archive or Clear took off the shelf, for Undo.
+  @Published private(set) var lastArchived = Set<String>()
+  /// What the shelf holds.
+  var shelved: [Snap] { snaps.filter { !isArchived($0.url) } }
+  func isArchived(_ url: URL) -> Bool { !archived.isEmpty && archived.contains(pinKey(url)) }
+  /// Takes them off the shelf only, and says how many.
+  @discardableResult func archive(_ list: [Snap]) -> Int {
+    let new = Set(list.map { pinKey($0.url) }).subtracting(archived)
+    guard !new.isEmpty else { return 0 }
+    lastArchived = new
+    archived.formUnion(new)
+    saveArchive()
+    return new.count
+  }
+  func undoArchive() {
+    guard !lastArchived.isEmpty else { return }
+    archived.subtract(lastArchived)
+    lastArchived = []
+    saveArchive()
+  }
+  private func saveArchive() {
+    guard let data = try? JSONEncoder().encode(archived) else { return }
+    try? Files.dir(archiveFile.deletingLastPathComponent())
+    try? data.write(to: archiveFile, options: .atomic)
+  }
+  /// A file that is gone needs no mark. A folder that is not there, such as an unplugged drive,
+  /// says nothing about its files.
+  private func forgetGone() {
+    let gone = archived.filter { key in
+      let url = key.hasPrefix("/") ? URL(fileURLWithPath: key) : root.appendingPathComponent(key)
+      return !Files.fm.fileExists(atPath: url.path)
+        && Self.isFolder(url.deletingLastPathComponent())
+    }
+    guard !gone.isEmpty else { return }
+    archived.subtract(gone)
+    lastArchived.subtract(gone)
+    saveArchive()
+  }
   /// The standard folder.
   let root: URL
   private(set) var folders = SnapFolders()
@@ -43,7 +83,7 @@ struct SnapFolders: Codable, Equatable {
   private var reads = 0
   /// The chosen folder the last new snap could not go into.
   private(set) var missed: URL?
-  private let pinsFile: URL, foldersFile: URL
+  private let pinsFile: URL, foldersFile: URL, archiveFile: URL
   private var pins = Set<String>()
   private let thumbnails = NSCache<NSString, NSImage>()
   /// Moves a file to the Trash and says where it went.
@@ -61,6 +101,10 @@ struct SnapFolders: Codable, Equatable {
     self.root = root
     pinsFile = pins
     foldersFile = pins.deletingLastPathComponent().appendingPathComponent("SnapFolders.json")
+    archiveFile = pins.deletingLastPathComponent().appendingPathComponent("SnapArchive.json")
+    if let data = try? Data(contentsOf: archiveFile),
+      let keys = try? JSONDecoder().decode(Set<String>.self, from: data)
+    { archived = keys }
     if let data = try? Data(contentsOf: foldersFile),
       let chosen = try? JSONDecoder().decode(SnapFolders.self, from: data)
     { folders = chosen }
@@ -112,6 +156,7 @@ struct SnapFolders: Codable, Equatable {
     if mine == reads { publish(found) }
   }
   private func publish(_ found: [Snap]) {
+    forgetGone()
     if found != snaps { snaps = found }
   }
   private nonisolated static func scan(root: URL, folders: SnapFolders, pins: Set<String>) -> [Snap] {
@@ -351,12 +396,23 @@ enum SnapState { case off, picking, taking, filming, saving }
   /// Goes on in the same file with another display, fitted into the size it began with. When it
   /// throws, the recording goes on as it was.
   func move(to screen: NSScreen, hidden: [CGWindowID]) async throws
+  /// The next recording may become an area or a window with `narrow`, until `settle` says it will not.
+  func mayNarrow()
+  func settle()
+  /// Goes on as only this part, from the first moment and with every word, in a new file that takes
+  /// the place of the one before. When it throws, the recording goes on as it was.
+  func narrow(to target: SnapTarget, in url: URL, hidden: [CGWindowID]) async throws
 }
 extension SnapFilming {
   func look(_ show: (@MainActor (CGImage) -> Void)?) {}
   func mayMove() {}
   func move(to screen: NSScreen, hidden: [CGWindowID]) async throws {
     throw Issue("This recording stays on its display.")
+  }
+  func mayNarrow() {}
+  func settle() {}
+  func narrow(to target: SnapTarget, in url: URL, hidden: [CGWindowID]) async throws {
+    throw Issue("This recording stays as it is.")
   }
   func timed(_ tell: @escaping @MainActor (FilmTiming) -> Void) {}
   func writeSafely() {}

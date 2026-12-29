@@ -72,6 +72,11 @@ public struct PointerLog: Sendable {
     let values = [part.minX, part.minY, part.width, part.height].map { Self.whole($0) }
     shown.append(Seen(at: time, display: index(display), values: values))
   }
+  /// It shows this from its first moment. What was filmed before the choice is not in it.
+  public mutating func filmsOnly(_ display: FilmNotes.Display, _ part: CGRect) {
+    shown = []
+    films(display, part, at: 0)
+  }
   public mutating func see(_ display: FilmNotes.Display, x: Double, y: Double, at time: Double) {
     let seen = Seen(at: time, display: index(display), values: [Self.whole(x), Self.whole(y)])
     if let last = path.last {

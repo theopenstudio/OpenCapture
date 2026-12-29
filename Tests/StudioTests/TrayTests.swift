@@ -12,17 +12,17 @@ import Testing
     let side = NSRect(x: 0, y: 950, width: 656, height: 32)
     let housing = try #require(CameraPlace.housing(screen: screen, top: 32, left: side, right: side))
     #expect(housing == NSRect(x: -856, y: 650, width: 200, height: 32))
-    #expect(CameraPlace.closed(screen: screen, housing: housing) == housing)
+    #expect(CameraPlace.closed(screen: screen, housing: housing, count: 0) == housing)
     let open = CameraPlace.open(screen: screen, housing: housing, height: 180)
     #expect(open == NSRect(x: -966, y: 502, width: 420, height: 180))
     #expect(open.midX == housing.midX && open.maxY == screen.maxY)
     #expect(CameraPlace.housing(screen: screen, top: 0, left: side, right: side) == nil)
     #expect(CameraPlace.housing(screen: screen, top: 32, left: nil, right: side) == nil)
   }
-  @Test func otherDisplaysGetAThinTabAtTheTopCentre() {
+  @Test func otherDisplaysGetASmallPillAtTheTopCentre() {
     let screen = NSRect(x: -1920, y: 200, width: 1920, height: 1080)
-    let tab = CameraPlace.closed(screen: screen, housing: nil)
-    #expect(tab == NSRect(x: -1020, y: 1275, width: 120, height: 5))
+    let tab = CameraPlace.closed(screen: screen, housing: nil, count: 3)
+    #expect(tab == NSRect(x: -989, y: 1258, width: 58, height: 22))
     let open = CameraPlace.open(screen: screen, housing: nil, height: 100)
     #expect(open == NSRect(x: -1170, y: 1180, width: 420, height: 100))
   }
@@ -141,7 +141,7 @@ import Testing
     #expect(!shelf.isOpen)
     // It was still dropping. The drop must not go on and stretch the closed tab.
     try await Task.sleep(nanoseconds: 400_000_000)
-    #expect(shelf.panel.frame == CameraPlace.closed(screen: screen, housing: nil))
+    #expect(shelf.panel.frame == CameraPlace.closed(screen: screen, housing: nil, count: 1))
   }
 
   private func snap(_ name: String, ago: Double = 0, pinned: Bool = false, now: Date) -> Snap {
@@ -149,7 +149,7 @@ import Testing
       url: URL(fileURLWithPath: "/tmp/\(name).png"), kind: .picture,
       made: now.addingTimeInterval(-ago), pinned: pinned)
   }
-  @Test func listsPutPinsFirstAndStayShort() {
+  @Test func listsPutPinsFirstAndHoldAll() {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(identifier: "UTC")!
     let now = Date(timeIntervalSince1970: 1_800_000_000 / 86_400 * 86_400 + 43_200)
@@ -157,7 +157,7 @@ import Testing
     snaps.append(snap("yesterday", ago: 86_400, now: now))
     snaps.append(snap("kept", ago: 900_000, pinned: true, now: now))
     let shelf = SnapList.shelf(snaps)
-    #expect(shelf.count == 12 && shelf.first?.name == "kept.png" && shelf[1].name == "new0.png")
+    #expect(shelf.count == 42 && shelf.first?.name == "kept.png" && shelf[1].name == "new0.png")
 
     #expect(SnapList.caption(snaps[40].made, now: now, calendar: calendar) == "Yesterday")
     #expect(SnapList.heading(pinned: 2, snaps: 5) == "2 pinned, then newest")
@@ -215,12 +215,12 @@ import Testing
     let menu = delegate.makeStatusMenu()
     delegate.statusMenu = menu
     b.s.onMenu = { delegate.updateStatus() }
-    // Speech and Screen, and the picker for anything smaller. Magic Capture is not a thing to start.
-    #expect(menu.items.map(\.title).filter { ["Speech", "Screen", "Area or Window…"].contains($0) }.count == 3)
+    // Speech and Screen, and a picture of anything. Magic Capture is not a thing to start.
+    #expect(menu.items.map(\.title).filter { ["Speech", "Screen", "Take a Picture…"].contains($0) }.count == 3)
     #expect(!menu.items.contains { $0.title.contains("Magic") })
     let screen = try #require(menu.item(withTitle: "Screen")), speech = try #require(menu.item(withTitle: "Speech"))
     #expect(screen.action == #selector(AppDelegate.recordScreen) && speech.action == #selector(AppDelegate.toggle))
-    #expect(menu.item(withTitle: "Area or Window…")?.action == #selector(AppDelegate.snap))
+    #expect(menu.item(withTitle: "Take a Picture…")?.action == #selector(AppDelegate.snap))
     #expect(menu.item(withTitle: "Show Snaps in Finder")?.action == #selector(AppDelegate.showSnaps))
 
     delegate.snap()
@@ -321,7 +321,7 @@ import Testing
             s: b.s, store: b.s.snaps, lip: lip, scrolls: false, picked: picked, close: {})))
     }
     try await save(
-      desk(AnyView(ShelfTab(housing: false, open: {}).frame(width: 120, height: 5))), "shelf-tab")
+      desk(AnyView(ShelfTab(count: 4, housing: nil, open: {}).frame(width: 58, height: 22))), "shelf-tab")
     try await save(shelf(0, nil), "shelf-empty")
 
     let usage = UsageMonitor()

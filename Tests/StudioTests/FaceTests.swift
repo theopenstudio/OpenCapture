@@ -328,6 +328,78 @@ struct FaceMovieTests {
     let rate = try await track.load(.nominalFrameRate)
     #expect(rate > 25, "\(rate)")
   }
+  /// The whole screen is recorded for a while, and then only a part of it is wanted.
+  @Test func anotherFileTakesOverWithEveryWordAndNothingOfTheFirstPicture() async throws {
+    let folder = try folder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let first = folder.appendingPathComponent("whole.mp4"), second = folder.appendingPathComponent("part.mp4")
+    let queue = DispatchQueue(label: "face.over"), feed = FaceFeed()
+    let whole = try FaceMovie(url: first, width: 640, height: 360, sound: true, feed: feed, queue: queue)
+    whole.followsScreen = true
+    whole.keepsVoice = true
+    let part = try FaceMovie(url: second, width: 200, height: 300, sound: true, feed: feed, queue: queue)
+    let blue = screenPicture()
+    let green = picture(200, 300) {
+      $0.setFillColor(CGColor(red: 0, green: 1, blue: 0, alpha: 1))
+      $0.fill(CGRect(x: 0, y: 0, width: 200, height: 300))
+    }
+    var writing = whole
+    let start = FaceFeed.now
+    for i in 0..<90 {
+      queue.sync {
+        if i == 40 {
+          #expect(part.takeOver(from: whole, green))
+          whole.keepsVoice = false
+          writing = part
+        }
+        writing.picture(writing === whole ? blue : green)
+        // The time of the sound is exact, whatever the test's own pace is.
+        writing.sound(tone(at: CMTimeAdd(start, CMTime(value: CMTimeValue(i + 1), timescale: 30)), channels: 1))
+      }
+      let next = CMTimeAdd(start, CMTime(value: CMTimeValue(i + 1), timescale: 30))
+      let wait = CMTimeSubtract(next, FaceFeed.now).seconds
+      if wait > 0 { try await Task.sleep(for: .seconds(wait)) }
+    }
+    for movie in [whole, part] {
+      let error: Error? = await withCheckedContinuation { next in
+        queue.async { movie.finish { next.resume(returning: $0) } }
+      }
+      #expect(error == nil)
+    }
+    let asset = AVURLAsset(url: second)
+    let track = try #require(try await asset.loadTracks(withMediaType: .video).first)
+    #expect(try await track.load(.naturalSize) == CGSize(width: 200, height: 300))
+    #expect(try await asset.load(.duration).seconds > 2.9)
+    for time in [0, 0.6, 1.2, 2.5] {
+      let seen = color(try await frame(second, at: time), 100, 150)
+      #expect(seen.g > 200 && seen.b < 70, "\(time): \(seen)")
+    }
+    // Every tenth of a second from the first word to the last has sound in it.
+    let sound = try #require(try await asset.loadTracks(withMediaType: .audio).first)
+    let reader = try AVAssetReader(asset: asset)
+    let output = AVAssetReaderTrackOutput(
+      track: sound,
+      outputSettings: [
+        AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false,
+        AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false, AVSampleRateKey: 48_000,
+      ])
+    reader.add(output)
+    #expect(reader.startReading())
+    var samples = [Int16]()
+    while let buffer = output.copyNextSampleBuffer() {
+      guard let block = CMSampleBufferGetDataBuffer(buffer) else { continue }
+      var bytes = [Int16](repeating: 0, count: CMBlockBufferGetDataLength(block) / 2)
+      let count = bytes.count * 2
+      bytes.withUnsafeMutableBytes {
+        _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: count, destination: $0.baseAddress!)
+      }
+      samples += bytes
+    }
+    let spans = stride(from: 4800, to: samples.count - 9600, by: 4800).map { at in
+      samples[at..<at + 4800].reduce(0) { max($0, abs(Int($1))) }
+    }
+    #expect(spans.count > 25 && spans.allSatisfy { $0 > 6000 }, "\(spans)")
+  }
   /// Many USB microphones record in 24 bits. Every video with one of them was silent.
   @Test func soundOfEveryKindIsRead() throws {
     let wave = [0, 0.5, -0.5, 0.25, -1]

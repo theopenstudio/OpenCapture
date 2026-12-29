@@ -225,7 +225,7 @@ import Testing
     s.message = ""
     s.learn(.recall)
     s.keys.learn?(record)
-    #expect(s.message.contains("Screen Snap") && s.keys.bindings[.recall] == .init(9, 9))
+    #expect(s.message.contains("Take a picture") && s.keys.bindings[.recall] == .init(9, 9))
     press(.recordFace, .init(12, 21))
     s.message = ""
     s.learnAgent()
@@ -314,11 +314,11 @@ import Testing
     b.s.updateAgentKey()
     b.s.learn(.recall)
     b.s.keys.learn?(chosen)
-    #expect(b.s.message.contains("Screen Snap") && b.s.keys.bindings[.recall] == .init(9, 9))
+    #expect(b.s.message.contains("Take a picture") && b.s.keys.bindings[.recall] == .init(9, 9))
     b.s.message = ""
     b.s.learnAgent()
     b.s.keys.learn?(chosen)
-    #expect(b.s.message.contains("Screen Snap") && b.s.library.preferences.agentBinding == nil)
+    #expect(b.s.message.contains("Take a picture") && b.s.library.preferences.agentBinding == nil)
     #expect(b.s.snapShortcut == chosen)
   }
   @Test func theUsualSnapKeysMoveAside() throws {

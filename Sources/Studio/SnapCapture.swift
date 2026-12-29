@@ -104,6 +104,8 @@ import ScreenCaptureKit
   func use(_ face: FaceOverlay?) { self.face = face }
   func writeSafely() { safely = true }
   func mayMove() { moves = true }
+  func mayNarrow() { narrows = true }
+  private var narrows = false, choosing = false
   private let look = FilmLook()
   func look(_ show: (@MainActor (CGImage) -> Void)?) { look.watch(show) }
   private var moves = false
@@ -118,6 +120,8 @@ import ScreenCaptureKit
   /// Our window, or the one with the line, was opened while a display is filmed. It is shown like any other app's.
   func windowsChanged() {
     guard let take, let showing, !showsWidget else { return }
+    // Afterwards what is then filmed is pointed at anew.
+    guard !narrowing else { return windowsCame = true }
     if case .window = showing.target { return }
     guard !ScreenContent.filmed.isSubset(of: showing.windows) else { return }
     Task { try? await point(take, at: showing.target, hidden: showing.hidden) }
@@ -134,6 +138,60 @@ import ScreenCaptureKit
     showing = (target, hidden, windows)
   }
 
+  private var narrowing = false, windowsCame = false
+  /// Only that part of the display, or that window, from the first moment of the recording: in its own
+  /// shape, in a file of its own, with everything that was said so far. The microphone is not touched,
+  /// and the file before goes. When this throws, the recording goes on in it as it was.
+  func narrow(to target: SnapTarget, in url: URL, hidden: [CGWindowID]) async throws {
+    guard let take, take.writesItself, !narrowing else { throw Issue("This recording stays as it is.") }
+    narrowing = true
+    defer {
+      narrowing = false
+      if windowsCame {
+        windowsCame = false
+        windowsChanged()
+      }
+    }
+    let windows = ScreenContent.filmed
+    let (filter, options) = try await screenAnswer(within: 3) { [showsWidget] in
+      try await SnapCapture.film(
+        target, hidden: hidden, face: take.hasFace, widget: showsWidget, content: .shared)
+    }
+    prepare(options, sound: take.hasSound, own: true)
+    // A picture of it first. What macOS cannot take a picture of, it cannot film either.
+    let sample = try await screenAnswer(within: 3) {
+      try await SCScreenshotManager.captureSampleBuffer(contentFilter: filter, configuration: options)
+    }
+    guard let picture = sample.imageBuffer else { throw Issue("macOS gave no picture of it.") }
+    guard self.take === take else { throw Issue("The recording has ended.") }
+    try await take.narrow(to: filter, options, picture, in: url)
+    showing = (target, hidden, windows)
+  }
+  /// It is chosen, or never will be, so nothing is kept for a choice any more.
+  func settle() {
+    (narrows, choosing) = (false, false)
+    take?.settle()
+  }
+
+  /// The same for every recording, and unchanged when a running one gets another shape.
+  private func prepare(_ options: SCStreamConfiguration, sound: Bool, own: Bool) {
+    options.minimumFrameInterval = CMTime(value: 1, timescale: 30)
+    options.captureMicrophone = sound
+    if sound, let id = microphone(), AVCaptureDevice(uniqueID: id) != nil {
+      options.microphoneCaptureDeviceID = id
+    }
+    // The preview holds on to one or two frames.
+    options.queueDepth = 6
+    guard own else { return }
+    // The frames come to us: to draw you in, or to write a file that is always complete.
+    options.pixelFormat = kCVPixelFormatType_32BGRA
+    options.colorSpaceName = CGColorSpace.sRGB
+    // Another display may have another shape. It is fitted, with black beside it.
+    options.scalesToFit = true
+    options.preservesAspectRatio = true
+    options.backgroundColor = .black
+  }
+
   func start(
     _ target: SnapTarget, to url: URL, sound: Bool, hidden: [CGWindowID],
     level: @escaping @MainActor (Double) -> Void, failed: @escaping @MainActor (Error) -> Void
@@ -145,6 +203,8 @@ import ScreenCaptureKit
     self.face = nil
     self.safely = false
     self.moves = false
+    choosing = narrows
+    narrows = false
     showing = nil
     defer { tell = { _ in } }
     func record(face: FaceOverlay? = nil, own: Bool = false) async throws {
@@ -168,7 +228,7 @@ import ScreenCaptureKit
         face.lost()
       }
     }
-    if safely || moves {
+    if safely || moves || choosing {
       do { return try await record(own: true) } catch {
         // macOS's own recorder may still manage it.
       }
@@ -188,31 +248,20 @@ import ScreenCaptureKit
     }
     timing.found = ProcessInfo.processInfo.systemUptime
     let windows = ScreenContent.filmed
-    options.minimumFrameInterval = CMTime(value: 1, timescale: 30)
-    options.captureMicrophone = sound
-    if sound, let id = microphone(), AVCaptureDevice(uniqueID: id) != nil {
-      options.microphoneCaptureDeviceID = id
-    }
+    prepare(options, sound: sound, own: own || face != nil)
     let take = FilmTake(url: url, level: level, failed: failed)
+    take.hasSound = sound
     take.hasFace = face != nil
     take.look = look
     take.first = { [tell] picture in
       timing.picture = picture
       tell(timing)
     }
-    // The preview holds on to one or two frames.
-    options.queueDepth = 6
     if own || face != nil {
-      // The frames come to us: to draw you in, or to write a file that is always complete.
-      options.pixelFormat = kCVPixelFormatType_32BGRA
-      options.colorSpaceName = CGColorSpace.sRGB
-      // Another display may have another shape. It is fitted, with black beside it.
-      options.scalesToFit = true
-      options.preservesAspectRatio = true
-      options.backgroundColor = .black
+      take.setting = (filter, options)
       try take.draw(
         face?.feed ?? FaceFeed(), alone: face == nil, width: options.width, height: options.height,
-        sound: sound)
+        choosing: choosing)
     }
     let stream = SCStream(filter: filter, configuration: options, delegate: take)
     take.stream = stream
@@ -255,6 +304,7 @@ import ScreenCaptureKit
     do {
       try await take.finished.wait(
         seconds: 10, late: Issue("The recording did not finish."))
+      take.dropBefore()
     } catch {
       // What macOS had already written when it stopped by itself is worth keeping.
       let size = (try? take.url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
@@ -267,17 +317,25 @@ import ScreenCaptureKit
 private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
   SCRecordingOutputDelegate, @unchecked Sendable
 {
-  let url: URL
+  /// Where it is written. Another file once it was narrowed.
+  var url: URL { lock.withLock { place } }
+  private var place: URL
+  /// The file of before that. It goes once the new one can be opened without us.
+  private var before: URL?
   let queue = DispatchQueue(label: "opencapture.snap.film")
   let started = Answer<Void>(), finished = Answer<Void>()
   var stream: SCStream?
-  var hasFace = false
+  var hasFace = false, hasSound = false
+  /// How the stream was last set up, to go back to when a change does not work out.
+  var setting: (filter: SCContentFilter, options: SCStreamConfiguration)?
   /// For the preview over the pill.
   var look: FilmLook?
-  var writesItself: Bool { movie != nil }
+  private(set) var writesItself = false
   var recording: SCRecordingOutput?
-  /// Set when you are in the video. It writes the file in place of macOS's recorder.
+  /// Writes the file in place of macOS's recorder. From the start on it is only used on `queue`.
   private var movie: FaceMovie?
+  /// The stream is on its way to another shape. Its pictures do not belong in the file now.
+  private var switching = false, switched = CMTime.invalid
   private var feed: FaceFeed?
   private var pace: DispatchSourceTimer?
   /// Told once, when the first picture is in the file.
@@ -291,7 +349,7 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
     url: URL, level: @escaping @MainActor (Double) -> Void,
     failed: @escaping @MainActor (Error) -> Void
   ) {
-    self.url = url
+    place = url
     self.level = level
     self.failed = failed
   }
@@ -306,29 +364,101 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
     Task { @MainActor in first(time) }
   }
 
-  func draw(_ feed: FaceFeed, alone: Bool, width: Int, height: Int, sound: Bool) throws {
+  func draw(_ feed: FaceFeed, alone: Bool, width: Int, height: Int, choosing: Bool) throws {
     let movie = try FaceMovie(
-      url: url, width: width, height: height, sound: sound, feed: feed, queue: queue)
+      url: url, width: width, height: height, sound: hasSound, feed: feed, queue: queue)
     movie.followsScreen = alone
+    movie.keepsVoice = choosing
     movie.began = { [weak self] in
       guard let self else { return }
       self.lock.withLock { self.running = true }
       gotPicture()
       started.fire(.success(()))
     }
-    movie.drawn = { [weak self] in self?.look?.offer($0) }
-    movie.broke = { [weak self] error in
-      self?.finished.fire(.failure(error))
-      self?.stopped(error)
-    }
+    listen(to: movie)
     self.movie = movie
+    writesItself = true
     self.feed = feed
-    feed.listen { [weak movie, queue] time in queue.async { movie?.face(at: time) } }
+    feed.listen { [weak self, queue] time in queue.async { self?.movie?.face(at: time) } }
     let pace = DispatchSource.makeTimerSource(queue: queue)
     pace.schedule(deadline: .now(), repeating: 1.0 / 30)
-    pace.setEventHandler { [weak movie] in movie?.tick(at: FaceFeed.now) }
+    pace.setEventHandler { [weak self] in self?.movie?.tick(at: FaceFeed.now) }
     pace.resume()
     self.pace = pace
+  }
+  private func listen(to movie: FaceMovie) {
+    movie.drawn = { [weak self] in self?.look?.offer($0) }
+    movie.broke = { [weak self, weak movie] error in
+      guard let self, self.movie === movie else { return }
+      finished.fire(.failure(error))
+      stopped(error)
+    }
+  }
+  private func onQueue<T>(_ work: @escaping () -> T) async -> T {
+    await withCheckedContinuation { next in queue.async { next.resume(returning: work()) } }
+  }
+
+  func narrow(
+    to filter: SCContentFilter, _ options: SCStreamConfiguration, _ picture: CVPixelBuffer, in url: URL
+  ) async throws {
+    guard let feed, let setting, !isStopping else { throw Issue("The recording has ended.") }
+    let sound = hasSound, queue = queue, width = options.width, height = options.height
+    // Setting up an encoder takes a moment, and the recording goes on meanwhile.
+    let next = try await Task.detached {
+      try FaceMovie(url: url, width: width, height: height, sound: sound, feed: feed, queue: queue)
+    }.value
+    listen(to: next)
+    // The file of now holds its last picture from here on. Its voice goes on.
+    await onQueue { self.switching = true }
+    do {
+      // First what is filmed, then the shape, so a picture in the new shape always shows the new thing.
+      try await show(filter)
+      try await shape(options)
+      let taken = await onQueue { () -> FaceMovie? in
+        guard !self.isStopping, let old = self.movie, next.takeOver(from: old, picture) else { return nil }
+        self.movie = next
+        (self.switching, self.switched) = (false, FaceFeed.now)
+        old.keepsVoice = false
+        self.lock.withLock { (self.before, self.place) = (self.place, url) }
+        return old
+      }
+      guard let old = taken else { throw Issue("The recording could not go on in another shape.") }
+      self.setting = (filter, options)
+      queue.async { old.finish { _ in } }
+      // What is written every two seconds can be opened without us from then on.
+      Task.detached { [weak self] in
+        try? await Task.sleep(for: .seconds(6))
+        // If the new one broke meanwhile, the one before is worth keeping.
+        guard let self, !lock.withLock({ self.stoppedItself }) else { return }
+        dropBefore()
+      }
+    } catch {
+      // Back to how it was, before pictures count again.
+      try? await show(setting.filter)
+      try? await shape(setting.options)
+      await onQueue {
+        next.drop()
+        (self.switching, self.switched) = (false, FaceFeed.now)
+      }
+      throw error
+    }
+  }
+  func settle() { queue.async { self.movie?.keepsVoice = false } }
+  /// Everything said in it is in the file that took over.
+  func dropBefore() {
+    guard let old = lock.withLock({
+      defer { before = nil }
+      return before
+    }) else { return }
+    try? FileManager.default.removeItem(at: old)
+  }
+  private func shape(_ options: SCStreamConfiguration) async throws {
+    guard let stream, !isStopping else { throw Issue("The recording has ended.") }
+    let answer = Answer<Void>()
+    stream.updateConfiguration(options) { error in
+      answer.fire(error.map { .failure($0) } ?? .success(()))
+    }
+    try await answer.wait(seconds: 3, late: Issue("macOS did not change the shape."))
   }
 
   /// The same recording goes on with something else in front of it.
@@ -339,6 +469,8 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
       answer.fire(error.map { .failure($0) } ?? .success(()))
     }
     try await answer.wait(seconds: 3, late: Issue("macOS did not change the display."))
+    // A narrowing that fails goes back to what was filmed last.
+    if let setting { self.setting = (filter, setting.options) }
   }
 
   /// Returns when frames are going into the file.
@@ -369,12 +501,12 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
     }
     if first {
       stream?.stopCapture { _ in }
-      if let movie {
+      if writesItself {
         feed?.listen(nil)
         pace?.cancel()
         // After the frames that are already waiting.
-        queue.async { [finished] in
-          movie.finish { error in
+        queue.async { [self] in
+          movie?.finish { [finished] error in
             finished.fire(error.map { .failure($0) } ?? .success(()))
           }
         }
@@ -424,7 +556,14 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
     guard !isStopping else { return }
     if type == .screen {
       guard let picture = buffer.imageBuffer else { return }
-      if let movie { return movie.picture(picture) }
+      if let movie {
+        // One that was on its way in the old shape. If no other comes, better that than none.
+        let fits = CVPixelBufferGetWidth(picture) == movie.width && CVPixelBufferGetHeight(picture) == movie.height
+        guard !switching,
+          fits || !switched.isValid || CMTimeSubtract(FaceFeed.now, switched).seconds > 1
+        else { return }
+        return movie.picture(picture)
+      }
       gotPicture()
       look?.offer(picture, keep: true)
       return

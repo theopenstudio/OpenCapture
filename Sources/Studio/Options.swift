@@ -292,8 +292,8 @@ struct Options: View {
         isOn: saved({ $0.sendReturn ?? true }, { $0.sendReturn = $1 }))
       SettingRow("Highlight", "Hold it while you record. It types nothing: ⌃, ⌥, ⇧, ⌘ or fn") { highlightKey }
       SettingRow(
-        "Screen Snap",
-        preferences.snapOff != true ? "Press once. While a video runs it takes a picture" : "Turned off under Screen Snap"
+        "Take a picture",
+        preferences.snapOff != true ? "Of an area, a window or the screen. While a video runs, of the whole display" : "Turned off under Screen Snap"
       ) { if preferences.snapOff != true { snapKeys } }
       if preferences.snapOff != true { recordRows }
       SettingRow(Studio.agentTitle, "A second hold for Speech. Add Space for hands-free") {
@@ -384,7 +384,7 @@ struct Options: View {
 
   @ViewBuilder private var magic: some View {
     SettingGroup("While you record") {
-      SettingRow("Hold to highlight", "Or click the circle beside the widget while you record") { highlightKey }
+      SettingRow("Hold to highlight", "While you record, hold it and circle things with the pointer") { highlightKey }
       SettingSwitch(
         "Show the key under the pointer", "While highlighting is off and you move the pointer",
         isOn: Binding(
@@ -425,7 +425,7 @@ struct Options: View {
         "Screen Snap", "Take pictures and videos of the screen",
         isOn: Binding(get: { on }, set: { s.setSnap($0) }))
       if on {
-        SettingRow("Snap the screen", "Press once. While a video runs it takes a picture") { snapKeys }
+        SettingRow("Take a picture", "Of an area, a window or the screen. While a video runs, of the whole display") { snapKeys }
         recordRows
       }
       SettingRow("Paste a snap by itself", "The snap, or the path to its file") {
@@ -441,6 +441,9 @@ struct Options: View {
         isOn: saved({ $0.shelfDrops ?? true }, { $0.shelfDrops = $1 ? nil : false }))
     }
     SettingGroup("Videos") {
+      SettingSwitch(
+        "Glow around what is recorded", "Red, around the screen, area or window. Never in the video",
+        isOn: saved({ $0.filmGlow ?? true }, { $0.filmGlow = $1 ? nil : false }))
       SettingSwitch(
         "Record my voice in videos", "With the microphone chosen in General",
         isOn: saved({ $0.snapSound ?? true }, { $0.snapSound = $1 }))

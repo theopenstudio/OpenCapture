@@ -21,7 +21,9 @@ struct Captured: Identifiable, Equatable {
       }
     }
   }
-  let number: Int, kind: Kind
+  let number: Int
+  /// A video can become an area or a window after it began.
+  var kind: Kind
   var video = false
   /// Seconds into the recording.
   let start: Double

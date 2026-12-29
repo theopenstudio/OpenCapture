@@ -61,6 +61,19 @@ struct SnapWindow: Equatable {
   }
 }
 
+extension SnapWindow {
+  /// Where one window is now. Nil when it is closed, in the Dock or on another desktop.
+  @MainActor static func place(_ id: CGWindowID) -> CGRect? {
+    guard let first = NSScreen.screens.first?.frame,
+      let list = CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[CFString: Any]],
+      let window = list.first(where: { $0[kCGWindowNumber] as? CGWindowID == id }),
+      window[kCGWindowIsOnscreen] as? Bool == true,
+      let bounds = window[kCGWindowBounds] as? NSDictionary, let rect = CGRect(dictionaryRepresentation: bounds)
+    else { return nil }
+    return SnapPlaces.flipped(rect, first: first)
+  }
+}
+
 /// Darkens the displays while you pick what to snap.
 @MainActor final class SnapPicker: SnapPicking {
   /// Tests keep the panels unseen and leave the pointer and keyboard alone.
