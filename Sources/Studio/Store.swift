@@ -226,9 +226,16 @@ enum Page: String, CaseIterable {
   }
   var snapFile: URL?, snapStarted: Double?, addAfterSnap = false
   var snapFilmRunning = false, filmSeconds = 0.0
+  /// The video that is being recorded, and the one a record key is still held for.
+  var filmID = UUID(), heldFilm: UUID?
+  /// When its key was pressed, to know how long the start takes.
+  var filmPressed: Double?
+  /// The key is held while macOS asks for the camera.
+  var heldQuestion = false, cameraQuestion: UUID?
   /// Pictures taken during a video that macOS is still working on.
   var filmPictures = [UUID: Task<Void, Never>]()
   @Published var filmNote: String?
+  var filmNoteIcon = "camera"
   var filmNoteUntil = 0.0
   /// The camera is being asked for before a recording, and what is picked is remembered.
   var askingToRecord = false, remembersPick = false
@@ -246,6 +253,8 @@ enum Page: String, CaseIterable {
   @Published var filmsFace = false
   /// What the record keys said about your face, for this video only. Nil follows the setting.
   var faceAsked: Bool?
+  /// The camera has shown something for this video.
+  var faceCame = false
   /// Why this video has no face, although one was asked for.
   @Published var faceNote: String?
   var snapSound: Bool { (library.preferences.snapSound ?? true) && mic }
@@ -418,7 +427,8 @@ enum Page: String, CaseIterable {
     keys.onAgentInterrupted = { [weak self] in self?.abandonAgentTake() }
     keys.onHoldInterrupted = { [weak self] in self?.abandonTake() }
     keys.onSnap = { [weak self] in self?.snap() }
-    keys.onRecord = { [weak self] in self?.record(face: $0) }
+    keys.onRecord = { [weak self] in self?.recordPressed(face: $0) }
+    keys.onRecordHold = { [weak self] in self?.recordHeld($0) }
     keys.onSend = { [weak self] in self?.talkAndSend() }
     keys.onSendUp = { [weak self] in self?.sendKeysUp(after: $0, started: $1) }
     keys.sessionOn = { [weak self] in self?.inSession ?? false }

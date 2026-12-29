@@ -291,12 +291,12 @@ import SwiftUI
     setUpDemos()
     studio.ownWindows = { [weak self] in
       guard let self else { return [] }
-      var windows = [CGWindowID(self.hud.windowNumber)] + (self.cameraShelf?.windows ?? [])
+      var windows = [self.hud.captureID].compactMap(\.self) + (self.cameraShelf?.windows ?? [])
       windows += self.demoBar?.windows ?? []
       windows += self.faceBubble?.windows ?? []
       if let tip = Tips.shared.window { windows.append(tip) }
-      if let number = self.tray?.contentViewController?.view.window?.windowNumber, number > 0 {
-        windows.append(CGWindowID(number))
+      if let tray = self.tray?.contentViewController?.view.window?.captureID {
+        windows.append(tray)
       }
       return windows
     }
@@ -307,6 +307,7 @@ import SwiftUI
     }
     let returning = studio.defaults.bool(forKey: "hasOpenedStudio")
     studio.launch()
+    ScreenContent.shared.follow { [weak studio] in studio?.screenAllowed() == true }
     cameraShelf = CameraShelf(studio: studio)
     studio.startSetup(returning: returning)
     studio.beginUpdates()
@@ -368,7 +369,9 @@ import SwiftUI
   private func setUpDemos() {
     let bar = DemoBar(studio: studio)
     demoBar = bar
-    studio.demoFilm = SnapFilm()
+    let film = SnapFilm()
+    film.showsWidget = true
+    studio.demoFilm = film
     studio.demoDisplay = {
       NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
         ?? NSScreen.main

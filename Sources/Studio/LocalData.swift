@@ -16,7 +16,7 @@ enum DiagnosticEvent: String, Codable {
   case processingFailed, libraryChanged, transformRequested, transformed, transformFailed
   case pictureFailed, promptPasted, microphoneOpened, microphoneQuiet, snapTaken, snapFailed
   case drafted, salvaged
-  case demoSaved, demoFailed, sendKey
+  case demoSaved, demoFailed, sendKey, filmStarted, cameraJoined
 }
 
 /// Only operational fields are accepted here. Transcript, clipboard and field content
@@ -34,6 +34,10 @@ struct DiagnosticLine: Codable {
   var shortcuts: Bool?
   /// The loudest moment of a take without words or sound, to spot a silent microphone.
   var decibels: Int?
+  /// The start of a video, in milliseconds after the key was pressed: when the recorder was
+  /// asked, and when it knew what to film. `milliseconds` is its first picture.
+  struct Steps: Codable, Equatable { var asked: Int, found: Int }
+  var steps: Steps?
 }
 
 final class LocalDiagnostics: @unchecked Sendable {
@@ -151,14 +155,15 @@ enum DataRemoval {
 extension Studio {
   var showsMenuIcon: Bool { library.preferences.showMenuBarIcon ?? true }
   func log(_ event: DiagnosticEvent, session: UUID? = nil, seconds: Double? = nil,
-           model: String? = nil, outcome: String? = nil, errorCode: Int? = nil, decibels: Double? = nil) {
+           model: String? = nil, outcome: String? = nil, errorCode: Int? = nil, decibels: Double? = nil,
+           steps: DiagnosticLine.Steps? = nil) {
     guard library.preferences.diagnosticLogging ?? true else { return }
     diagnostics.append(DiagnosticLine(event: event, session: session,
       milliseconds: seconds.map { Int(($0 * 1000).rounded()) }, model: model, outcome: outcome, errorCode: errorCode,
       microphone: (event == .permissionsChanged || event == .launched) ? mic : nil,
       accessibility: (event == .permissionsChanged || event == .launched) ? access : nil,
       shortcuts: (event == .permissionsChanged || event == .launched) ? keysReady : nil,
-      decibels: decibels.map { Int($0.rounded()) }))
+      decibels: decibels.map { Int($0.rounded()) }, steps: steps))
   }
   func note(_ text: String, category: String) -> Bool {
     let value = text.trimmingCharacters(in: .whitespacesAndNewlines)

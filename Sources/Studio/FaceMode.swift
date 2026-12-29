@@ -95,14 +95,22 @@ extension Studio {
     }
   }
 
-  /// Waits for the camera, briefly. Nil records the screen alone.
-  func faceOverlay() async -> FaceOverlay? {
+  /// The video starts without waiting for the camera, and you join it as soon as the camera shows
+  /// something. Nil records the screen alone.
+  func faceOverlay() -> FaceOverlay? {
     guard filmsFace else { return nil }
     syncFace()
-    guard let run = faceRun, await run.started.value, filmsFace else {
-      // Finished or cancelled while the camera was starting.
-      if filmsFace, snapState == .filming { faceMissing() }
+    guard let run = faceRun else {
+      faceMissing()
       return nil
+    }
+    let film = filmID, asked = filmPressed ?? uptime
+    Task {
+      let came = await run.started.value
+      guard filmID == film, filmsFace, snapState == .filming else { return }
+      guard came else { return faceMissing() }
+      faceCame = true
+      log(.cameraJoined, seconds: uptime - asked)
     }
     return FaceOverlay(feed: faceFeed, window: faceWindow, lost: { [weak self] in self?.faceMissing() })
   }
@@ -118,7 +126,7 @@ extension Studio {
 
   /// Notices a camera that was unplugged or taken away.
   func followFace() {
-    guard filmsFace, snapFilmRunning, faceRun != nil, faceFeed.latest(at: FaceFeed.now) == nil
+    guard filmsFace, faceCame, snapFilmRunning, faceRun != nil, faceFeed.latest(at: FaceFeed.now) == nil
     else { return }
     faceMissing()
   }

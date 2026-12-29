@@ -298,9 +298,11 @@ Press ⇧⌘2. Drag an area, click a window, or press Return for the whole scree
 <a id="snap-record"></a>
 ### Record your screen with one shortcut
 
-Press ⌥⌘2 and the whole display under the pointer is recorded at once. Press ⌥⌘2 again to finish.
+Hold ⌥⌘2 and the whole display under the pointer is recorded until you let go. Or tap it, and press ⌥⌘2 again to finish.
 
-- Press ⌥⇧⌘2 to record with your face. ⌥⌘2 is always without it, whatever **Show my face in videos** says.
+- While you hold, press Space to lock the recording. Let go and use your hands, then press ⌥⌘2 to finish.
+- Esc while you hold cancels it. After 3 seconds it asks first.
+- ⌥⇧⌘2 works the same and adds your face, which joins as soon as the camera is ready. ⌥⌘2 is always without it, whatever **Show my face in videos** says.
 - Either of the two finishes a video that runs, however it was started.
 - During a hands-free Magic Capture the video becomes part of it.
 - Change both under **Settings → Shortcuts**.

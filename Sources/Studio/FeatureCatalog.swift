@@ -266,14 +266,19 @@ enum FeatureCatalog {
     Feature(
       slug: "snap-record", topic: .snap, title: "Record your screen with one shortcut",
       summary:
-        "Press {record} and the whole display under the pointer is recorded at once. Press {record} again to finish.",
+        "Hold {record} and the whole display under the pointer is recorded until you let go. Or tap it, and press {record} again to finish.",
       highlights: [
-        "Press {recordFace} to record with your face. {record} is always without it, whatever **Show my face in videos** says.",
+        "While you hold, press Space to lock the recording. Let go and use your hands, then press {record} to finish.",
+        "Esc while you hold cancels it. After 3 seconds it asks first.",
+        "{recordFace} works the same and adds your face, which joins as soon as the camera is ready. {record} is always without it, whatever **Show my face in videos** says.",
         "Either of the two finishes a video that runs, however it was started.",
         "During a hands-free Magic Capture the video becomes part of it.",
         "Change both under **Settings → Shortcuts**.",
       ],
-      intents: ["quick screen recording", "record shortcut", "record screen with face", "start recording"],
+      intents: [
+        "quick screen recording", "record shortcut", "record screen with face", "start recording",
+        "hold to record", "lock a recording",
+      ],
       since: "1.23.0", icon: .symbol("record.circle"), destination: .settings,
       section: "Screen Snap"),
     Feature(

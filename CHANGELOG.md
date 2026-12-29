@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.28.0
+
+- Hold to record. Hold **⌥⌘2** and your screen and voice are recorded until you let go. Tap it and the recording keeps going until you press it again, as before. **⌥⇧⌘2** works the same, with your face.
+- While you hold, press **Space** to lock the recording and let go of the keys. Your hands are free, and the same keys finish it. The app you are in does not get that Space. **Esc** while you hold cancels, and asks first if there are three seconds or more to lose.
+- A recording starts sooner. OpenCapture already knows what is on your screens when you press, instead of asking macOS then. On an Apple M3 Ultra the first recording after opening began in about 50 ms instead of 200, and later ones in about 37 ms instead of 54 (screen only, measured outside the app).
+- A video with your face no longer waits for the camera, which could take up to 2.5 seconds. Your screen and voice are recorded at once, and your face joins when the camera is ready. If the camera never comes, the video is saved without it and says so.
+- The local diagnostics note how long each recording took to start. Numbers only.
+
 ## 1.27.0
 
 - **Talk and send** can be held. Hold **⌃⌥⌘D** or the mouse button, speak and let go: your words are pasted and Return is pressed. A short tap works as before.
