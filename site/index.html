@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OpenCapture: catch your voice and your screen on a Mac, paste it anywhere</title>
+<meta name="description" content="OpenCapture is a free, open source Mac app. Talk, snap, film or circle anything on your screen, and paste it into any app. It all runs on your Mac.">
+<!-- head:more -->
+<link rel="canonical" href="https://opencapture.dev/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="OpenCapture">
+<meta property="og:url" content="https://opencapture.dev/">
+<meta property="og:title" content="OpenCapture: catch your voice and your screen on a Mac, paste it anywhere">
+<meta property="og:description" content="OpenCapture is a free, open source Mac app. Talk, snap, film or circle anything on your screen, and paste it into any app. It all runs on your Mac.">
+<meta property="og:image" content="https://opencapture.dev/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Torn paper that says: Catch it as it comes, before it's gone. A cut-out man holds out his hands under a big green drop. OpenCapture, a free Mac app.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="OpenCapture: catch your voice and your screen on a Mac, paste it anywhere">
+<meta name="twitter:description" content="OpenCapture is a free, open source Mac app. Talk, snap, film or circle anything on your screen, and paste it into any app. It all runs on your Mac.">
+<meta name="twitter:image" content="https://opencapture.dev/img/share.jpg">
+<meta name="twitter:image:alt" content="Torn paper that says: Catch it as it comes, before it's gone. A cut-out man holds out his hands under a big green drop. OpenCapture, a free Mac app.">
+<meta name="count-key" content="">
+<meta name="count-host" content="/ingest">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "SoftwareApplication",
+   "name": "OpenCapture",
+   "description": "OpenCapture is a free, open source Mac app. Talk, snap, film or circle anything on your screen, and paste it into any app. It all runs on your Mac.",
+   "url": "https://opencapture.dev/",
+   "image": "https://opencapture.dev/img/share.jpg",
+   "operatingSystem": "macOS 15 or later",
+   "applicationCategory": "UtilitiesApplication",
+   "offers": {
+    "@type": "Offer",
+    "price": 0,
+    "priceCurrency": "USD"
+   },
+   "softwareVersion": "1.25.1",
+   "downloadUrl": "https://github.com/theopenstudio/OpenCapture/releases/download/v1.25.1/OpenCapture-1.25.1-macOS-arm64.zip",
+   "fileSize": "1.98 GB",
+   "license": "https://github.com/theopenstudio/OpenCapture/blob/main/LICENSE",
+   "sameAs": "https://github.com/theopenstudio/OpenCapture",
+   "publisher": {
+    "@type": "Organization",
+    "name": "Open Studio",
+    "url": "https://github.com/theopenstudio"
+   }
+  },
+  {
+   "@type": "FAQPage",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "What is OpenCapture?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "A Mac app that catches your voice and your screen and puts them where you want them. You talk and it types. You snap, film or circle something, and you can paste it into a message, a document or an AI chat."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Does anything leave my Mac?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "OpenCapture uploads nothing. Your voice becomes text on your Mac, and your recordings, pictures and history stay there. When you paste something into another app, that app may send it on."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "What does it cost?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Nothing. The app is free and the code is open source under the MIT license."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can it record a meeting?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. It records your own microphone and your screen, and not the sound from other apps, so you would not hear the others."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "How do I get a newer version?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "OpenCapture never looks online, so it won't tell you by itself. New versions are on the releases page. Your settings and history stay when you replace the app."
+     }
+    }
+   ]
+  }
+ ]
+}
+</script>
+<!-- /head:more -->
+<meta name="theme-color" content="#2c6046">
+<link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="preload" href="fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/podkova.woff2" as="font" type="font/woff2" crossorigin>
+<script>if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !/[?&]still\b/.test(location.search)) document.documentElement.classList.add('moves');</script>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/pill.css">
+<link rel="stylesheet" href="css/scene-catch.css">
+<link rel="stylesheet" href="css/scene-stuck.css">
+<link rel="stylesheet" href="css/scene-say.css">
+<link rel="stylesheet" href="css/scene-show.css">
+<link rel="stylesheet" href="css/scene-pile.css">
+<link rel="stylesheet" href="css/scene-paste.css">
+<link rel="stylesheet" href="css/scene-keep.css">
+<link rel="stylesheet" href="css/scene-get.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#say">Skip to what it does</a>
+
+<header class="top">
+  <a class="name" href="#catch" title="Back to the top"><img src="img/icon.avif" alt="" width="30" height="30">OpenCapture</a>
+  <a class="capsule source" href="https://github.com/theopenstudio/OpenCapture" data-cta="header_github" title="Read the source code on GitHub">GitHub</a>
+  <a class="capsule main" href="#get" data-cta="header_download" title="Go to the download">Download</a>
+</header>
+
+<main>
+
+<!-- 1. The drop hops from age to age and lands in today's hands -->
+<section id="catch" class="forest" data-scene="flow">
+  <div class="stage">
+    <div class="words">
+      <h1 class="strips"><span class="strip s4">Catch it <br class="ph">as it comes,</span> <span class="strip s3">before <br class="ph">it's gone.</span></h1>
+      <p class="lead">OpenCapture is a free Mac app that catches what you say and what's on your screen, so you can paste it anywhere. It all runs on your Mac.</p>
+      <p class="act">
+        <a class="button not-phone" href="https://github.com/theopenstudio/OpenCapture/releases/download/v1.25.1/OpenCapture-1.25.1-macOS-arm64.zip" data-cta="hero_download" data-download title="Download the ZIP, 1.98 GB">Download for Mac</a>
+        <button class="button only-phone" type="button" data-share data-cta="hero_send" title="Share this page with your Mac">Send this page to my Mac</button>
+        <a class="needs" href="#needs">1.98 GB, for Apple Silicon and macOS 15 or later</a>
+      </p>
+    </div>
+    <div class="parade" aria-hidden="true">
+      <img class="old o-cave" src="img/wall.avif" alt="" width="967" height="718">
+      <img class="old o-papyrus" src="img/photo-papyrus.avif" alt="" width="965" height="368">
+      <img class="old o-tablet" src="img/photo-tablet.avif" alt="" width="930" height="932">
+      <img class="old o-manuscript" src="img/photo-manuscript.avif" alt="" width="746" height="965">
+      <img class="old o-notes" src="img/photo-notes.avif" alt="" width="694" height="973">
+      <img class="old o-plans" src="img/photo-plans.avif" alt="" width="962" height="763">
+      <img class="old o-flight" src="img/photo-flight.avif" alt="" width="960" height="593">
+      <img class="old o-reporters" src="img/photo-reporters.avif" alt="" width="659" height="481">
+      <img class="man m-cave1" src="img/man-cave1.avif" alt="" width="301" height="812">
+      <img class="man m-scribe3" src="img/man-scribe3.avif" alt="" width="479" height="812">
+      <img class="man m-monk1" src="img/man-monk1.avif" alt="" width="420" height="812">
+      <img class="man m-printer" src="img/man-printer.avif" alt="" width="576" height="832">
+      <img class="man m-typist" src="img/man-typist.avif" alt="" width="464" height="687">
+      <img class="man m-eighties" src="img/man-eighties.avif" alt="" width="538" height="688">
+      <img class="man m-hold" src="img/man-hold.avif" alt="" width="326" height="1000">
+      <span class="perch" data-from=".5" data-to=".62" data-bob="5" data-lift=".7"><img src="img/drop.avif" alt=""></span>
+    </div>
+  </div>
+</section>
+
+<!-- The problem: all of it caught, and all of it stuck -->
+<section id="stuck" class="forest" data-scene="flow">
+  <div class="stage">
+    <div class="words">
+      <h2 class="strips"><span class="strip s3">Everything gets <br>captured now.</span> <span class="strip s3">And then it <br>just sits there.</span></h2>
+      <p class="lead">A recording here, a screenshot there, a note in some other app. All of it caught, and all of it stuck in storage.</p>
+    </div>
+    <div class="play">
+      <div class="heap" aria-hidden="true">
+        <div class="bit b1"><img src="img/photo-reporters.avif" alt="" width="659" height="481" loading="lazy" decoding="async"></div>
+        <div class="bit b2"><img src="img/photo-notes.avif" alt="" width="694" height="973" loading="lazy" decoding="async"></div>
+        <div class="bit b3 grey"><img src="img/note.avif" alt="" width="964" height="704" loading="lazy" decoding="async"><i class="lines"></i></div>
+        <div class="bit b4 print grey"><img src="img/snap-window.avif" alt="" width="900" height="598" loading="lazy" decoding="async"></div>
+        <div class="bit b5 grey"><img src="img/scrap-1.avif" alt="" width="324" height="154" loading="lazy" decoding="async"><svg viewBox="0 0 120 40" preserveAspectRatio="none"><path d="M3 17.0v6"/><path d="M9 14.0v12"/><path d="M15 9.0v22"/><path d="M21 13.0v14"/><path d="M27 5.0v30"/><path d="M33 11.0v18"/><path d="M39 7.0v26"/><path d="M45 15.0v10"/><path d="M51 10.0v20"/><path d="M57 3.0v34"/><path d="M63 12.0v16"/><path d="M69 8.0v24"/><path d="M75 14.0v12"/><path d="M81 6.0v28"/><path d="M87 11.0v18"/><path d="M93 16.0v8"/><path d="M99 13.0v14"/><path d="M105 9.0v22"/><path d="M111 15.0v10"/><path d="M117 17.0v6"/></svg></div>
+        <div class="bit b6 grey"><img src="img/scrap-2.avif" alt="" width="324" height="154" loading="lazy" decoding="async"><i class="lines"></i></div>
+        <div class="bit b7 grey"><img src="img/scrap-3.avif" alt="" width="324" height="154" loading="lazy" decoding="async"><svg viewBox="0 0 120 40" preserveAspectRatio="none"><path d="M3 17.0v6"/><path d="M9 14.0v12"/><path d="M15 9.0v22"/><path d="M21 13.0v14"/><path d="M27 5.0v30"/><path d="M33 11.0v18"/><path d="M39 7.0v26"/><path d="M45 15.0v10"/><path d="M51 10.0v20"/><path d="M57 3.0v34"/><path d="M63 12.0v16"/><path d="M69 8.0v24"/><path d="M75 14.0v12"/><path d="M81 6.0v28"/><path d="M87 11.0v18"/><path d="M93 16.0v8"/><path d="M99 13.0v14"/><path d="M105 9.0v22"/><path d="M111 15.0v10"/><path d="M117 17.0v6"/></svg></div>
+        <div class="bit b8"><img src="img/ball.avif" alt="" width="346" height="325" loading="lazy" decoding="async"></div>
+        <div class="bit b9 grey"><img src="img/scrap-4.avif" alt="" width="324" height="154" loading="lazy" decoding="async"><i class="lines"></i></div>
+        <div class="bit b10 grey"><img src="img/tape-l.avif" alt="" width="426" height="80" loading="lazy" decoding="async"></div>
+        <div class="bit b11 grey"><img src="img/tape-s.avif" alt="" width="423" height="117" loading="lazy" decoding="async"></div>
+        <div class="bit b12 grey"><img src="img/tape-s.avif" alt="" width="423" height="117" loading="lazy" decoding="async"></div>
+        <span class="perch" data-from=".42" data-to=".64" data-arc="150" data-lift="0"><img src="img/drop.avif" alt=""></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. The drop falls into the pill, somebody talks, the words come out -->
+<section id="say" class="cream" data-scene="pin">
+  <div class="stage">
+    <div class="words">
+      <h2 class="strips"><span class="strip s3">Say it out loud.</span></h2>
+      <p class="lead">Hold <kbd>⌥ ⌘</kbd> in any text box, talk, and let go. Your words land where the cursor is. No account, and no internet needed.</p>
+      <p class="lead">Rather keep your hands free? Press <kbd>⌥ ⌘ Space</kbd> and talk as long as you like.</p>
+    </div>
+    <div class="play">
+      <img class="shout" src="img/man-gent3.avif" alt="" width="583" height="958" loading="lazy" decoding="async">
+      <div class="chat print" aria-hidden="true">
+        <div class="bar"><i></i><i></i><i></i><b>Sam</b></div>
+        <div class="talk"><p class="from">How is the draft coming?</p></div>
+        <div class="field"><span class="hint">Message</span><span class="typed">Hey Sam, the draft is ready. I moved the launch to Friday.</span><span class="caret"></span></div>
+      </div>
+      <span class="perch out" data-from=".84" data-to="1" data-arc="130" data-bob="3"><img src="img/drop.avif" alt=""></span>
+      <div class="pillbox" aria-hidden="true">
+        <div class="pill" data-pill="listening">
+          <svg viewBox="0 0 202 42" aria-hidden="true" focusable="false"><path class="pill-shell" d="M0.5 21C0.5 7.98 8.98 0.5 26.04 0.5H175.96C193.02 0.5 201.5 7.98 201.5 21C201.5 34.019999999999996 193.02 41.5 175.96 41.5H26.04C8.98 41.5 0.5 34.019999999999996 0.5 21Z"/><g class="pill-line pill-mouth" transform="translate(15 12.6) scale(.85)"><path d="M2.5 13.4C4.6 11.5 6.5 10.5 8 10.5C8.8 10.5 9.4 10.8 10 11.2C10.6 10.8 11.2 10.5 12 10.5C13.5 10.5 15.4 11.5 17.5 13.4C15.4 16.6 12.8 18.2 10 18.2C7.2 18.2 4.6 16.6 2.5 13.4ZM5 13.4C6.8 12.6 13.2 12.6 15 13.4C13.2 16.6 6.8 16.6 5 13.4ZM7.5 7.4Q10 5.3 12.5 7.4M5.3 4.5Q10 .8 14.7 4.5"/></g><g class="pill-wave"><line x1="45.0" x2="45.0" y1="19.6" y2="22.4"/><line x1="49.7" x2="49.7" y1="15.7" y2="26.3"/><line x1="54.4" x2="54.4" y1="13.2" y2="28.8"/><line x1="59.1" x2="59.1" y1="16.7" y2="25.3"/><line x1="63.8" x2="63.8" y1="12.2" y2="29.8"/><line x1="68.5" x2="68.5" y1="15.2" y2="26.8"/><line x1="73.2" x2="73.2" y1="16.2" y2="25.8"/><line x1="77.9" x2="77.9" y1="15.2" y2="26.8"/><line x1="82.6" x2="82.6" y1="16.7" y2="25.3"/><line x1="87.3" x2="87.3" y1="14.7" y2="27.3"/><line x1="92.0" x2="92.0" y1="13.7" y2="28.3"/><line x1="96.7" x2="96.7" y1="15.7" y2="26.3"/><line x1="101.4" x2="101.4" y1="13.2" y2="28.8"/><line x1="106.1" x2="106.1" y1="14.9" y2="27.1"/><line x1="110.8" x2="110.8" y1="16.2" y2="25.8"/></g><text class="pill-time" x="143" y="26" textLength="28" lengthAdjust="spacingAndGlyphs">0:03</text><g class="pill-line" transform="translate(181.7 21)"><path d="M-4.500-4.500 4.500 4.500M4.500-4.500-4.500 4.500"/></g></svg>
+        </div>
+        <span class="perch in only-moving" data-from=".1" data-to=".72" data-arc="170" data-hide data-lift="0"><img src="img/drop.avif" alt=""></span>
+      </div>
+      <span class="scrap k1">Hey Sam,</span>
+      <span class="scrap k2">the draft</span>
+      <span class="scrap k3">is ready.</span>
+      <span class="scrap k4">I moved</span>
+      <span class="scrap k5">the launch</span>
+      <span class="scrap k6">to Friday.</span>
+    </div>
+  </div>
+</section>
+
+<!-- 3. The drop is the pointer: it snaps, circles and films -->
+<section id="show" class="forest" data-scene="pin">
+  <div class="stage">
+    <div class="words">
+      <h2 class="strips"><span class="strip s1">Or just</span> <span class="strip s2">show it.</span></h2>
+      <ol class="ways">
+        <li><h3>Snap it</h3><p>Press <kbd>⇧ ⌘ 2</kbd> and drag over the part you want. Click a window to take all of it, or press Return for the whole screen.</p></li>
+        <li><h3>Circle it</h3><p>Hold <kbd>⌃ ⌥</kbd>, talk, and draw around things with the pointer. Each circle becomes a picture next to the words you were saying.</p></li>
+        <li><h3>Film it</h3><p>Press <kbd>⌥ ⌘ 2</kbd> and your screen records at once, with your voice. <kbd>⌥ ⇧ ⌘ 2</kbd> puts your face in it too.</p></li>
+      </ol>
+    </div>
+    <div class="play" aria-hidden="true">
+      <div class="screen">
+        <div class="glass">
+          <img class="page" src="img/screen.avif" alt="" width="2200" height="1375" loading="lazy" decoding="async">
+          <i class="dim"></i>
+          <i class="edge"></i>
+          <span class="dims">397 x 333</span>
+          <svg class="ring" viewBox="0 0 1512 945"><path pathLength="1" d="M940 609C990 640 1011 680 1009 724C1006 824 880 914 751 914C610 914 508 822 508 715C506 668 525 642 556 619C610 578 670 557 745 557C815 557 885 575 940 609"/></svg>
+          <b class="badge">1</b>
+          <img class="picker" src="img/picker.avif" alt="" width="900" height="61" loading="lazy" decoding="async">
+          <i class="rec"></i>
+          <i class="white"></i>
+          <img class="face" src="img/face.avif" alt="" width="480" height="480" loading="lazy" decoding="async">
+          <div class="pillbox"><div class="pill" data-pill="filmingface"></div></div>
+        </div>
+        <p class="said">make this one bigger</p>
+        <span class="perch only-moving p-snap" data-from=".04" data-to=".33" data-tip data-lift=".8" data-arc="120"><img src="img/drop.avif" alt=""></span>
+        <span class="perch only-moving p-ring" data-from=".375" data-to=".645" data-tip data-lift=".8" data-arc="110"><img src="img/drop.avif" alt=""></span>
+        <span class="perch only-moving p-film" data-from=".69" data-to=".935" data-tip data-lift=".8" data-arc="110"><img src="img/drop.avif" alt=""></span>
+      </div>
+      <div class="men">
+        <img class="m0" src="img/man-photog.avif" alt="" width="517" height="997" loading="lazy" decoding="async">
+        <img class="m1" src="img/man-point.avif" alt="" width="624" height="917" loading="lazy" decoding="async">
+        <img class="m2" src="img/man-filmer.avif" alt="" width="389" height="999" loading="lazy" decoding="async">
+        <i class="bang"></i>
+      </div>
+      <div class="shot a"><div class="print"><img src="img/snap-lamp.avif" alt="" width="700" height="588" loading="lazy" decoding="async"></div></div>
+      <div class="shot b"><div class="print"><img src="img/circled-2.avif" alt="" width="700" height="529" loading="lazy" decoding="async"></div></div>
+      <div class="shot c"><div class="print film"><img src="img/snap-window.avif" alt="" width="900" height="598" loading="lazy" decoding="async"><i></i><b>0:12</b></div></div>
+      <span class="perch p-heap" data-from=".965" data-to="1" data-arc="90" data-rot="14" data-lift=".5"><img src="img/drop.avif" alt=""></span>
+    </div>
+  </div>
+</section>
+
+<!-- 4. Everything falls onto one pile -->
+<section id="pile" class="cream" data-scene="flow">
+  <div class="stage">
+    <div class="words">
+      <h2 class="strips"><span class="strip s3">What you see.</span> <span class="strip s3">What you say.</span> <span class="strip s3">What you think.</span> <span class="strip s2">Captured.</span></h2>
+      <p class="lead">Words, pictures and videos, in the order you caught them. Keep talking and add as many as you like.</p>
+    </div>
+    <div class="play">
+      <img class="carrier" src="img/man-cards.avif" alt="" width="412" height="999" loading="lazy" decoding="async">
+      <div class="pile">
+        <div class="heapbox" aria-hidden="true">
+        <div class="leaf l1" data-name="The video of the lamp shop"><div class="card"><div class="print film"><img src="img/snap-window.avif" alt="" width="900" height="598" loading="lazy" decoding="async"><i></i><b>0:12</b></div></div></div>
+        <div class="leaf l2" data-name="The note about Friday"><div class="card"><div class="slip"><img src="img/note.avif" alt="" width="964" height="704" loading="lazy" decoding="async"><p>Launch moves to Friday. Photos on Wednesday, prices on Thursday.</p></div></div></div>
+        <div class="leaf l3" data-name="The circled brass lamp"><div class="card"><div class="print"><img src="img/circled.avif" alt="" width="700" height="690" loading="lazy" decoding="async"></div></div></div>
+        <div class="leaf l4" data-name="The whole window"><div class="card"><div class="print"><img src="img/snap-window.avif" alt="" width="900" height="598" loading="lazy" decoding="async"></div></div></div>
+        <div class="leaf l5" data-name="The note about the glass supplier"><div class="card"><div class="slip"><img src="img/note.avif" alt="" width="964" height="704" loading="lazy" decoding="async"><p>Remind me to pay the glass supplier before the end of the week.</p></div></div></div>
+        <div class="leaf l6" data-name="The circled glass lamp"><div class="card"><div class="print"><img src="img/circled-2.avif" alt="" width="700" height="529" loading="lazy" decoding="async"></div></div></div>
+        <div class="leaf l7" data-name="The long video"><div class="card"><div class="print film"><img src="img/screen.avif" alt="" width="2200" height="1375" loading="lazy" decoding="async"><i></i><b>0:38</b></div></div></div>
+        <div class="leaf l8" data-name="The note about the sixty shades"><div class="card"><div class="slip"><img src="img/note.avif" alt="" width="964" height="704" loading="lazy" decoding="async"><p>He can do sixty shades by the tenth.</p></div></div></div>
+        <div class="leaf l9" data-name="The lamp picture"><div class="card"><div class="print"><img src="img/snap-lamp.avif" alt="" width="700" height="588" loading="lazy" decoding="async"></div></div></div>
+        </div>
+        <span class="perch" data-from=".5" data-to=".62" data-arc="130" data-rot="-10" aria-hidden="true"><img src="img/drop.avif" alt=""></span>
+      </div>
+      <button class="button quiet" type="button" title="Put the top one at the back" hidden>Look through the pile</button>
+      <p class="sr" aria-live="polite"></p>
+    </div>
+    <figure class="real">
+      <img src="img/tray.avif" alt="The OpenCapture tray: four captures in a row (area, window, whole screen, video), buttons to paste all of them or copy, and the recording pill below" width="1500" height="385" loading="lazy" decoding="async">
+      <figcaption>This is the real thing. Hold <kbd>⌃ ⌥</kbd>, tap <kbd>Space</kbd> and let go: everything you catch lines up above the pill while you talk. Paste all of it, or pick the ones you need.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 5. The drop carries one thing from place to place -->
+<section id="paste" class="forest" data-scene="flow">
+  <div class="stage">
+    <div class="words">
+      <h2 class="strips"><span class="strip s3">Capture anything.</span> <span class="strip s4">Paste it anywhere.</span></h2>
+      <p class="lead">Now it's ready to become real. Paste it, drag it, or send it to an agent.</p>
+      <p class="lead">Press <kbd>⌃ ⌘ V</kbd> to paste the last thing you said again, in any app.</p>
+    </div>
+    <div class="play">
+      <figure class="spot msg">
+        <div class="app">
+          <div class="bar"><i></i><i></i><i></i><b>Priya</b></div>
+          <div class="body">
+            <p class="bubble in">Which lamp goes on the poster?</p>
+            <div class="bubble out">
+              <span class="slot"><img src="img/snap-lamp.avif" alt="A picture of a brass desk lamp" width="700" height="588" loading="lazy" decoding="async"></span>
+              <p>This one, the brass.</p>
+              <span class="perch" data-arc="150" data-lift=".1" data-rot="-6" aria-hidden="true"><img src="img/drop.avif" alt=""></span>
+            </div>
+            <div class="composer" aria-hidden="true">Message</div>
+          </div>
+        </div>
+        <figcaption>A message to a friend.</figcaption>
+        <span class="tape" aria-hidden="true"></span>
+      </figure>
+      <figure class="spot doc">
+        <div class="app">
+          <div class="bar"><i></i><i></i><i></i><u></u><u></u><u></u></div>
+          <div class="body">
+            <p class="title">Launch plan</p>
+            <p>Launch moves to Friday.<br>Photos on Wednesday, prices on Thursday.</p>
+            <div class="inset">
+              <span class="slot"><img src="img/snap-lamp.avif" alt="The same lamp picture, set into the text" width="700" height="588" loading="lazy" decoding="async"></span>
+              <p class="note">Hero lamp, bigger</p>
+              <span class="perch" data-arc="170" data-lift=".1" data-rot="5" aria-hidden="true"><img src="img/drop.avif" alt=""></span>
+            </div>
+            <span class="caret" aria-hidden="true"></span>
+          </div>
+        </div>
+        <figcaption>A document you're writing.</figcaption>
+        <span class="tape" aria-hidden="true"></span>
+      </figure>
+      <figure class="spot ai">
+        <div class="app">
+          <div class="bar"><i></i><i></i><i></i><b>New chat</b></div>
+          <div class="body">
+            <p class="ask">What should we change?</p>
+            <div class="prompt">
+              <p>Make this bigger <span class="slot pic"><img src="img/circled.avif" alt="A picture of the lamp with a circle drawn round it" width="700" height="690" loading="lazy" decoding="async"></span> and move this to the left <span class="slot pic btn"><img src="img/snap-window.avif" alt="A picture of the shop button" width="900" height="598" loading="lazy" decoding="async"></span></p>
+              <span class="send" aria-hidden="true">↑</span>
+              <span class="perch" data-arc="170" data-lift=".1" data-rot="-4" aria-hidden="true"><img src="img/drop.avif" alt=""></span>
+            </div>
+          </div>
+        </div>
+        <figcaption>Your words and your pictures go in together, so it knows what "this" means.</figcaption>
+        <span class="tape" aria-hidden="true"></span>
+      </figure>
+      <div class="carry" aria-hidden="true"><img src="img/snap-lamp.avif" alt="" width="700" height="588" loading="lazy" decoding="async"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. The drop finds something old in the Drive and pins it -->
+<section id="keep" class="cream" data-scene="pin">
+  <div class="stage">
+    <div class="words">
+      <h2 class="strips"><span class="strip s2">Keep it</span> <span class="strip s2">for later.</span></h2>
+      <p class="lead">Everything goes into the Drive, a library on your own Mac. Each thing gets a short name, so you can search for it.</p>
+      <p class="lead">The newest 50 pictures and videos stay for 7 days, then they go to the Trash. Pin one and it stays. Your words stay until you delete them.</p>
+    </div>
+    <div class="play">
+      <div class="win">
+        <div class="app">
+          <img class="base" src="img/drive-window.avif" alt="The OpenCapture Drive: a library of captures with their short names. One old picture, Lamp sketch, is pinned so it stays." width="1770" height="1176" loading="lazy" decoding="async">
+          <div class="view" aria-hidden="true">
+            <div class="list">
+              <img src="img/drive-list-1.avif" alt="" width="1680" height="2377" loading="lazy" decoding="async">
+              <img src="img/drive-list-2.avif" alt="" width="1680" height="2377" loading="lazy" decoding="async">
+              <svg class="patch" viewBox="0 0 1680 4754">
+                <rect x="192" y="4385" width="110" height="27"/>
+                <path transform="translate(199.5 4389)" d="M1.2 0h8.6q1.3 1.2-.6 2.4l-1.5.8.3 3.4q3.3 1.3 3.5 3.6H6.1l-.4 5.6-.7.1-.4-5.7H-.3q.2-2.3 3.5-3.6l.3-3.4L2 2.400Q0 1.200 1.200 0z"/>
+                <text x="216" y="4404.500">·</text>
+                <text x="225" y="4404.500" textLength="45" lengthAdjust="spacingAndGlyphs">Stays</text>
+              </svg>
+              <span class="perch pin" data-from=".715" data-to=".9" data-rot="-90" data-arc="110" data-lift=".05" data-tip><img src="img/drop.avif" alt=""></span>
+            </div>
+          </div>
+          <span class="perch land only-moving" data-from=".07" data-to=".1" data-arc="130" aria-hidden="true"><img src="img/drop.avif" alt=""></span>
+        </div>
+        <span class="track" aria-hidden="true"><span class="perch finger only-moving" data-from=".16" data-to=".63" data-arc="60" data-rot="90" data-lift=".3"><img src="img/drop.avif" alt=""></span></span>
+        <img class="man" src="img/man-gent2.avif" alt="" width="386" height="998" loading="lazy" decoding="async">
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7. The drop becomes the app -->
+<section id="get" class="forest" data-scene="flow">
+  <div class="stage">
+    <div class="finale">
+      <div class="around" aria-hidden="true">
+        <img class="ph p1" src="img/photo-manuscript.avif" alt="" width="746" height="965" loading="lazy" decoding="async">
+        <img class="ph p2" src="img/photo-flight.avif" alt="" width="960" height="593" loading="lazy" decoding="async">
+        <img class="ph p3" src="img/photo-tablet.avif" alt="" width="930" height="932" loading="lazy" decoding="async">
+        <img class="ph p4" src="img/wall.avif" alt="" width="967" height="718" loading="lazy" decoding="async">
+        <img class="man ask" src="img/man-ask.avif" alt="" width="625" height="916" loading="lazy" decoding="async">
+        <img class="man cave" src="img/man-cave1.avif" alt="" width="301" height="812" loading="lazy" decoding="async">
+      </div>
+      <div class="play" aria-hidden="true">
+        <div class="tile">
+          <img src="img/icon-512.png" alt="" width="512" height="512" loading="lazy" decoding="async">
+          <span class="hole"></span>
+          <span class="perch only-moving" data-from=".3" data-to="1" data-arc="60" data-lift="0" data-hide><img src="img/drop.avif" alt=""></span>
+        </div>
+        <span class="bits"><i></i><i></i><i></i><i></i></span>
+      </div>
+      <h2 class="strips typed"><span class="strip s3">Capture it all.</span></h2>
+      <p class="act">
+        <a class="button not-phone" href="https://github.com/theopenstudio/OpenCapture/releases/download/v1.25.1/OpenCapture-1.25.1-macOS-arm64.zip" data-cta="final_download" data-download title="Download the ZIP, 1.98 GB">Download OpenCapture 1.25.1</a>
+        <button class="button only-phone" type="button" data-share data-cta="final_send" title="Share this page with your Mac">Send this page to my Mac</button>
+      </p>
+      <p class="size">1.98 GB ZIP, free and open source</p>
+    </div>
+
+    <div class="before">
+      <div id="needs">
+        <h3>What your Mac needs</h3>
+        <ul>
+          <li><b>Apple Silicon.</b> M1 or later. It does not run on Intel Macs.</li>
+          <li><b>macOS 15</b> or later.</li>
+          <li><b>5 GB of free space</b> to download and unzip it. The speech models are inside, which is why it is big.</li>
+          <li><b>16 GB of memory</b> is what we suggest. That is an estimate, we have not tested smaller Macs.</li>
+        </ul>
+      </div>
+      <div id="first">
+        <h3>The first time you open it</h3>
+        <p>OpenCapture is not notarized by Apple, so macOS stops it once.</p>
+        <ol>
+          <li>Open the ZIP and drag OpenCapture to Applications.</li>
+          <li>Open it. macOS says it can't check the app.</li>
+          <li>Go to System Settings, then Privacy &amp; Security, and click <b>Open Anyway</b>.</li>
+          <li>Follow the short setup. It asks for your microphone, and for Accessibility so it can paste. Screen Recording is only for pictures and videos.</li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="questions">
+      <h3>Questions</h3>
+      <details><summary>What is OpenCapture?</summary><p>A Mac app that catches your voice and your screen and puts them where you want them. You talk and it types. You snap, film or circle something, and you can paste it into a message, a document or an AI chat.</p></details>
+      <details><summary>Does anything leave my Mac?</summary><p>OpenCapture uploads nothing. Your voice becomes text on your Mac, and your recordings, pictures and history stay there. When you paste something into another app, that app may send it on.</p></details>
+      <details><summary>What does it cost?</summary><p>Nothing. The app is free and the code is open source under the MIT license.</p></details>
+      <details><summary>Can it record a meeting?</summary><p>No. It records your own microphone and your screen, and not the sound from other apps, so you would not hear the others.</p></details>
+      <details><summary>How do I get a newer version?</summary><p>OpenCapture never looks online, so it won't tell you by itself. New versions are on the <a href="https://github.com/theopenstudio/OpenCapture/releases" data-cta="faq_releases">releases page</a>. Your settings and history stay when you replace the app.</p></details>
+      <p class="more"><a href="https://github.com/theopenstudio/OpenCapture/blob/v1.25.1/FEATURES.md" data-cta="all_features">See everything it can do</a></p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="forest">
+  <p class="line"><a href="https://github.com/theopenstudio/OpenCapture" data-cta="footer_github">Source code</a> <a href="https://github.com/theopenstudio/OpenCapture/issues" data-cta="footer_issues">Report a problem</a> <a href="https://github.com/theopenstudio" data-cta="footer_studio">Made by Open Studio</a></p>
+  <p>This page counts visits and clicks, without cookies. The app counts nothing.</p>
+  <details class="credits">
+    <summary>Pictures on this page</summary>
+    <p>The man on the paper was made with AI. He never lived in a cave, and we drew the cave wall ourselves. The lamp shop, the messages and the notes are made up for this page. The OpenCapture windows are pictures of the real app.</p>
+    <ul><!-- credits -->
+      <li data-picture="photo-papyrus"><a href="https://www.metmuseum.org/art/collection/search/553673">Book of the Dead Papyrus with Chapters 100 and 129</a>, 664 to 30 BCE. The Metropolitan Museum of Art, CC0.</li>
+      <li data-picture="photo-tablet"><a href="https://www.metmuseum.org/art/collection/search/321878">Cuneiform tablet: student exercise tablet</a>, about 20th to 16th century BCE. The Metropolitan Museum of Art, CC0.</li>
+      <li data-picture="photo-manuscript"><a href="https://clevelandart.org/art/1942.1511">Leaf from a Lectionary with St. Luke</a>, 1057 to 1063. The Cleveland Museum of Art, CC0.</li>
+      <li data-picture="photo-notes"><a href="https://wellcomecollection.org/works/beqmn9mf/images?id=prqpkzja">Leonardo da Vinci manuscript notebooks</a>, undated. Wellcome Collection, Public Domain Mark.</li>
+      <li data-picture="photo-plans"><a href="https://www.loc.gov/item/2001695572/">Wright brothers aeroplane, patented plans</a>, 1908. Library of Congress, no known restrictions on publication.</li>
+      <li data-picture="photo-flight"><a href="https://www.loc.gov/item/00652085/">First flight, Kitty Hawk, North Carolina</a>, 1903. Library of Congress, no known restrictions on publication.</li>
+      <li data-picture="photo-reporters"><a href="https://www.loc.gov/item/2003654917/">Congressional reporters using dictaphones</a>, 1908. Library of Congress, no known restrictions on publication.</li>
+    </ul>
+    <p>Letters: <a href="fonts/anton-OFL.txt">Anton</a> and <a href="fonts/podkova-OFL.txt">Podkova</a>, both under the SIL Open Font License.</p>
+  </details>
+</footer>
+
+<div id="drop" aria-hidden="true" hidden><img class="drop-shade" src="img/drop-shadow.avif" alt=""><img class="drop-body" src="img/drop.avif" alt=""></div>
+</body>
+</html>

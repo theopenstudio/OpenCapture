@@ -1,0 +1,13 @@
+# OpenCapture
+
+OpenCapture is a free, open source Mac app that catches what you say and what is on your screen, so you can paste it anywhere. It is for people who write messages, documents and AI prompts on a Mac and would rather talk or point than type. You can dictate into any text box, snap a picture, film the screen, or circle things while you talk. It needs a Mac with Apple Silicon (M1 or later), macOS 15 or later and 5 GB of free space to download and unzip; 16 GB of memory is suggested, which is an estimate. The speech models come inside the app, so dictation needs no account and no internet. It does not run on Intel Macs, Windows, Linux, iPhone or iPad. It does not record the sound from other apps, so it cannot record a meeting. It uploads nothing, and it does not check for new versions by itself. It is not notarized by Apple, so macOS stops it once when it is new.
+
+## Links
+
+- [Website](https://opencapture.dev/)
+- [Download 1.25.1, 1.98 GB ZIP](https://github.com/theopenstudio/OpenCapture/releases/download/v1.25.1/OpenCapture-1.25.1-macOS-arm64.zip)
+- [Source code](https://github.com/theopenstudio/OpenCapture)
+- [Everything it can do](https://github.com/theopenstudio/OpenCapture/blob/v1.25.1/FEATURES.md)
+- [Releases](https://github.com/theopenstudio/OpenCapture/releases)
+- [Report a problem](https://github.com/theopenstudio/OpenCapture/issues)
+- [License, MIT](https://github.com/theopenstudio/OpenCapture/blob/main/LICENSE)
