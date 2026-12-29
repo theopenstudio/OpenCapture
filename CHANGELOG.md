@@ -7,6 +7,8 @@
 - What you capture while recording is now a small stack beside the pill, so it no longer covers what you type in. Rest the pointer on it, or click it, for everything.
 - When a recording that captured something ends, the shelf under the camera drops down and shows what was saved, with a switch between **Last recording** and **All**. Turn it off with **Drop the shelf after a recording** in **Settings → Screen Snap**. You can also open the shelf during a recording.
 - ⌃⇧A, ⌃⇧W and ⌃⇧S work from the start of a hands-free dictation, not only after the first circle.
+- After a click on the circle at rest, a small line over the pill says **Draw a circle around something** until the first circle.
+- A picture or video key pressed while your last words are still being written is no longer lost. It runs as soon as they are done, unless you cancel, start something else or ten seconds pass.
 
 ## 1.33.0
 

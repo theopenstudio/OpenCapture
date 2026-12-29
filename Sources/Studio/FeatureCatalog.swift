@@ -197,7 +197,7 @@ enum FeatureCatalog {
       summary:
         "Record with {dictate} or {record}. While you do, hold {highlight} and draw a circle around something with the pointer. No clicking. Let go of {highlight} and the line is gone.",
       highlights: [
-        "The circle beside the widget does it without holding a key. At rest, one click starts hands-free **Speech** with highlighting on. During a recording it switches highlighting on or off. It is off again when the recording ends.",
+        "The circle beside the widget does it without holding a key. At rest, one click starts hands-free **Speech** with highlighting on, and a small line over the pill says to draw a circle until you do. During a recording it switches highlighting on or off. It is off again when the recording ends.",
         "A green line follows the pointer, so you see what you draw. Come back near the start and the circle closes by itself.",
         "In a dictation each circle gets a number and becomes a picture next to the words you were saying. In a video of the screen the line is in the video. A video of one window cannot have it.",
         "{highlight} types nothing and keeps its own job in the app you are in: a capital letter, an arrow or a click with it down goes there and draws nothing. Choose another key next to **Highlight** in **Settings → Shortcuts**.",
@@ -319,6 +319,7 @@ enum FeatureCatalog {
         "The camera in the recording pill does the same.",
         "A capital letter, or a click or an arrow with {highlight} down, never takes one.",
         "Holding {highlight} still highlights.",
+        "A picture or video key pressed while your last words are still being written runs as soon as they are done.",
       ],
       intents: ["double tap", "quick picture", "screenshot while talking", "camera button", "shift twice"],
       since: "1.35.0", icon: .symbol("camera"), destination: .settings, section: "Highlight"),

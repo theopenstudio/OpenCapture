@@ -304,6 +304,8 @@ import Testing
         #expect(s.snapAsks)
         s.saveDraft()
       } else {
+        // A video this young is dropped at once. A slow Mac could have aged it past that.
+        s.snapStarted = s.uptime
         s.cancelSnap()
       }
       try await run(b) { s.snapState == .off && s.captured.count == 1 }
