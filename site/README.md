@@ -46,7 +46,7 @@ If you change a question or an answer, change it in the JSON-LD too. The check c
 not in this repository; its first lines say how to run it.
 
 The share picture is `tools/share.html`. After changing it, run `site/tools/share.sh` and look at
-`img/share.jpg`.
+`img/share-logo.jpg`.
 
 ## Replace the recording pill
 

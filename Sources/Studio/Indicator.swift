@@ -294,7 +294,7 @@ struct Indicator: View {
     } label: {
       BrandMark(height: 11).foregroundStyle(.white.opacity(0.92))
         .frame(width: 44, height: 20).onNightPill().contentShape(Capsule())
-    }.buttonStyle(.plain).tip("Start hands-free dictation").accessibilityLabel(
+    }.buttonStyle(.plain).tip(Tip("Speech", keys: s.keys.bindings[.toggle]?.label)).accessibilityLabel(
       "Start OpenCapture dictation")
   }
   /// The folded shelf: only an icon with a dot until the pointer is on it.
@@ -304,7 +304,7 @@ struct Indicator: View {
     } label: {
       TrayIcon(size: 16).heldDot().frame(width: 36, height: 24).onNightPill()
         .contentShape(Capsule())
-    }.buttonStyle(.plain).tip("Open the held prompt. \(s.pasteLabel) pastes it.")
+    }.buttonStyle(.plain).tip(Tip("Prompt held", keys: s.pasteLabel))
       .accessibilityLabel("Prompt held. \(s.pasteLabel) pastes it.")
   }
 }
@@ -317,7 +317,7 @@ private struct CancelButton: View {
     } label: {
       Image(systemName: "xmark").font(.system(size: 13, weight: .medium))
         .frame(width: RecordingPill.button, height: 34).contentShape(Rectangle())
-    }.buttonStyle(.plain).accessibilityLabel("Cancel dictation").tip("Cancel · Esc")
+    }.buttonStyle(.plain).accessibilityLabel("Cancel dictation").tip(Tip("Cancel", keys: "Esc"))
   }
 }
 
@@ -409,12 +409,18 @@ struct RecordingPill: View {
             button("Take a picture. The video goes on.", "camera") { s.pictureWhileFilming() }
           } else {
             let paused = s.phase == .paused
-            button(paused ? "Resume" : "Pause", paused ? "play.fill" : "pause.fill") { s.act(.pause) }
+            button(
+              paused ? "Resume" : "Pause", paused ? "play.fill" : "pause.fill",
+              keys: s.keys.bindings[.pause]?.label
+            ) { s.act(.pause) }
           }
         }
         if video { button("Cancel the video", "xmark") { s.cancelSnap() } } else { CancelButton(s: s) }
         if full {
-          button(video || s.hasCaptures ? "Finish" : "Finish and insert", "checkmark") {
+          button(
+            video || s.hasCaptures ? "Finish" : "Finish and insert", "checkmark",
+            keys: video ? s.pressShortcuts[.record]?.label : s.keys.bindings[.toggle]?.label
+          ) {
             if video { s.finishSnap() } else { s.act(.toggle) }
           }
         }
@@ -463,12 +469,14 @@ struct RecordingPill: View {
       s.transform()
     }
   }
-  private func button(_ name: String, _ symbol: String, _ run: @escaping () -> Void) -> some View {
+  private func button(
+    _ name: String, _ symbol: String, keys: String? = nil, _ run: @escaping () -> Void
+  ) -> some View {
     Button(action: run) {
       Image(systemName: symbol).symbolRenderingMode(.monochrome)
         .font(.system(size: 13, weight: .medium))
         .frame(width: Self.button, height: 34).contentShape(Rectangle())
-    }.tip(name).accessibilityLabel(name)
+    }.tip(Tip(name, keys: keys)).accessibilityLabel(name)
   }
 }
 
@@ -548,6 +556,7 @@ private struct OpenWidget: View {
   @ObservedObject var s: Studio
   var preset: WidgetTip?
   @ViewState private var hovered: WidgetTip?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   private static let button: CGFloat = 40
   private static func items(_ s: Studio) -> [WidgetTip] {
     var items: [WidgetTip] = s.shelf == nil ? [.speech] : [.held, .speech]
@@ -578,8 +587,9 @@ private struct OpenWidget: View {
       if !s.showsQuickSettings {
         let item = preset ?? hovered ?? (s.shelf == nil ? nil : .held)
         ZStack {
-          if let item { name(item, at: shift + center(item)) }
-        }.frame(height: 26)
+          if let item { name(item, at: shift + center(item)).transition(.opacity) }
+        }.frame(height: TipView.height)
+          .animation(reduceMotion ? nil : .easeOut(duration: Tips.fadeIn), value: item == nil)
       }
       HStack(spacing: 0) {
         ForEach(items, id: \.self) { item in
@@ -592,7 +602,9 @@ private struct OpenWidget: View {
       }.buttonStyle(.plain).padding(.horizontal, 5).frame(height: 36)
         .onNightPill()
         .overlay(alignment: .trailing) {
-          HighlightCircle(s: s, size: HighlightCircle.small, lit: (preset ?? hovered) == .highlight)
+          HighlightCircle(
+            s: s, size: HighlightCircle.small, lit: (preset ?? hovered) == .highlight, tips: false
+          )
             .pointerWatched { inside in
               if inside { hovered = .highlight } else if hovered == .highlight { hovered = nil }
             }.offset(x: HighlightCircle.gap + HighlightCircle.small)
@@ -600,40 +612,24 @@ private struct OpenWidget: View {
         .offset(x: shift)
     }.frame(width: WidgetSize.openWidth(held: s.shelf != nil))
   }
-  private func words(_ item: WidgetTip) -> (name: String, keys: String) {
+  private func words(_ item: WidgetTip) -> Tip {
     switch item {
-    case .held: return ("Prompt held", s.pasteLabel)
-    case .speech:
-      return ("Speech", s.keys.bindings[.toggle]?.label ?? "")
-    case .snap:
-      return ("Screen", s.pressShortcuts[.record]?.label ?? "")
-    case .settings: return ("Settings", "")
+    case .held: return Tip("Prompt held", keys: s.pasteLabel)
+    case .speech: return Tip("Speech", keys: s.keys.bindings[.toggle]?.label)
+    case .snap: return Tip("Screen", keys: s.pressShortcuts[.record]?.label)
+    case .settings: return Tip("Settings")
     case .highlight:
-      return s.highlightOn
-        ? ("Highlight is on", "") : ("Highlight", s.highlightShortcut.map { "hold " + $0.label } ?? "")
+      return s.highlightTip
     }
   }
   private func name(_ item: WidgetTip, at x: CGFloat) -> some View {
-    let (name, keys) = words(item)
-    func length(_ text: String, _ size: CGFloat) -> CGFloat {
-      (text as NSString).size(withAttributes: [
-        .font: NSFont.systemFont(ofSize: size, weight: .semibold)
-      ]).width.rounded(.up)
-    }
-    let wide = length(name, 12) + (keys.isEmpty ? 0 : length(keys, 11) + 8) + 22
-    let room = max(0, (WidgetSize.openWidth(held: s.shelf != nil) - wide) / 2 - 2)
-    return HStack(spacing: 8) {
-      Text(name).font(.system(size: 12, weight: .semibold))
-      if !keys.isEmpty {
-        Text(keys).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.62))
-      }
-    }.lineLimit(1).fixedSize().padding(.horizontal, 10).frame(height: 24)
-      .onNight(8)
+    let tip = words(item)
+    let room = max(0, (WidgetSize.openWidth(held: s.shelf != nil) - TipView.size(tip).width) / 2 - 2)
+    return TipView(tip: tip)
       .offset(x: min(room, max(-room, x))).allowsHitTesting(false).accessibilityHidden(true)
   }
   private func icon(_ item: WidgetTip) -> some View {
-    let (name, keys) = words(item)
-    let spoken = keys.isEmpty ? name : "\(name), \(keys)"
+    let spoken = words(item).spoken
     return Button {
       switch item {
       case .held: s.openShelf()
@@ -642,7 +638,7 @@ private struct OpenWidget: View {
       case .settings:
         if s.showsQuickSettings { s.stopLearning() }
         s.showsQuickSettings.toggle()
-      case .highlight: s.toggleHighlight()
+      case .highlight: s.clickHighlight()
       }
     } label: {
       Group {

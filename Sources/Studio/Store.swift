@@ -45,8 +45,6 @@ struct Preferences: Codable {
   var filmPreview: Bool?
   /// Where the pointer was and what was said, kept with each video. Nil is on.
   var filmNotes: Bool?
-  /// The picker opens on video, as it was last used.
-  var snapVideo: Bool?
   /// Nil uses the ones the Mac uses.
   var microphone: InputDevice?
   var camera: InputDevice?
@@ -117,7 +115,7 @@ enum Page: String, CaseIterable {
   @Published var previewFraction = 1.0
   var receiptSpan = 3.0
   @Published var page = Page.desk
-  @Published var phase = Phase.idle
+  @Published var phase = Phase.idle { didSet { endHighlight() } }
   /// True while the widget asks what to do with a cancelled take. The take holds its phase until then.
   @Published private(set) var cancelling = false
   @Published var cancelFraction = 0.0
@@ -147,7 +145,7 @@ enum Page: String, CaseIterable {
   var keepsPrompt = false
   /// Agent mode: talk and circle things. The result waits on the shelf.
   @Published var agentTake = false
-  /// Highlighting: kept on with the circle beside the pill, or on while its key is held.
+  /// Highlighting: switched on with the circle for one recording, or on while its key is held.
   @Published var highlightOn = false
   @Published var highlightHeld = false
   let highlight = Highlighter()
@@ -211,6 +209,7 @@ enum Page: String, CaseIterable {
   @Published var snapState = SnapState.off {
     didSet {
       guard snapState != oldValue else { return }
+      endHighlight()
       onMenu()
       syncFace()
       followPointer()
@@ -276,7 +275,7 @@ enum Page: String, CaseIterable {
   var filmNoteIcon = "camera"
   var filmNoteUntil = 0.0
   /// The camera is being asked for before a recording, and what is picked is remembered.
-  var askingToRecord = false, remembersPick = false
+  var askingToRecord = false
   // Your face in the video. See FaceMode.swift.
   var faceSource: FaceSource?
   let faceFeed = FaceFeed()
@@ -956,6 +955,8 @@ enum Page: String, CaseIterable {
     case .filming: return pictureNote("Finish the video first", icon: "video")
     case .picking: return toast("Finish the snap first", "camera.viewfinder")
     }
+    let highlighted = highlight.wanted
+    highlight.wanted = false
     // The models are only needed once the take is over.
     guard ready || warming else {
       log(.recordingFailed, outcome: "models_unavailable")
@@ -976,6 +977,7 @@ enum Page: String, CaseIterable {
     let path = root.appendingPathComponent("Temporary/\(UUID().uuidString).wav")
     file = path
     beginHighlight(agent: agent)
+    highlightOn = highlighted
     // The recording takes over the widget. An older prompt stays folded afterwards.
     shelfOpen = false
     // Speaking somewhere else puts the feedback box away. Its words are kept.

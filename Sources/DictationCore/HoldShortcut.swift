@@ -24,12 +24,17 @@ public struct HoldShortcut {
   }
   public mutating func handle(
     _ event: KeyEvent, phase: Phase, locked: Bool, start: BindingKey, lock: BindingKey,
-    cancel: BindingKey, beside: Int = 0
+    cancel: BindingKey, beside: Int = 0, joins: Bool = true
   ) -> (HoldEffect?, Bool) {
     mutatingResetIfReleased()
     // The highlight key joins a hold that runs, and Space and Escape mean what they do without it.
-    // Before that it is the start of some other shortcut.
-    switch phase != .idle || contact == .speaking ? event.without(beside & ~start.mods) : event {
+    // It may also go down first or together with the keys to talk. A key after them still makes
+    // that some other shortcut. `joins` is false when those keys together mean something else.
+    var alone = joins
+    if case .flags = event {} else { alone = false }
+    switch phase != .idle || contact == .speaking || alone
+      ? event.without(beside & ~start.mods) : event
+    {
     case .flags(let next):
       let last = mods
       mods = next

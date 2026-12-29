@@ -67,6 +67,25 @@ import Testing
     b.s.endTour()
   }
 
+  /// The keys of the step once opened on Video, which filmed the screen and left the tour waiting.
+  @Test func aVideoInThePictureStepSaysSoAndAPictureDuringItCounts() async throws {
+    let b = SnapBench()
+    defer { b.end() }
+    allow(b.s)
+    b.s.startTour(from: .snap)
+    b.s.snap()
+    #expect(b.picker.offered?.video == false)
+    b.picker.choose(SnapChoice(target: b.anywhere, video: true))
+    try await b.until { b.s.snapFilmRunning }
+    #expect(b.s.tourHint.contains("records a video") && b.s.tour?.worked == false)
+    b.s.snap()
+    try await b.until { b.s.tour?.worked == true }
+    #expect(b.s.tourHint.isEmpty && b.s.practice.pictures.count == 1 && b.s.snapState == .filming)
+    b.s.finishSnap()
+    try await b.until { b.s.snapState == .off }
+    b.s.endTour()
+  }
+
   @Test func endingDuringATakeKeepsItInDrafts() async throws {
     let b = SnapBench()
     defer { b.end() }
@@ -88,6 +107,24 @@ import Testing
     try await b.until { b.s.drafts.drafts.count == 1 }
     #expect(b.s.tour == nil && b.s.phase == .idle)
     await b.s.shutdown()
+  }
+
+  /// "Show what you mean" draws the key somebody really holds, and names it when they missed it.
+  @Test func theHighlightStepShowsShiftOrTheKeyThePersonChose() async throws {
+    let b = try TakeBench()
+    allow(b.s)
+    b.s.startTour(from: .show)
+    let talk = try #require(b.s.keys.bindings[.toggle])
+    #expect(b.s.tourChords(.show) == [talk, BindingKey(4)])
+    // Words with nothing circled.
+    b.answers = [.success("Look at this.")]
+    try b.take()
+    try await b.until { b.s.phase == .idle && b.s.jobs.isEmpty }
+    #expect(b.s.tourHint.contains("Hold ⇧ too"))
+    b.s.library.preferences.highlightBinding = BindingKey(1)
+    #expect(b.s.tourChords(.show) == [talk, BindingKey(1)])
+    b.s.endTour()
+    await b.end()
   }
 
   @Test func escapeEndsItWhenNothingIsRecorded() {

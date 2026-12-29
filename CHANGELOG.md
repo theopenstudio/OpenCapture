@@ -1,12 +1,28 @@
 # Changelog
 
-## 1.32.2
+## 1.32.4
 
 - A prompt with pictures now pastes the pictures themselves in many more places. T3 Code and Slack get your words with `[image 1]` markers and then each picture, like Claude and ChatGPT. Web browsers and other apps get your words with a link to each file and then the pictures, so nothing is lost when an app ignores them. These new places were not tried by hand yet.
 - Code editors such as VS Code, Cursor, Zed, Xcode and the JetBrains apps still get links only, because a picture pasted there can be written into your project. Terminals still get paths.
 - **Paste** in the working space follows the same rules. In a code editor it now pastes the paths, and in an app OpenCapture does not know, a picture goes without its file link, so a plain text box no longer gets a path from it.
 - Choose **Links** next to **Pictures arrive as** under **Settings → Highlight** to get links instead of pictures. Terminals keep getting paths.
 - After a prompt with pictures is pasted, **Undo Last Paste** is no longer offered. Before, it could still try to take out the dictation you pasted just before.
+
+## 1.32.3
+
+- The highlight key is **⇧** now. Hold it while you record and draw. It was ⌃. A key you chose yourself stays. If ⇧ is part of your recording keys, the first free of ⌃, ⌥, ⌘ and fn is used.
+- Typing with ⇧ during a recording never highlights: a capital letter, ⇧ with an arrow, ⇧click, ⇧drag and ⇧⌘2 go where they always went.
+- The note at the pointer is now a small **Hold ⇧ to highlight** tip beside the arrow, the size of the other tips.
+- The circle beside the widget does more. At rest, one click starts hands-free **Speech** with highlighting on. During a recording it switches highlighting on or off. It is off again when the recording ends, so it is never green while nothing records.
+
+## 1.32.1
+
+- New icons for what you say and what you see. **Speech** is a face from the side, talking. **Screen** is two eyes.
+- Tooltips come almost at once, and at once when you move to the next control. They fade in briefly, or not at all with **Reduce Motion**.
+- Tooltips look like the widget, and show your own shortcuts as keys.
+- **⇧⌘2** always opens on **Picture**. It used to open on what you used last, so somebody who had filmed once got a video when they wanted a picture. **V** is still one key away.
+- The picture step of the tour can no longer get stuck on a video. It says when a video is recording, and a picture you take during one counts. The steps say more clearly what to press and what to do with the mouse.
+- The highlight key also works when you press it first, or at the same moment as the keys you talk with.
 
 ## 1.32.0
 

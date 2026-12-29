@@ -10,11 +10,19 @@ struct HighlightCircle: View {
   @ObservedObject var s: Studio
   let size: CGFloat
   var lit = false
+  /// Off where the widget already shows the name itself.
+  var tips = true
   static let small: CGFloat = 36, gap: CGFloat = 6
+  private struct Named: ViewModifier {
+    let tip: Tip?
+    func body(content: Content) -> some View {
+      if let tip { content.tip(tip) } else { content }
+    }
+  }
   var body: some View {
-    let on = s.highlightOn || s.highlightHeld
+    let on = s.highlightOn || s.highlightHeld, records = s.recordsNow
     Button {
-      s.toggleHighlight()
+      s.clickHighlight()
     } label: {
       ModeIcon(mode: .magic, size: 18)
         .foregroundStyle(on ? AnyShapeStyle(night) : AnyShapeStyle(.white.opacity(0.85)))
@@ -23,9 +31,10 @@ struct HighlightCircle: View {
         .background(on ? highlightGreen : night, in: Circle())
         .overlay(Circle().strokeBorder(.white.opacity(on ? 0.35 : 0.17)))
         .contentShape(Circle())
-    }.buttonStyle(.plain).tip(on ? "Stop highlighting" : "Keep highlighting on")
-      .accessibilityLabel("Highlight").accessibilityValue(on ? "On" : "Off")
-      .accessibilityAddTraits(.isToggle)
+    }.buttonStyle(.plain).modifier(Named(tip: tips ? s.highlightTip : nil))
+      .accessibilityLabel(records ? "Highlight" : s.highlightClick)
+      .accessibilityValue(records ? (on ? "On" : "Off") : "")
+      .accessibilityAddTraits(records ? .isToggle : [])
   }
 }
 extension View {
@@ -43,6 +52,8 @@ extension View {
   var byAgent = false
   /// Those highlight from beginning to end, unless the circle turns it off.
   var whole = false
+  /// The circle was clicked at rest, so the recording it starts highlights.
+  var wanted = false
   /// A video of one window is made from that window alone, so nothing over it can be in it.
   var oneWindow = false
   let hint = PointerHint()
@@ -51,7 +62,6 @@ extension View {
 /// Highlighting is a switch inside a recording. In words, what you circle makes the recording a
 /// prompt with pictures. In a video the line itself is recorded.
 extension Studio {
-  static let highlightKept = "highlightOn"
   /// The keys Magic Capture had: a hold that highlights from beginning to end.
   static let agentTitle = "Speech with highlighting"
   var highlights: Bool { highlightOn || highlightHeld }
@@ -68,19 +78,47 @@ extension Studio {
     return own == highlightShortcut ? own : nil
   }
   func setUpHighlight() {
-    highlightOn = defaults.bool(forKey: Self.highlightKept)
     keys.onHighlight = { [weak self] in
       self?.followPointer()
-      self?.explainHighlight()
+      // A capital letter holds ⇧ for a moment, and that is nothing to explain.
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+        if self?.keys.highlighting == true { self?.explainHighlight() }
+      }
     }
   }
-  /// The circle. During a take that highlights throughout it turns that off as well.
-  func toggleHighlight() {
+  /// Speech or a video of the screen is being recorded, so highlighting has something to be in.
+  var recordsNow: Bool {
+    !cancelling && (phase == .recording || phase == .paused || snapState == .filming)
+  }
+  /// The circle's tooltip. During a recording it also names the key to hold instead.
+  var highlightTip: Tip {
+    guard recordsNow, !(highlightOn || highlightHeld) else { return Tip(highlightClick) }
+    return Tip("Highlight", keys: highlightShortcut?.label, hold: true)
+  }
+  /// What a click on the circle does now.
+  var highlightClick: String {
+    guard recordsNow else { return "Speak and highlight" }
+    return highlightOn || highlightHeld ? "Stop highlighting" : "Highlight"
+  }
+  /// The circle. During a recording it switches highlighting for that recording, also for a take
+  /// that highlights throughout. At rest it starts a hands-free one with highlighting on.
+  func clickHighlight() {
+    guard recordsNow else {
+      highlight.wanted = true
+      act(.lock)
+      // It may have to wait for a paste or a save. Otherwise it began, or it could not.
+      if afterPaste == nil { highlight.wanted = false }
+      return
+    }
     highlightOn = !(highlightOn || highlightHeld && highlight.whole)
     highlight.whole = false
-    defaults.set(highlightOn, forKey: Self.highlightKept)
     followPointer()
     explainHighlight()
+  }
+  /// The switch belongs to one recording. Nothing that records, so it is off.
+  func endHighlight() {
+    guard highlightOn, phase != .recording, phase != .paused, snapState != .filming else { return }
+    highlightOn = false
   }
   private func explainHighlight() {
     guard highlights, snapState == .filming, !inSession, highlight.oneWindow else { return }
@@ -214,23 +252,9 @@ extension Studio {
   }
 }
 
-/// Large, right under the pointer while you record: which key highlights.
+/// A small tip at the pointer while you record: which key highlights.
 struct HighlightHint: View {
   let key: String
-  static let names = ["⌃": "control", "⌥": "option", "⌘": "command", "⇧": "shift"]
-  var body: some View {
-    HStack(spacing: 10) {
-      Text("Hold")
-      HStack(spacing: 5) {
-        Text(key).font(.system(size: 17, weight: .semibold))
-        if let name = Self.names[key] { Text(name).font(.system(size: 14, weight: .medium)) }
-      }.foregroundStyle(paleInk).padding(.horizontal, 11).frame(height: 32)
-        .background(paleFill, in: RoundedRectangle(cornerRadius: 8))
-        .background(Color(white: 0.55), in: RoundedRectangle(cornerRadius: 8).offset(y: 2.5))
-        .padding(.bottom, 2)
-      Text("to highlight")
-    }.font(.system(size: 18, weight: .semibold)).foregroundStyle(.white).lineLimit(1).fixedSize()
-      .padding(.leading, 18).padding(.trailing, 20).frame(height: 56)
-      .onNight(18)
-  }
+  static func text(_ key: String) -> String { "Hold \(key) to highlight" }
+  var body: some View { TipView(tip: Tip(Self.text(key))) }
 }

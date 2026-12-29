@@ -190,7 +190,7 @@ struct HoldTests {
 /// The highlight key: held along with a recording, and never in the way of anything else.
 struct HighlightKeyTests {
   private final class Keys {
-    var hold = HighlightHold(), recording = true, key: BindingKey? = HighlightShortcut.standard
+    var hold = HighlightHold(), recording = true, key: BindingKey? = BindingKey(1)
     var change: Bool?
     func on(_ event: KeyEvent, keeps: Bool = false) -> Bool {
       change = hold.handle(event, key: key, beside: 10, recording: recording, keeps: keeps)
@@ -233,17 +233,57 @@ struct HighlightKeyTests {
     #expect(k.on(.flags(11)) && k.on(.down(49, 11, false), keeps: true) && k.on(.flags(1)))
     #expect(k.reset() && !k.hold.isOn && !k.reset())
   }
+  /// ⇧ is the key, so it is pressed all the time for something else.
+  @Test func typingWithShiftNeverHighlights() {
+    #expect(HighlightShortcut.standard == BindingKey(4))
+    for beside in [0, 10] {
+      // A capital letter, an arrow that selects, ⇧click and ⇧drag: it goes at once and stays
+      // away until ⇧ comes up, also for the letters that follow.
+      for event in [KeyEvent.down(0, beside | 4, false), .down(123, beside | 4, false), .pointer] {
+        let k = Keys()
+        k.key = .init(4)
+        _ = k.on(.flags(beside))
+        #expect(k.on(.flags(beside | 4)) && !k.on(event) && k.change == false)
+        #expect(!k.on(event) && !k.on(.up(0)) && !k.on(.flags(beside | 4)))
+        #expect(!k.on(.flags(beside)))
+      }
+    }
+    // ⇧⌘2 and ⌥⇧⌘2 take and film. ⌃⇧A is for a session.
+    for chord in [[4, 12], [8, 12], [4, 6, 14], [10, 14], [4, 5], [1, 5]] {
+      let k = Keys()
+      k.key = .init(4)
+      for mods in chord { _ = k.on(.flags(mods)) }
+      #expect(!k.on(.down(19, chord.last!, false)), "\(chord)")
+      for mods in chord.reversed() { #expect(!k.on(.flags(mods)), "\(chord)") }
+    }
+    // A key that was already down and repeats is typing too.
+    let k = Keys()
+    k.key = .init(4)
+    #expect(k.on(.flags(4)) && !k.on(.down(0, 4, true)))
+  }
+  /// ⌥⌘ and ⇧ together start a recording that highlights, and they are also the start of ⌥⇧⌘2.
+  @Test func shiftHeldWithTheKeysToTalkStillGivesWayToAShortcut() {
+    var hold = HighlightHold()
+    _ = hold.handle(.flags(14), key: .init(4), beside: 10, recording: false)
+    #expect(hold.began(key: .init(4), beside: 10) && hold.isOn)
+    #expect(hold.handle(.down(19, 14, false), key: .init(4), beside: 10, recording: true) == false)
+    #expect(!hold.began(key: .init(4), beside: 10) && !hold.isOn)
+  }
   @Test func aKeyOfTheRecordingItselfIsRefused() {
     let usual = BindingKey.defaults
     #expect(HighlightShortcut.isFree(BindingKey(1), usual) && HighlightShortcut.isFree(BindingKey(5), usual))
     for taken in [BindingKey(2), BindingKey(8), BindingKey(3), BindingKey(1, 8), BindingKey(0)] {
       #expect(!HighlightShortcut.isFree(taken, usual))
     }
-    #expect(HighlightShortcut.resolve(chosen: nil, bindings: usual) == BindingKey(1))
-    #expect(HighlightShortcut.resolve(chosen: BindingKey(4), bindings: usual) == BindingKey(4))
-    // Somebody talks with ⌃⌥, so ⌃ is taken and what they chose may be too.
-    let own: [Action: BindingKey] = [.toggle: .init(3), .lock: .init(3, 49)]
-    #expect(HighlightShortcut.resolve(chosen: BindingKey(2), bindings: own) == BindingKey(4))
+    #expect(HighlightShortcut.resolve(chosen: nil, bindings: usual) == BindingKey(4))
+    // A key somebody chose stays, also the ⌃ that was the usual one before.
+    #expect(HighlightShortcut.resolve(chosen: BindingKey(1), bindings: usual) == BindingKey(1))
+    // ⇧ is part of the recording keys: ⌃, then ⌥.
+    let shift: [Action: BindingKey] = [.toggle: .init(12), .lock: .init(12, 49)]
+    #expect(HighlightShortcut.resolve(chosen: nil, bindings: shift) == BindingKey(1))
+    #expect(HighlightShortcut.resolve(chosen: BindingKey(4), bindings: shift) == BindingKey(1))
+    let both: [Action: BindingKey] = [.toggle: .init(5), .lock: .init(5, 49)]
+    #expect(HighlightShortcut.resolve(chosen: nil, bindings: both) == BindingKey(2))
   }
   /// The hold to talk, with the highlight key pressed in the middle of it.
   @Test func addingItChangesNothingAboutTheHold() {
@@ -276,8 +316,13 @@ struct HighlightKeyTests {
     #expect(pass(.flags(1), .recording, locked: true).0 == .finish)
     // Before a recording ⌃ is the start of another shortcut, such as ⌃⌥⌘D.
     hold = HoldShortcut()
-    #expect(pass(.flags(10), .idle).0 == .arm && pass(.flags(11), .idle).0 == .disarm)
-    #expect(fire() == nil)
+    #expect(pass(.flags(10), .idle).0 == .arm && pass(.flags(11), .idle).0 == nil)
+    #expect(pass(.down(2, 11, false), .idle).0 == .disarm && fire() == nil)
+    // On its own it starts one, in any order.
+    for order in [[11], [1, 11], [2, 3, 11]] {
+      hold = HoldShortcut()
+      #expect(order.compactMap { pass(.flags($0), .idle).0 } == [.arm] && fire() == .start)
+    }
   }
 }
 
@@ -301,11 +346,16 @@ struct HighlightNoteTests {
     #expect(!shown)
   }
   @Test func itStaysWholeOnTheDisplayOfThePointer() {
-    let size = CGSize(width: 320, height: 56)
+    let size = CGSize(width: 140, height: 24)
     for screen in [CGRect(x: 0, y: 0, width: 1440, height: 900), CGRect(x: -1920, y: -400, width: 1920, height: 1080)] {
       let middle = CGPoint(x: screen.midX, y: screen.midY)
       let usual = HighlightNote.place(size, pointer: middle, screen: screen)
-      #expect(usual.midX == middle.x && usual.maxY < middle.y && middle.y - usual.maxY < 40)
+      // Close to the pointer, below and to the right, clear of the arrow.
+      #expect((8...16).contains(usual.minX - middle.x) && (14...22).contains(middle.y - usual.maxY))
+      // At the right and the foot of the display it goes to the other side.
+      let corner = CGPoint(x: screen.maxX - 30, y: screen.minY + 20)
+      let flipped = HighlightNote.place(size, pointer: corner, screen: screen)
+      #expect(flipped.maxX < corner.x && flipped.minY > corner.y)
       for x in [screen.minX, screen.midX, screen.maxX - 1] {
         for y in [screen.minY, screen.minY + 60, screen.midY, screen.maxY - 1] {
           let place = HighlightNote.place(size, pointer: CGPoint(x: x, y: y), screen: screen)

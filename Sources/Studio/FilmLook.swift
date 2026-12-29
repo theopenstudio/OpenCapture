@@ -127,7 +127,7 @@ struct FilmPreview: View {
   static let width: CGFloat = 232, height: CGFloat = 138
 
   var body: some View {
-    let pinned = s.previewPinned, keys = s.pressShortcuts[.preview].map { " · " + $0.label } ?? ""
+    let pinned = s.previewPinned
     Button {
       s.clickPreview()
     } label: {
@@ -145,7 +145,8 @@ struct FilmPreview: View {
           .background(.black.opacity(0.55), in: Circle()).padding(9)
       }.contentShape(Rectangle())
     }.buttonStyle(.plain).onNight(13)
-      .tip((pinned ? "Hide the preview" : "Keep the preview open") + keys)
+      .tip(
+        Tip(pinned ? "Hide the preview" : "Keep the preview open", keys: s.pressShortcuts[.preview]?.label))
       .accessibilityLabel(pinned ? "Hide the preview" : "Keep the preview open")
   }
 }
