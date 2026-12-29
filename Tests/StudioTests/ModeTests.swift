@@ -432,9 +432,12 @@ import Testing
     #expect(!b.s.keepsPrompt)
     b.s.agentTake = true
     b.s.phase = .recording
+    b.s.addToMagic()  // Nothing is circled yet, so there is no prompt to open.
+    #expect(!b.s.keepsPrompt && b.s.phase == .recording)
+    b.s.captured = [Captured(number: 1, kind: .circle, start: 0)]
     b.s.addToMagic()
     #expect(b.s.keepsPrompt)
-    (b.s.agentTake, b.s.phase) = (false, .idle)
+    (b.s.captured, b.s.agentTake, b.s.phase) = ([], false, .idle)
     b.s.putOnShelf("Make this bigger", words: [], shots: [])
     b.s.deliverPrompt()
     #expect(b.s.showsShelf && !b.s.keepsPrompt)

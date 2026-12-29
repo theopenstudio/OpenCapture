@@ -50,10 +50,14 @@ struct FilmTiming: Equatable {
         .compactMap(\.captureID))
   }
 
+  /// The windows with the line of highlighting, while that belongs in the video.
+  static var line: () -> Set<CGWindowID> = { [] }
+  static var filmed: Set<CGWindowID> { ordinary.union(line()) }
+
   func content(for screen: NSScreen) async throws -> SCShareableContent {
     if let known, let number = screen.number,
       Self.covers(
-        Self.facts(known), display: number, frame: CGDisplayBounds(number), windows: Self.ordinary)
+        Self.facts(known), display: number, frame: CGDisplayBounds(number), windows: Self.filmed)
     {
       return known
     }

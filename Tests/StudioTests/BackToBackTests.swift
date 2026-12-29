@@ -6,7 +6,7 @@ import Testing
 @testable import Studio
 
 /// A text box that can take its time. It is filled away from the main thread.
-private final class SlowBox: ReturnAccess, @unchecked Sendable {
+final class SlowBox: ReturnAccess, @unchecked Sendable {
   private let lock = NSLock()
   private var value = "", caret = NSRange(location: 0, length: 0), returned = [String]()
   /// What it waits for before it takes words.
@@ -38,13 +38,13 @@ private final class SlowBox: ReturnAccess, @unchecked Sendable {
     return true
   }
 }
-private struct NoBoard: ClipboardSink {
+struct NoBoard: ClipboardSink {
   func put(_ text: String) -> Bool { false }
 }
 
 /// A Studio with stand-ins for the microphone, the speech model and the text box, so a take can
 /// be held at any point on its way.
-@MainActor private final class TakeBench {
+@MainActor final class TakeBench {
   let folder = FileManager.default.temporaryDirectory
     .appendingPathComponent("OpenCapture-takes-" + UUID().uuidString)
   let s: Studio, box = SlowBox()
@@ -109,6 +109,18 @@ private struct NoBoard: ClipboardSink {
     try Files.fm.copyItem(at: DraftTests.speech, to: file)
     s.elapsed = 4
     s.finish(fixture: true, returnTo: sending ? s.destinationProvider() : nil)
+  }
+  /// Draws a circle around something, as the pointer would.
+  @discardableResult func circle() throws -> Int? {
+    s.screenAllowed = { true }
+    s.takePicture = { _ in snapImage() }
+    var finder = LoopFinder()
+    let loop = try #require((0...40).compactMap { i -> LoopFinder.Loop? in
+      let angle = Double(i) / 40 * 2.1 * .pi
+      return finder.add(
+        CGPoint(x: 300 + 70 * cos(angle), y: 300 + 45 * sin(angle)), at: Double(i) * 0.02)
+    }.first)
+    return s.circled(loop, screen: CGRect(x: 0, y: 0, width: 800, height: 600), display: 1, scale: 1)
   }
   func take() throws {
     s.act(.toggle)
@@ -331,6 +343,7 @@ private struct NoBoard: ClipboardSink {
   @Test func aPressDuringAMagicCaptureIsRememberedUntilItIsDone() async throws {
     let b = try TakeBench(), s = b.s
     s.agentGesture(.lock)
+    #expect(try b.circle() == 1)
     try b.finish()
     s.act(.toggle)
     #expect(s.phase == .transcribing && s.afterPaste == .speech)
@@ -342,6 +355,7 @@ private struct NoBoard: ClipboardSink {
     // Keys that came up in the meantime start nothing, and neither does Esc.
     for end in [{ s.gesture(.finish) }, { s.act(.cancel) }] {
       s.agentGesture(.lock)
+      #expect(try b.circle() == 1)
       try b.finish()
       s.gesture(.start)
       #expect(s.afterPaste == .speech)
@@ -354,6 +368,7 @@ private struct NoBoard: ClipboardSink {
   @Test func aFailedMagicCaptureMakesRoomForThePressThatWaits() async throws {
     let b = try TakeBench(), s = b.s
     s.agentGesture(.lock)
+    #expect(try b.circle() == 1)
     try b.finish()
     s.act(.toggle)
     b.answers = [.failure(Issue("The model stopped."))]
@@ -361,6 +376,49 @@ private struct NoBoard: ClipboardSink {
     #expect(!s.cancelling && s.drafts.drafts.first?.kind == .magic)
     s.discardSilently()
     try await b.until { s.offersDrafts }
+    await b.end()
+  }
+  /// Each take has its own circles, also when one is still being worked on.
+  @Test func aPlainTakeOnItsWayGetsNoneOfTheCirclesOfTheNext() async throws {
+    let b = try TakeBench(), s = b.s
+    s.toggleHighlight()
+    try b.take()
+    // Highlighting was on, but nothing was circled, so the next one need not wait.
+    #expect(s.jobs.first?.agent == false)
+    s.act(.toggle)
+    #expect(s.phase == .recording && s.highlights)
+    #expect(try b.circle() == 1 && s.agentTake && s.captured.count == 1)
+    b.answers = [.success("Plain.")]
+    try await b.until { s.jobs.isEmpty }
+    #expect(b.box.text == "Plain." && s.shelf == nil && s.library.entries.count == 1)
+    // The one that records kept what it has.
+    #expect(s.phase == .recording && s.agentTake && s.captured.count == 1 && s.circles == 1)
+    try b.finish()
+    b.answers.append(.success("Circled."))
+    try await b.until { s.shelf != nil && s.phase == .idle }
+    #expect(s.shelf?.words == "Circled." && s.shelf?.shots.map(\.number) == [1])
+    #expect(b.box.text == "Plain.")
+    await b.end()
+  }
+  @Test func aTakeAfterACircledOneStartsWithoutItsCircles() async throws {
+    let b = try TakeBench(), s = b.s
+    s.toggleHighlight()
+    s.act(.toggle)
+    #expect(try b.circle() == 1 && b.circle() == 2)
+    try b.finish()
+    #expect(s.jobs.first?.agent == true)
+    s.act(.toggle)
+    #expect(s.phase == .transcribing && s.afterPaste == .speech)
+    b.answers = [.success("Circled.")]
+    try await b.until { s.phase == .recording }
+    #expect(s.shelf?.words == "Circled." && s.shelf?.shots.map(\.number) == [1, 2])
+    // Still on, and nothing in it yet.
+    #expect(s.highlights && s.captured.isEmpty && s.circles == 0 && s.takeFolder == nil)
+    try b.finish()
+    #expect(s.jobs.first?.agent == false)
+    b.answers.append(.success("Plain."))
+    try await b.until { s.phase == .idle && s.jobs.isEmpty }
+    #expect(b.box.text == "Plain." && s.shelf?.words == "Circled.")
     await b.end()
   }
   @Test func aPressWhileASnapIsSavedStartsAfterIt() async throws {

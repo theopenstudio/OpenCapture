@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.31.0
+
+- One recorder with fewer buttons. The widget now has **Speech**, **Screen** and **Settings**. **Magic Capture** is no longer a separate way to record: it is a switch, in the circle beside the widget.
+- Highlight whenever you want. Hold **⌃** while you record and a green line follows the pointer. Let go and it is gone. Click the circle to keep it on. Green means on, and it stays on until you click it again. The line is no longer there all the time.
+- In a dictation, what you circle becomes pictures next to your words, as before. You can decide halfway: what you said before the first circle is in the prompt too. Circle nothing and it is an ordinary dictation.
+- In a video of a display or an area, the line you draw is in the video. A video of one window cannot have it, and OpenCapture says so.
+- A note under the pointer shows the key while you record. Turn it off under **Settings → Highlight**, and choose another key under **Settings → Shortcuts**.
+- **Screen** in the widget starts a video of the display your pointer is on right away. **⇧⌘2** still picks an area, a window or a picture, and so does **Area or Window…** in the menu bar.
+- **⌃⌥** still works as before, with highlighting on from beginning to end. It is called **Speech with highlighting** in **Settings → Shortcuts**.
+- The light bulb for feedback moved from beside the widget into its **Settings**.
+- A video you move to the Trash just as its words are being written down no longer loses them.
+
 ## 1.30.2
 
 - Start the next recording right away. The dictation keys, hands-free, **Talk and send**, its mouse button and the Magic Capture keys now work while your last words are still being written down, cleaned up or pasted. Before, OpenCapture ignored you until that was done. On an Apple M3 Ultra that was about 0.7 seconds after a 13-second recording, and now the next one starts in under a millisecond (measured with the real models, without the time the microphone takes to open). The words arrive in the order you spoke them, each in the text box you are in when they are ready.

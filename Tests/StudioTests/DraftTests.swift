@@ -104,6 +104,20 @@ import Testing
     #expect(b.s.drafts.drafts.count == 2 && b.s.drafts.drafts.first?.reason == .leftOpen)
     #expect(try temporary(b).isEmpty)
   }
+  /// Highlighting that found nothing leaves an ordinary dictation, also when it is cancelled.
+  @Test func aCancelledTakeWithNothingCircledIsSpeech() async throws {
+    let b = try bench()
+    defer { b.end() }
+    b.s.highlightOn = true
+    b.s.act(.lock)
+    try await run(b) { b.s.elapsed > 3.2 }
+    #expect(b.s.agentTake && b.s.pointerLine == .drawn)
+    b.s.act(.cancel)
+    #expect(b.s.cancelling && b.s.pointerLine == .gone && b.s.hintedKey == nil)
+    b.s.saveDraft()
+    try await b.until { b.s.drafts.drafts.count == 1 }
+    #expect(b.s.drafts.drafts.first?.kind == .speech && !b.s.agentTake)
+  }
   @Test func aMagicCaptureKeepsItsPictures() async throws {
     let b = try bench()
     defer { b.end() }

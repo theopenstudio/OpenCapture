@@ -218,7 +218,7 @@ struct Indicator: View {
           }
           if let quiet = s.quietMicrophone { QuietPill(s: s, microphone: quiet) }
           if s.showsPreview { FilmPreview(s: s, picture: s.filmPicture) }
-          RecordingPill(s: s)
+          RecordingPill(s: s).besideHighlight(s)
         }.padding(.bottom, 3)
       case .snapping:
         pill {
@@ -237,8 +237,7 @@ struct Indicator: View {
       case .note: NoteView(s: s)
       case .open:
         VStack(spacing: 6) {
-          // Over the icons, which sit to the right while a prompt is held.
-          if s.showsQuickSettings { QuickSettings(s: s).offset(x: s.shelf == nil ? 0 : 53) }
+          if s.showsQuickSettings { QuickSettings(s: s).offset(x: OpenWidget.boxShift(s)) }
           OpenWidget(s: s, preset: tip)
         }.padding(.bottom, 3)
       case .held: heldPrompt.padding(.bottom, 3)
@@ -326,7 +325,7 @@ private struct CancelButton: View {
 struct RecordingPill: View {
   @ObservedObject var s: Studio
   static let spacing: CGFloat = 10, leading: CGFloat = 14, trailing: CGFloat = 7, button: CGFloat = 28
-  private static let icon: CGFloat = 18, wave: CGFloat = 72, time: CGFloat = 38
+  private static let icon: CGFloat = 18, wave: CGFloat = 56, time: CGFloat = 38
   private static func pictures(_ count: Int) -> String { count == 1 ? "1 picture" : "\(count) pictures" }
   /// The chip that counts circled pictures.
   static func chip(_ count: Int) -> CGFloat {
@@ -366,18 +365,17 @@ struct RecordingPill: View {
     let session = s.inSession, filming = s.snapState == .filming
     let video = filming && !session, full = video || s.recordingLocked
     let seconds = video ? s.snapSeconds : s.elapsedSeconds
-    let mode: CaptureMode = video ? .snap : s.agentTake ? .magic : .speech
     HStack(spacing: 6) {
       HStack(spacing: Self.spacing) {
         Group {
           if video {
             Image(systemName: "video").font(.system(size: 13, weight: .medium))
           } else {
-            ModeIcon(mode: mode, size: 17)
+            ModeIcon(mode: .speech, size: 17)
           }
         }.frame(width: Self.icon)
-          .tip(video ? "Recording a video" : "Recording \(mode.rawValue)")
-          .accessibilityElement().accessibilityLabel(mode.rawValue)
+          .tip(video ? "Recording the screen" : "Recording speech")
+          .accessibilityElement().accessibilityLabel(video ? "Screen" : "Speech")
         if filming, s.filmsFace {
           Image(systemName: "person.crop.circle").font(.system(size: 13, weight: .medium))
             .frame(width: 16).tip("Your camera is on")
@@ -416,7 +414,7 @@ struct RecordingPill: View {
         }
         if video { button("Cancel the video", "xmark") { s.cancelSnap() } } else { CancelButton(s: s) }
         if full {
-          button(video || s.agentTake ? "Finish" : "Finish and insert", "checkmark") {
+          button(video || s.hasCaptures ? "Finish" : "Finish and insert", "checkmark") {
             if video { s.finishSnap() } else { s.act(.toggle) }
           }
         }
@@ -459,7 +457,7 @@ struct RecordingPill: View {
   private func wand(video: Bool) {
     if video {
       s.finishSnap(adding: true)
-    } else if s.agentTake {
+    } else if s.hasCaptures {
       s.addToMagic()
     } else {
       s.transform()
@@ -543,29 +541,39 @@ struct QuietPill: View {
   }
 }
 
-enum WidgetTip: CaseIterable { case held, speech, magic, snap, settings, feedback }
+enum WidgetTip: CaseIterable { case held, speech, snap, settings, highlight }
 
 /// Icons only. The name and shortcut of the one under the pointer show above it.
 private struct OpenWidget: View {
   @ObservedObject var s: Studio
   var preset: WidgetTip?
   @ViewState private var hovered: WidgetTip?
-  private static let button: CGFloat = 40, circle: CGFloat = 36, gap: CGFloat = 6
-  private var items: [WidgetTip] {
+  private static let button: CGFloat = 40
+  private static func items(_ s: Studio) -> [WidgetTip] {
     var items: [WidgetTip] = s.shelf == nil ? [.speech] : [.held, .speech]
-    if s.agentShortcut != nil { items.append(.magic) }
     if s.library.preferences.snapOff != true { items.append(.snap) }
     return items + [.settings]
   }
-  private var width: CGFloat { CGFloat(items.count) * Self.button + 11 }
+  private static func width(_ s: Studio) -> CGFloat { CGFloat(items(s).count) * button + 11 }
+  /// While a prompt is held its tray stays in the middle, so the other icons sit to the right.
+  private static func shift(_ s: Studio) -> CGFloat {
+    s.shelf == nil ? 0 : (width(s) - button) / 2 - 5
+  }
+  /// The settings box stays over the icons, as far as the panel has room.
+  static func boxShift(_ s: Studio) -> CGFloat {
+    guard s.shelf != nil else { return 0 }
+    return min(shift(s), (WidgetSize.openWidth(held: true) - QuickSettings.width) / 2 - 3)
+  }
+  private var items: [WidgetTip] { Self.items(s) }
+  private var width: CGFloat { Self.width(s) }
   /// From the middle of the pill to the middle of an icon.
   private func center(_ item: WidgetTip) -> CGFloat {
-    if item == .feedback { return -width / 2 - Self.gap - Self.circle / 2 }
+    if item == .highlight { return width / 2 + HighlightCircle.gap + HighlightCircle.small / 2 }
     let index = CGFloat(items.firstIndex(of: item) ?? 0)
     return -width / 2 + 5 + index * Self.button + Self.button / 2 + (item == .settings ? 1 : 0)
   }
   var body: some View {
-    let shift = s.shelf == nil ? 0 : -center(.held)
+    let shift = Self.shift(s)
     VStack(spacing: 6) {
       if !s.showsQuickSettings {
         let item = preset ?? hovered ?? (s.shelf == nil ? nil : .held)
@@ -583,7 +591,12 @@ private struct OpenWidget: View {
         }
       }.buttonStyle(.plain).padding(.horizontal, 5).frame(height: 36)
         .onNightPill()
-        .overlay(alignment: .leading) { feedback.offset(x: -Self.gap - Self.circle) }
+        .overlay(alignment: .trailing) {
+          HighlightCircle(s: s, size: HighlightCircle.small, lit: (preset ?? hovered) == .highlight)
+            .pointerWatched { inside in
+              if inside { hovered = .highlight } else if hovered == .highlight { hovered = nil }
+            }.offset(x: HighlightCircle.gap + HighlightCircle.small)
+        }
         .offset(x: shift)
     }.frame(width: WidgetSize.openWidth(held: s.shelf != nil))
   }
@@ -591,17 +604,13 @@ private struct OpenWidget: View {
     switch item {
     case .held: return ("Prompt held", s.pasteLabel)
     case .speech:
-      let label = s.keys.bindings[.toggle]?.label ?? ""
-      return ("Speech", label.isEmpty ? "" : (s.keys.usesHold ? "hold " : "tap ") + label)
-    case .magic: return ("Magic Capture", s.agentShortcut.map { "hold " + $0.label } ?? "")
+      return ("Speech", s.keys.bindings[.toggle]?.label ?? "")
     case .snap:
-      let presses = s.pressShortcuts
-      let parts = [
-        presses[.snap].map { "press " + $0.label }, presses[.record].map { "record " + $0.label },
-      ]
-      return ("Snap", parts.compactMap { $0 }.joined(separator: " · "))
+      return ("Screen", s.pressShortcuts[.record]?.label ?? "")
     case .settings: return ("Settings", "")
-    case .feedback: return ("Feedback", "")
+    case .highlight:
+      return s.highlightOn
+        ? ("Highlight is on", "") : ("Highlight", s.highlightShortcut.map { "hold " + $0.label } ?? "")
     }
   }
   private func name(_ item: WidgetTip, at x: CGFloat) -> some View {
@@ -622,23 +631,6 @@ private struct OpenWidget: View {
       .onNight(8)
       .offset(x: min(room, max(-room, x))).allowsHitTesting(false).accessibilityHidden(true)
   }
-  /// Its own circle, because it is about OpenCapture and not a way to capture.
-  private var feedback: some View {
-    Button {
-      s.openNote()
-    } label: {
-      Image(systemName: "lightbulb").font(.system(size: 14, weight: .medium))
-        .foregroundStyle(.white.opacity(0.85))
-        .frame(width: Self.circle, height: Self.circle)
-        .background(.white.opacity((preset ?? hovered) == .feedback ? 0.12 : 0), in: Circle())
-        .background(night, in: Circle())
-        .overlay(Circle().strokeBorder(.white.opacity(0.17)))
-        .contentShape(Circle())
-    }.buttonStyle(.plain).pointerWatched { inside in
-      if inside { hovered = .feedback } else if hovered == .feedback { hovered = nil }
-    }.accessibilityLabel("Feedback")
-      .accessibilityHint("Leave an idea or a problem about OpenCapture")
-  }
   private func icon(_ item: WidgetTip) -> some View {
     let (name, keys) = words(item)
     let spoken = keys.isEmpty ? name : "\(name), \(keys)"
@@ -646,22 +638,20 @@ private struct OpenWidget: View {
       switch item {
       case .held: s.openShelf()
       case .speech: s.act(.lock)
-      case .magic: s.agentGesture(.lock)
-      case .snap: s.snap()
+      case .snap: s.record()
       case .settings:
         if s.showsQuickSettings { s.stopLearning() }
         s.showsQuickSettings.toggle()
-      case .feedback: s.openNote()
+      case .highlight: s.toggleHighlight()
       }
     } label: {
       Group {
         switch item {
         case .held: TrayIcon().heldDot()
         case .speech: ModeIcon(mode: .speech)
-        case .magic: ModeIcon(mode: .magic)
         case .snap: ModeIcon(mode: .snap)
         case .settings: SettingsIcon().foregroundStyle(.white.opacity(0.85))
-        case .feedback: EmptyView()
+        case .highlight: EmptyView()
         }
       }.frame(width: Self.button, height: 30)
         .background(

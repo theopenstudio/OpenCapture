@@ -37,7 +37,8 @@ enum WidgetShows {
   static func openWidth(held: Bool) -> CGFloat { held ? 380 : 260 }
   /// The recording pill, and what it has to say above it.
   static func recording(_ s: Studio) -> NSSize {
-    var size = NSSize(width: RecordingPill.width(s) + 8, height: pill + 6)
+    var size = NSSize(
+      width: RecordingPill.width(s) + 8 + 2 * (HighlightCircle.gap + pill), height: pill + 6)
     if let quiet = s.quietMicrophone {
       size.width = max(size.width, QuietPill.width(quiet) + 8)
       size.height += QuietPill.height + 6
