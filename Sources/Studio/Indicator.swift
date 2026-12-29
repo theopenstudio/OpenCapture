@@ -326,6 +326,8 @@ struct RecordingPill: View {
   @ObservedObject var s: Studio
   @Environment(\.accessibilityReduceMotion) private var still
   static let spacing: CGFloat = 10, leading: CGFloat = 14, trailing: CGFloat = 7, button: CGFloat = 28
+  /// The button of the eyes is wider than the others, as its drawing is.
+  static let eyesWide: CGFloat = 34
   private static let wave: CGFloat = 56, time: CGFloat = 38
   private static func pictures(_ count: Int) -> String { count == 1 ? "1 picture" : "\(count) pictures" }
   /// The chip that counts circled pictures.
@@ -349,7 +351,7 @@ struct RecordingPill: View {
   /// The room it takes at most. It grows to the left when the screen is added, so that its buttons
   /// stay where they are and a second tap lands on the same one.
   static func room(_ s: Studio) -> CGFloat {
-    width(s) + (s.canMoveEyes && !s.eyesOpen ? RecordingIcon.size + RecordingIcon.gap : 0)
+    width(s) + (s.canMoveEyes && !s.eyesOpen ? RecordingIcon.pair + RecordingIcon.gap : 0)
   }
   /// Each part has a set width, so the panel can be sized before it is drawn.
   static func width(_ s: Studio) -> CGFloat {
@@ -361,9 +363,9 @@ struct RecordingPill: View {
     } else if !video, s.agentTake, s.circles > 0 {
       parts.append(chip(s.circles))
     }
-    let buttons: CGFloat = (full ? 4 : 1) + (s.canMoveEyes ? 1 : 0)
+    let buttons = CGFloat(full ? 4 : 1) * button + (s.canMoveEyes ? eyesWide : 0)
     return parts.reduce(leading + trailing, +) + CGFloat(parts.count - 1) * spacing + 6
-      + buttons * button
+      + buttons
   }
   /// The middle of Cancel, from the left of a pill in the middle of its room.
   static func cancelCenter(_ s: Studio) -> CGFloat {
@@ -428,9 +430,9 @@ struct RecordingPill: View {
     Button {
       s.toggleEyes()
     } label: {
-      ModeIcon(mode: .snap, size: 16).frame(width: Self.button - 3, height: 26)
+      ModeIcon(mode: .snap, size: 16).frame(width: Self.eyesWide - 3, height: 26)
         .background(.white.opacity(on ? 0.2 : 0), in: RoundedRectangle(cornerRadius: 8))
-        .frame(width: Self.button, height: 34).contentShape(Rectangle())
+        .frame(width: Self.eyesWide, height: 34).contentShape(Rectangle())
     }.tip(on ? "Stop the screen. Your voice goes on." : "Add the screen")
       .accessibilityLabel("Screen").accessibilityValue(on ? "On" : "Off").accessibilityAddTraits(.isToggle)
   }

@@ -136,14 +136,17 @@ extension Studio {
 /// At the left of the pill: what is being recorded now.
 struct RecordingIcon: View {
   let voice: Bool, eyes: Bool
-  static let size: CGFloat = 18, gap: CGFloat = 6
-  static func width(voice: Bool, eyes: Bool) -> CGFloat { voice && eyes ? size * 2 + gap : size }
+  /// Two eyes are wider than a face.
+  static let face: CGFloat = 18, pair: CGFloat = 24, gap: CGFloat = 6
+  static func width(voice: Bool, eyes: Bool) -> CGFloat {
+    (voice ? face : 0) + (eyes ? pair : 0) + (voice && eyes ? gap : 0)
+  }
   private var name: String { voice ? eyes ? "Speech and screen" : "Speech" : "Screen" }
   var body: some View {
     HStack(spacing: Self.gap) {
-      if voice { ModeIcon(mode: .speech, size: 17).frame(width: Self.size) }
+      if voice { ModeIcon(mode: .speech, size: 17).frame(width: Self.face) }
       if eyes {
-        ModeIcon(mode: .snap, size: 17).frame(width: Self.size)
+        ModeIcon(mode: .snap, size: 17).frame(width: Self.pair)
           .transition(.opacity.combined(with: .scale(scale: 0.6)))
       }
     }.frame(width: Self.width(voice: voice, eyes: eyes), alignment: .leading)
