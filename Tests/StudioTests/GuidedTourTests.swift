@@ -90,6 +90,24 @@ import Testing
     await b.s.shutdown()
   }
 
+  /// "Show what you mean" draws the key somebody really holds, and names it when they missed it.
+  @Test func theHighlightStepShowsShiftOrTheKeyThePersonChose() async throws {
+    let b = try TakeBench()
+    allow(b.s)
+    b.s.startTour(from: .show)
+    let talk = try #require(b.s.keys.bindings[.toggle])
+    #expect(b.s.tourChords(.show) == [talk, BindingKey(4)])
+    // Words with nothing circled.
+    b.answers = [.success("Look at this.")]
+    try b.take()
+    try await b.until { b.s.phase == .idle && b.s.jobs.isEmpty }
+    #expect(b.s.tourHint.contains("Hold ⇧ too"))
+    b.s.library.preferences.highlightBinding = BindingKey(1)
+    #expect(b.s.tourChords(.show) == [talk, BindingKey(1)])
+    b.s.endTour()
+    await b.end()
+  }
+
   @Test func escapeEndsItWhenNothingIsRecorded() {
     let b = SnapBench()
     defer { b.end() }
