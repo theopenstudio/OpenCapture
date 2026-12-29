@@ -122,13 +122,12 @@ final class PretendScreen: NSScreen {
     #expect(b.film.moved.isEmpty)
     b.s.moveFace(.standard, done: true)
     b.s.pointerScreen = { right }
-    let end = b.s.uptime + 1
-    while b.s.uptime < end, b.film.moved.isEmpty {
+    // Counted in looks, not in seconds: on a busy Mac one look can take longer than a second.
+    try await b.until {
       camera.send()
       b.s.tick(interactive: false)
-      try await Task.sleep(for: .milliseconds(10))
+      return bounds.last == right.visibleFrame
     }
-    try await b.until { bounds.last == right.visibleFrame }
     b.s.finishSnap()
     try await b.until { b.s.snapState == .off }
   }
