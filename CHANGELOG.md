@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.39.0
+
+- The shelf is easy to find. On a display without a camera housing, the thin line at the top is now a small dark pill with the number of captures in it. Under a camera housing, the number peeks out just below it. It bumps once when the number goes up, unless Reduce Motion is on.
+- **Archive** takes one capture off the shelf: rest the pointer on it and click the box button. **Clear** takes off everything at once. Both have **Undo**. No file is moved or deleted, pinned ones included, and what you archived stays off after a restart. **Toss** still moves a file to the Trash.
+- A video plays with sound when the pointer rests on it, small or large, with buttons to mute it (remembered) and to open it large. It is silent while you record, and stops when a recording begins. With Reduce Motion it waits for **Play**.
+- The shelf now holds every capture that is not archived, not only the first 12.
+
 ## 1.38.0
 
 - **Screen** is one thing now. Press **⌥⌘2** or click **Screen** and the whole display records at once. For about 3 seconds you can drag to make it just an area, or click a window to make it just that window. Do nothing and the whole screen goes on. It works while you hold the keys, with your face, and when you add the screen while you talk.

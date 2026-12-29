@@ -232,7 +232,7 @@ struct Indicator: View {
           Text("Pasting").font(.system(size: 12, weight: .medium))
         }.padding(.bottom, 3)
       case .result: ResultCard(s: s)
-      case .tossed: tossed
+      case .tossed: if s.receipt == Studio.archived { archived } else { tossed }
       case .drafted: drafted
       case .shelf: ShelfView(s: s)
       case .note: NoteView(s: s)
@@ -275,6 +275,17 @@ struct Indicator: View {
       s.undoToss()
     } icon: {
       SlimIcon(symbol: "trash")
+    }
+  }
+  private var archived: some View {
+    let count = s.snaps.lastArchived.count
+    return SlimCard(
+      title: s.receipt, detail: count == 1 ? "Off the shelf" : "\(count) off the shelf",
+      button: "Undo", help: "Put it back on the shelf"
+    ) {
+      s.undoArchive()
+    } icon: {
+      SlimIcon(symbol: "archivebox")
     }
   }
   private var drafted: some View {
