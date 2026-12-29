@@ -71,6 +71,21 @@ public enum SnapShortcut {
   }
 }
 
+/// Talk and send: one press starts a hands-free dictation, the next one finishes it, pastes and
+/// presses Return. It can sit on a mouse button.
+public enum SendShortcut {
+  /// ⌃⌥⌘D
+  public static let standard = BindingKey(11, 2)
+  /// The person's own keys, or else the standard ones. Nil when another shortcut has them.
+  public static func resolve(
+    chosen: BindingKey?, bindings: [Action: BindingKey], agent: BindingKey?, taken: [BindingKey]
+  ) -> BindingKey? {
+    [chosen, standard].compactMap { $0 }.first {
+      !taken.contains($0) && SnapShortcut.isFree($0, bindings, agent: agent)
+    }
+  }
+}
+
 /// The keys for pictures and videos during a hands-free Magic Capture. They are only ours while one
 /// runs, so other apps keep them the rest of the time.
 public enum SessionShortcut {

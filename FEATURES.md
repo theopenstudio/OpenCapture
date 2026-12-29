@@ -10,6 +10,7 @@ This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text th
 
 - [Speak, and your words are pasted](#dictate)
 - [Talk without holding any keys](#hands-free)
+- [Talk and send with one button](#talk-and-send)
 - [Tap once instead of holding](#tap-to-toggle)
 - [Pause, then carry on](#pause)
 - [Stop an accidental cancel](#save-this)
@@ -100,6 +101,18 @@ Press ⌥⌘Space, or rest the pointer on the widget above the Dock and click **
 - The checkmark, **Pause** and the wand appear in the widget only when you are hands-free.
 
 *Since 1.6 or earlier*
+
+<a id="talk-and-send"></a>
+### Talk and send with one button
+
+Press ⌃⌥⌘D, speak, and press it again. Your words are pasted and Return is pressed, so a message goes off in one go.
+
+- Put it on a mouse button. In Logi Options+, give a button the action **Keyboard shortcut** and press ⌃⌥⌘D.
+- Return is pressed only when OpenCapture sees your words arrive in the text box. In Terminal and other places it cannot check, the words are pasted and Return is yours.
+- Finish with the checkmark or the dictation keys and nothing is sent.
+- Turn **Press Return after pasting** off, or choose other keys, in **Settings → Shortcuts**.
+
+*New in 1.26.0*
 
 <a id="tap-to-toggle"></a>
 ### Tap once instead of holding

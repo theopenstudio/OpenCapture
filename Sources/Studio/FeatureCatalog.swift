@@ -61,6 +61,18 @@ enum FeatureCatalog {
       intents: ["lock recording", "long dictation", "keep recording", "stop holding keys"],
       since: first, icon: .symbol("lock.fill"), destination: .settings, section: "Shortcuts"),
     Feature(
+      slug: "talk-and-send", topic: .speak, title: "Talk and send with one button",
+      summary:
+        "Press {send}, speak, and press it again. Your words are pasted and Return is pressed, so a message goes off in one go.",
+      highlights: [
+        "Put it on a mouse button. In Logi Options+, give a button the action **Keyboard shortcut** and press {send}.",
+        "Return is pressed only when OpenCapture sees your words arrive in the text box. In Terminal and other places it cannot check, the words are pasted and Return is yours.",
+        "Finish with the checkmark or the dictation keys and nothing is sent.",
+        "Turn **Press Return after pasting** off, or choose other keys, in **Settings → Shortcuts**.",
+      ],
+      intents: ["mouse button", "send message by voice", "press enter after dictation", "Logitech shortcut"],
+      since: "1.26.0", icon: .symbol("paperplane"), destination: .settings, section: "Shortcuts"),
+    Feature(
       slug: "tap-to-toggle", topic: .speak, title: "Tap once instead of holding",
       summary:
         "Open **Settings → Shortcuts** and set **Activation** to **Tap to toggle**. Then tap {dictate} to start and tap it again to finish.",
@@ -654,7 +666,7 @@ enum FeatureCatalog {
   // MARK: Shortcuts in the text
 
   static let tokens = [
-    "dictate", "lock", "magic", "snap", "record", "recordFace", "paste", "cancel",
+    "dictate", "lock", "magic", "snap", "record", "recordFace", "send", "paste", "cancel",
   ]
   /// Bold marks stay. `**` is Markdown for both the page and the file.
   static func fill(_ text: String, _ keys: [String: String]) -> String {
@@ -662,7 +674,7 @@ enum FeatureCatalog {
   }
   static func keys(
     _ bindings: [Action: BindingKey], magic: BindingKey?, snap: BindingKey?, record: BindingKey?,
-    recordFace: BindingKey?
+    recordFace: BindingKey?, send: BindingKey?
   ) -> [String: String] {
     func name(_ action: Action, _ otherwise: String) -> String {
       bindings[action]?.label ?? otherwise
@@ -672,6 +684,7 @@ enum FeatureCatalog {
       "paste": name(.recall, "the Paste Back keys"), "cancel": name(.cancel, "Esc"),
       "magic": magic?.label ?? "the Magic Capture keys", "snap": snap?.label ?? "the Snap keys",
       "record": record?.label ?? "the record keys",
+      "send": send?.label ?? "the Talk and send keys",
       "recordFace": recordFace?.label ?? "the keys that record with your face",
     ]
   }
@@ -679,7 +692,7 @@ enum FeatureCatalog {
     keys(
       BindingKey.defaults, magic: AgentShortcut.standard(beside: BindingKey.defaults),
       snap: SnapShortcut.standard, record: PressShortcut.record.standard,
-      recordFace: PressShortcut.recordFace.standard)
+      recordFace: PressShortcut.recordFace.standard, send: SendShortcut.standard)
   }
 
   // MARK: Search

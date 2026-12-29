@@ -25,6 +25,9 @@ extension Studio {
         return "\(chord.label) overlaps \(press.title)'s \(own.label). Choose different keys."
       }
     }
+    if let own = chosenSendKeys, !SnapShortcut.isFree(own, bindings, agent: agent) {
+      return "\(chord.label) overlaps \(Self.sendTitle)'s \(own.label). Choose different keys."
+    }
     return nil
   }
   /// What to say when one of these had keys before and now has none.
@@ -53,7 +56,9 @@ extension Studio {
         self.message = "Add a letter or number to the modifiers."
         return
       }
-      let taken = PressShortcut.allCases.contains { $0 != press && self.chosenKeys($0) == chord }
+      let taken =
+        PressShortcut.allCases.contains { $0 != press && self.chosenKeys($0) == chord }
+        || self.chosenSendKeys == chord
       guard !taken, SnapShortcut.isFree(chord, self.keys.bindings, agent: self.agentShortcut) else {
         self.message =
           chord.mods == 0
@@ -62,11 +67,14 @@ extension Studio {
         return
       }
       var before = self.pressShortcuts
+      let sending = self.sendShortcut
       before[press] = nil
       self.library.preferences[keysOf: press] = chord
       self.library.preferences.snapOff = nil
       self.updateAgentKey()
-      if let lost = self.lostKeys(since: before) { self.message = lost }
+      if let lost = self.lostKeys(since: before) ?? self.lostSendKeys(since: sending) {
+        self.message = lost
+      }
       self.save()
     }
   }

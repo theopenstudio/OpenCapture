@@ -174,6 +174,7 @@ Pictures, videos and Magic Captures that are not pinned stay for at most 7 days,
 |---|---|---|
 | Hold to speak | ⌥ ⌘ | Press together to record, release to insert |
 | Lock hands-free | ⌥ ⌘ Space | From idle or during a hold |
+| [Talk and send](#talk-and-send) | ⌃ ⌥ ⌘ D | Press to start hands-free, press again to paste and press Return |
 | Finish locked recording | ⌥ ⌘ tap | Recording or paused |
 | Pause or resume | Widget controls | Hands-free recording or paused |
 | Cancel | Esc | Recording, paused, transcribing, or cleaning |
@@ -187,6 +188,15 @@ Pictures, videos and Magic Captures that are not pinned stay for at most 7 days,
 **Settings → Shortcuts** records replacement chords and also offers tap-to-toggle. The default hold has a 65 ms arming interval to filter ordinary Option–Command shortcuts. Another key, an extra modifier or a pointer gesture disarms a pending hold. Once recording starts, ordinary typing passes through, including Space, Return, Backspace and Tab. Escape cancels the active dictation, and asks first if there is something to lose. Pause and resume can be assigned a shortcut with a modifier; by default, use the widget buttons.
 
 For hands-free dictation, press Space while holding ⌥⌘, then release all three keys. Keep speaking and tap ⌥⌘ again or click the checkmark to finish.
+
+### Talk and send
+
+A second dictation shortcut, made for a mouse button. Press **⌃⌥⌘D**, speak, and press it again: your words are pasted and Return is pressed. It works in either activation mode, and it also finishes a dictation you started with the keyboard. Keyboard dictation never presses Return.
+
+- **Mouse button.** In Logi Options+ (MX Master and others), give a button the action **Keyboard shortcut** and press ⌃⌥⌘D. Press the button once to start and once to finish. Holding the button to talk is not supported.
+- **When Return is pressed.** Only when OpenCapture sees your words arrive in the text box, and you are still in the box where you finished. It is not pressed when the words were only copied or shown, the take was cancelled, or you moved elsewhere. Terminal and some other apps do not show what is in them, so there the words are pasted and you press Return yourself.
+- **Other endings.** Finish with the checkmark or the dictation keys and nothing is sent.
+- **Settings.** Under **Settings → Shortcuts**, choose other keys or turn **Press Return after pasting** off.
 
 The dormant widget sits above the Dock across Spaces, and follows the Dock when it moves to another display. During capture it expands into a live audio waveform with elapsed time. Rest the pointer on the dormant widget to open it: Speech, Magic Capture, Snap and Settings, shown as icons, with a word and the shortcut above the one you point at. Settings opens a small box with the shortcuts, the two paste choices, the microphone and the camera, and **All settings…** for the rest. The controls retract when the pointer leaves. Rest the pointer on any other control in the widget, the menu bar tray or the camera shelf to read what it does. Clicking Speech starts a hands-free take. Pause, Resume and Finish are available during a hands-free take. If the microphone hears nothing for 4 seconds after you start, or for 15 seconds later on, the widget says **Can't hear you** with the microphone's name and a **Change** button. Recording goes on, and the warning goes away when sound comes in. Click the × or press Esc to cancel the active take while recording, paused, transcribing or cleaning up. A recording of three seconds or more is never thrown away without asking: see [Save this?](#cancelled-and-lost-recordings). Esc remains available alongside any custom cancel shortcut. Closing the studio window leaves the widget and global shortcuts running. In OpenCapture 1.6.2 or later, press **Command-Q** while the studio window is active to quit the app. Use **Settings → General → Show menu bar icon** to hide or restore the status item. **All settings…** in the widget and reopening OpenCapture from Applications both open the studio. Right-click the widget for the microphone, the camera, Settings, Quit and an active Undo Last Paste action.
 

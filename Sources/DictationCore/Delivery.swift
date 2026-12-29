@@ -21,6 +21,11 @@ public protocol NativePasteAccess: FieldAccess {
   func paste(_ text: String, before: FieldState?) -> NativePasteResult
 }
 public enum NativePasteResult { case confirmed, dispatched, unavailable }
+/// A text box that can take a Return once its words have arrived.
+public protocol ReturnAccess: FieldAccess {
+  func isPasteTargetCurrent() -> Bool
+  func pressReturn() -> Bool
+}
 public struct FieldState: Equatable {
   public let value: String, range: NSRange
   public init(_ value: String, _ range: NSRange) {
@@ -58,6 +63,16 @@ public final class Destination {
   /// Refresh the text and caret only on the retained original field after the
   /// user types during dictation. A different focused editor is never captured.
   public func atCurrentCaret() -> Destination? { Destination(target) }
+  /// Return is pressed only when the words were seen to arrive here, and this is still the box
+  /// with the caret, the same one as when the take was finished. A paste that was only sent is
+  /// not enough: Return could land before the words, or somewhere else.
+  public func pressReturn(after result: DeliveryResult, finishedAt: Destination) -> Bool {
+    guard case .inserted = result, let box = target as? ReturnAccess,
+      let finished = finishedAt.target as? ReturnAccess, finished.isPasteTargetCurrent(),
+      box.isPasteTargetCurrent()
+    else { return false }
+    return box.pressReturn()
+  }
 }
 public final class UndoTicket {
   private let target: FieldAccess, after: FieldState, span: NSRange, old: String, before: FieldState

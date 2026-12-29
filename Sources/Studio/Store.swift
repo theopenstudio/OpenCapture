@@ -31,6 +31,9 @@ struct Preferences: Codable {
   var snapFaceSpot: FaceSpot?
   var recordBinding: BindingKey?
   var recordFaceBinding: BindingKey?
+  /// Talk and send. Nil keys are the standard ones, nil Return is on.
+  var sendBinding: BindingKey?
+  var sendReturn: Bool?
   /// The picker opens on video, as it was last used.
   var snapVideo: Bool?
   /// Nil uses the ones the Mac uses.
@@ -120,6 +123,7 @@ enum Page: String, CaseIterable {
   @Published var learning: Action?
   @Published var learningAgent = false
   @Published var learningPress: PressShortcut?
+  @Published var sendLearning = false
   /// This take's prompt opens to be added to instead of being pasted.
   var keepsPrompt = false
   /// Agent mode: talk and circle things. The result waits on the shelf.
@@ -336,6 +340,8 @@ enum Page: String, CaseIterable {
   private(set) var capturedApp = "", capturedBundle = ""
   private var undoUntil: Double = 0,
     lastAccessCheck: Double = 0, lockedLibrary = false
+  /// Where the caret was when Talk and send finished the take. Nil means no Return.
+  var sendFrom: Destination?
   private var timer: Timer?, observers = [NSObjectProtocol]()
   private var activePrefs = Preferences(), activeTerms = [Term](), activeExamples = [Entry]()
   private var generation = UUID()
@@ -413,6 +419,7 @@ enum Page: String, CaseIterable {
     keys.onHoldInterrupted = { [weak self] in self?.abandonTake() }
     keys.onSnap = { [weak self] in self?.snap() }
     keys.onRecord = { [weak self] in self?.record(face: $0) }
+    keys.onSend = { [weak self] in self?.talkAndSend() }
     keys.sessionOn = { [weak self] in self?.inSession ?? false }
     keys.onSession = { [weak self] in self?.capture($0, video: $1) }
     spaceFolded = defaults.bool(forKey: Self.foldedKey)
@@ -611,7 +618,7 @@ enum Page: String, CaseIterable {
         self.message = clash
         return
       }
-      let before = self.agentShortcut, pressed = self.pressShortcuts
+      let before = self.agentShortcut, pressed = self.pressShortcuts, sending = self.sendShortcut
       self.library.preferences.bindings = next
       self.keys.bindings = next
       self.updateAgentKey()
@@ -619,18 +626,19 @@ enum Page: String, CaseIterable {
         self.message =
           self.agentShortcut.map { "Magic Capture moved to \($0.label), so both can work." }
           ?? "Magic Capture needs its own keys now. Choose them below."
-      } else if let lost = self.lostKeys(since: pressed) {
+      } else if let lost = self.lostKeys(since: pressed) ?? self.lostSendKeys(since: sending) {
         self.message = lost
       }
       self.save()
     }
   }
   func stopLearning() {
-    guard learning != nil || learningAgent || learningPress != nil || keys.learn != nil else { return }
+    guard learning != nil || learningAgent || learningPress != nil || sendLearning || keys.learn != nil else { return }
     keys.endLearn()
     learning = nil
     learningAgent = false
     learningPress = nil
+    sendLearning = false
   }
   func gesture(_ effect: HoldEffect) {
     if cancelling {
@@ -875,6 +883,7 @@ enum Page: String, CaseIterable {
     remaining = 0
     ticket = nil
     salvaging = nil
+    sendFrom = nil
     elapsed = 0
     meter.reset()
     let app = NSWorkspace.shared.frontmostApplication
@@ -951,7 +960,7 @@ enum Page: String, CaseIterable {
     drafts.delete(draft)
     log(.salvaged, outcome: draft.kind.rawValue)
   }
-  func finish(fixture: Bool = false) {
+  func finish(fixture: Bool = false, returnTo: Destination? = nil) {
     guard let path = file else { return }
     settleSession()
     if !fixture, recorder.opening, recorder.elapsed == 0 {
@@ -961,6 +970,7 @@ enum Page: String, CaseIterable {
       return
     }
     guard state.apply(.toggle) else { return }
+    sendFrom = returnTo
     if !fixture {
       if phase != .paused { elapsed = recorder.elapsed }
       recorder.stop()
@@ -1117,6 +1127,8 @@ enum Page: String, CaseIterable {
         }
         log(.delivery, session: token, seconds: e.cleanSeconds, model: model, outcome: delivery.lastReason.rawValue)
         show(result, reason: delivery.lastReason, text: final)
+        if let from = sendFrom, let target { pressReturn(after: result, into: target, finishedAt: from) }
+        sendFrom = nil
         if transformFailed, !receipt.isEmpty {
           receipt = "Couldn't transform · kept as spoken"
           receiptUntil = max(receiptUntil, uptime + 3)
@@ -1161,6 +1173,8 @@ enum Page: String, CaseIterable {
     guard phase != .idle else { return }
     if snapState == .picking { snapPicker?.cancel() }
     discardReceipt = (receipt, icon)
+    // A take that was cancelled, even if kept after all, is not sent.
+    sendFrom = nil
     guard !cancelling else { return }
     draftReason = reason
     if phase == .recording || phase == .paused { elapsed = recorder.elapsed }

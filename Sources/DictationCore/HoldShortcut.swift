@@ -14,6 +14,12 @@ public struct HoldShortcut {
     contact = .speaking
     return .start
   }
+  /// Another shortcut used these keys, so letting go of them must start and finish nothing.
+  public mutating func spend() {
+    if contact == .none && mods == 0 { return }
+    contact = .spent
+    dirty = true
+  }
   public mutating func handle(
     _ event: KeyEvent, phase: Phase, locked: Bool, start: BindingKey, lock: BindingKey,
     cancel: BindingKey

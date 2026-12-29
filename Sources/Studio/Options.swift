@@ -265,6 +265,14 @@ struct Options: View {
           }
         }
       }
+      SettingRow(Studio.sendTitle, "Press to start, press again to paste. Good on a mouse button") {
+        KeyButton(name: Studio.sendTitle, keys: s.sendShortcut?.label, learning: s.sendLearning) {
+          if s.sendLearning { s.stopLearning() } else { s.learnSend() }
+        }
+      }
+      SettingSwitch(
+        "Press Return after pasting", "Only for Talk and send, and only once the words are in the box",
+        isOn: saved({ $0.sendReturn ?? true }, { $0.sendReturn = $1 }))
       SettingRow(
         "Magic Capture",
         preferences.agentOff != true ? "Always a hold. Add Space for hands-free" : "Turned off under Magic Capture"
@@ -285,6 +293,8 @@ struct Options: View {
           s.library.preferences.agentOff = nil
           for press in PressShortcut.allCases { s.library.preferences[keysOf: press] = nil }
           s.library.preferences.snapOff = nil
+          s.library.preferences.sendBinding = nil
+          s.library.preferences.sendReturn = nil
           s.updateAgentKey()
           s.save()
         }.buttonStyle(.quiet).accessibilityLabel("Restore default shortcuts")
