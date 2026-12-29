@@ -357,6 +357,8 @@ enum Page: String, CaseIterable {
   var faceAsked: Bool?
   /// The camera has shown something for this video.
   @Published var faceCame = false
+  /// What was deleted a moment ago. See CaptureDelete.swift.
+  @Published var deleted: DeletedCaptures?
   /// The button in the recording bar, for the recording it was clicked in.
   @Published var faceKept: (recording: Int, on: Bool)?
   /// Cameras that stopped giving pictures in this video. Another one is used.
@@ -1807,6 +1809,7 @@ enum Page: String, CaseIterable {
       followQuiet()
     }
     followSession()
+    followDeleted()
     followClearing()
     tickTour()
     if snapState == .filming, let snapStarted {

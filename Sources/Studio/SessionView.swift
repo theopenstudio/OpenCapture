@@ -88,7 +88,13 @@ struct CaptureSpace: View {
             .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 7))
             .contentShape(Rectangle())
         }.disabled(count == 0).tip(some ? "Copy the chosen ones" : "Copy them all")
-        said("or drag them into any app").padding(.leading, 4)
+        Button { s.deleteCaptured() } label: {
+          Text(some ? "Delete \(count)" : "Delete all").font(.system(size: 12, weight: .semibold))
+            .lineLimit(1).fixedSize().padding(.horizontal, 10).frame(height: PaleButton.height)
+            .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 7))
+            .contentShape(Rectangle())
+        }.disabled(count == 0 || s.sessionPasting).tip("To the Trash. You can undo it.")
+        said("or drag them out").padding(.leading, 4)
         Spacer(minLength: 0)
         // A video of its own has only its camera.
         if s.takesPictures { keys }

@@ -230,6 +230,7 @@ enum FeatureCatalog {
         "In any hands-free dictation the same keys work from the start.",
         "What you capture is a small stack beside the recording pill. Rest the pointer on it for all of it, or click it to keep it open.",
         "Click to choose several, then **Paste**, **Copy** or drag them into any app. Recording goes on.",
+        "**Delete all**, or **Delete 2** with two chosen, moves them to the Trash. **Undo** over the pill brings them back.",
         "To finish a video, press its keys again or click the open eyes that are lit in the pill.",
         "Pictures and videos are saved in the **Drive** at once, also if you cancel.",
       ],

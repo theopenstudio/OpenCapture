@@ -54,6 +54,10 @@ enum WidgetShows {
       size.width = max(size.width, FaceNotePill.width(note) + 8)
       size.height += FaceNotePill.height + 6
     }
+    if let gone = s.deleted {
+      size.width = max(size.width, UndoPill.width(gone.said) + 8)
+      size.height += UndoPill.height + 6
+    }
     if s.showsPreview {
       size.width = max(size.width, FilmPreview.width + 8)
       size.height += FilmPreview.height + 6
