@@ -14,9 +14,9 @@ export const SIZES = {
 const g = (x, y, body, cls = 'pill-line') => `<g class="${cls}" transform="translate(${x} ${y})">${body}</g>`;
 const path = (d, cls = '') => `<path${cls && ` class="${cls}"`} d="${d}"/>`;
 
-// Icons, each drawn around 0,0. The talking face and the drop mark are the app's own shapes.
+// Icons, each drawn around 0,0. The mouth and the drop mark are the app's own shapes.
 const ICONS = {
-  speech: (x, y) => `<g class="pill-line pill-mouth" transform="translate(${x - 8.5} ${y - 8.5}) scale(.85)">${path('M3.6 1.5C5.4 4.6 12.2 6 11.8 8.6C11.6 10 9.6 9.8 8.6 9.6Q10.6 11.6 7 11.4M7 14.6Q10.4 14.2 9 15.8C10.6 17.4 9 18.8 6.6 18.5L2.4 17.6M13.15 10.88A3.8 3.8 0 0 1 13.15 15.12M15.99 8.32A7.6 7.6 0 0 1 15.99 17.68')}</g>`,
+  speech: (x, y) => `<g class="pill-line pill-mouth" transform="translate(${x - 8.5} ${y - 8.4}) scale(.85)">${path('M2.5 13.4C4.6 11.5 6.5 10.5 8 10.5C8.8 10.5 9.4 10.8 10 11.2C10.6 10.8 11.2 10.5 12 10.5C13.5 10.5 15.4 11.5 17.5 13.4C15.4 16.6 12.8 18.2 10 18.2C7.2 18.2 4.6 16.6 2.5 13.4ZM5 13.4C6.8 12.6 13.2 12.6 15 13.4C13.2 16.6 6.8 16.6 5 13.4ZM7.5 7.4Q10 5.3 12.5 7.4M5.3 4.5Q10 .8 14.7 4.5')}</g>`,
   video: (x, y) => g(x, y, path('M-7.1-2.6a2.3 2.3 0 0 1 2.3-2.3h6a2.3 2.3 0 0 1 2.3 2.3v5.2a2.3 2.3 0 0 1-2.3 2.3h-6a2.3 2.3 0 0 1-2.3-2.3ZM3.8-1.6 7.1-4v8L3.8 1.6')),
   face: (x, y) => g(x, y, '<circle r="6"/><circle class="pill-fill" cy="-1.7" r="2.2"/>' + path('M-3.9 4.3C-3 2.2-1.4 1.6 0 1.6S3 2.2 3.9 4.3C1.6 6.2-1.6 6.2-3.9 4.3Z', 'pill-fill')),
   wand: (x, y) => g(x, y, path('M-2.6-2.6 6 6') + path('M3-6.6q.3 2.3 2.6 2.6-2.3.3-2.6 2.6-.3-2.3-2.6-2.6 2.3-.3 2.6-2.6ZM-4.600.200q.2 1.7 1.900 1.900-1.700.2-1.900 1.900-.2-1.700-1.900-1.900 1.700-.2 1.900-1.900ZM-2.200 3.800q.1 1.300 1.400 1.400-1.3.1-1.4 1.4-.1-1.300-1.400-1.400 1.300-.1 1.400-1.400Z', 'pill-fill')),

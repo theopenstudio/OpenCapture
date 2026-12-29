@@ -1,6 +1,28 @@
 # OpenCapture
 
-OpenCapture is a free, open source Mac app that catches what you say and what is on your screen, so you can paste it anywhere. It is for people who write messages, documents and AI prompts on a Mac and would rather talk or point than type. You can dictate into any text box, snap a picture, film the screen, or circle things while you talk. It needs a Mac with Apple Silicon (M1 or later), macOS 15 or later and 5 GB of free space to download and unzip; 16 GB of memory is suggested, which is an estimate. The speech models come inside the app, so dictation needs no account and no internet. It does not run on Intel Macs, Windows, Linux, iPhone or iPad. It does not record the sound from other apps, so it cannot record a meeting. It uploads nothing, and it does not check for new versions by itself. It is not notarized by Apple, so macOS stops it once when it is new.
+OpenCapture is a free, open source Mac app that catches what you say and what is on your screen, so you can paste it anywhere. It is for people who write messages, documents and AI prompts on a Mac and would rather talk or point than type. You can dictate into any text box, snap a picture, film the screen, or circle things while you talk. It needs a Mac with Apple Silicon (M1 or later), macOS 15 or later and 5 GB of free space to download and unzip. The speech models come inside the app, so dictation needs no account and no internet. It does not run on Intel Macs, Windows, Linux, iPhone or iPad. It does not record the sound from other apps, so it cannot record a meeting. It uploads nothing, and it does not check for new versions by itself. It is not notarized by Apple, so macOS stops it once when it is new.
+
+Anybody can use OpenCapture, read its code, change it and share it, under the MIT license. The code and the download are both on GitHub.
+
+## Memory
+
+The standard setup used up to 2.7 GB of memory when we measured it. We suggest a Mac with 10 GB of memory or more. That is an estimate: we have not tested a Mac with 8 GB or 16 GB. With 8 GB, start with no tidying model (Verbatim) or Qwen3.5 0.8B.
+
+## Models
+
+Parakeet TDT 0.6B v3 turns speech into text and comes with the download. One more model can tidy the text. Highest memory use, app and models together, with Parakeet, measured with 1.25.1 on a Mac Studio (M3 Ultra, 96 GB), December 29, 2026:
+
+- Nothing, your words as you said them: no extra download, 0.7 GB
+- Qwen3.5 0.8B: 0.53 GB extra download, 1.1 GB
+- Qwen3.5 2B: 1.28 GB extra download, 1.8 GB
+- Utter 1.7B, the standard setup: included, 2.7 GB
+- Qwen3.5 4B: 2.74 GB extra download, 3.6 GB
+
+For rewriting, like "make this a short email", you can add Gemma 4 E4B: a 4.22 GB download that adds up to 4.6 GB while it works.
+
+## What is always on
+
+The models stay loaded while OpenCapture waits, so it can start right away. Measured with 1.41.0 (not out yet) on the same Mac, December 29, 2026, while doing nothing: 2.7 GB of memory (Activity Monitor shows about 1.1 GB, because it leaves out most of the model file), under 1% of one processor core, and the microphone off. The microphone opens when a recording starts and closes when it ends. The download, 1.25.1, keeps the same models loaded.
 
 ## Links
 

@@ -31,7 +31,7 @@ Open **Apple menu → About This Mac**. Check the chip, memory and macOS version
 |---|---|
 | Chip | Apple M1 or later, including Pro, Max and Ultra. Apple Silicon versions of MacBook Air, MacBook Pro, Mac mini, iMac, Mac Studio and Mac Pro are eligible. The download is arm64 only. Intel Macs, iPhone, iPad, Windows and Linux are unsupported. |
 | Operating system | macOS 15 Sequoia or later |
-| Unified memory (RAM) | **16 GB recommended** for the default setup with other apps open. On an **8 GB** Mac, start with Verbatim or the optional 0.8B model if memory is tight. See [measurements](#models-and-writing) below. |
+| Unified memory (RAM) | The default setup used up to 2.7 GB when measured. **10 GB or more suggested.** That is an estimate: we have not tested a Mac with 8 GB or 16 GB. With **8 GB**, start with Verbatim or Qwen3.5 0.8B. See [measurements](#optional-cleanup-models) below. |
 | Free disk space | Allow **5 GB** to download and unzip. The ZIP is 1.98 GB and the extracted app is about 2.10 GB. You can remove the ZIP after installation. Extra models and retained audio need additional space. |
 | Audio input | A working microphone. On a desktop Mac, check that a USB mic, headset or display microphone is selected under **System Settings → Sound → Input**, or [choose one in OpenCapture](#microphone-and-camera). |
 
@@ -354,20 +354,20 @@ While recording hands-free, click the wand button. Recording stops and a small b
 
 This is the **Reshape** step. It runs on your Mac over a private socket. Download **Gemma 4 E4B** under **Settings → Models** for the best results, especially outside English. OpenCapture picks it automatically, and otherwise uses Qwen3.5 4B or 2B if one is installed. You do not need to **Select** it: that button changes the cleanup model. The model is loaded only while a take is being transformed. History keeps both what you said and the result. Check translations and rewritten facts before sending.
 
-Gemma was picked on seven short rewrite requests run on an M3 Ultra (email, bullets, checklist, formal tone, grammar, one line and Hebrew translation). It answered in 0.1 to 1.0 s once loaded and used up to 4.29 GiB while loaded, on top of the dictation models. That is a small informal check, mainly judged on the Hebrew translation, so read results before sending them. [Details](RESEARCH.md#transform-model)
+Gemma was picked on seven short rewrite requests run on an M3 Ultra (email, bullets, checklist, formal tone, grammar, one line and Hebrew translation). It answered in 0.1 to 1.0 s once loaded and used up to 4.6 GB (4.29 GiB) while loaded, on top of the dictation models. That is a small informal check, mainly judged on the Hebrew translation, so read results before sending them. [Details](RESEARCH.md#transform-model)
 
 ### Optional cleanup models
 
 For a different model, finish the current recording, open **Settings → Models**, click **Download** beside one model, then **Select** when the download finishes. Wait until it says **Ready**. Use Light or Polished to see the effect of changing models. To switch back, select **Utter 1.7B**. Parakeet stays in place throughout.
 
-| Cleanup model | Additional download | Observed peak RAM with Parakeet | When to try it |
+| Cleanup model | Additional download | Peak memory with Parakeet | When to try it |
 |---|---:|---:|---|
-| Utter 1.7B | Included | 2.49 GiB | Start here for everyday dictation. Matched 26 of 28 reference edits. |
-| Qwen3.5 0.8B | 533 MB | 0.99 GiB | Smallest cleanup model when memory is tight |
-| Qwen3.5 2B | 1.28 GB | 1.67 GiB | Try a larger Qwen with less memory use than Utter in this test |
-| Qwen3.5 4B | 2.74 GB | 3.28 GiB | Try a larger multilingual model if you have memory to spare |
+| Utter 1.7B | Included | 2.7 GB | Start here for everyday dictation. Matched 26 of 28 reference edits. |
+| Qwen3.5 0.8B | 533 MB | 1.1 GB | Smallest cleanup model when memory is tight |
+| Qwen3.5 2B | 1.28 GB | 1.8 GB | Try a larger Qwen with less memory use than Utter in this test |
+| Qwen3.5 4B | 2.74 GB | 3.6 GB | Try a larger multilingual model if you have memory to spare |
 
-These figures are the highest sampled sum of resident memory for OpenCapture 1.6 and its child processes during one short “Hello, John” workflow per model. We sampled roughly every 100 ms on the 96 GB test Mac. Shared pages may count twice, and longer recordings, GPU allocations and other apps change total memory needs. The figures describe a single workload.
+These figures are the highest sampled sum of resident memory of OpenCapture 1.25.1 and its model process, measured on December 29, 2026 on the 96 GB test Mac. With Verbatim, so no cleanup model, it was 0.7 GB. The app's own `--benchmark` mode ran Parakeet on 13 sound files, then each model on 28 texts and those 13 transcripts, sampled about every 0.1 s. No window was open, so with its windows the app can use a little more. Shared pages may count twice, and other apps change total memory needs. 1 GB is 1,000,000,000 bytes. [Details](BENCHMARK.md#memory)
 
 Only optional model downloads need internet access after installation. The app verifies each download against a pinned SHA-256 and stores it locally. Installed alternatives use disk space even while inactive. Check **Settings → Storage** for totals.
 

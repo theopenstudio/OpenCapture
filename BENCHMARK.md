@@ -45,6 +45,33 @@ The synthetic WER counts spoken command words converted into punctuation and num
 
 These pipeline estimates sum the measured ASR duration for each file and its measured cleanup duration. They exclude time spent speaking, keyboard event delivery and writing into an external application. The p95 estimator takes the nearest rank. The sample size and background system load limit the precision of small latency differences.
 
+## Memory
+
+Measured on December 29, 2026 on a Mac Studio (M3 Ultra, 96 GB), macOS 27.2.1. 1 GB is 1,000,000,000 bytes. Memory is the sum of the resident memory of the app and its model process.
+
+### At its highest, version 1.25.1
+
+The released app's own `--benchmark` mode: Parakeet on 13 sound files, then each cleanup model on 28 texts and those 13 transcripts, sampled about every 0.1 s. No window was open, so with its windows the app can use a little more.
+
+| Cleanup model | Extra download | Peak memory, with Parakeet |
+|---|---:|---:|
+| None (Verbatim) | none | 0.7 GB |
+| Qwen3.5 0.8B | 0.53 GB | 1.1 GB |
+| Qwen3.5 2B | 1.28 GB | 1.8 GB |
+| Utter 1.7B, the default | included | 2.7 GB |
+| Qwen3.5 4B | 2.74 GB | 3.6 GB |
+
+Gemma 4 E4B, loaded only for rewriting, peaked at 4.8 GB together with Parakeet and without Utter.
+
+### While it waits, version 1.41.0
+
+The installed app with the default setup, doing nothing, in two samples of 49 s:
+
+- Resident memory: 2.7 GB (app 0.23 GB, model process 2.46 GB).
+- Activity Monitor's figure (footprint) for the same moment: about 1.1 GB, because it leaves out most of the model file.
+- CPU: 0.7% to 0.9% of one core.
+- Microphone: off in all 24 checks (Core Audio, per process).
+
 ## Packaged application acceptance run
 
 The packaged app recorded a muted, controlled audio source through its production capture tap, paused and resumed, transcribed and cleaned the result, and inserted **Hello, John.** into a native NSTextView. Finish to verified insertion took **178 ms**. The test also verified undo, recall, clipboard fallback, unchanged clipboard after insertion, persisted history and cancellation. The run used a private test clipboard and a local field adapter. [Machine-readable result](Verification/Results/workflow.json)
