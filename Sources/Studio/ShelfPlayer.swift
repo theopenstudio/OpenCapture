@@ -19,13 +19,14 @@ extension AVPlayer: ShelfClip {
 /// Plays the one video the pointer rests on. A player is made when it starts and let go when it
 /// stops, so it always starts at the beginning.
 @MainActor final class ShelfPlayer: ObservableObject {
-  static let delay = 0.25
   static let mutedKey = "shelfVideoMuted"
   /// The place on the shelf that plays. A video can be on it twice: small and large.
   @Published private(set) var playing: String?
   /// What the person chose. It is remembered.
   @Published private(set) var muted: Bool
   private(set) var clip: ShelfClip?
+  /// How long the pointer rests before a video plays.
+  var delay = 0.25
   var make: (URL) -> ShelfClip = { AVPlayer(url: $0) }
   /// With Reduce Motion nothing starts by itself.
   var still: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
@@ -54,7 +55,7 @@ extension AVPlayer: ShelfClip {
     waiting?.work.cancel()
     let work = DispatchWorkItem { [weak self] in self?.play(snap, at: spot) }
     waiting = (spot, work)
-    DispatchQueue.main.asyncAfter(deadline: .now() + Self.delay, execute: work)
+    DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
   }
   func leave(_ spot: String) {
     if waiting?.spot == spot {
