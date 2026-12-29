@@ -33,18 +33,115 @@ import Testing
     #expect(!CameraPlace.shows(enabled: false, snapping: false, housing: true, snaps: true))
     #expect(!CameraPlace.shows(enabled: true, snapping: true, housing: true, snaps: true))
   }
-  @Test func theShelfClosesAMomentAfterThePointerLeavesButNotDuringADrag() {
+  private let open = NSRect(x: 100, y: 100, width: 420, height: 180)
+  private let within = NSPoint(x: 300, y: 200), below = NSPoint(x: 300, y: 60)
+
+  @Test func theShelfClosesOnTheFirstLookAfterThePointerLeft() {
     var leave = ShelfLeave()
-    // Time, pointer inside, button down, and whether the shelf closes then.
-    let steps: [(Double, Bool, Bool, Bool)] = [
-      (1, false, false, false), (1.3, false, false, false), (2, false, true, false),
-      (2.1, false, false, false), (3, true, false, false), (3.1, false, false, false),
-      (3.5, false, false, true),
-    ]
-    for (now, inside, pressed, wants) in steps {
-      let closes = leave.closes(inside: inside, pressed: pressed, now: now)
-      #expect(closes == wants, "at \(now)")
+    leave.grows(to: open, pointer: within)
+    #expect(leave.look(pointer: within, pressed: false, now: 1) == .stay)
+    #expect(leave.look(pointer: below, pressed: false, now: 1) == .close)
+  }
+  @Test func aFewPointsAroundTheShelfStillCount() {
+    var leave = ShelfLeave()
+    leave.grows(to: open, pointer: within)
+    #expect(leave.look(pointer: NSPoint(x: 97, y: 281), pressed: false, now: 1) == .stay)
+    #expect(leave.look(pointer: NSPoint(x: 95, y: 200), pressed: false, now: 1) == .close)
+  }
+  @Test func theShelfDoesNotCloseWhileItIsStillASliver() {
+    var leave = ShelfLeave()
+    #expect(leave.look(pointer: below, pressed: false, now: 1) == .stay)
+    leave.grows(to: open, pointer: within)
+    #expect(leave.look(pointer: within, pressed: false, now: 2) == .stay)
+  }
+  @Test func aDragTakesTheShelfOutOfSightAtOnceAndClosesItAfterTheDrop() {
+    var leave = ShelfLeave()
+    leave.grows(to: open, pointer: within)
+    #expect(leave.look(pointer: within, pressed: true, now: 1) == .stay)
+    #expect(leave.look(pointer: below, pressed: true, now: 1.1) == .hide)
+    // Dragging back over where it was does not bring it back, and the button held keeps it.
+    #expect(leave.look(pointer: within, pressed: true, now: 9) == .stay)
+    #expect(leave.look(pointer: below, pressed: false, now: 10) == .stay)
+    #expect(leave.look(pointer: below, pressed: false, now: 10.4) == .stay)
+    #expect(leave.look(pointer: below, pressed: false, now: 10.5) == .close)
+  }
+  @Test func aShelfThatShrinksFromUnderThePointerStays() {
+    var leave = ShelfLeave()
+    let low = NSPoint(x: 300, y: 120)
+    leave.grows(to: open, pointer: within)
+    #expect(leave.look(pointer: low, pressed: false, now: 1) == .stay)
+    // Its last picture was tossed.
+    leave.grows(to: NSRect(x: 100, y: 190, width: 420, height: 90), pointer: low)
+    #expect(leave.look(pointer: low, pressed: false, now: 2) == .stay)
+    #expect(leave.look(pointer: below, pressed: false, now: 3) == .close)
+  }
+  @Test func aShelfOpenedWithoutThePointerWaitsForItOrForAClick() {
+    var leave = ShelfLeave(visited: false)
+    leave.grows(to: open, pointer: below)
+    #expect(leave.look(pointer: below, pressed: false, now: 1) == .stay)
+    #expect(leave.look(pointer: below, pressed: false, now: 60) == .stay)
+    var clicked = leave
+    #expect(clicked.look(pointer: below, pressed: true, now: 61) == .close)
+    #expect(leave.look(pointer: within, pressed: false, now: 61) == .stay)
+    #expect(leave.look(pointer: below, pressed: false, now: 62) == .close)
+  }
+  @Test func voiceOverCanOpenTheShelfWithThePointerElsewhere() async throws {
+    let b = SnapBench()
+    defer { b.end() }
+    _ = try b.s.snaps.add(snapImage())
+    let screen = NSRect(x: -5000, y: -5000, width: 1000, height: 700)
+    let shelf = ScreenShelf(
+      studio: b.s, screen: screen, housing: nil,
+      pointer: { NSPoint(x: screen.midX, y: screen.minY) }, pressed: { false }, show: { _ in })
+    defer { shelf.remove() }
+    shelf.update()
+    shelf.open()
+    try await b.until { shelf.place != nil }
+    shelf.check()
+    #expect(shelf.isOpen)
+  }
+  /// The shelf of a display, with a pointer the test moves. Its panel is never put on screen.
+  @Test func aShelfDraggedOutOfCanBeOpenedAgain() async throws {
+    let b = SnapBench()
+    defer { b.end() }
+    _ = try b.s.snaps.add(snapImage())
+    let screen = NSRect(x: -5000, y: -5000, width: 1000, height: 700)
+    let inside = NSPoint(x: screen.midX, y: screen.maxY - 3)
+    let outside = NSPoint(x: screen.midX, y: screen.minY)
+    var pointer = inside, pressed = false
+    let shelf = ScreenShelf(
+      studio: b.s, screen: screen, housing: nil, pointer: { pointer }, pressed: { pressed },
+      show: { _ in })
+    defer { shelf.remove() }
+    for _ in 1...2 {
+      shelf.open()
+      #expect(shelf.isOpen && shelf.panel.alphaValue == 1 && !shelf.panel.ignoresMouseEvents)
+      // Until it has said how tall it is, leaving does nothing.
+      pointer = outside
+      shelf.check()
+      #expect(shelf.isOpen)
+      pointer = inside
+      try await b.until { shelf.place != nil }
+      (pointer, pressed) = (outside, true)
+      shelf.check()
+      // Still open, so the view the drag came from is still there.
+      #expect(shelf.isOpen && shelf.panel.alphaValue == 0 && shelf.panel.ignoresMouseEvents)
+      pressed = false
+      let now = ProcessInfo.processInfo.systemUptime
+      shelf.check(now: now + 1)
+      shelf.check(now: now + 2)
+      #expect(!shelf.isOpen && shelf.panel.alphaValue == 1 && !shelf.panel.ignoresMouseEvents)
     }
+    // And without a button it is gone on the first look.
+    pointer = inside
+    shelf.open()
+    try await b.until { shelf.place != nil }
+    pointer = outside
+    shelf.check()
+    #expect(!shelf.isOpen)
+    // It was still dropping. The drop must not go on and stretch the closed tab.
+    try await Task.sleep(nanoseconds: 400_000_000)
+    #expect(shelf.panel.frame == CameraPlace.closed(screen: screen, housing: nil))
   }
 
   private func snap(_ name: String, ago: Double = 0, pinned: Bool = false, now: Date) -> Snap {
