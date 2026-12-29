@@ -36,12 +36,12 @@ import Testing
     try await run(b) { b.s.elapsed > seconds }
     #expect(b.s.inSession && WidgetSize.shows(b.s) == .session)
   }
-  private func circle(_ b: SnapBench) throws {
+  private func circle(_ b: SnapBench, at x: Double = 300) throws {
     var finder = LoopFinder()
     let loop = try #require((0...40).compactMap { i -> LoopFinder.Loop? in
       let angle = Double(i) / 40 * 2.1 * .pi
       return finder.add(
-        CGPoint(x: 300 + 70 * cos(angle), y: 300 + 45 * sin(angle)), at: Double(i) * 0.02)
+        CGPoint(x: x + 70 * cos(angle), y: 300 + 45 * sin(angle)), at: Double(i) * 0.02)
     }.first)
     #expect(b.s.circled(loop, screen: CGRect(x: 0, y: 0, width: 800, height: 600), display: 1, scale: 1) != nil)
   }
@@ -221,7 +221,7 @@ import Testing
     try await start(b)
     s.capture(.screen)
     try circle(b)
-    try circle(b)
+    try circle(b, at: 600)
     try await run(b) { s.captured.count == 3 && s.captured.allSatisfy { $0.url != nil } }
     let snap = s.captured[0].url, ring = s.captured[1].url
     s.largeCapture = 1

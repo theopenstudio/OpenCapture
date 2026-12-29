@@ -169,7 +169,7 @@ public struct LoopFinder {
       else { continue }
       let points = path[(i - 1)...].map(\.point)
       // Scrubbing back and forth returns to its start but encloses almost nothing.
-      guard Self.area(points) >= box.width * box.height * 0.4 else { continue }
+      guard Self.area(points) >= box.width * box.height * 0.4, Self.isRound(points) else { continue }
       let loop = Loop(points: Self.closed(points), start: path[i - 1].time, end: time)
       path.removeAll()
       // Going around the same thing twice is one circle.
@@ -181,6 +181,80 @@ public struct LoopFinder {
       return loop
     }
     return nil
+  }
+  /// Whether a closed line was drawn around something: a circle, an oval or a box, however sloppy.
+  /// A pointer that only moved around leaves dents, points and knots.
+  static func isRound(_ points: [CGPoint]) -> Bool {
+    let hull = hull(points), outer = area(hull)
+    // Zigzags, arrows and figures of eight leave much of their outline empty.
+    guard outer > 0, area(points) >= outer * 0.8 else { return false }
+    // A wedge fills half of the narrowest box around it, an oval over three quarters.
+    guard outer >= narrowest(hull) * 0.65 else { return false }
+    let few = evenly(points, 32)
+    // An oval as wide as a line of text turns back at two places. A third is an arrow or a zigzag.
+    return corners(few) <= 2 && crossings(few) <= 1
+  }
+  /// The outline a rubber band would take around the points.
+  static func hull(_ points: [CGPoint]) -> [CGPoint] {
+    let sorted = points.sorted { $0.x == $1.x ? $0.y < $1.y : $0.x < $1.x }
+    guard sorted.count > 2 else { return sorted }
+    func half(_ line: [CGPoint]) -> [CGPoint] {
+      var out = [CGPoint]()
+      for c in line {
+        while out.count > 1 {
+          let a = out[out.count - 2], b = out[out.count - 1]
+          if turn(a, b, c) > 0 { break }
+          out.removeLast()
+        }
+        out.append(c)
+      }
+      return Array(out.dropLast())
+    }
+    return half(sorted) + half(sorted.reversed())
+  }
+  private static func turn(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint) -> CGFloat {
+    (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+  }
+  /// The area of the smallest box at any angle around a convex outline.
+  private static func narrowest(_ hull: [CGPoint]) -> CGFloat {
+    var best = CGFloat.greatestFiniteMagnitude
+    for (a, b) in zip(hull, hull.dropFirst() + hull.prefix(1)) {
+      let length = hypot(b.x - a.x, b.y - a.y)
+      guard length > 0 else { continue }
+      let x = (b.x - a.x) / length, y = (b.y - a.y) / length
+      let along = hull.map { $0.x * x + $0.y * y }, across = hull.map { $0.y * x - $0.x * y }
+      best = min(best, (along.max()! - along.min()!) * (across.max()! - across.min()!))
+    }
+    return best
+  }
+  /// The same line as points the same distance apart, which takes the tremble of a hand out.
+  private static func evenly(_ points: [CGPoint], _ count: Int) -> [CGPoint] {
+    let length = zip(points, points.dropFirst()).reduce(0) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) }
+    return (0..<count).map { along(points, length * CGFloat($0) / CGFloat(count - 1)) }
+  }
+  /// How often the line turns by more than 100 degrees at once.
+  private static func corners(_ points: [CGPoint]) -> Int {
+    var count = 0, sharp = false
+    for i in 1..<(points.count - 1) {
+      let a = points[i - 1], b = points[i], c = points[i + 1]
+      let turned = abs(atan2(turn(a, b, c), (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y)))
+      // One corner can fall on two points next to each other.
+      if turned > 100 * .pi / 180, !sharp { count += 1 }
+      sharp = turned > 100 * .pi / 180
+    }
+    return count
+  }
+  /// How often the line cuts through itself. Its two ends passing each other does not count.
+  private static func crossings(_ points: [CGPoint]) -> Int {
+    let n = points.count - 1
+    var count = 0
+    for i in 0..<n {
+      for j in stride(from: i + 2, to: n, by: 1) where min(j - i, n - (j - i)) > n / 6 {
+        let a = points[i], b = points[i + 1], c = points[j], d = points[j + 1]
+        if turn(a, b, c) * turn(a, b, d) < 0, turn(c, d, a) * turn(c, d, b) < 0 { count += 1 }
+      }
+    }
+    return count
   }
   /// The loop with its last part drawn. A loop counts before the pointer is all the way back, and
   /// a straight line over that gap would give it a flat side. This part goes on in the direction
@@ -266,6 +340,39 @@ public struct LoopFinder {
   }
 }
 
+/// Two circles around about the same thing are one picture, when the screen there looks the same.
+public enum SameSpot {
+  /// A circle no wider or taller than this is small.
+  static let small: CGFloat = 130
+  /// Whether two circles on one display surround about the same thing. Two circles by hand around
+  /// one thing are seldom alike, so they need to share only a good part of their area, with the
+  /// middle of each inside the other. Two small ones need nearly the same middle. A small thing
+  /// inside a large circle, and the thing next to it, are neither.
+  public static func about(_ a: CGRect, _ b: CGRect) -> Bool {
+    if LoopFinder.overlap(a, b) >= 0.3, a.contains(CGPoint(x: b.midX, y: b.midY)),
+      b.contains(CGPoint(x: a.midX, y: a.midY))
+    {
+      return true
+    }
+    return [a, b].allSatisfy { max($0.width, $0.height) <= small }
+      && hypot(a.midX - b.midX, a.midY - b.midY) <= 30
+  }
+  /// Whether a picture of `area` shows what was circled. An edge of the line may fall outside it.
+  public static func shows(_ area: CGRect, _ circle: CGRect) -> Bool {
+    let part = area.intersection(circle)
+    return !part.isNull && part.width * part.height >= circle.width * circle.height * 0.85
+  }
+}
+
+/// A later time the same thing was circled, in seconds into the recording.
+public struct Mention: Codable, Equatable, Sendable {
+  public let start: Double, end: Double
+  public init(_ start: Double, _ end: Double) {
+    self.start = start
+    self.end = end
+  }
+}
+
 public struct SpokenWord: Equatable, Sendable {
   public let text: String, start: Double, end: Double
   public init(_ text: String, _ start: Double, _ end: Double) {
@@ -346,6 +453,9 @@ public enum PromptText {
       }
       insertions.append((offset, circle.number))
     }
+    // The same thing twice with no words between is said once.
+    var said = Set<[Int]>()
+    insertions = insertions.filter { said.insert([$0.offset, $0.number]).inserted }
     let result = NSMutableString(string: text)
     for (offset, number) in insertions.sorted(by: {
       $0.offset == $1.offset ? $0.number > $1.number : $0.offset > $1.offset

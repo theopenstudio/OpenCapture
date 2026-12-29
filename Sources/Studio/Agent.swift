@@ -5,6 +5,8 @@ import ScreenCaptureKit
 /// One circled picture, saved as a file so agents can open it.
 struct Shot: Identifiable {
   let number: Int, url: URL, start: Double, end: Double
+  /// The later times the same thing was circled.
+  var again = [Mention]()
   private let ready: NSImage?
   var id: Int { number }
   init(number: Int, url: URL, start: Double, end: Double, thumbnail: NSImage? = nil) {
@@ -12,6 +14,11 @@ struct Shot: Identifiable {
   }
   /// Without one it was given, it is read from the file when it is first shown.
   @MainActor var thumbnail: NSImage { ready ?? SnapPictures.now(url) ?? NSImage() }
+  func renamed(_ number: Int, url: URL? = nil, thumbnail: NSImage? = nil) -> Shot {
+    var shot = Shot(number: number, url: url ?? self.url, start: start, end: end, thumbnail: thumbnail ?? ready)
+    shot.again = again
+    return shot
+  }
   var isVideo: Bool { url.pathExtension.lowercased() == Snap.Kind.video.rawValue }
   var label: String { (isVideo ? "Video " : "Picture ") + String(number) }
   /// Only what is in the take's own folder may be moved or deleted with it. A snap has its own place.
@@ -132,10 +139,10 @@ enum ScreenPicture {
     options.width = Int(request.area.width * request.scale)
     options.height = Int(request.area.height * request.scale)
     options.showsCursor = false
-    let image = try await SCScreenshotManager.captureImage(
+    // Without the circle, so it can be compared with an earlier picture of the same place.
+    return try await SCScreenshotManager.captureImage(
       contentFilter: SCContentFilter(display: display, excludingWindows: hidden),
       configuration: options)
-    return mark(image, circle: request.circle, area: request.area) ?? image
   }
   static func mark(_ image: CGImage, circle: [CGPoint], area: CGRect) -> CGImage? {
     guard let first = circle.first,
@@ -483,7 +490,9 @@ extension Studio {
     trail.show(pointerLine)
     highlight.hint.follow(hintedKey, mark: pointerMark)
   }
-  /// Returns the picture's number, or nil when macOS does not allow pictures yet.
+  /// Returns the number to show on the ring, or nil when macOS does not allow pictures yet. A circle
+  /// around the same thing as an earlier one shows that one's number. Whether the screen there is
+  /// still the same is only known once the picture is in, and then it may get a number of its own.
   func circled(_ loop: LoopFinder.Loop, screen: CGRect, display: CGDirectDisplayID, scale: CGFloat)
     -> Int?
   {
@@ -496,45 +505,88 @@ extension Studio {
     }
     let number = lastNumber + 1
     lastNumber = number
-    circles += 1
     let end = recorder.elapsed, start = max(0, end - (loop.end - loop.start))
     let request = ScreenPicture.Request(
       area: ScreenPicture.area(loop.bounds, in: screen), screen: screen, display: display,
       scale: scale, circle: loop.points, hidden: trail.windows + ownWindows())
-    let take = takePicture, limit = screenLimit, session = sessionID
+    let take = takePicture, limit = screenLimit, session = sessionID, spots = circleSpots
     // Known from the start, so one that is slow never lands in the next take's folder.
     if takeFolder == nil { takeFolder = try? shelfFolder.make() }
     let folder = takeFolder
-    captured.append(Captured(number: number, kind: .circle, start: start))
-    pictures.append(
-      Task {
-        do {
-          let image = try await screenAnswer(within: limit) { try await take(request) }
-          try Task.checkCancellation()
-          guard let folder else { throw Issue("The picture has no place to go.") }
-          let url = folder.appendingPathComponent("\(number).png")
-          try ScreenPicture.save(image, to: url)
-          let shot = Shot(
-            number: number, url: url, start: start, end: end,
-            thumbnail: NSImage(cgImage: image, size: request.area.size))
-          self.arrived(shot, in: session)
-          return shot
-        } catch {
-          self.missing(number, in: session)
-          if !Task.isCancelled {
-            self.lostCircles = true
-            self.log(.pictureFailed, errorCode: (error as NSError).code)
+    let earlier = spots.expect(number, display: display, circle: loop.bounds, without: dropped)
+    // One that may be an earlier one again gets no tile until that is known.
+    if earlier == nil { show(circle: number, start: start) }
+    let before = spots.last
+    let picture = Task { () -> Shot? in
+      do {
+        let image = try await screenAnswer(within: limit) { try await take(request) }
+        // One after the other, so each is compared with all that came before it.
+        _ = await before?.value
+        try Task.checkCancellation()
+        guard let folder else { throw Issue("The picture has no place to go.") }
+        let marked = ScreenPicture.mark(image, circle: request.circle, area: request.area) ?? image
+        let thumbnail = NSImage(cgImage: marked, size: request.area.size)
+        let look = ScreenLook(image, area: request.area)
+        let removed = session == self.sessionID ? self.dropped : []
+        if earlier != nil,
+          let same = spots.match(number, circle: loop.bounds, look: look, without: removed)
+        {
+          // The first picture stays, unless this circle reaches further than it shows.
+          if !same.area.contains(loop.bounds), SameSpot.shows(look.area, same.circle), let url = same.url {
+            try ScreenPicture.save(marked, to: url)
+            spots.replace(same.number, circle: loop.bounds, look: look, thumbnail: thumbnail)
+          }
+          spots.again(same.number, Mention(start, end), from: number)
+          if session == self.sessionID {
+            // Nothing came after it, so the next one takes its number.
+            if self.lastNumber == number {
+              self.lastNumber -= 1
+            } else {
+              spots.gone.insert(number)
+            }
+            self.keepRecord()
+            self.onHUD(true)
+          } else {
+            spots.gone.insert(number)
           }
           return nil
         }
-      })
-    return number
+        let url = folder.appendingPathComponent("\(number).png")
+        try ScreenPicture.save(marked, to: url)
+        spots.keep(number, look: look, url: url)
+        if earlier != nil, session == self.sessionID { self.show(circle: number, start: start) }
+        let shot = Shot(number: number, url: url, start: start, end: end, thumbnail: thumbnail)
+        self.arrived(shot, in: session)
+        return shot
+      } catch {
+        _ = await before?.value
+        spots.forget(number)
+        self.missing(number, in: session)
+        if !Task.isCancelled {
+          self.lostCircles = true
+          self.log(.pictureFailed, errorCode: (error as NSError).code)
+        }
+        return nil
+      }
+    }
+    spots.last = picture
+    pictures.append(picture)
+    return earlier ?? number
+  }
+  /// The tile of a circle, in its place among the others.
+  private func show(circle number: Int, start: Double) {
+    circles += 1
+    let at = captured.firstIndex { $0.number > number } ?? captured.count
+    captured.insert(Captured(number: number, kind: .circle, start: start), at: at)
+    onHUD(true)
   }
   func collectPictures() async -> [Shot] {
+    let spots = circleSpots
     var shots = [Shot]()
     for picture in pictures { if let shot = await picture.value { shots.append(shot) } }
     // What was removed in the working space does not come back in the prompt.
-    return shots.filter { !dropped.contains($0.number) && Files.fm.fileExists(atPath: $0.url.path) }
+    return spots.finished(
+      shots.filter { !dropped.contains($0.number) && Files.fm.fileExists(atPath: $0.url.path) })
   }
   func endAgentTake(keepingPictures: Bool) {
     let running = pictures, folder = takeFolder
@@ -543,6 +595,8 @@ extension Studio {
     agentTake = false
     circles = 0
     lastNumber = 0
+    // A new one, so what is still on its way keeps the old one.
+    circleSpots = CircleSpots()
     missedCircles = false
     lostCircles = false
     endSession()
@@ -559,8 +613,18 @@ extension Studio {
   func putOnShelf(
     _ text: String, words: [SpokenWord], shots: [Shot], unheard: String? = nil, take: UUID? = nil
   ) {
-    let marked = PromptText.place(
-      text, words: words, circles: shots.map { ($0.number, $0.start, $0.end) })
+    // A merged circle left a gap in the numbers. The files of the take close it too.
+    let shots = shots.sorted { $0.number < $1.number }.map { shot in
+      let name = "\(shot.number).png"
+      guard shot.url.lastPathComponent != name, !shot.isVideo, shot.isIn(takeFolder), let folder = takeFolder
+      else { return shot }
+      let url = folder.appendingPathComponent(name)
+      return (try? Files.fm.moveItem(at: shot.url, to: url)) == nil ? shot : shot.renamed(shot.number, url: url)
+    }
+    let circles = shots.flatMap { shot in
+      ([Mention(shot.start, shot.end)] + shot.again).map { (number: shot.number, start: $0.start, end: $0.end) }
+    }.sorted { ($0.start, $0.number) < ($1.start, $1.number) }
+    let marked = PromptText.place(text, words: words, circles: circles)
     if let shelf, !shelf.isEmpty { pastedShelf = shelf }
     shelf = Shelf(
       take: take, text: marked, shots: shots, folder: takeFolder, missed: missedCircles,

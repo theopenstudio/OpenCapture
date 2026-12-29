@@ -606,9 +606,9 @@ extension DesktopTests {
       s.screenAllowed = { true }
       // Nothing may reach a real app, and these takes are read from the shelf.
       s.promptTarget = { nil }
-      s.takePicture = { request in
+      s.takePicture = { _ in
         try await Task.sleep(nanoseconds: 80_000_000)
-        return ScreenPicture.mark(picture(), circle: request.circle, area: request.area)!
+        return picture()
       }
       s.launch(interactive: false)
       defer { Task { await s.shutdown() } }

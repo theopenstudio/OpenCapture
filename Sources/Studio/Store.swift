@@ -411,6 +411,8 @@ enum Page: String, CaseIterable {
   }
   let trail = PointerTrail()
   var pictures = [Task<Shot?, Never>](), takeFolder: URL?, lastNumber = 0, missedCircles = false
+  /// What this take has circled, so the same thing is not pictured twice.
+  var circleSpots = CircleSpots()
   /// macOS did not give a picture that was asked for.
   var lostCircles = false
   var tracksPointer = false
@@ -1210,14 +1212,16 @@ enum Page: String, CaseIterable {
         if picture.file != nil {
           url = drafts.picture(picture.number, draft)
           guard Files.fm.fileExists(atPath: url.path) else { return nil }
-          let shot = Shot(number: picture.number, url: url, start: picture.start, end: picture.end)
+          var shot = Shot(number: picture.number, url: url, start: picture.start, end: picture.end)
+          shot.again = picture.again ?? []
           return Task { shot }
         }
         guard (try? Files.fm.copyItem(at: drafts.picture(picture.number, draft), to: url)) != nil,
           let image = NSImage(contentsOf: url)
         else { return nil }
-        let shot = Shot(
+        var shot = Shot(
           number: picture.number, url: url, start: picture.start, end: picture.end, thumbnail: image)
+        shot.again = picture.again ?? []
         return Task { shot }
       }
       circles = pictures.count
@@ -1639,14 +1643,14 @@ enum Page: String, CaseIterable {
     }
     log(.drafted, session: job?.id ?? state.id, outcome: reason.rawValue)
     guard kind == .magic, !pictures.isEmpty else { return true }
-    let taken = pictures, folder = takeFolder, earlier = draftWork
+    let taken = pictures, folder = takeFolder, earlier = draftWork, spots = circleSpots
     pictures = []
     takeFolder = nil
     draftWork = Task {
       await earlier?.value
       var shots = [Shot]()
       for picture in taken { if let shot = await picture.value { shots.append(shot) } }
-      drafts.add(shots, to: draft.id, from: folder)
+      drafts.add(spots.finished(shots), to: draft.id, from: folder)
       if let folder { shelfFolder.remove(folder) }
     }
     return true
