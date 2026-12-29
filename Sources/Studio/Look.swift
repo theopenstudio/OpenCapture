@@ -240,7 +240,7 @@ extension PageHead where Trailing == EmptyView {
 
 /// The mark, in one color. The name is here too, so both change in one place.
 struct BrandMark: View {
-  static let name = "OpenCapture", line = "Say it."
+  static let name = "OpenCapture"
   var height: CGFloat = 14
   var body: some View {
     Mark().frame(width: height * Mark.shape, height: height).accessibilityHidden(true)
