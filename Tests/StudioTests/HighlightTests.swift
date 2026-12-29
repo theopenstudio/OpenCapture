@@ -303,7 +303,9 @@ import Testing
     defer { panel.close() }
     #expect(panel.ignoresMouseEvents && !panel.canBecomeKey && !panel.isVisible)
     #expect(panel.frame.height <= 26 && panel.frame.width < 180 && panel.frame.width > 80)
-    #expect(HighlightHint.text(BindingKey(4).label) == "Hold ⇧ to highlight")
+    #expect(HighlightHint.text(BindingKey(4).label) == "⇧ highlight · ⇧⇧ picture")
+    let two = BindingKey(3).label
+    #expect(HighlightHint.text(two) == "\(two) highlight · \(two) twice picture")
   }
 
   // MARK: What a take becomes

@@ -55,7 +55,10 @@ struct ShelfLeave {
   /// Whether the pointer has been on it. VoiceOver opens the shelf with the pointer elsewhere, and
   /// a pointer that never came cannot leave.
   private var visited: Bool
-  init(visited: Bool = true) { self.visited = visited }
+  /// How long one that dropped by itself waits for the pointer.
+  static let lingers = 4.0
+  private let until: Double?
+  init(visited: Bool = true, until: Double? = nil) { (self.visited, self.until) = (visited, until) }
 
   mutating func grows(to frame: NSRect, pointer: NSPoint) {
     if Self.holds(frame, pointer) { visited = true }
@@ -78,7 +81,7 @@ struct ShelfLeave {
       return .stay
     }
     // Nothing was dragged out of it, so a click elsewhere just closes it.
-    if !visited { return pressed ? .close : .stay }
+    if !visited { return pressed || until.map({ now >= $0 }) == true ? .close : .stay }
     if let was, Self.holds(was, pointer) { return .stay }
     hidden = pressed
     return pressed ? .hide : .close
@@ -101,6 +104,12 @@ struct ShelfLeave {
       .receive(on: DispatchQueue.main)
       .sink { [weak self] in self?.shelves.forEach { $0.update() } }
       .store(in: &watching)
+    // One that dropped by itself is in the way of the next recording.
+    studio.$phase
+      .receive(on: DispatchQueue.main)
+      .sink { [weak self] _ in self?.shelves.forEach { $0.giveWay() } }
+      .store(in: &watching)
+    studio.onLastTake = { [weak self] in self?.drop() }
     NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
       .receive(on: DispatchQueue.main)
       .sink { [weak self] _ in self?.rebuild() }
@@ -108,6 +117,11 @@ struct ShelfLeave {
     rebuild()
   }
   var windows: [CGWindowID] { shelves.compactMap(\.window) }
+  /// On the display the pointer is on.
+  private func drop() {
+    let pointer = NSEvent.mouseLocation
+    (shelves.first { NSMouseInRect(pointer, $0.screen, false) } ?? shelves.first)?.drop()
+  }
   private func rebuild() {
     shelves.forEach { $0.remove() }
     shelves = NSScreen.screens.map { screen in
@@ -133,13 +147,15 @@ final class ShelfPanel: NSPanel {
 /// The shelf of one display.
 @MainActor final class ScreenShelf {
   private let studio: Studio
-  private let screen: NSRect
+  let screen: NSRect
   private let housing: NSRect?
   let panel = ShelfPanel(
     contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
     defer: true)
   private let host = WidgetHost(rootView: AnyView(EmptyView()))
   private(set) var isOpen = false
+  /// It opened because a recording ended.
+  private(set) var byItself = false
   private var opening: DispatchWorkItem?, watch: Timer?, leave = ShelfLeave()
   private var moves = [Any]()
   private var opens = 0
@@ -174,7 +190,9 @@ final class ShelfPanel: NSPanel {
   }
   func update() {
     let enabled = studio.library.preferences.cameraShelf != false
-    let snapping = studio.snapState != .off
+    // It can be opened during a recording. Only picking and saving a capture have the display.
+    let snapping = studio.snapState != .off && studio.snapState != .filming
+    giveWay()
     // An open shelf stays when its last snap is tossed, so Undo and the next one have a place.
     let shows = CameraPlace.shows(
       enabled: enabled, snapping: snapping, housing: housing != nil,
@@ -188,7 +206,7 @@ final class ShelfPanel: NSPanel {
   }
   private func hide() {
     stop()
-    isOpen = false
+    (isOpen, byItself) = (false, false)
     host.rootView = AnyView(EmptyView())
     panel.orderOut(nil)
     reveal()
@@ -228,8 +246,22 @@ final class ShelfPanel: NSPanel {
   }
   private func close() {
     stop()
-    isOpen = false
+    (isOpen, byItself) = (false, false)
     update()
+  }
+  /// A recording that begins takes the place of the one the shelf dropped for.
+  func giveWay() {
+    if isOpen, byItself, studio.recordsNow || studio.snapState != .off { close() }
+  }
+  /// What the last recording saved, without being asked.
+  func drop() {
+    guard !studio.recordsNow, studio.snapState == .off else { return }
+    if isOpen { close() }
+    open(byItself: true)
+    let saved = "\(studio.lastTake.count) saved"
+    NSAccessibility.post(
+      element: NSApp as Any, notification: .announcementRequested,
+      userInfo: [.announcement: saved, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
   }
   private func hover(_ inside: Bool) {
     guard !isOpen else { return }
@@ -246,11 +278,14 @@ final class ShelfPanel: NSPanel {
   private var pointerInside: Bool {
     panel.frame.insetBy(dx: -2, dy: -2).contains(pointer())
   }
-  func open() {
-    guard !isOpen, studio.snapState == .off else { return }
+  func open(byItself: Bool = false) {
+    guard !isOpen, studio.snapState == .off || studio.snapState == .filming else { return }
     stop()
     isOpen = true
-    leave = ShelfLeave(visited: pointerInside)
+    self.byItself = byItself
+    leave = ShelfLeave(
+      visited: pointerInside,
+      until: byItself ? ProcessInfo.processInfo.systemUptime + ShelfLeave.lingers : nil)
     opens += 1
     let lip = housing?.height ?? 0
     // It starts as a sliver and drops to the height its contents ask for.
@@ -258,7 +293,8 @@ final class ShelfPanel: NSPanel {
       CameraPlace.open(screen: screen, housing: housing, height: max(lip, CameraPlace.tab.height)),
       display: false)
     let drop = ShelfDrop(
-      s: studio, store: studio.snaps, lip: lip, close: { [weak self] in self?.close() })
+      s: studio, store: studio.snaps, lip: lip,
+      filter: ShelfDrop.opens(studio, byItself: byItself), close: { [weak self] in self?.close() })
     // A new identity each time, so the height is always reported again.
     host.rootView = AnyView(
       drop.measured { [weak self] height in self?.resize(height) }.id(opens))
@@ -331,7 +367,10 @@ struct ShelfTab: View {
   }
 }
 
-/// Open: the snaps, pinned first.
+/// Which snaps the shelf shows: the recording's own, or all of them.
+enum ShelfFilter { case last, all }
+
+/// Open: the last recording's captures, or the snaps with the pinned first.
 struct ShelfDrop: View {
   @ObservedObject var s: Studio
   @ObservedObject var store: SnapStore
@@ -340,14 +379,33 @@ struct ShelfDrop: View {
   /// Off only for pictures of the view, which cannot draw a scroll view.
   var scrolls = true
   let close: () -> Void
+  @ViewState private var filter: ShelfFilter
   @ViewState private var picked: String?
 
   init(
-    s: Studio, store: SnapStore, lip: CGFloat, scrolls: Bool = true, picked: String? = nil,
-    close: @escaping () -> Void
+    s: Studio, store: SnapStore, lip: CGFloat, scrolls: Bool = true, filter: ShelfFilter = .all,
+    picked: String? = nil, close: @escaping () -> Void
   ) {
     (self.s, self.store, self.lip, self.scrolls, self.close) = (s, store, lip, scrolls, close)
-    _picked = ViewState(initialValue: picked)
+    _filter = ViewState(initialValue: filter)
+    // The last one is picked, ready to drag.
+    _picked = ViewState(
+      initialValue: picked ?? (filter == .last ? Self.recent(s).first?.id : nil))
+  }
+  /// What the running recording has captured, or else what the last one saved. Newest first.
+  static func recent(_ s: Studio) -> [Snap] {
+    s.recordsNow
+      ? s.captured.reversed().compactMap { $0.url.flatMap(s.snap(at:)) }
+      : s.lastTake.compactMap { s.snap(at: $0.url) }
+  }
+  /// The last recording when it dropped by itself or one is running. Opened by hand it is all of
+  /// them, unless nothing is newer than the last recording.
+  static func opens(_ s: Studio, byItself: Bool) -> ShelfFilter {
+    let recent = recent(s)
+    guard let newest = recent.map(\.made).max() else { return .all }
+    if byItself || s.recordsNow { return .last }
+    let mine = Set(recent.map(\.id))
+    return s.snaps.snaps.contains { $0.made > newest && !mine.contains($0.id) } ? .all : .last
   }
   /// Says how tall it wants to be, whatever the height of the panel is at that moment.
   func measured(_ report: @escaping (CGFloat) -> Void) -> some View {
@@ -356,22 +414,38 @@ struct ShelfDrop: View {
       .frame(maxHeight: .infinity, alignment: .top)
   }
   var body: some View {
-    let snaps = SnapList.shelf(store.snaps)
+    let recent = Self.recent(s)
+    let last = filter == .last && !recent.isEmpty
+    let snaps = last ? recent : SnapList.shelf(store.snaps)
     VStack(alignment: .leading, spacing: 7) {
       HStack(spacing: 12) {
-        Text(SnapList.heading(pinned: store.pinned.count, snaps: snaps.count))
-          .foregroundStyle(.white.opacity(0.62))
+        Text(
+          last
+            ? "\(recent.count) saved"
+            : SnapList.heading(pinned: store.pinned.count, snaps: snaps.count)
+        )
+        .foregroundStyle(.white.opacity(last ? 0.95 : 0.62))
+        .fontWeight(last ? .semibold : .regular)
         Spacer()
         Button("Show in Finder") {
           close()
           s.revealSnap(nil)
         }.tip("Open the folder your snaps are in")
-        Button("Snap") {
-          close()
-          s.snap()
-        }.buttonStyle(.pale).tip("Take a picture or video of the screen")
-          .accessibilityLabel("New snap")
+        // A recording has its own camera.
+        if !s.recordsNow {
+          Button("Snap") {
+            close()
+            s.snap()
+          }.buttonStyle(.pale).tip("Take a picture or video of the screen")
+            .accessibilityLabel("New snap")
+        }
       }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(paleFill)
+      if !recent.isEmpty {
+        HStack(spacing: 2) {
+          choice(s.recordsNow ? "This recording" : "Last recording", .last, on: last)
+          choice("All", .all, on: !last)
+        }.padding(2).background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+      }
       if snaps.isEmpty {
         Text("Snaps you take appear here.").font(.system(size: 12))
           .foregroundStyle(.white.opacity(0.75)).frame(maxWidth: .infinity, minHeight: 56)
@@ -387,7 +461,10 @@ struct ShelfDrop: View {
         HStack {
           Text("Drag it anywhere.").font(.system(size: 11)).foregroundStyle(.white.opacity(0.62))
           Spacer()
-          SnapActions(s: s, snap: snap, compact: true)
+          // A circled picture belongs to its prompt, so it cannot be pinned or tossed alone.
+          SnapActions(
+            s: s, snap: snap, compact: true,
+            keeps: store.snaps.contains { $0.id == snap.id })
         }
       }
     }
@@ -397,6 +474,18 @@ struct ShelfDrop: View {
     .foregroundStyle(.white).environment(\.colorScheme, .dark)
     .accessibilityElement(children: .contain)
     .accessibilityAction(.escape) { close() }
+  }
+  private func choice(_ name: String, _ value: ShelfFilter, on: Bool) -> some View {
+    Button {
+      filter = value
+      picked = value == .last ? Self.recent(s).first?.id : nil
+    } label: {
+      Text(name).font(.system(size: 11, weight: .medium))
+        .foregroundStyle(on ? paleInk : .white.opacity(0.8))
+        .padding(.horizontal, 9).frame(height: 20)
+        .background(on ? paleFill : .clear, in: RoundedRectangle(cornerRadius: 6))
+        .contentShape(Rectangle())
+    }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
   }
   private func strip(_ snaps: [Snap]) -> some View {
     HStack(alignment: .top, spacing: 9) {

@@ -43,7 +43,7 @@ import Testing
     try await b.until { b.s.shownSnap != nil }
     #expect(b.s.filmPressed == nil)
     // A press that started nothing is not the start of a later video.
-    b.s.phase = .recording
+    b.s.phase = .transcribing
     b.s.recordPressed(face: false)
     #expect(b.s.filmPressed == nil && b.s.snapState == .off)
     b.s.phase = .idle

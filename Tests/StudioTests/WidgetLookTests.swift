@@ -171,15 +171,19 @@ import Testing
     s.recordingLocked = false
     s.snapState = .filming
     s.snapSeconds = 64
-    // A video has a camera button where speech has pause, so both are as wide.
-    #expect(WidgetSize.of(s).width == speech)
+    s.filmSound = true
+    s.filmVoice = FilmVoice(file: b.folder, started: 0)
+    // Speech has pause and a camera, a video the camera alone.
+    let video = speech - RecordingPill.button
+    #expect(WidgetSize.of(s).width == video)
     try capture(s, "11-filming")
     s.previewNear = true
     s.filmPicture.image = snapImage(480, 270)
-    size(s, speech, 48 + FilmPreview.height + 6)
+    size(s, video, 48 + FilmPreview.height + 6)
     try capture(s, "11-filming-preview")
     s.previewNear = false
     s.filmPicture.image = nil
+    s.filmVoice = nil
     s.snapState = .saving
     size(s, 56, 48)
     try capture(s, "12-saving")
@@ -195,11 +199,14 @@ import Testing
     for i in 0..<20 { s.meter.add(0.2 + 0.7 * abs(sin(Double(i)))) }
     s.phase = .recording
     s.agentTake = true
+    s.highlight.whole = true
     s.recordingLocked = true
     s.elapsed = 4
-    size(s, 871, 106)
+    // With nothing captured there is no stack and no bar above the pill.
+    #expect(!s.showsStack && WidgetSize.of(s).height == 48)
     try capture(s, "40-session-empty")
     s.note("No window under the pointer")
+    #expect(WidgetSize.of(s).height == 86)
     try capture(s, "41-session-note")
     s.sessionNote = nil
 
@@ -217,6 +224,15 @@ import Testing
       _ = await SnapPictures.load(Snap(url: url, kind: .picture, made: .distantPast))
     }
     s.elapsed = 252
+    #expect(WidgetSize.of(s).height == 48)
+    try capture(s, "42-session-stack")
+    let all = s.captured
+    s.captured = Array(all.prefix(1))
+    try capture(s, "42-session-stack-1")
+    s.captured = Array(all.prefix(5))
+    try capture(s, "42-session-stack-5")
+    s.captured = all
+    s.clickStack()
     size(s, 871, 228)
     try capture(s, "42-session")
     s.picked = [3, 4, 5]
@@ -234,16 +250,17 @@ import Testing
     s.captured[6].url = nil
     let width = WidgetSize.recording(s).width
     try capture(s, "45-session-filming")
-    s.foldSpace(true)
+    s.closeTray()
     #expect(WidgetSize.of(s) == NSSize(width: width, height: 48))
-    try capture(s, "46-session-folded")
+    try capture(s, "46-session-closed")
     s.note("No window under the pointer")
     #expect(WidgetSize.of(s).height == 86)
-    try capture(s, "46-session-folded-note")
+    try capture(s, "46-session-closed-note")
     s.sessionNote = nil
     s.snapState = .off
-    #expect(WidgetSize.of(s).width == width - RecordingPill.film - RecordingPill.spacing)
-    s.foldSpace(false)
+    // There is always room for the eye, so the panel stays where it is when it comes and goes.
+    #expect(WidgetSize.of(s).width == width)
+    #expect(WidgetSize.shows(s) == .session)
     // Choosing on screen has the display to itself.
     s.snapState = .picking
     #expect(WidgetSize.shows(s) == .picking)

@@ -19,13 +19,16 @@ import Testing
     b.s.pointerWindow = { SnapWindow(id: 7, rect: CGRect(x: 0, y: 0, width: 50, height: 50)) }
     return b
   }
-  private func run(_ b: SnapBench, _ limit: Double = 12, until done: () -> Bool) async throws {
+  private func run(
+    _ b: SnapBench, _ limit: Double = 12, at place: SourceLocation = #_sourceLocation,
+    until done: () -> Bool
+  ) async throws {
     let end = b.s.uptime + limit
     while !done(), b.s.uptime < end {
       b.s.tick(interactive: false)
       try await Task.sleep(nanoseconds: 20_000_000)
     }
-    #expect(done())
+    #expect(done(), "snap \(b.s.snapState), phase \(b.s.phase), \(b.s.elapsed) s, \(b.s.captured.count) captured", sourceLocation: place)
   }
   /// Hands-free and listening.
   private func start(_ b: SnapBench, _ seconds: Double = 0.3) async throws {
@@ -189,6 +192,27 @@ import Testing
     s.pasteCaptured()
     try await run(b) { !s.sessionPasting }
     #expect(terminal.got.count == 1 && terminal.got[0].contains(files[0].lastPathComponent))
+    // A code editor gets the path as words, so no file lands in the project.
+    let editor = FakeTarget("com.microsoft.VSCode", b.board)
+    s.promptTarget = { editor }
+    s.pick(1)
+    s.pick(2)
+    s.pasteCaptured()
+    try await run(b) { !s.sessionPasting }
+    #expect(editor.got == [files[0].path + "\n" + files[1].path])
+    // An app we do not know gets the picture without a file link.
+    let other = FakeTarget("com.example.notes", b.board)
+    s.promptTarget = { other }
+    s.pick(1)
+    s.pick(2)
+    s.pasteCaptured()
+    try await run(b) { !s.sessionPasting }
+    #expect(other.got == ["nothing", "nothing"])
+    // In the tour nothing goes into another app.
+    s.tour = Tour(s.tourFacts, at: 0, from: nil)
+    s.pasteCaptured()
+    #expect(!s.sessionPasting && other.got.count == 2)
+    s.tour = nil
     s.discard()
   }
   @Test func removedOnesStayOutOfThePrompt() async throws {
@@ -210,14 +234,13 @@ import Testing
     #expect(await s.collectPictures().map(\.number) == [3])
     s.discard()
   }
-  @Test func foldingIsRemembered() async throws {
+  @Test func whatTheTrayWouldSayShowsWhileItIsClosed() async throws {
     let b = try bench(), s = b.s
     defer { b.end() }
     try await start(b)
-    s.foldSpace(true)
-    #expect(s.defaults.bool(forKey: Studio.foldedKey) && WidgetSize.of(s).height == 48)
+    #expect(!s.showsStack && WidgetSize.of(s).height == 48)
     s.note("Hello")
-    #expect(WidgetSize.of(s).height == 86)
+    #expect(WidgetSize.of(s).height == 86 && s.foldedNote == "Hello")
     s.discard()
     #expect(s.sessionNote == nil && s.captured.isEmpty)
   }
@@ -281,6 +304,8 @@ import Testing
         #expect(s.snapAsks)
         s.saveDraft()
       } else {
+        // A video this young is dropped at once. A slow Mac could have aged it past that.
+        s.snapStarted = s.uptime
         s.cancelSnap()
       }
       try await run(b) { s.snapState == .off && s.captured.count == 1 }

@@ -3,6 +3,8 @@ import AppKit
 import DictationCore
 import SwiftUI
 
+enum PictureArrival: String, Codable { case pictures, links }
+
 struct Preferences: Codable {
   var showMenuBarIcon: Bool?
   var diagnosticLogging: Bool?
@@ -47,7 +49,11 @@ struct Preferences: Codable {
   var microphone: InputDevice?
   var camera: InputDevice?
   var cameraShelf: Bool?
+  /// Off stops the shelf from dropping by itself after a recording.
+  var shelfDrops: Bool?
   var forgetsPrompts: Bool?
+  /// How the pictures of a prompt are pasted. Nil is as pictures.
+  var pictureArrival: PictureArrival?
   /// How many pictures, videos and Magic Captures stay, and for how many days. Nil is the standard,
   /// 0 is no limit. See Clearing.swift.
   var holdCount: Int?
@@ -111,7 +117,13 @@ enum Page: String, CaseIterable {
   @Published var previewFraction = 1.0
   var receiptSpan = 3.0
   @Published var page = Page.desk
-  @Published var phase = Phase.idle { didSet { endHighlight() } }
+  @Published var phase = Phase.idle {
+    didSet {
+      endHighlight()
+      // After whoever ended the last words has finished with them.
+      if phase == .idle, afterWriting != nil { DispatchQueue.main.async { self.runAfterWriting() } }
+    }
+  }
   /// True while the widget asks what to do with a cancelled take. The take holds its phase until then.
   @Published private(set) var cancelling = false
   @Published var cancelFraction = 0.0
@@ -150,14 +162,29 @@ enum Page: String, CaseIterable {
   @Published var captured = [Captured]()
   @Published var picked = Set<Int>()
   @Published var largeCapture: Int? { didSet { if largeCapture != oldValue { onHUD(true) } } }
-  @Published var spaceFolded = false { didSet { if spaceFolded != oldValue { onHUD(true) } } }
-  @Published var sessionNote: String? { didSet { if spaceFolded, sessionNote != oldValue { onHUD(true) } } }
+  /// The tray over the small stack of captures. See CaptureStack.swift.
+  @Published var trayOpen = false { didSet { if trayOpen != oldValue { onHUD(true) } } }
+  var trayHover = TrayHover(), trayParts = Set<TrayPart>(), trayDragging = false
+  var trayWork: DispatchWorkItem?
+  @Published var sessionNote: String? { didSet { if !trayShown, sessionNote != oldValue { onHUD(true) } } }
+  /// What the last recording saved, newest first. See LastTake.swift.
+  @Published var lastTake = [Snap]()
+  /// Counts the recordings that began, and names the one the shelf has already heard about.
+  var recordings = 0, toldOf: UUID?
+  /// Drops the shelf.
+  var onLastTake: () -> Void = {}
   @Published var sessionPasting = false
   /// The sound that has a `TakeRecord` beside it.
   var recorded: URL?
   var sessionID = UUID(), dropped = Set<Int>(), sessionNoteUntil = 0.0
   /// The video being recorded for the session, by its number.
   var sessionFilm: SessionFilm?
+  // The screen as a part of a recording. See Eyes.swift.
+  /// They open as soon as they can: the part before is being saved, or the recording is paused.
+  @Published var eyesWaiting: Eyes?
+  /// What the video that is being recorded shows.
+  var filmed: Eyes?
+  @Published var filmVoice: FilmVoice?
   var screens: () -> [NSScreen] = { NSScreen.screens }
   var pointerScreen: () -> NSScreen? = {
     NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
@@ -167,7 +194,7 @@ enum Page: String, CaseIterable {
     return SnapWindow.all().first { $0.rect.contains(place) }
   }
   @Published var openingMicrophone = false
-  private var keepsMicrophoneReady = false
+  private(set) var recordsForReal = false
   /// The connected microphones and cameras. See Inputs.swift.
   @Published var inputs = InputDevices()
   var openInputMenu: (NSMenu, NSView) -> Void = {
@@ -211,6 +238,7 @@ enum Page: String, CaseIterable {
       followPointer()
       // After whoever ended it has said what became of it.
       if snapState == .off, afterPaste != nil { DispatchQueue.main.async { self.startWaiting() } }
+      if snapState == .off, eyesWaiting != nil { DispatchQueue.main.async { self.followEyes() } }
     }
   }
   @Published var snapSeconds = 0
@@ -231,6 +259,8 @@ enum Page: String, CaseIterable {
   /// A press that came while a take could not start. It starts as soon as what was in the way is
   /// done: a paste, a capture that is being saved, or a take that has to end first.
   var afterPaste: CaptureMode?
+  /// A picture or video key pressed while the last words were still being written.
+  var afterWriting: (at: Double, run: () -> Void)?
   var quitting = false
   /// The feedback box. See NoteBox.swift.
   @Published var noting = false
@@ -266,7 +296,9 @@ enum Page: String, CaseIterable {
   var watchClicks: (@escaping (CGPoint, Int) -> Void) -> () -> Void = { _ in {} }
   var stopClicks: () -> Void = {}
   /// Pictures taken during a video that macOS is still working on.
-  var filmPictures = [UUID: Task<Void, Never>]()
+  var filmPictures = [UUID: Task<URL?, Never>]()
+  /// The number each of those has in what was captured.
+  var filmNumbers = [UUID: Int]()
   @Published var filmNote: String?
   var filmNoteIcon = "camera"
   var filmNoteUntil = 0.0
@@ -276,6 +308,7 @@ enum Page: String, CaseIterable {
   var faceSource: FaceSource?
   let faceFeed = FaceFeed()
   var cameraAccess: () -> AVAuthorizationStatus = { AVCaptureDevice.authorizationStatus(for: .video) }
+  var askPermission: ((String) -> Void)?
   var askCamera: () async -> Bool = { await AVCaptureDevice.requestAccess(for: .video) }
   /// Shows the bubble, or hides it with nil. Says which window it is.
   var onFace: (FaceBubbleShows?) -> CGWindowID? = { _ in nil }
@@ -332,7 +365,7 @@ enum Page: String, CaseIterable {
   var reducesMotion = false
   var tourAsked = 0.0, tourAllowing: TourNeed?
   /// The take that runs began in the tour.
-  private var practiceTake = false
+  private(set) var practiceTake = false
   /// The windows of the tour follow what it is doing.
   var onTour: () -> Void = {}
   var onTourActivate: () -> Void = {}
@@ -520,10 +553,13 @@ enum Page: String, CaseIterable {
     keys.onSendUp = { [weak self] in self?.sendKeysUp(after: $0, started: $1) }
     keys.filming = { [weak self] in self?.snapState == .filming }
     keys.onPreview = { [weak self] in self?.togglePreview() }
-    keys.sessionOn = { [weak self] in self?.inSession ?? false }
+    keys.sessionOn = { [weak self] in
+      guard let self else { return false }
+      return self.takesPictures && self.recordingLocked
+    }
+    keys.onPicture = { [weak self] in self?.quickPicture() }
     keys.changing = { [weak self] in self?.working == true && self?.phase == .idle }
     keys.onSession = { [weak self] in self?.capture($0, video: $1) }
-    spaceFolded = defaults.bool(forKey: Self.foldedKey)
     updateAgentKey()
     trail.onCircle = { [weak self] loop, screen in
       let id = screen.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID
@@ -532,7 +568,7 @@ enum Page: String, CaseIterable {
         scale: screen.backingScaleFactor)
     }
     tracksPointer = interactive
-    keepsMicrophoneReady = interactive
+    recordsForReal = interactive
     recorder.choose(library.preferences.microphone?.id)
     recorder.onFailure = { [weak self] reason in Task { @MainActor in self?.failRecording(reason) }
     }
@@ -651,7 +687,7 @@ enum Page: String, CaseIterable {
     // This runs every 1.2 seconds. Publish only real changes, or every view redraws.
     let hasMic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
     if mic != hasMic { mic = hasMic }
-    recorder.standBy(keepsMicrophoneReady && hasMic)
+    recorder.standBy(recordsForReal && hasMic)
     let granted = AXIsProcessTrusted()
     if granted && !access {
       AXField.prepareAccessibility(for: NSWorkspace.shared.frontmostApplication)
@@ -665,7 +701,9 @@ enum Page: String, CaseIterable {
     if !keysReady { stopLearning() }
     if previous != [mic, access, keysReady] { log(.permissionsChanged) }
   }
+  /// Opens the right page of System Settings. Tests stand in for that.
   func permissions(_ kind: String) {
+    if let askPermission { return askPermission(kind) }
     switch kind {
     case "Microphone":
       if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
@@ -793,9 +831,26 @@ enum Page: String, CaseIterable {
     startWaiting()
   }
   func startWaiting() {
-    guard !pasting, phase == .idle, !quitting, let mode = afterPaste else { return }
+    guard !pasting, phase == .idle, !quitting else { return }
+    guard let mode = afterPaste else { return runAfterWriting() }
     afterPaste = nil
     begin(agent: mode == .magic)
+  }
+  /// How long a press is worth keeping.
+  static let writingWait = 10.0
+  /// True when the last words are still on their way, so this has to wait for them.
+  func waitForWriting(_ run: @escaping () -> Void) -> Bool {
+    let writing = phase != .idle && phase != .recording && phase != .paused
+    guard writing || (phase == .idle && (pasting || delivering)) else { return false }
+    afterWriting = (uptime, run)
+    return true
+  }
+  func runAfterWriting() {
+    guard let waiting = afterWriting else { return }
+    if uptime - waiting.at >= Self.writingWait { return afterWriting = nil }
+    guard phase == .idle, !pasting, !delivering, snapState == .off, !quitting else { return }
+    afterWriting = nil
+    waiting.run()
   }
   /// The dictation keys turned out to be the start of the Snap shortcut.
   func abandonTake() {
@@ -810,6 +865,7 @@ enum Page: String, CaseIterable {
       snapPicker?.cancel()
       return
     }
+    if action == .cancel { afterWriting = nil }
     if action == .cancel, working, phase == .idle { return stopChange() }
     if cancelling {
       switch action {
@@ -872,6 +928,7 @@ enum Page: String, CaseIterable {
           log(.resumed, session: state.id)
         }
         sync()
+        if state.phase == .paused { restEyes() } else { followEyes() }
       } catch { failRecording(error.localizedDescription) }
     case .cancel: cancel()
     case .recall: break
@@ -939,6 +996,8 @@ enum Page: String, CaseIterable {
   }
   func begin(agent: Bool = false) {
     guard canBegin, !quitting else { return }
+    // Something else is being started, so an earlier picture or video key is forgotten.
+    afterWriting = nil
     // A paste takes a few seconds when it has pictures. Keys still held then start the take.
     guard !pasting, phase == .idle || letGo() else {
       afterPaste = agent ? .magic : .speech
@@ -971,6 +1030,8 @@ enum Page: String, CaseIterable {
       return
     }
     captureContext()
+    recordings += 1
+    lastTake = []
     practiceTake = tourShowing
     let path = root.appendingPathComponent("Temporary/\(UUID().uuidString).wav")
     file = path
@@ -991,7 +1052,25 @@ enum Page: String, CaseIterable {
     sync()
     onHUD(true)
   }
-  private func microphoneOpened(_ token: UUID, after started: Double, _ error: Error?) {
+  /// The voice of a video goes on as a recording of its own. It was there from the start of the
+  /// video, so nothing is missing and the time goes on.
+  func takeVoice(_ voice: FilmVoice) {
+    captureContext(keepingWave: true)
+    practiceTake = tourShowing
+    takesNote = false
+    noting = false
+    shelfOpen = false
+    file = voice.file
+    recordingLocked = true
+    beginHighlight(agent: false)
+    _ = state.apply(.toggle)
+    voice.take = state.id
+    openingMicrophone = recorder.opening
+    elapsed = recorder.elapsed
+    log(.recordingStarted, session: state.id, outcome: "screen")
+    sync()
+  }
+  func microphoneOpened(_ token: UUID, after started: Double, _ error: Error?) {
     guard state.id == token else { return }
     openingMicrophone = false
     guard let error else {
@@ -1023,7 +1102,7 @@ enum Page: String, CaseIterable {
     quietMicrophone = quiet
     onHUD(true)
   }
-  private func captureContext() {
+  private func captureContext(keepingWave: Bool = false) {
     stopLearning()
     notice = ""
     keepsPrompt = false
@@ -1034,7 +1113,7 @@ enum Page: String, CaseIterable {
     ticket = nil
     salvaging = nil
     elapsed = 0
-    meter.reset()
+    if !keepingWave { meter.reset() }
     let app = NSWorkspace.shared.frontmostApplication
     capturedApp = app?.localizedName ?? ""
     capturedBundle = app?.bundleIdentifier ?? ""
@@ -1110,10 +1189,10 @@ enum Page: String, CaseIterable {
   }
   func finish(fixture: Bool = false, returnTo: Destination? = nil) {
     guard let path = file else { return }
-    settleSession()
+    settleSession(keeping: true)
     if !fixture, recorder.opening, recorder.elapsed == 0 {
       // Let go before the microphone was on. There is nothing to transcribe.
-      discardReceipt = ("Microphone was still starting", "mic.slash")
+      discardReceipt = (hasCaptures ? "No sound yet · the video is in the Drive" : "Microphone was still starting", "mic.slash")
       discard()
       return
     }
@@ -1428,6 +1507,7 @@ enum Page: String, CaseIterable {
         if ended { throw Issue("The recording was interrupted.") }
         if !wasPaused { try recorder.resume() }
         sync()
+        followEyes()
       } catch {
         // The microphone is gone, so transcribe what was captured.
         finish()
@@ -1548,6 +1628,10 @@ enum Page: String, CaseIterable {
       captureEnded = true
       startCancelling("Recording interrupted", "mic.slash", .interrupted)
       recorder.stop()
+    } else if filmVoice?.seconds == nil {
+      // The video goes on, with its own sound.
+      dropVoice()
+      onHUD(true)
     }
   }
   func sync() {
@@ -1639,6 +1723,7 @@ enum Page: String, CaseIterable {
     onMenu()
   }
   func tick(interactive: Bool) {
+    if afterWriting != nil { runAfterWriting() }
     if interactive { keys.followSecureInput() }
     if let countdown {
       cancelFraction = countdown.fraction(at: uptime)
@@ -1714,7 +1799,7 @@ enum Page: String, CaseIterable {
   }
   func shutdown() async {
     await settleSnap()
-    for picture in filmPictures.values { await picture.value }
+    for picture in filmPictures.values { _ = await picture.value }
     await settleDemo()
     faceSource?.stop()
     timer?.invalidate()

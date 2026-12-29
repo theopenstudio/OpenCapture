@@ -397,6 +397,12 @@ struct Options: View {
             s.library.preferences.magicPaste = $0
             s.save()
           }))
+      SettingRow("Pictures arrive as", "Terminals always get paths. Code editors always get links") {
+        Choices(
+          "Pictures arrive as",
+          selection: saved({ $0.pictureArrival ?? .pictures }, { $0.pictureArrival = $1 }),
+          [(PictureArrival.pictures, "Pictures"), (.links, "Links")])
+      }
     }
     SettingGroup("What is kept") {
       SettingSwitch(
@@ -430,6 +436,9 @@ struct Options: View {
       SettingSwitch(
         "Show snaps under the camera", "Rest the pointer at the top of the screen to see them",
         isOn: saved({ $0.cameraShelf ?? true }, { $0.cameraShelf = $1 }))
+      SettingSwitch(
+        "Drop the shelf after a recording", "It shows what was saved, then closes by itself",
+        isOn: saved({ $0.shelfDrops ?? true }, { $0.shelfDrops = $1 ? nil : false }))
     }
     SettingGroup("Videos") {
       SettingSwitch(

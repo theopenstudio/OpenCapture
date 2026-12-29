@@ -2,10 +2,35 @@
 
 ## 1.35.0
 
+- Tap the highlight key twice during any recording, held, hands-free or a video, to take a picture of the display under the pointer. In a dictation it joins your words. A capital letter, ⇧click or ⇧ with an arrow never takes one.
+- The camera button is in the pill during a dictation too, and the tip at the pointer now reads **⇧ highlight · ⇧⇧ picture**.
+- What you capture while recording is now a small stack beside the pill, so it no longer covers what you type in. Rest the pointer on it, or click it, for everything.
+- When a recording that captured something ends, the shelf under the camera drops down and shows what was saved, with a switch between **Last recording** and **All**. Turn it off with **Drop the shelf after a recording** in **Settings → Screen Snap**. You can also open the shelf during a recording.
+- ⌃⇧A, ⌃⇧W and ⌃⇧S work from the start of a hands-free dictation, not only after the first circle.
+- After a click on the circle at rest, a small line over the pill says **Draw a circle around something** until the first circle.
+- A picture or video key pressed while your last words are still being written is no longer lost. It runs as soon as they are done, unless you cancel, start something else or ten seconds pass.
 - The tour no longer waits for a video. When a step is done, or you skip it or end the tour, a video that still records is finished and saved. It says so when you film by accident in any step, and when it heard no words it tells you what to do.
 - Videos you made in the tour are not pasted into another app, also when they finish after it.
 - Cleanup is used more often. It used to be thrown away when it wrote "five" as 5 or 1000 as 1,000, put quotes around a name, or wrote "I don't, I don't" once.
 - Cleanup can no longer turn "I cannot do it" into "I can do it", or "there is no reason" into "there is a reason". The words you said are used instead.
+
+## 1.33.0
+
+- Add your screen while you talk, and take it away again. The recording pill has a new button with two closed eyes. Click it, or press **⌥⌘2**: the eyes open and the display under your pointer is recorded too. Do it again and they close: the screen stops while your voice goes on, without a gap. As often as you like, in one recording. The buttons stay where they are, so a second click lands on the same one.
+- It works for a recording that began with **Screen** too: click the button and it goes on as speech, with everything you said from the start. It needs **Record my voice in videos**.
+- The left of the pill shows what is being recorded now: only your voice, or your voice and the screen. The line is red while the screen is on. The time is that of the whole recording and never starts over.
+- One **Finish** ends everything. You get one prompt: every word in order, with a mark where each video began, and the videos with it. They are in the Drive as well. Never add the screen and it is an ordinary dictation. Leave it on from beginning to end and it is an ordinary video.
+- Pausing a recording rests the screen too, and it comes back when you resume.
+- If the screen cannot be recorded or stops by itself, OpenCapture says so and your voice goes on. If a video that began with **Screen** cannot be saved, what you said in it goes to Drafts. After a crash it does too.
+- **⌥⌘2** and **⌥⇧⌘2** used to do nothing during a dictation. In the first second of holding the dictation keys they still start a video instead.
+
+## 1.32.4
+
+- A prompt with pictures now pastes the pictures themselves in many more places. T3 Code and Slack get your words with `[image 1]` markers and then each picture, like Claude and ChatGPT. Web browsers and other apps get your words with a link to each file and then the pictures, so nothing is lost when an app ignores them. These new places were not tried by hand yet.
+- Code editors such as VS Code, Cursor, Zed, Xcode and the JetBrains apps still get links only, because a picture pasted there can be written into your project. Terminals still get paths.
+- **Paste** in the working space follows the same rules. In a code editor it now pastes the paths, and in an app OpenCapture does not know, a picture goes without its file link, so a plain text box no longer gets a path from it.
+- Choose **Links** next to **Pictures arrive as** under **Settings → Highlight** to get links instead of pictures. Terminals keep getting paths.
+- After a prompt with pictures is pasted, **Undo Last Paste** is no longer offered. Before, it could still try to take out the dictation you pasted just before.
 
 ## 1.32.3
 

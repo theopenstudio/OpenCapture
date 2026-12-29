@@ -34,6 +34,7 @@ This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text th
 
 - [Take a picture of your screen](#snap-picture)
 - [Record your screen with one shortcut](#snap-record)
+- [Add your screen while you talk](#add-screen)
 - [Take a picture while you record](#snap-during-video)
 - [See what is being recorded](#snap-preview)
 - [Read what you said in a video](#snap-said)
@@ -133,7 +134,8 @@ Open **Settings → Shortcuts** and set **Activation** to **Tap to toggle**. The
 While you record hands-free, click **Pause** in the widget. Click **Resume** to carry on in the same recording.
 
 - Want a key for it? Choose one next to **Pause / resume** in **Settings → Shortcuts**.
-- Videos cannot be paused.
+- If the screen is on too, it rests as well and comes back when you resume.
+- A video that began with **Screen** cannot be paused.
 
 *Since 1.6 or earlier*
 
@@ -248,7 +250,9 @@ Record with ⌥⌘ or ⌥⌘2. While you do, hold ⇧ and draw a circle around s
 
 Click in the text box of an AI app. Hold ⌥⌘ and talk. Hold ⇧ as well and circle what you mean. Let go, and your words and pictures are pasted.
 
-- It works in the Claude and ChatGPT apps, and in coding agents in a terminal.
+- The Claude, ChatGPT, Codex, T3 Code and Slack apps get your words with numbers for the pictures, then the pictures. A terminal gets the paths of the files.
+- Browsers and other apps get your words, a link to each file and then the pictures. Code editors get the words and links only.
+- Rather have links? Choose **Links** next to **Pictures arrive as** in **Settings → Highlight**.
 - You can decide halfway. What you said before the first circle is in the prompt too.
 - Circle nothing and it is an ordinary dictation, also when highlighting was on.
 - Turn off **Paste when I let go** in **Settings → Highlight** to check each prompt first.
@@ -264,7 +268,7 @@ Click the circle beside the widget: it turns green and hands-free **Speech** sta
 - In any hands-free dictation the same keys work from your first circle on.
 - Everything you capture is lined up above the recording pill. Rest the pointer on one to see it large.
 - Click to choose several, then **Paste**, **Copy** or drag them into any app. Recording goes on.
-- To finish a video, press its keys again or click the red time in the pill.
+- To finish a video, press its keys again or click the open eyes that are lit in the pill.
 - Pictures and videos are saved in the **Drive** at once, also if you cancel.
 - Click **captured** in the pill to fold the pictures away.
 
@@ -317,10 +321,23 @@ Hold ⌥⌘2 and the whole display under the pointer is recorded until you let g
 - Move the pointer to another display and rest it there, and the same video goes on with that display.
 - Either of the two finishes a video that runs, however it was started.
 - Or click **Screen** in the widget, the menu bar or on **Home**.
-- While you talk hands-free with highlighting on, the video becomes part of the prompt.
+- While you speak, ⌥⌘2 adds the screen to what you are saying, and stops it again.
 - Change both under **Settings → Shortcuts**.
 
 *New in 1.23.0*
+
+<a id="add-screen"></a>
+### Add your screen while you talk
+
+While you speak, click the closed eyes in the recording pill or press ⌥⌘2. They open, and the display under the pointer is recorded too. Do it again and the screen stops, while your voice goes on.
+
+- As often as you like, in one recording. Your voice has no gaps.
+- The left of the pill shows what is being recorded now: your voice, or your voice and the screen.
+- It works for a recording that began with **Screen** too, when **Record my voice in videos** is on.
+- When you finish it is one prompt: your words in order, with a mark where each video began. The videos are in the **Drive** too.
+- If the screen cannot be recorded, your voice goes on.
+
+*New in 1.33.0*
 
 <a id="snap-during-video"></a>
 ### Take a picture while you record
@@ -467,6 +484,7 @@ Right-click the widget or the menu bar icon and choose **Undo Last Paste**. The 
 
 - It is there for 5 seconds after a paste. Change that with **Time to undo** in **Settings → General**.
 - It only undoes when the text box is still as OpenCapture left it.
+- It takes back dictated words. After a prompt with pictures, use the app's own undo.
 - Some apps cannot confirm a paste. There, use the app's own undo.
 
 *Since 1.6 or earlier*

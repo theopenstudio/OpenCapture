@@ -319,6 +319,11 @@ final class Keys {
   var highlightKey: BindingKey? { didSet { if highlightKey != oldValue { resetHighlight() } } }
   var onHighlight: () -> Void = {}
   private var highlightHold = HighlightHold()
+  /// Two quick taps of the same key.
+  var onPicture: () -> Void = {}
+  private var highlightTaps = HighlightTaps()
+  /// With Secure Input no key press is seen, so two capital letters would look like two taps.
+  var hidesKeys: () -> Bool = { IsSecureEventInputEnabled() }
   var highlighting: Bool { highlightHold.isOn }
   /// Another key followed the agent keys at once, so they belonged to another app.
   var onAgentInterrupted: () -> Void = {}
@@ -457,7 +462,10 @@ final class Keys {
       case .keyUp: input = .up(code)
       default: input = .pointer
       }
-      let ours = keys.route(input, at: keys.time(of: event, code), scroll: type == .scrollWheel)
+      // A tap is measured by when the key moved, also when the app was busy just then.
+      let moved = type == .flagsChanged ? NSEvent(cgEvent: event)?.timestamp : nil
+      let ours = keys.route(
+        input, at: keys.time(of: event, code), scroll: type == .scrollWheel, moved: moved)
       return ours ? nil : Unmanaged.passUnretained(event)
     }
     guard
@@ -573,7 +581,19 @@ final class Keys {
       recording: now == .recording || now == .paused || filming() || hold.isHeld, keeps: keeps)
     if changed != nil { DispatchQueue.main.async { self.onHighlight() } }
   }
+  private func watchTaps(_ input: KeyEvent, at time: Double) {
+    let now = phase()
+    var recording = now == .recording || now == .paused || filming()
+    if case .flags = input, recording { recording = !hidesKeys() }
+    guard
+      highlightTaps.handle(
+        input, at: time, key: highlightKey, beside: bindings[.toggle]?.mods ?? 0,
+        recording: recording)
+    else { return }
+    DispatchQueue.main.async { self.onPicture() }
+  }
   private func resetHighlight() {
+    highlightTaps.reset()
     if highlightHold.reset() { DispatchQueue.main.async { self.onHighlight() } }
   }
   private func resetAgent() {
@@ -688,6 +708,13 @@ final class Keys {
             if agent { self.onAgentInterrupted() } else { self.onHoldInterrupted() }
             press()
           }
+        } else if records, phase() == .recording || phase() == .paused {
+          // The screen joins the recording that runs, or leaves it.
+          recordHold.press(chord, at: time)
+          DispatchQueue.main.async { press() }
+        } else if phase() != .recording, phase() != .paused {
+          // The last words are still being written. The app keeps the press for afterwards.
+          DispatchQueue.main.async { press() }
         }
         return true
       }
@@ -739,9 +766,12 @@ final class Keys {
     _ = router.handle(input, time: now(), phase: phase(), bindings: [:])
   }
   /// Applies one keyboard event to the shortcuts. True means it was ours to swallow.
-  func route(_ input: KeyEvent, at time: Double? = nil, scroll: Bool = false) -> Bool {
+  func route(
+    _ input: KeyEvent, at time: Double? = nil, scroll: Bool = false, moved: Double? = nil
+  ) -> Bool {
     let ours = passOn(input, at: time)
     if !scroll { watchHighlight(input, ours: ours) }
+    watchTaps(input, at: moved ?? time ?? now())
     return ours
   }
   private func passOn(_ input: KeyEvent, at time: Double?) -> Bool {

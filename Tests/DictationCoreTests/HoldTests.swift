@@ -365,3 +365,132 @@ struct HighlightNoteTests {
     }
   }
 }
+
+/// Two quick taps of the highlight key ask for a picture.
+struct HighlightTapsTests {
+  private let shift = BindingKey(4)
+  private func fired(_ events: [(Double, KeyEvent)], beside: Int = 10, recording: Bool = true) -> Int {
+    var taps = HighlightTaps()
+    return events.filter {
+      taps.handle($0.1, at: $0.0, key: shift, beside: beside, recording: recording)
+    }.count
+  }
+  private func tap(_ at: Double, held: Int = 0, for length: Double = 0.1) -> [(Double, KeyEvent)] {
+    [(at, .flags(held | 4)), (at + length, .flags(held))]
+  }
+
+  @Test func twoQuickTapsAreOnePicture() {
+    #expect(fired(tap(0) + tap(0.3)) == 1)
+    // Also while the keys to talk are down.
+    #expect(fired(tap(0, held: 10) + tap(0.3, held: 10)) == 1)
+    #expect(fired(tap(0, held: 2) + tap(0.3, held: 2)) == 1)
+    // Four taps are two pictures, and three are one.
+    #expect(fired(tap(0) + tap(0.2) + tap(0.4) + tap(0.6)) == 2)
+    #expect(fired(tap(0) + tap(0.2) + tap(0.4)) == 1)
+  }
+  @Test func slowTapsAndHoldsAreNone() {
+    #expect(fired(tap(0, for: 0.4) + tap(0.5)) == 0)
+    #expect(fired(tap(0) + tap(0.3, for: 0.4)) == 0)
+    // Too long between them. The second one starts again.
+    #expect(fired(tap(0) + tap(0.6)) == 0)
+    #expect(fired(tap(0) + tap(0.6) + tap(0.8)) == 1)
+    #expect(fired(tap(0)) == 0)
+  }
+  @Test func typingClickingAndScrollingAreNone() {
+    let capital: [(Double, KeyEvent)] = [(0, .flags(4)), (0.05, .down(0, 4, false)), (0.1, .up(0)), (0.15, .flags(0))]
+    let twice = capital + capital.map { ($0.0 + 0.2, $0.1) }
+    #expect(fired(twice) == 0)
+    // A capital letter after one tap, and between two.
+    #expect(fired(tap(0) + capital.map { ($0.0 + 0.2, $0.1) }) == 0)
+    #expect(fired(tap(0) + [(0.15, .down(8, 0, false)), (0.18, .up(8))] + tap(0.25)) == 0)
+    // ⇧ and an arrow, and a ⇧ click or a scroll.
+    let arrow: [(Double, KeyEvent)] = [(0, .flags(4)), (0.05, .down(123, 4, false)), (0.1, .flags(0))]
+    #expect(fired(arrow + arrow.map { ($0.0 + 0.2, $0.1) }) == 0)
+    let click: [(Double, KeyEvent)] = [(0, .flags(4)), (0.05, .pointer), (0.1, .flags(0))]
+    #expect(fired(click + click.map { ($0.0 + 0.2, $0.1) }) == 0)
+    #expect(fired(tap(0) + [(0.15, .pointer)] + tap(0.25)) == 0)
+  }
+  @Test func anotherModifierMakesItAnotherShortcut() {
+    #expect(fired(tap(0, held: 1) + tap(0.3, held: 1), beside: 0) == 0)
+    #expect(fired(tap(0, held: 8) + tap(0.3), beside: 2) == 0)
+    #expect(fired(tap(0) + [(0.15, .flags(8)), (0.18, .flags(0))] + tap(0.25), beside: 0) == 0)
+  }
+  @Test func outsideARecordingItIsNothing() {
+    #expect(fired(tap(0) + tap(0.3), recording: false) == 0)
+    // A first tap from before the recording does not count.
+    var taps = HighlightTaps()
+    var count = 0
+    for (time, event) in tap(0) {
+      if taps.handle(event, at: time, key: shift, beside: 0, recording: false) { count += 1 }
+    }
+    for (time, event) in tap(0.3) {
+      if taps.handle(event, at: time, key: shift, beside: 0, recording: true) { count += 1 }
+    }
+    #expect(count == 0)
+    // Without a key there is nothing to tap.
+    var none = HighlightTaps()
+    for (time, event) in tap(0) + tap(0.3) {
+      let took = none.handle(event, at: time, key: nil, beside: 0, recording: true)
+      #expect(!took)
+    }
+  }
+}
+
+/// The tray over the stack of captures.
+struct TrayHoverTests {
+  @Test func restingOpensItAndLeavingClosesItAfterAMoment() {
+    var tray = TrayHover()
+    tray.pointer(inside: true, at: 1)
+    tray.look(at: 1.1, held: false)
+    #expect(!tray.isOpen)
+    tray.look(at: 1.15, held: false)
+    #expect(tray.isOpen && tray.due == nil)
+    tray.pointer(inside: false, at: 2)
+    tray.look(at: 2.2, held: false)
+    #expect(tray.isOpen)
+    // Back within the moment, so it stays.
+    tray.pointer(inside: true, at: 2.25)
+    tray.look(at: 3, held: false)
+    #expect(tray.isOpen)
+    tray.pointer(inside: false, at: 3)
+    tray.look(at: 3.3, held: false)
+    #expect(!tray.isOpen)
+  }
+  @Test func passingOverItDoesNotOpenIt() {
+    var tray = TrayHover()
+    tray.pointer(inside: true, at: 1)
+    tray.pointer(inside: false, at: 1.1)
+    tray.look(at: 2, held: false)
+    #expect(!tray.isOpen && tray.due == nil)
+  }
+  @Test func itStaysWhileSomethingIsDraggedOrChosen() {
+    var tray = TrayHover()
+    tray.pointer(inside: true, at: 0)
+    tray.look(at: 0.2, held: false)
+    tray.pointer(inside: false, at: 1)
+    tray.look(at: 1.3, held: true)
+    tray.look(at: 9, held: true)
+    #expect(tray.isOpen)
+    tray.look(at: 9.3, held: false)
+    #expect(!tray.isOpen)
+  }
+  @Test func aClickKeepsItUntilTheNextClick() {
+    var tray = TrayHover()
+    tray.pointer(inside: true, at: 0)
+    tray.click()
+    #expect(tray.isOpen && tray.isPinned)
+    tray.pointer(inside: false, at: 1)
+    tray.look(at: 60, held: false)
+    #expect(tray.isOpen)
+    tray.pointer(inside: true, at: 61)
+    tray.click()
+    #expect(!tray.isOpen)
+    // The pointer still rests there, and it stays closed until it comes back.
+    tray.look(at: 70, held: false)
+    #expect(!tray.isOpen)
+    tray.pointer(inside: false, at: 71)
+    tray.pointer(inside: true, at: 72)
+    tray.look(at: 72.2, held: false)
+    #expect(tray.isOpen && !tray.isPinned)
+  }
+}

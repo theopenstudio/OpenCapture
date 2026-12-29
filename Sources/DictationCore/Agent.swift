@@ -474,23 +474,41 @@ public enum PromptText {
   }
 }
 
-/// How an app takes pictures. Checked by hand with Claude, ChatGPT, Claude Code and Codex.
+/// How an app takes pictures. The README says what each choice rests on.
 public enum PasteStyle: Equatable {
-  /// Words first, then each picture file in a paste of its own.
+  /// For apps known to take pictures: the words with their markers, then each picture, as a file
+  /// and as image data in one item.
   case pictures
   /// Words and file paths in turn. Coding agents attach a pasted path in place.
   case paths
+  /// The words and a link to each file, and no picture.
   case links
+  /// For websites and apps we do not know: the words and links, then each picture as image data
+  /// alone. A text box ignores that, so nothing is lost and nothing strays into the words.
+  case linkedPictures
   private static let terminals: Set<String> = [
     "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty",
     "dev.warp.Warp-Stable", "net.kovidgoyal.kitty", "org.alacritty", "com.github.wez.wezterm",
   ]
   private static let attaching: Set<String> = [
     "com.anthropic.claudefordesktop", "com.openai.codex", "com.openai.chat",
+    "com.t3tools.t3code", "com.tinyspeck.slackmacgap",
   ]
-  public static func of(_ bundle: String?) -> PasteStyle {
-    guard let bundle else { return .links }
-    return terminals.contains(bundle) ? .paths : attaching.contains(bundle) ? .pictures : .links
+  /// Code editors keep links: a picture pasted there can be written into a project as a file.
+  private static let editors: Set<String> = [
+    "com.microsoft.VSCode", "com.microsoft.VSCodeInsiders", "com.vscodium",
+    "com.todesktop.230313mzl4w4u92",  // Cursor
+    "com.exafunction.windsurf", "com.google.antigravity", "dev.kiro.desktop", "com.trae.app",
+    "dev.zed.Zed", "dev.zed.Zed-Preview", "com.apple.dt.Xcode", "com.google.android.studio",
+    "com.panic.Nova", "com.sublimetext.3", "com.sublimetext.4", "com.barebones.bbedit",
+  ]
+  /// `linksOnly` is the person's choice in Settings. A terminal takes paths either way.
+  public static func of(_ bundle: String?, linksOnly: Bool = false) -> PasteStyle {
+    if let bundle, terminals.contains(bundle) { return .paths }
+    if linksOnly { return .links }
+    guard let bundle else { return .linkedPictures }
+    if editors.contains(bundle) || bundle.hasPrefix("com.jetbrains.") { return .links }
+    return attaching.contains(bundle) ? .pictures : .linkedPictures
   }
   public enum Step: Equatable { case text(String), picture(Int), path(Int) }
   public func steps(_ text: String, files: [(number: Int, path: String)]) -> [Step] {
@@ -498,12 +516,16 @@ public enum PasteStyle: Equatable {
     // Markers point into the words. Without words the pictures say it all.
     let silent = PromptText.words(text, pictures: numbers).allSatisfy(\.isWhitespace)
     let text = silent ? "" : text
+    let linked = PromptText.withLinks(text, files: files)
+    let words: [Step] = linked.isEmpty ? [] : [.text(linked)]
     switch self {
     case .pictures:
       return (text.isEmpty ? [] : [.text(text)]) + numbers.map { .picture($0) }
     case .links:
-      let all = PromptText.withLinks(text, files: files)
-      return all.isEmpty ? [] : [.text(all)]
+      return words
+    case .linkedPictures:
+      // A video has no image data, and its file would type its path into a text box. Its link does.
+      return words + files.filter { Self.isPicture($0.path) }.map { .picture($0.number) }
     case .paths:
       // A line break can run a command in a plain shell.
       let line = text.split(whereSeparator: \.isNewline).joined(separator: " ")
@@ -515,4 +537,15 @@ public enum PasteStyle: Equatable {
       }
     }
   }
+  /// The files a person chose to paste by themselves, without words. `.picture` and `.path`
+  /// count from 0 here.
+  public func steps(files paths: [String]) -> [Step] {
+    switch self {
+    case .pictures, .linkedPictures: return paths.indices.map { .picture($0) }
+    case .links: return paths.isEmpty ? [] : [.text(paths.joined(separator: "\n"))]
+    case .paths:
+      return paths.indices.flatMap { ($0 == 0 ? [] : [.text(" ")]) + [.path($0)] }
+    }
+  }
+  public static func isPicture(_ path: String) -> Bool { path.lowercased().hasSuffix(".png") }
 }
