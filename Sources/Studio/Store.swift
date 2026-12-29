@@ -1004,6 +1004,7 @@ enum Page: String, CaseIterable {
   /// video, so nothing is missing and the time goes on.
   func takeVoice(_ voice: FilmVoice) {
     captureContext(keepingWave: true)
+    practiceTake = tourShowing
     takesNote = false
     noting = false
     shelfOpen = false

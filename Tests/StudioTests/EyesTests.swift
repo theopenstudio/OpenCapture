@@ -490,6 +490,23 @@ import Testing
     #expect(try temporary(b).isEmpty)
   }
 
+  /// The video of a crash cannot be opened, but what was said in it can.
+  @Test func aCrashDuringAScreenRecordingLeavesTheVoice() async throws {
+    let b = try bench(), s = b.s, next = SnapBench()
+    defer { b.end() }
+    defer { next.end() }
+    try await film(b)
+    try await run(b) { s.recorder.elapsed > 4 }
+    try Files.dir(next.folder)
+    try Files.fm.copyItem(
+      at: b.folder.appendingPathComponent("Temporary"), to: next.folder.appendingPathComponent("Temporary"))
+    next.s.rescueLeftovers()
+    let draft = try #require(next.s.drafts.drafts.first)
+    #expect(draft.kind == .speech && draft.reason == .leftOpen && draft.seconds > 3)
+    s.dropSnap()
+    try await b.until { s.snapState == .off }
+  }
+
   // MARK: The keys
 
   @Test func theScreenKeysAddItAndTakeItAway() async throws {
@@ -591,5 +608,28 @@ import Testing
     #expect(bare == "Before the screen after it", "\(shelf.text)")
     print("EYES RESULT", shelf.text)
     #expect(s.snapState == .off && !s.eyesOpen && s.snaps.snaps.count == 2)
+  }
+  /// In the guided tour the bar has the eyes too. What is said there stays practice.
+  @Test func inTheTourItIsStillPractice() async throws {
+    for screenFirst in [false, true] {
+      let b = try bench(), s = b.s
+      defer { b.end() }
+      s.library.preferences.mode = .verbatim
+      s.listen = { _ in ("Hello there", [SpokenWord("Hello", 0, 0.1), SpokenWord("there", 0.1, 0.2)]) }
+      s.startTour(from: .bar)
+      #expect(s.tour?.step == .bar && s.tourShowing)
+      if screenFirst { try await film(b) } else { try await speak(b) }
+      if !screenFirst {
+        s.toggleEyes()
+        try await run(b) { s.snapFilmRunning }
+      }
+      age(s)
+      s.toggleEyes()
+      try await run(b) { s.captured.first?.url != nil }
+      s.act(.toggle)
+      try await run(b) { s.practice.text == "Hello there" }
+      #expect(s.tour?.worked == true && s.shelf == nil && s.snaps.snaps.count == 1)
+      s.endTour()
+    }
   }
 }
