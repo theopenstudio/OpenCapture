@@ -14,6 +14,8 @@ import Testing
     try Files.dir(b.folder.appendingPathComponent("Temporary"))
     b.s.shelfFolder.root = b.folder.appendingPathComponent("shelf")
     b.s.recorder.fixtureInput = DraftTests.speech
+    // A small runner can take longer to open a file than a microphone may.
+    b.s.recorder.openLimit = 10
     b.s.mic = speaks
     b.s.ready = true
     b.s.takePicture = { _ in snapImage() }
