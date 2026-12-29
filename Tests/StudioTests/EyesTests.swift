@@ -18,7 +18,6 @@ import Testing
     b.s.ready = true
     b.s.takePicture = { _ in snapImage() }
     b.s.pointerScreen = { NSScreen.screens[0] }
-    b.s.askPermission = { _ in }
     return b
   }
   private func run(_ b: SnapBench, _ limit: Double = 12, line: Int = #line, until done: () -> Bool) async throws {

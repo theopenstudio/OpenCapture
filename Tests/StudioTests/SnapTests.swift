@@ -94,6 +94,8 @@ func snapImage(_ width: Int = 60, _ height: Int = 40) -> CGImage {
     s.snapFilm = film
     s.snapPicture = { _, _ in snapImage() }
     s.screenAllowed = { true }
+    // Never the real System Settings.
+    s.askPermission = { _ in }
     s.promptBoard = board
     s.promptTarget = { nil }
     s.keysReleased = {}
