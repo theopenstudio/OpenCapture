@@ -333,7 +333,7 @@ import Testing
     try await save(tray(.videos, nil), "tray-videos-empty")
     for (index, text) in ["Finish", "Copy where the file is", String(repeating: "Long words ", count: 9)]
       .enumerated()
-    { try await save(desk(AnyView(TipView(text: text).padding(.top, 24))), "tip-\(index)") }
+    { try await save(desk(AnyView(TipView(tip: Tip(text)).padding(.top, 24))), "tip-\(index)") }
 
     let colors: [(Int, Int)] = [(240, 150), (150, 200), (300, 120), (200, 130), (160, 100), (120, 90)]
     var made = [Snap]()
