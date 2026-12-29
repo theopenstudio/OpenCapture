@@ -29,12 +29,15 @@ import Testing
     return c.makeImage()!
   }
   /// Draws the widget at the panel's exact size on grey, at twice the points, so clipping shows.
-  private func capture(_ s: Studio, _ name: String, tip: WidgetTip? = nil) throws {
+  private func capture(
+    _ s: Studio, _ name: String, tip: WidgetTip? = nil, scale: Int = 2, behind: Double = 0.55,
+    appearance: NSAppearance.Name = .darkAqua
+  ) throws {
     guard let folder = ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"] else { return }
     let size = WidgetSize.of(s)
     let host = NSHostingView(
       rootView: ZStack {
-        Color(white: 0.55)
+        Color(white: behind)
         Indicator(s: s, tip: tip)
       }.environment(\.controlActiveState, .key))
     let window = NSWindow(
@@ -42,7 +45,7 @@ import Testing
       styleMask: [.borderless], backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
     window.alphaValue = 0
-    window.appearance = NSAppearance(named: .darkAqua)
+    window.appearance = NSAppearance(named: appearance)
     window.contentView = host
     defer { window.close() }
     host.frame = NSRect(origin: .zero, size: size)
@@ -50,7 +53,7 @@ import Testing
     RunLoop.current.run(until: Date().addingTimeInterval(s.openingMicrophone ? 0.4 : 0.15))
     let image = try #require(
       NSBitmapImageRep(
-        bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2,
+        bitmapDataPlanes: nil, pixelsWide: Int(size.width) * scale, pixelsHigh: Int(size.height) * scale,
         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
     image.size = size
@@ -550,6 +553,13 @@ import Testing
     #expect(light(size.width - 17, 31) > 0.85)
   }
 
+  /// The eyes are wider than high, and only a square place makes them smaller.
+  @Test func theEyesAreWiderThanHigh() {
+    let bar = ModeIcon(mode: .snap).frame
+    #expect(bar.width == 27 && abs(bar.height - 19.3) < 0.05)
+    #expect(ModeIcon(mode: .snap, size: 18, square: true).frame.width == 18)
+    #expect(ModeIcon(mode: .speech).frame == CGSize(width: 18, height: 18))
+  }
   @Test func theIconsReadAtEighteenPoints() throws {
     guard let folder = ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"] else { return }
     let view = HStack(spacing: 16) {
@@ -557,12 +567,37 @@ import Testing
       TrayIcon()
       ForEach(CaptureMode.allCases, id: \.self) { ModeIcon(mode: $0, size: 72) }
       TrayIcon(size: 72)
-    }.foregroundStyle(jade).padding(12).background(night)
+      ModeIcon(mode: .snap, size: 18, closed: true)
+      ModeIcon(mode: .snap, size: 72, closed: true)
+      ModeIcon(mode: .snap, size: 18, square: true)
+    }.foregroundStyle(.white).padding(12).background(night)
     let renderer = ImageRenderer(content: view)
     renderer.scale = 2
     let image = try #require(renderer.cgImage)
     try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
     try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(
       to: URL(fileURLWithPath: folder).appendingPathComponent("00-icons.png"))
+  }
+  /// The open bar at normal and large size with a name and its keys over it, and every tooltip
+  /// shape. For looking at.
+  @Test func theBarAndItsTooltips() throws {
+    guard let folder = ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"] else { return }
+    let b = SnapBench()
+    defer { b.end() }
+    b.s.widgetHovered = true
+    try capture(b.s, "00-bar-normal", tip: .speech)
+    try capture(b.s, "00-bar-large", tip: .speech, scale: 6)
+    try capture(b.s, "00-bar-on-light", tip: .snap, behind: 0.96, appearance: .aqua)
+    try capture(b.s, "00-bar-on-dark", tip: .snap, behind: 0.08)
+    let tips = HStack(spacing: 10) {
+      TipView(tip: Tip("Screen", keys: "⇧⌘2"))
+      TipView(tip: Tip("Highlight", keys: "⌃", hold: true))
+      TipView(tip: "Settings")
+    }.padding(12).background(Color(white: 0.55))
+    let renderer = ImageRenderer(content: tips)
+    renderer.scale = 4
+    let image = try #require(renderer.cgImage)
+    try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(
+      to: URL(fileURLWithPath: folder).appendingPathComponent("00-tips.png"))
   }
 }

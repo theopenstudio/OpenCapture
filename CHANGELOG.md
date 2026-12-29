@@ -2,13 +2,19 @@
 
 ## 1.33.0
 
-- Add your screen while you talk, and take it away again. The recording pill has a new button with the **Screen** icon. Click it, or press **⌥⌘2**, and the display under your pointer is recorded too. Do it again and the screen stops while your voice goes on, without a gap. As often as you like, in one recording. The buttons stay where they are, so a second click lands on the same one.
+- Add your screen while you talk, and take it away again. The recording pill has a new button with two closed eyes. Click it, or press **⌥⌘2**: the eyes open and the display under your pointer is recorded too. Do it again and they close: the screen stops while your voice goes on, without a gap. As often as you like, in one recording. The buttons stay where they are, so a second click lands on the same one.
 - It works for a recording that began with **Screen** too: click the button and it goes on as speech, with everything you said from the start. It needs **Record my voice in videos**.
 - The left of the pill shows what is being recorded now: only your voice, or your voice and the screen. The line is red while the screen is on. The time is that of the whole recording and never starts over.
 - One **Finish** ends everything. You get one prompt: every word in order, with a mark where each video began, and the videos with it. They are in the Drive as well. Never add the screen and it is an ordinary dictation. Leave it on from beginning to end and it is an ordinary video.
 - Pausing a recording rests the screen too, and it comes back when you resume.
 - If the screen cannot be recorded or stops by itself, OpenCapture says so and your voice goes on. If a video that began with **Screen** cannot be saved, what you said in it goes to Drafts. After a crash it does too.
 - **⌥⌘2** and **⌥⇧⌘2** used to do nothing during a dictation. In the first second of holding the dictation keys they still start a video instead.
+
+## 1.32.1
+
+- New icons for what you say and what you see. **Speech** is a face from the side, talking. **Screen** is two eyes.
+- Tooltips come almost at once, and at once when you move to the next control. They fade in briefly, or not at all with **Reduce Motion**.
+- Tooltips look like the widget, and show your own shortcuts as keys.
 
 ## 1.32.0
 

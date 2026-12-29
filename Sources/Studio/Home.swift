@@ -123,7 +123,7 @@ private struct Starter: View {
     } label: {
       HStack(spacing: 12) {
         let mode = screen ? CaptureMode.snap : .speech
-        ModeIcon(mode: mode, size: 20).foregroundStyle(ink)
+        ModeIcon(mode: mode, size: 20).frame(width: 30).foregroundStyle(ink)
         VStack(alignment: .leading, spacing: 2) {
           Text(mode.rawValue).fontWeight(.semibold)
           if wide {

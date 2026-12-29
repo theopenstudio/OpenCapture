@@ -10,7 +10,20 @@ struct HighlightCircle: View {
   @ObservedObject var s: Studio
   let size: CGFloat
   var lit = false
+  /// Off where the widget already shows the name itself.
+  var tips = true
   static let small: CGFloat = 36, gap: CGFloat = 6
+  private var tip: Tip {
+    s.highlightOn || s.highlightHeld
+      ? Tip("Stop highlighting")
+      : Tip("Highlight", keys: s.highlightShortcut?.label, hold: true)
+  }
+  private struct Named: ViewModifier {
+    let tip: Tip?
+    func body(content: Content) -> some View {
+      if let tip { content.tip(tip) } else { content }
+    }
+  }
   var body: some View {
     let on = s.highlightOn || s.highlightHeld
     Button {
@@ -23,7 +36,7 @@ struct HighlightCircle: View {
         .background(on ? highlightGreen : night, in: Circle())
         .overlay(Circle().strokeBorder(.white.opacity(on ? 0.35 : 0.17)))
         .contentShape(Circle())
-    }.buttonStyle(.plain).tip(on ? "Stop highlighting" : "Keep highlighting on")
+    }.buttonStyle(.plain).modifier(Named(tip: tips ? tip : nil))
       .accessibilityLabel("Highlight").accessibilityValue(on ? "On" : "Off")
       .accessibilityAddTraits(.isToggle)
   }

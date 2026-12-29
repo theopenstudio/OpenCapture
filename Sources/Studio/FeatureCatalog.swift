@@ -227,7 +227,7 @@ enum FeatureCatalog {
         "In any hands-free dictation the same keys work from your first circle on.",
         "Everything you capture is lined up above the recording pill. Rest the pointer on one to see it large.",
         "Click to choose several, then **Paste**, **Copy** or drag them into any app. Recording goes on.",
-        "To finish a video, press its keys again or click the **Screen** icon that is lit in the pill.",
+        "To finish a video, press its keys again or click the open eyes that are lit in the pill.",
         "Pictures and videos are saved in the **Drive** at once, also if you cancel.",
         "Click **captured** in the pill to fold the pictures away.",
       ],
@@ -296,7 +296,7 @@ enum FeatureCatalog {
     Feature(
       slug: "add-screen", topic: .snap, title: "Add your screen while you talk",
       summary:
-        "While you speak, click the **Screen** icon in the recording pill or press {record}. The display under the pointer is recorded too. Do it again and the screen stops, while your voice goes on.",
+        "While you speak, click the closed eyes in the recording pill or press {record}. They open, and the display under the pointer is recorded too. Do it again and the screen stops, while your voice goes on.",
       highlights: [
         "As often as you like, in one recording. Your voice has no gaps.",
         "The left of the pill shows what is being recorded now: your voice, or your voice and the screen.",
@@ -608,7 +608,7 @@ enum FeatureCatalog {
       summary:
         "Rest the pointer on the small bar above the Dock. It opens with **Speech**, **Screen** and **Settings**, and the highlight circle beside them. Click one to start.",
       highlights: [
-        "The name and shortcut of each icon show above it.",
+        "The name of each icon and your keys for it show above it.",
         "**Screen** records the display the pointer is on, right away. Click the checkmark or press {record} to finish.",
         "Rest the pointer on any other button to read what it does.",
         "It stays when you close the OpenCapture window. Right-click it to quit.",

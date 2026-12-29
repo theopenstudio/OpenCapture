@@ -146,7 +146,7 @@ struct RecordingIcon: View {
     HStack(spacing: Self.gap) {
       if voice { ModeIcon(mode: .speech, size: 17).frame(width: Self.face) }
       if eyes {
-        ModeIcon(mode: .snap, size: 17).frame(width: Self.pair)
+        ModeIcon(mode: .snap, size: 16).frame(width: Self.pair)
           .transition(.opacity.combined(with: .scale(scale: 0.6)))
       }
     }.frame(width: Self.width(voice: voice, eyes: eyes), alignment: .leading)
