@@ -330,6 +330,12 @@ final class Keys {
   /// Talk and send, a press like Snap. A mouse button can post it.
   var sendKey: BindingKey?
   var onSend: () -> Void = {}
+  /// The Talk and send keys came up. `held` is nil when the release was never seen, and
+  /// `started` says whether that press began a take.
+  var onSendUp: (_ held: Double?, _ started: Bool) -> Void = { _, _ in }
+  private var sendDown: (chord: BindingKey, began: Double, started: Bool)?
+  /// Whether a key is down right now, for when the events about it were missed.
+  var isKeyDown: (Int) -> Bool = { CGEventSource.keyState(.combinedSessionState, key: CGKeyCode($0)) }
   private var snapHeld: Int?
   private var pressKeys: [BindingKey] {
     [snapKey, recordKey, recordFaceKey, sendKey].compactMap { $0 }
@@ -371,6 +377,7 @@ final class Keys {
         keys.pending?.cancel()
         keys.resetAgent()
         keys.snapHeld = nil
+        keys.checkSendHold()
         DispatchQueue.main.async { [weak keys] in keys?.releaseHeldTake() }
         if let p = keys.port { CGEvent.tapEnable(tap: p, enable: true) }
         return Unmanaged.passUnretained(event)
@@ -408,7 +415,7 @@ final class Keys {
       case .keyUp: input = .up(code)
       default: input = .pointer
       }
-      return keys.route(input) ? nil : Unmanaged.passUnretained(event)
+      return keys.route(input, at: keys.time(of: event, code)) ? nil : Unmanaged.passUnretained(event)
     }
     guard
       let tap = CGEvent.tapCreate(
@@ -421,6 +428,29 @@ final class Keys {
     CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
     CGEvent.tapEnable(tap: tap, enable: true)
     return active
+  }
+  /// When the key moved, not when we got to it: a busy moment must not turn a tap into a hold.
+  private func time(of event: CGEvent, _ code: Int) -> Double {
+    let now = now()
+    guard sendDown != nil || code == sendKey?.key, [.keyDown, .keyUp, .flagsChanged].contains(event.type),
+      let stamp = NSEvent(cgEvent: event)?.timestamp, stamp <= now, now - stamp < 5
+    else { return now }
+    return stamp
+  }
+  /// The release may have been missed. The take is finished then, never left running unseen.
+  func checkSendHold() {
+    guard let down = sendDown, let key = down.chord.key else { return }
+    if isKeyDown(key) {
+      snapHeld = key
+    } else {
+      releaseSend(at: nil)
+    }
+  }
+  private func releaseSend(at time: Double?) {
+    guard let down = sendDown else { return }
+    sendDown = nil
+    let held = time.map { $0 - down.began }
+    DispatchQueue.main.async { self.onSendUp(held, down.started) }
   }
   private func resetAgent() {
     agentPending?.cancel()
@@ -461,7 +491,15 @@ final class Keys {
     }
     return consumed
   }
-  private func routeSnap(_ input: KeyEvent) -> Bool {
+  private func routeSnap(_ input: KeyEvent, at time: Double) -> Bool {
+    // Letting go of the key, or of any of its modifiers, lets go of Talk and send.
+    if let chord = sendDown?.chord {
+      switch input {
+      case .up(let key) where key == chord.key: releaseSend(at: time)
+      case .flags(let mods) where mods & chord.mods != chord.mods: releaseSend(at: time)
+      default: break
+      }
+    }
     switch input {
     case .down(let key, let mods, let repeated):
       if repeated {
@@ -502,6 +540,7 @@ final class Keys {
         let abandon =
           phase() != .idle && !locked() && (agent || usesHold)
           && now() - (agent ? agentStarted : holdStarted) < 1
+        sendDown = (chord, time, phase() == .idle || abandon)
         hold.spend()
         agentHold.spend()
         DispatchQueue.main.async {
@@ -568,9 +607,9 @@ final class Keys {
     _ = router.handle(input, time: now(), phase: phase(), bindings: [:])
   }
   /// Applies one keyboard event to the shortcuts. True means it was ours to swallow.
-  func route(_ input: KeyEvent) -> Bool {
+  func route(_ input: KeyEvent, at time: Double? = nil) -> Bool {
     if case .flags(let mods) = input { reported = mods }
-    if routeSnap(input) { return true }
+    if routeSnap(input, at: time ?? now()) { return true }
     var regular = bindings
     if usesHold, let start = regular.removeValue(forKey: .toggle), let lock = regular[.lock],
       let cancel = regular[.cancel]
@@ -612,6 +651,11 @@ final class Keys {
     systemChords.onPress = { [weak self] chord in
       guard let self, let key = chord.key else { return }
       _ = self.route(.down(key, chord.mods, false))
+      // Talk and send may be held, so it waits for its release.
+      if self.sendDown?.chord.key != key { _ = self.route(.up(key)) }
+    }
+    systemChords.onRelease = { [weak self] chord in
+      guard let self, let key = chord.key, self.snapHeld == key else { return }
       _ = self.route(.up(key))
     }
     systemChords.register(
@@ -634,6 +678,7 @@ final class Keys {
     source = nil
     ignoreUp = nil
     snapHeld = nil
+    releaseSend(at: nil)
     pending?.cancel()
     pending = nil
     router = ShortcutRouter()
@@ -654,6 +699,7 @@ final class Keys {
 /// Global chords delivered by the system itself, independent of the event tap.
 final class SystemChords {
   var onPress: (BindingKey) -> Void = { _ in }
+  var onRelease: (BindingKey) -> Void = { _ in }
   private var chords = [BindingKey](), references = [EventHotKeyRef]()
   private var handler: EventHandlerRef?
   private let signature: OSType = 0x4F53_504B  // OSPK
@@ -679,8 +725,9 @@ final class SystemChords {
   }
   private func installHandler() {
     guard handler == nil else { return }
-    var kind = EventTypeSpec(
-      eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+    let kinds = [kEventHotKeyPressed, kEventHotKeyReleased].map {
+      EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32($0))
+    }
     InstallEventHandler(
       GetApplicationEventTarget(),
       { _, event, context in
@@ -692,9 +739,14 @@ final class SystemChords {
             MemoryLayout<EventHotKeyID>.size, nil, &id) == noErr,
           id.signature == me.signature, me.chords.indices.contains(Int(id.id))
         else { return OSStatus(eventNotHandledErr) }
-        me.onPress(me.chords[Int(id.id)])
+        let chord = me.chords[Int(id.id)]
+        if GetEventKind(event) == UInt32(kEventHotKeyReleased) {
+          me.onRelease(chord)
+        } else {
+          me.onPress(chord)
+        }
         return noErr
-      }, 1, &kind, Unmanaged.passUnretained(self).toOpaque(), &handler)
+      }, kinds.count, kinds, Unmanaged.passUnretained(self).toOpaque(), &handler)
   }
   deinit {
     references.forEach { UnregisterEventHotKey($0) }
