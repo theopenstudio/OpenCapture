@@ -80,7 +80,6 @@ import Testing
     try capture(s, "02-open")
     for (tip, name) in [
       (WidgetTip.speech, "speech"), (.snap, "snap"), (.settings, "settings"),
-      (.highlight, "highlight"),
     ] {
       try capture(s, "03-tip-" + name, tip: tip)
     }
@@ -108,7 +107,9 @@ import Testing
     s.widgetHovered = true
     size(s, 380, 74)
     try capture(s, "06-held-open")
-    try capture(s, "06-held-open-highlight-tip", tip: .highlight)
+    s.addOns = [.example]
+    try capture(s, "06-held-open-add-on-tip", tip: .addOn(0))
+    s.addOns = []
     s.showsQuickSettings = true
     size(s, 380, QuickSettings.height + 48)
     try capture(s, "22-held-settings")
@@ -422,7 +423,7 @@ import Testing
     // Screen records the display under the pointer at once, without asking what.
     try await click(fromMiddle: 0, up: 21)
     try await b.until { s.snapFilmRunning }
-    #expect(s.snapState == .filming && b.picker.done == nil && !s.highlightOn)
+    #expect(s.snapState == .filming && b.picker.done == nil && !s.highlightHeld)
     if case .screen = try #require(b.film.target) {} else { Issue.record("Not a whole display") }
     s.finishSnap()
     try await b.until { s.shownSnap != nil }

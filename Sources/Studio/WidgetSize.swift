@@ -33,13 +33,16 @@ enum WidgetShows {
   nonisolated static let pill: CGFloat = 42
   /// The open widget leaves room above for the name of the icon under the pointer. With a held
   /// prompt it is wider, so the tray stays where it was and a click still lands on it.
-  static func openWidth(held: Bool) -> CGFloat { held ? 380 : 260 }
+  /// One add-on button fits as it is. Each further one widens both sides, so the pill stays put.
+  static func openWidth(held: Bool, addOns: Int = 0) -> CGFloat {
+    (held ? 380 : 260) + 2 * CGFloat(max(0, addOns - 1)) * (AddOnCircle.gap + AddOnCircle.small)
+  }
   /// The recording pill, and what it has to say above it.
   static func recording(_ s: Studio) -> NSSize {
-    // Both sides are as wide, so the pill stays in the middle.
-    let side = max(pill, s.showsStack ? CaptureStack.width : 0)
+    // As much room at the right as the stack takes at the left, so the pill stays in the middle.
+    let side = s.showsStack ? CaptureStack.gap + CaptureStack.width : 0
     var size = NSSize(
-      width: RecordingPill.room(s) + 8 + 2 * (HighlightCircle.gap + side), height: pill + 6)
+      width: RecordingPill.room(s) + 8 + 2 * side, height: pill + 6)
     if let quiet = s.quietMicrophone {
       size.width = max(size.width, QuietPill.width(quiet) + 8)
       size.height += QuietPill.height + 6
@@ -65,7 +68,7 @@ enum WidgetShows {
     case .picking, .rest: return NSSize(width: 50, height: 24)
     case .held: return NSSize(width: 44, height: 30)
     case .open:
-      let width = openWidth(held: s.shelf != nil)
+      let width = openWidth(held: s.shelf != nil, addOns: s.addOns.count)
       return s.showsQuickSettings
         ? NSSize(width: max(width, QuickSettings.width + 6), height: QuickSettings.height + 48)
         : NSSize(width: width, height: 74)

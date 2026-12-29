@@ -29,6 +29,18 @@ import Testing
   }
 }
 
+extension AddOn {
+  /// Made up, for the widget: nothing is read or started.
+  static func named(_ name: String, _ symbol: String) -> AddOn {
+    AddOn(
+      app: URL(fileURLWithPath: "/nowhere/\(name).app"), name: name, executable: "run",
+      symbol: symbol, detail: "")
+  }
+  static let example = named("Example", "star")
+  static let second = named("Second", "bolt")
+  static let third = named("Third", "leaf")
+}
+
 @MainActor struct AddOnTests {
   private let root = temporaryFolder().resolvingSymlinksInPath()
   private var folder: URL { root.appendingPathComponent("AddOns") }
@@ -243,5 +255,72 @@ import Testing
     host.cacheDisplay(in: host.bounds, to: image)
     try image.representation(using: .png, properties: [:])?.write(
       to: URL(fileURLWithPath: out).appendingPathComponent("tray-add-ons.png"))
+  }
+
+  // MARK: The widget
+
+  /// Where each button of the open widget really is, from the middle of the panel.
+  private func buttons(_ s: Studio) throws -> (panel: NSSize, frames: [NSRect]) {
+    let size = WidgetSize.of(s)
+    let host = NSHostingView(rootView: Indicator(s: s))
+    let window = NSWindow(
+      contentRect: NSRect(origin: NSPoint(x: -4000, y: -4000), size: size),
+      styleMask: [.borderless], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.contentView = host
+    defer { window.close() }
+    host.frame = NSRect(origin: .zero, size: size)
+    host.layoutSubtreeIfNeeded()
+    RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+    func all(_ view: NSView) -> [NSView] { view.subviews.flatMap { [$0] + all($0) } }
+    let frames = all(host).filter { $0 is PointerView }.map { $0.convert($0.bounds, to: host) }
+    return (size, frames.sorted { $0.minX < $1.minX })
+  }
+
+  @Test(arguments: [false, true]) func everyButtonFitsAndThePillStaysPut(held: Bool) throws {
+    let studio = Studio(root: temporaryFolder())
+    studio.widgetHovered = true
+    if held { studio.shelf = Shelf(text: "Why is this bar so low?") }
+    // Without an add-on there is no round button, and the panel is as it always was.
+    let plain = try buttons(studio), icons = plain.frames.count
+    #expect(icons == (held ? 4 : 3) && plain.panel.width == (held ? 380 : 260))
+    let all: [AddOn] = [.example, .second, .third]
+    for count in 1...all.count {
+      studio.addOns = Array(all.prefix(count))
+      let shown = try buttons(studio)
+      #expect(shown.frames.count == icons + count, "\(count)")
+      #expect(count > 1 || shown.panel == plain.panel)
+      for frame in shown.frames {
+        #expect(frame.minX >= 0 && frame.maxX <= shown.panel.width, "\(count): \(frame)")
+      }
+      let grown = (shown.panel.width - plain.panel.width) / 2
+      for (before, after) in zip(plain.frames, shown.frames) {
+        #expect(abs(after.minX - grown - before.minX) < 1, "\(count)")
+      }
+      // Round, all one size, side by side with one gap, after the pill.
+      let round = shown.frames.suffix(count)
+      #expect(round.allSatisfy { $0.size == NSSize(width: 36, height: 36) })
+      for (left, right) in zip(round, round.dropFirst()) {
+        #expect(abs(right.minX - left.maxX - AddOnCircle.gap) < 1)
+      }
+    }
+  }
+
+  @Test func theWidgetFollowsTheListAndAClickOpensThatOne() async throws {
+    try bundle("Example")
+    try bundle("Second")
+    let system = FakeSystem(), addOns = addOns(system)
+    let studio = Studio(root: temporaryFolder())
+    studio.follow(addOns)
+    #expect(studio.addOns.isEmpty)
+    await addOns.start()
+    #expect(studio.addOns == addOns.list && studio.addOns.map(\.name) == ["Example", "Second"])
+    studio.widgetHovered = true
+    studio.openFromWidget(studio.addOns[1])
+    #expect(!studio.widgetHovered && studio.phase == .idle)
+    try await until { system.opened.count == 3 }
+    #expect(system.opened.last?.app.path == addOns.list[1].app.path)
+    #expect(system.opened.last?.new == false)
   }
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.40.0
+
+- Each add-on now has a round button beside the pill that opens it. With no add-on there is no round button.
+- The highlight circle is gone: hold ⇧, or your own highlight key, to highlight. One click on the circle at rest used to start speech with highlighting on, and that goes away with the button.
+- The tip at the pointer now reads **Hold ⇧ to highlight**. Two taps still take a picture.
+
 ## 1.39.0
 
 - The shelf is easy to find. On a display without a camera housing, the thin line at the top is now a small dark pill with the number of captures in it. Under a camera housing, the number peeks out just below it. It bumps once when the number goes up, unless Reduce Motion is on.
