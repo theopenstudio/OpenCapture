@@ -240,6 +240,7 @@ Open **Dictionary**. Type how you say it, then how it should be written, and cli
 Record with ⌥⌘ or ⌥⌘2. While you do, hold ⇧ and draw a circle around something with the pointer. No clicking. Let go of ⇧ and the line is gone.
 
 - The circle beside the widget does it without holding a key. At rest, one click starts hands-free **Speech** with highlighting on, and a small line over the pill says to draw a circle until you do. During a recording it switches highlighting on or off. It is off again when the recording ends.
+- With an add-on that takes jobs, a click on the circle at rest takes a job instead: say what to do and click again. Holding ⇧ still highlights.
 - A green line follows the pointer, so you see what you draw. Come back near the start and the circle closes by itself.
 - In a dictation each circle gets a number and becomes a picture next to the words you were saying. In a video of the screen the line is in the video. A video of one window cannot have it.
 - ⇧ types nothing and keeps its own job in the app you are in: a capital letter, an arrow or a click with it down goes there and draws nothing. Choose another key next to **Highlight** in **Settings → Shortcuts**.

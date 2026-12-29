@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.41.0
+
+- An add-on can now take spoken jobs. With such an add-on, the round button beside the pill takes a job when nothing is being recorded: click it, say what to do and click again. The words are saved in History and handed to the add-on instead of being pasted. During another recording the button still switches highlighting. Without such an add-on nothing changes.
+- An add-on of this kind starts the first time it is needed, not with OpenCapture.
+
 ## 1.40.1
 
 - The highlight button is back beside the pill, as it was before 1.40.0. Click it at rest to speak with highlighting on, or during a recording to switch highlighting on and off.

@@ -75,7 +75,7 @@ Highlighting is a switch inside a recording. In a dictation it makes a prompt fo
 2. **Hold ⇧ as well, and circle things with the pointer.** No clicking. A green line follows the pointer. Come back near the start and the circle closes by itself and gets a number: *“make **this** bigger and move **this** to the left”*. Let go of ⇧ and the line is gone.
 3. **Finish.** Your words and pictures are pasted where your cursor is, so click the agent’s text box first. To get the prompt back afterwards, click **Bring back**, or use the menu bar or the Drive.
 
-**Or click the circle** beside the widget. At rest, one click starts a hands-free recording with highlighting on. During a recording it switches highlighting on or off. Green means it is on, and until your first circle a small line over the pill says **Draw a circle around something**. It is off again when the recording ends, and the line is there only while you record.
+**Or click the circle** beside the widget. At rest, one click starts a hands-free recording with highlighting on. During a recording it switches highlighting on or off. Green means it is on, and until your first circle a small line over the pill says **Draw a circle around something**. It is off again when the recording ends, and the line is there only while you record. With an [add-on that takes jobs](#add-ons), a click at rest takes a job instead, and the key still highlights.
 
 **Circle nothing, and it is an ordinary dictation,** also when highlighting was on. You can decide halfway: what you said before the first circle is in the prompt too.
 
@@ -379,13 +379,23 @@ Only optional model downloads need internet access after installation. The app v
 
 ## Add-ons
 
-An add-on is a separate app that OpenCapture starts and lists in the menu bar. None is included.
+An add-on is a separate app that OpenCapture starts and lists in the menu bar. None is included. There are two versions.
 
 - Put `<Name>.app` in `~/Library/Application Support/Stilltype/AddOns/`.
-- Its `Info.plist` needs `CFBundleName`, `CFBundleExecutable` and `OpenCaptureAddOn` set to the number `1`. `OpenCaptureAddOnSymbol` (an SF Symbol name) and `OpenCaptureAddOnDetail` (a short line) are optional.
+- Its `Info.plist` needs `CFBundleName`, `CFBundleExecutable` and `OpenCaptureAddOn` set to the number `1` or `2`. `OpenCaptureAddOnSymbol` (an SF Symbol name) and `OpenCaptureAddOnDetail` (a short line) are optional.
 - It is started only if its signature is valid and made with the same certificate as OpenCapture's. A build with no certificate starts none.
-- It is an app of its own to macOS, with its own permissions. It cannot use OpenCapture's, and OpenCapture passes it no audio, transcripts, history or captures.
-- It gets `--add-on` and OpenCapture's process ID, plus `--open` when a click starts it, and should quit when that process ends. **Open** sends a running one the reopen event. Quitting OpenCapture asks it to quit.
+- It is an app of its own to macOS, with its own permissions. It cannot use OpenCapture's, and OpenCapture passes it no audio, history or captures. A version 1 add-on gets no transcripts either. A version 2 add-on gets only the words you say for it after clicking its button: nothing else, and nothing leaves the Mac through OpenCapture.
+- It gets `--add-on` and OpenCapture's process ID, and should quit when that process ends. Quitting OpenCapture asks it to quit.
+- A version 1 add-on starts with OpenCapture. It also gets `--open` when a click starts it, and **Open** sends a running one the reopen event.
+
+**Version 2: an add-on that takes jobs.** With one in the folder, the round button beside the pill takes a job when nothing is being recorded. Click it, say what to do and click again. The words are written down like any dictation and saved in History, and they are handed to the add-on instead of being pasted. While the add-on is busy, a click asks it to show itself and records nothing. During another recording the button still switches highlighting, and the guided tour is unchanged. If there are several, the first by file name gets the jobs.
+
+- It is not started with OpenCapture, but the first time it is needed: a click on the button, or **Open** in the menu bar.
+- It also gets `--socket` and the path of a Unix socket in a private folder that OpenCapture made and listens on. It connects to it.
+- Lines are UTF-8 and end in a newline. To the add-on: `warm` (a job may come), `job <words>`, `open` (show yourself) and `quit`. From it: `state ready`, `state working`, `state paused` or `state asks`, first right after it connects and again at every change. Other lines, and lines over 200 bytes, are ignored.
+- The words are one line: line breaks and control characters become spaces. With `job ` the line is at most 4,000 bytes. A longer job is not sent.
+- A job is sent only while the state is `ready`. It is never queued or sent again. A short message says so, and the words are in History.
+- Both sides check each other. OpenCapture takes the connection only from a program that is signed with its certificate and runs from the add-on's own app. The add-on should check that the other end is the process it was given, signed with the same certificate, before it obeys a line.
 
 ## Updates
 
