@@ -248,6 +248,29 @@ private actor Ear {
     b.s.undoToss()
     #expect(FilmNote.speech(snap.url)?.text == "Followed")
   }
+  /// The first reading fails because the video has just gone to the Trash.
+  @Test func aVideoThatMovedAsItWasOpenedIsReadWhereItIsNow() async throws {
+    let b = try await bench(), ear = Ear()
+    defer { b.end() }
+    b.s.filmWords.hear = { wav in
+      while await !ear.open { try await Task.sleep(for: .milliseconds(5)) }
+      try await ear.add(wav)
+      if await ear.heard.count == 1 { throw Issue("The video could not be read.") }
+      return [.init("Followed", 0, 1)]
+    }
+    let snap = try await film(b)
+    try await b.until { b.s.filmWords.current == snap.url }
+    // Its reading has begun once there is something to hear.
+    let temporary = b.s.root.appendingPathComponent("Temporary")
+    try await b.until {
+      (try? FileManager.default.contentsOfDirectory(atPath: temporary.path))?.contains { $0.hasPrefix("film-") } == true
+    }
+    b.s.tossSnap(snap)
+    await ear.letGo()
+    await b.s.filmWords.worker?.value
+    b.s.undoToss()
+    #expect(FilmNote.speech(snap.url)?.text == "Followed")
+  }
   @Test func theNotesGoWhereTheVideoGoes() async throws {
     let b = try await bench()
     defer { b.end() }

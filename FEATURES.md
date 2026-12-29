@@ -241,7 +241,7 @@ Record with ⌥⌘ or ⌥⌘2. While you do, hold ⌃ and draw a circle around s
 - A note under the pointer reminds you of the key while you record. Turn it off with **Show the key under the pointer** in **Settings → Highlight**.
 - Pictures need **Screen Recording**. Without it, your words are still kept.
 
-*New in 1.9.0*
+*New in 1.31.0*
 
 <a id="magic-capture"></a>
 ### Show an AI what you mean

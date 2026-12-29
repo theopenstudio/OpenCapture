@@ -204,7 +204,7 @@ enum FeatureCatalog {
         "Pictures need **Screen Recording**. Without it, your words are still kept.",
       ],
       intents: ["circle", "draw on screen", "highlight something", "green line", "numbered pictures", "annotate a video"],
-      since: "1.9.0", icon: .symbol("lasso"), destination: .settings, section: "Highlight"),
+      since: "1.31.0", icon: .symbol("lasso"), destination: .settings, section: "Highlight"),
     Feature(
       slug: "magic-capture", topic: .magic, title: "Show an AI what you mean",
       summary:
