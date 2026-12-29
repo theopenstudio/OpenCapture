@@ -51,7 +51,8 @@ If you change a question or an answer, change it in the JSON-LD too. The check c
 not in this repository; its first lines say how to run it.
 
 The share picture is `tools/share.html`. After changing it, run `site/tools/share.sh` and look at
-`img/share-logo.jpg`.
+`img/share.jpg` and `Resources/Brand/social-preview.png`. The second is the preview picture on GitHub,
+made from `tools/social.html`. Upload it by hand in the repository settings, under Social preview.
 
 ## Replace the recording pill
 
