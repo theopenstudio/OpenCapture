@@ -1,0 +1,84 @@
+/* Three places to paste into, stepping down the page: left, right, left. */
+#paste .stage { padding-bottom: clamp(90px, 12vh, 150px); overflow-x: clip; }
+#paste .strips { font-size: min(var(--h2), 10.4vw); }
+#paste .play { display: flex; flex-direction: column; gap: 56px; margin-top: 56px; }
+#paste .spot { position: relative; margin: 0; width: 100%; transform: rotate(var(--r)); }
+#paste .msg { --r: -1.8deg; }
+#paste .doc { --r: 1.5deg; }
+#paste .ai { --r: -1.1deg; }
+#paste .app { background: #f7f6f2; border: 10px solid #fbfaf6; box-shadow: 0 1px 2px #0005, 4px 14px 26px -8px #0009; color: #232220; font: 400 1.0625rem/1.4 var(--app); }
+#paste .bar { display: flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 14px; background: #e9e7e1; border-bottom: 1px solid #d5d2ca; }
+#paste .bar i { width: 11px; height: 11px; border-radius: 50%; background: #c3bfb5; }
+#paste .bar b { margin-left: 12px; font-weight: 600; }
+#paste .bar u { width: 44px; height: 10px; margin-left: 10px; border-radius: 3px; background: #d3d0c7; }
+#paste .body { padding: 18px 20px 20px; }
+#paste .body p { margin: 0; }
+#paste .strips + .lead { margin-top: 22px; }
+#paste figcaption { margin-top: 16px; max-width: 24em; font: 500 var(--body)/1.4 var(--type); text-wrap: balance; }
+#paste .tape { position: absolute; top: -14px; left: 38%; width: 130px; aspect-ratio: 426 / 80; background: url(../img/tape-l.avif) 0 0 / 100% 100%; transform: rotate(3deg); }
+#paste .doc .tape { left: 62%; transform: rotate(-5deg); }
+
+/* a slot is where a picture will be */
+#paste .slot { position: relative; display: block; aspect-ratio: 700 / 588; }
+#paste .slot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+#paste .bubble { width: fit-content; max-width: 82%; padding: 10px 15px; border-radius: 18px; }
+#paste .bubble.in { background: #e3e0d9; border-bottom-left-radius: 5px; }
+#paste .bubble.out { position: relative; margin: 14px 0 0 auto; width: 60%; max-width: none; padding: 8px; background: var(--forest-deep); color: #f6f4f0; border-bottom-right-radius: 5px; }
+#paste .bubble.out .slot { border-radius: 12px; overflow: hidden; }
+#paste .body .bubble.out p { padding: 8px 8px 2px; }
+#paste .composer { margin-top: 16px; padding: 9px 16px; border: 1px solid #cfccc3; border-radius: 99px; color: #77726a; }
+
+#paste .body p.title { font: 700 1.7rem/1.2 var(--app); margin-bottom: 8px; }
+#paste .inset { position: relative; width: 58%; margin-top: 16px; }
+#paste .body .note { margin-top: 6px; font-size: .9375rem; color: #5d5850; }
+#paste .caret { display: block; width: 2px; height: 1.3em; margin-top: 10px; background: #232220; }
+
+#paste .body p.ask { margin: 6px 0 20px; text-align: center; font-size: 1.3rem; font-weight: 600; }
+#paste .prompt { position: relative; padding: 16px 16px 58px; background: #fff; border: 1px solid #cfccc3; border-radius: 20px; font-size: 1.1875rem; line-height: 2; }
+#paste .pic { display: inline-block; vertical-align: middle; width: 5.4em; aspect-ratio: 700 / 690; margin: 4px 3px; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px #0002; }
+#paste .pic.btn { width: 7.4em; aspect-ratio: 126 / 56; }
+#paste .pic.btn img { inset: auto; top: 0; left: 0; width: 714.3%; max-width: none; height: auto; transform: translate(-3.333%, -46.82%); }
+#paste .send { position: absolute; right: 12px; bottom: 12px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #232220; color: #fff; font: 700 1.1rem/1 var(--app); }
+
+#paste .perch { width: clamp(52px, 5.6vw, 86px); z-index: 2; }
+#paste .msg .perch { right: -6px; bottom: -2px; }
+#paste .doc .perch { left: calc(100% - 14px); bottom: 22%; }
+#paste .ai .perch { right: 18%; bottom: -14px; }
+html:not(.moves) #paste .msg .perch, html:not(.moves) #paste .doc .perch { display: none; }
+
+#paste .carry { display: none; }
+.moves #paste .carry { display: block; position: fixed; left: 0; top: 0; z-index: 39; width: 112px; visibility: hidden; pointer-events: none; will-change: transform; }
+.moves #paste .carry img { width: 100%; border: 5px solid #fbfaf6; box-shadow: 0 2px 3px #0005, 3px 10px 16px -5px #0008; }
+
+.moves #paste .slot { outline: 2px dashed #6f6a61; outline-offset: -2px; }
+.moves #paste .bubble.out .slot { outline-color: #cfe0d5; }
+.moves #paste .slot::after { content: ''; position: absolute; left: 50%; top: 28%; width: 2px; height: 44%; background: currentColor; animation: paste-blink 1s steps(1) infinite; }
+.moves #paste .slot img { opacity: 0; }
+.moves #paste .set .slot { outline-color: transparent; }
+.moves #paste .set .slot::after { display: none; }
+.moves #paste .set .slot img { opacity: 1; }
+.moves #paste .set .slot:not(.pic) { animation: paste-slap .42s cubic-bezier(.2,1.7,.4,1) both; }
+.moves #paste .set .pic { animation: paste-slap .42s cubic-bezier(.2,1.7,.4,1) both; }
+.moves #paste .set .pic.btn { animation-delay: .22s; }
+.moves #paste .set .btn img { animation: paste-show .01s .22s both; }
+.moves #paste .caret { animation: paste-blink 1s steps(1) infinite; }
+@keyframes paste-blink { 50% { opacity: 0; } }
+@keyframes paste-slap { from { transform: scale(1.3) rotate(-5deg); } }
+@keyframes paste-show { from { opacity: 0; } }
+
+@media (max-width: 700px) { #paste .pic { width: 4.4em; } #paste .pic.btn { width: 6.4em; } }
+@media (min-width: 701px) and (max-width: 899px) {
+  #paste .spot { width: 78%; }
+  #paste .doc { align-self: flex-end; }
+}
+@media (min-width: 900px) {
+  #paste .stage { display: grid; grid-template-columns: 1fr 1fr; column-gap: 5vw; align-items: start; }
+  #paste .words { grid-area: 1 / 2; position: relative; z-index: 1; padding-top: 10px; }
+  #paste .strips { font-size: min(var(--h2), 5.3vw); }
+  #paste .play { display: contents; }
+  #paste .spot { width: 42vw; max-width: 780px; }
+  #paste .msg { grid-area: 1 / 1 / span 2 / auto; margin-left: -2.5vw; }
+  #paste .doc { grid-area: 2 / 2; justify-self: end; margin: 40px -2.5vw 0 0; }
+  #paste .ai { grid-area: 3 / 1; margin: -13vw 0 0 -1vw; }
+}

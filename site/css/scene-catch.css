@@ -1,0 +1,81 @@
+/* The hero: a line of men through the ages, old photographs behind them, the drop in today's hands. */
+#catch { --H: min(49svh, 31.5vw); }
+#catch > .stage { height: 100vh; height: 100svh; min-height: 680px; overflow: clip; padding-bottom: 0; padding-top: clamp(80px, 10svh, 130px); }
+#catch .words { position: relative; z-index: 3; display: grid; grid-template-columns: minmax(0, 27em) auto 1fr; align-items: center; column-gap: clamp(24px, 3vw, 48px); row-gap: clamp(20px, 3.4svh, 40px); }
+#catch h1 { grid-column: 1 / -1; font-size: min(var(--h1), 12.4svh); }
+#catch .lead { font-size: min(var(--body), max(1.0625rem, 2.6svh)); line-height: 1.45; }
+#catch br.ph { display: none; }
+#catch .act { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+#catch .needs { font-size: var(--small); line-height: 1.4; max-width: 17em; text-wrap: balance; }
+
+#catch .parade { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+#catch .parade img { position: absolute; max-width: none; user-select: none; }
+#catch .man { width: auto; bottom: 14px; z-index: 2; transform-origin: 50% 100%; }
+#catch .m-cave1 { height: calc(var(--H) * .8); left: 1%; }
+#catch .m-scribe3 { height: calc(var(--H) * .8); left: 10.5%; }
+#catch .m-monk1 { height: calc(var(--H) * .8); left: 23.5%; }
+#catch .m-printer { height: calc(var(--H) * .82); left: 35.5%; }
+#catch .m-typist { height: calc(var(--H) * .7); left: 52.5%; }
+#catch .m-eighties { height: calc(var(--H) * .72); left: 66%; }
+#catch .m-hold { height: var(--H); right: 3.5%; z-index: 3; }
+#catch .parade img.old { height: auto; rotate: var(--r); }
+#catch .o-cave { width: calc(var(--H) * .92); left: -2.5%; bottom: calc(var(--H) * .12); --r: -6deg; }
+#catch .o-papyrus { width: calc(var(--H) * 1.12); left: 12%; bottom: calc(var(--H) * .05); --r: 4deg; z-index: 1; }
+#catch .o-tablet { width: calc(var(--H) * .5); left: 29%; bottom: calc(var(--H) * .36); --r: -8deg; }
+#catch .o-manuscript { width: calc(var(--H) * .54); left: 45%; bottom: calc(var(--H) * .1); --r: -5deg; }
+#catch .o-plans { width: calc(var(--H) * .8); left: 56%; bottom: calc(var(--H) * .02); --r: 5deg; z-index: 1; }
+#catch .o-reporters { width: calc(var(--H) * .74); left: 71%; bottom: calc(var(--H) * .36); --r: -4deg; }
+#catch .o-flight { width: calc(var(--H) * 1.06); right: -4%; bottom: calc(var(--H) * .96); --r: 5deg; }
+#catch .o-notes { width: calc(var(--H) * .46); right: 20%; bottom: calc(var(--H) * .92); --r: -7deg; }
+
+/* the drop's place in the cupped hands */
+#catch .perch { z-index: 4; width: calc(var(--H) * .15); right: calc(3.5% + var(--H) * .0815); bottom: calc(14px + var(--H) * .69); }
+
+/* on load: photographs slap down, then the men pop up, left to right */
+.moves #catch:not(.done) .old { animation: catch-slap .34s steps(2) both; }
+.moves #catch:not(.done) .man { animation: catch-pop .46s steps(2) both; }
+/* the photographs start below their place, so they never pass behind the text */
+@keyframes catch-slap { 0% { opacity: 0; transform: translateY(26px) scale(.94) rotate(4deg); } 1% { opacity: 1; } 65% { transform: translateY(3px) scale(.97) rotate(-1deg); } 100% { opacity: 1; transform: none; } }
+@keyframes catch-pop { 0% { opacity: 0; transform: translateY(42%); } 1% { opacity: 1; } 50% { transform: translateY(-5%) rotate(-1.5deg); } 75% { transform: translateY(2%) rotate(1deg); } 100% { opacity: 1; transform: none; } }
+.moves #catch .o-cave { animation-delay: 0s; } .moves #catch .o-flight { animation-delay: .05s; } .moves #catch .o-papyrus { animation-delay: .1s; }
+.moves #catch .o-notes { animation-delay: .15s; } .moves #catch .o-manuscript { animation-delay: .2s; } .moves #catch .o-reporters { animation-delay: .25s; }
+.moves #catch .o-tablet { animation-delay: .3s; } .moves #catch .o-plans { animation-delay: .35s; }
+.moves #catch .man.m-cave1 { animation-delay: .35s; } .moves #catch .man.m-scribe3 { animation-delay: .46s; } .moves #catch .man.m-monk1 { animation-delay: .57s; }
+.moves #catch .man.m-printer { animation-delay: .68s; } .moves #catch .man.m-typist { animation-delay: .79s; } .moves #catch .man.m-eighties { animation-delay: .9s; }
+.moves #catch .man.m-hold { animation-delay: 1.01s; }
+
+/* a short window: smaller figures, so the text keeps its own ground */
+@media (min-width: 801px) and (max-height: 840px) { #catch { --H: min(45svh, 31.5vw); } }
+
+/* a narrower window keeps the right photographs under the button */
+@media (min-width: 801px) and (max-width: 1200px) {
+  #catch .o-flight { width: calc(var(--H) * .8); right: -5%; bottom: calc(var(--H) * .46); }
+  #catch .o-notes { display: none; }
+  #catch .o-reporters { left: 75%; }
+}
+
+/* portrait and phone: words on top, three big figures that run off both edges */
+@media (max-width: 800px) {
+  #catch { --H: clamp(270px, 39svh, 460px); }
+  #catch > .stage { height: auto; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; gap: 14px; padding-top: 90px; }
+  #catch .words { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+  #catch h1 { font-size: min(13.2vw, 7.6svh, 6.2rem); }
+  #catch br.ph { display: inline; }
+  #catch .lead { font-size: 1.0625rem; line-height: 1.45; }
+  #catch .act { gap: 6px; }
+  #catch .needs { max-width: none; font-size: 1rem; }
+  #catch .parade { position: relative; inset: auto; height: var(--H); margin: auto calc(var(--side) * -1) 0; }
+  #catch .old, #catch .m-scribe3, #catch .m-printer, #catch .m-typist, #catch .m-eighties { display: none; }
+  #catch .o-cave, #catch .o-flight, #catch .o-papyrus { display: block; }
+  #catch .o-cave { width: calc(var(--H) * .9); left: -10%; bottom: 24%; }
+  #catch .o-flight { width: calc(var(--H) * .9); right: -14%; bottom: 37%; }
+  #catch .o-papyrus { width: 80%; left: 14%; bottom: 8%; }
+  #catch .m-cave1 { height: calc(var(--H) * .88); left: -3%; }
+  #catch .m-monk1 { height: calc(var(--H) * .86); left: 26%; }
+  #catch .m-hold { right: -1%; }
+  #catch .perch { right: calc(-1% + var(--H) * .0815); }
+}
+@media (min-width: 600px) and (max-width: 800px) {
+  #catch .m-monk1 { left: 21%; }
+  #catch .m-typist { display: block; height: calc(var(--H) * .74); left: 49%; }
+}
