@@ -105,7 +105,7 @@ import Testing
     #expect(s.phase == .recording && !s.recordingLocked && !s.showsStack)
     s.quickPicture()
     #expect(s.captured.map(\.kind) == [.screen] && s.agentTake && s.showsStack)
-    #expect(WidgetSize.shows(s) == .recording && WidgetSize.of(s).height == 48)
+    #expect(WidgetSize.shows(s) == .recording && WidgetSize.of(s).height == 48 + KeysLine.room)
     try await b.until { s.captured.first?.url != nil }
     try b.finish()
     b.answers = [.success("Make this bigger.")]
@@ -159,9 +159,9 @@ import Testing
     defer { b.end() }
     for _ in 0..<2 {
       try await dictate(b)
-      #expect(!s.showsStack && !s.trayShown && WidgetSize.of(s).height == 48)
+      #expect(!s.showsStack && !s.trayShown && WidgetSize.of(s).height == 48 + KeysLine.room)
       s.quickPicture()
-      #expect(s.showsStack && !s.trayShown && WidgetSize.of(s).height == 48)
+      #expect(s.showsStack && !s.trayShown && WidgetSize.of(s).height == 48 + KeysLine.room)
       #expect(CaptureStack.height <= WidgetSize.pill && CaptureStack.width <= 60)
       s.clickStack()
       #expect(s.trayShown && WidgetSize.of(s).height > SpaceBox.height)
@@ -169,32 +169,45 @@ import Testing
       #expect(!s.trayShown && !s.trayOpen)
     }
   }
-  @Test func thePointerRestingOnTheStackOpensTheTrayAndLeavingClosesIt() async throws {
+  @Test func onlyAClickOpensTheStripAndAnotherOrOneElsewhereClosesIt() async throws {
     let b = try bench(), s = b.s
     defer { b.end() }
     try await dictate(b)
     s.quickPicture()
     try await run(b) { s.captured.first?.url != nil }
-    s.trayPointer(.stack, inside: true)
-    #expect(!s.trayShown)
-    try await run(b) { s.trayShown }
-    // From the stack to the tray.
-    s.trayPointer(.stack, inside: false)
-    s.trayPointer(.tray, inside: true)
+    s.clickStack()
+    #expect(s.trayShown && s.trayMonitors.count == 2)
+    s.clickStack()
+    #expect(!s.trayShown && s.trayMonitors.isEmpty)
+    s.clickStack()
+    // Chosen ones stay chosen, for when it is opened again.
     s.pick(1)
-    s.trayPointer(.tray, inside: false)
-    try await Task.sleep(nanoseconds: 500_000_000)
-    #expect(s.trayShown)
-    s.pick(1)
-    try await run(b) { !s.trayShown }
-    s.trayPointer(.stack, inside: true)
-    try await run(b) { s.trayShown }
-    s.trayPointer(.stack, inside: false)
-    s.trayDragging = true
-    try await Task.sleep(nanoseconds: 500_000_000)
-    #expect(s.trayShown)
-    s.trayDragging = false
-    try await run(b) { !s.trayShown }
+    s.largeCapture = 1
+    s.clickedOutside()
+    #expect(!s.trayShown && s.largeCapture == nil && s.picked == [1] && s.trayMonitors.isEmpty)
+    s.discard()
+  }
+  @Test func theStripIsAsWideAsItNeeds() async throws {
+    let b = try bench(), s = b.s
+    defer { b.end() }
+    try await dictate(b)
+    var widths = [CGFloat]()
+    for count in 1...9 {
+      s.captured.append(Captured(number: count, kind: .screen, start: 0))
+      widths.append(SpaceBox.fit(s).width)
+    }
+    // Two need no more than the buttons, and seven tiles are as wide as it gets.
+    #expect(widths[0] == widths[1] && widths[1] < 520)
+    #expect(widths[6] == SpaceBox.most && widths[8] == SpaceBox.most && widths == widths.sorted())
+    #expect(!SpaceBox.fit(s).hint)
+    s.captured = Array(s.captured.prefix(2))
+    #expect(!SpaceBox.fit(s).names)
+    s.clickStack()
+    #expect(WidgetSize.of(s).width < SpaceBox.most)
+    // What it has to say still fits.
+    let usual = SpaceBox.fit(s).width
+    s.note("Pictures and videos need Screen Recording")
+    #expect(SpaceBox.fit(s).width > usual)
     s.discard()
   }
 
@@ -242,13 +255,13 @@ import Testing
     let b = try TakeBench(), s = b.s
     s.clickHighlight()
     #expect(s.circlePrompt == "Draw a circle around something")
-    #expect(WidgetSize.of(s).height == 48 + SmallNote.height + 6)
+    #expect(WidgetSize.of(s).height == 48 + SmallNote.height + 6 + KeysLine.room)
     #expect(try b.circle() == 1)
     #expect(s.circlePrompt == nil)
     s.discard()
     // Not without highlighting.
     s.act(.lock)
-    #expect(s.circlePrompt == nil && WidgetSize.of(s).height == 48)
+    #expect(s.circlePrompt == nil && WidgetSize.of(s).height == 48 + KeysLine.room)
     s.discard()
     await b.end()
   }

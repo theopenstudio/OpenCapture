@@ -114,43 +114,6 @@ public struct HighlightTaps {
   public mutating func reset() { self = HighlightTaps() }
 }
 
-/// When the tray of captures opens over the small stack, and when it closes again.
-public struct TrayHover {
-  public static let opens = 0.15, closes = 0.3
-  public private(set) var isOpen = false
-  /// Clicked, so it stays until the next click.
-  public private(set) var isPinned = false
-  private var inside = false
-  /// When to look again. Nil when nothing is waiting.
-  public private(set) var due: Double?
-  public init() {}
-  public mutating func pointer(inside next: Bool, at now: Double) {
-    guard next != inside else { return }
-    inside = next
-    if next { due = isOpen ? nil : now + Self.opens } else {
-      due = isOpen && !isPinned ? now + Self.closes : nil
-    }
-  }
-  public mutating func click() {
-    isPinned.toggle()
-    isOpen = isPinned
-    due = nil
-  }
-  /// `held` while something is dragged out of it or chosen in it.
-  public mutating func look(at now: Double, held: Bool) {
-    guard let due, now >= due - 0.001 else { return }
-    if inside {
-      isOpen = true
-      self.due = nil
-    } else if held {
-      self.due = now + Self.closes
-    } else {
-      isOpen = false
-      self.due = nil
-    }
-  }
-}
-
 /// When the note about the highlight key shows: once the pointer clearly goes somewhere, until it
 /// has been still for a moment.
 public struct HighlightNote {

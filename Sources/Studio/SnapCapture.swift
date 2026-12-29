@@ -107,7 +107,9 @@ import ScreenCaptureKit
   func mayNarrow() { narrows = true }
   private var narrows = false, choosing = false
   private let look = FilmLook()
-  func look(_ show: (@MainActor (CGImage) -> Void)?) { look.watch(show) }
+  func look(_ show: (@MainActor (CGImage) -> Void)?, every: Double) {
+    look.watch(show, every: every)
+  }
   private var moves = false
   /// What is being filmed, and which of our own windows it shows.
   private var showing: (target: SnapTarget, hidden: [CGWindowID], windows: Set<CGWindowID>)?

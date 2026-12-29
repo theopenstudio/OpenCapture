@@ -14,35 +14,47 @@ import Testing
     return b
   }
 
-  @Test func restingOnThePillShowsItAndLeavingPutsItAway() async throws {
+  @Test func onlyItsTopLooksOutUntilThePointerRestsOnThePill() async throws {
     let b = try await filming()
     defer { b.end() }
-    let alone = WidgetSize.of(b.s)
-    #expect(!b.s.showsPreview && b.film.looks == nil)
+    let peeking = WidgetSize.of(b.s)
+    #expect(b.s.showsPeek && !b.s.showsPreview)
+    #expect(peeking.height == WidgetSize.pill + 6 + FilmPreview.peek + KeysLine.room)
+    // The picture at the peek is live, and made less often.
+    #expect(b.film.lookEvery == FilmLook.peekPace && FilmLook.peekPace > FilmLook.pace)
+    b.film.looks?(snapImage())
+    #expect(b.s.filmPicture.image?.width == 60)
+    // The rest of the widget, such as the stack, leaves it small.
     b.s.hoverWidget(true)
+    try await Task.sleep(for: .milliseconds(250))
+    #expect(!b.s.showsPreview)
+    b.s.previewPointer(.bar, inside: true)
     // Not at once: the pointer may only be on its way to Finish.
     #expect(!b.s.showsPreview)
     try await b.until { b.s.showsPreview }
-    #expect(WidgetSize.of(b.s).height == alone.height + FilmPreview.height + 6)
-    b.film.looks?(snapImage())
-    #expect(b.s.filmPicture.image?.width == 60)
-    b.s.hoverWidget(false)
+    #expect(b.film.lookEvery == FilmLook.pace && b.s.filmPicture.image != nil)
+    let grown = WidgetSize.of(b.s).height
+    #expect(grown == peeking.height - FilmPreview.peek + FilmPreview.height + 6)
     // The way from the pill to the picture is a moment outside both.
-    b.s.hoverWidget(true)
+    b.s.previewPointer(.bar, inside: false)
+    b.s.previewPointer(.picture, inside: true)
     try await Task.sleep(for: .milliseconds(450))
     #expect(b.s.showsPreview)
-    b.s.hoverWidget(false)
-    try await b.until { !b.s.showsPreview }
-    #expect(b.film.looks == nil && b.s.filmPicture.image == nil && WidgetSize.of(b.s) == alone)
+    b.s.previewPointer(.picture, inside: false)
+    try await b.until { b.s.showsPeek }
+    try await b.until { WidgetSize.of(b.s) == peeking }
+    #expect(b.film.lookEvery == FilmLook.peekPace && b.s.filmPicture.image != nil)
     b.s.finishSnap()
+    #expect(!b.s.showsPeek && b.film.looks == nil && b.s.filmPicture.image == nil)
     try await b.until { b.s.shownSnap != nil }
   }
-  @Test func aClickKeepsItOpenAlsoNextTimeAndAnotherHidesIt() async throws {
+  @Test func aClickGrowsItAndOnTheGrownOnePinsItAlsoNextTime() async throws {
     let b = try await filming()
     defer { b.end() }
-    b.s.hoverWidget(true)
-    try await b.until { b.s.showsPreview }
     b.s.clickPreview()
+    #expect(b.s.showsPreview && !b.s.previewPinned)
+    b.s.clickPreview()
+    #expect(b.s.previewPinned)
     b.s.hoverWidget(false)
     try await Task.sleep(for: .milliseconds(400))
     #expect(b.s.showsPreview && b.film.looks != nil)
@@ -53,10 +65,35 @@ import Testing
     b.s.record()
     #expect(b.s.showsPreview)
     try await b.until { b.s.snapFilmRunning }
-    b.s.hoverWidget(true)
     b.s.clickPreview()
-    try await Task.sleep(for: .milliseconds(300))
-    #expect(!b.s.showsPreview && b.film.looks == nil)
+    #expect(!b.s.previewPinned && b.s.showsPeek)
+    b.s.finishSnap()
+    try await b.until { b.s.snapState == .off }
+  }
+  @Test func theStripTakesItsPlaceAndGivesItBack() async throws {
+    let b = try await filming()
+    defer { b.end() }
+    b.s.captured = [Captured(number: 2, kind: .screen, start: 0)]
+    for pinned in [false, true] {
+      if pinned { b.s.togglePreview() }
+      let before = WidgetSize.of(b.s)
+      b.s.clickStack()
+      #expect(b.s.trayShown && !b.s.showsPreview && !b.s.showsPeek && b.film.looks == nil)
+      #expect(
+        WidgetSize.of(b.s).height
+          == WidgetSize.pill + 6 + KeysLine.room + SpaceBox.apart + SpaceBox.height)
+      b.s.clickStack()
+      #expect(b.s.showsPreview == pinned && b.s.showsPeek == !pinned && b.film.looks != nil)
+      try await b.until { WidgetSize.of(b.s) == before }
+    }
+    // With the strip open, the shortcut brings the preview back, pinned.
+    b.s.clickStack()
+    b.s.togglePreview()
+    #expect(!b.s.trayShown && b.s.showsPreview && b.s.previewPinned)
+    // Nothing left in it closes the strip.
+    b.s.clickStack()
+    b.s.captured = []
+    #expect(!b.s.trayOpen && b.s.showsPreview && b.film.looks != nil)
     b.s.finishSnap()
     try await b.until { b.s.snapState == .off }
   }
@@ -79,11 +116,11 @@ import Testing
     s.record()
     try await b.until { s.snapFilmRunning }
     #expect(await press() && s.showsPreview)
-    #expect(await press() && !s.showsPreview)
+    #expect(await press() && s.showsPeek)
     // The question about cancelling takes its place for a moment.
     #expect(await press() && s.showsPreview)
     s.snapAsks = true
-    #expect(!s.showsPreview)
+    #expect(!s.showsPreview && !s.showsPeek)
     s.snapAsks = false
     s.finishSnap()
     try await b.until { s.shownSnap != nil }

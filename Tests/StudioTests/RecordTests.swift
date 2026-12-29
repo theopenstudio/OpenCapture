@@ -219,9 +219,9 @@ import Testing
     s.snap()
     try await b.until { s.captured.count == 2 && s.captured[1].url != nil }
     #expect(s.snapState == .filming && s.filmNote == nil)
-    s.record()
+    s.clickEyes()
     try await b.until { s.snapState == .off && s.captured[0].url != nil }
-    #expect(s.inSession)
+    #expect(s.inSession && s.phase == .recording)
     s.discard()
   }
 

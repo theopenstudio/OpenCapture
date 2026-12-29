@@ -54,10 +54,14 @@ enum WidgetShows {
       size.width = max(size.width, FaceNotePill.width(note) + 8)
       size.height += FaceNotePill.height + 6
     }
-    if s.showsPreview {
+    if s.showsPreview || s.showsPeek && s.previewSettling {
       size.width = max(size.width, FilmPreview.width + 8)
       size.height += FilmPreview.height + 6
+    } else if s.showsPeek {
+      size.width = max(size.width, FilmPreview.width + 8)
+      size.height += FilmPreview.peek
     }
+    size.height += s.keysLineRoom
     return size
   }
   static func of(_ s: Studio) -> NSSize {
@@ -77,7 +81,8 @@ enum WidgetShows {
     case .note: return NoteBox.size(s.noteDraft)
     case .result: return ResultBox.size(s)
     case .tossed, .drafted: return SlimBox.panel
-    case .cancelling: return NSSize(width: SavePill.width(s) + 8, height: pill + 6)
+    case .cancelling:
+      return NSSize(width: SavePill.width(s) + 8, height: pill + 6 + s.keysLineRoom)
     case .asking: return TransformBox.size(s.ask)
     case .busy: return NSSize(width: 178, height: pill + 6)
     case .receipt:

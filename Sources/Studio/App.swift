@@ -127,7 +127,7 @@ import SwiftUI
       item.button?.toolTip = filming ? "Finish the video" : Self.iconTip
     }
     statusMenu?.item(withTag: Self.snapTag)?.title =
-      filming ? "Finish Video" : !speaking ? "Screen" : studio.eyesOpen ? "Stop the Screen" : "Add the Screen"
+      filming ? "Finish Video" : !speaking ? "Screen" : studio.eyesOpen ? "Finish Recording" : "Add the Screen"
     statusMenu?.item(withTag: Self.speechTag)?.title = speaking ? "Finish Speech" : "Speech"
     statusMenu?.item(withTitle: "Paste Back")?.isEnabled =
       studio.shelf != nil || !studio.library.entries.isEmpty

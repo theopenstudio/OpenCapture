@@ -275,14 +275,14 @@ import Testing
     #expect(s.snapState == .filming && s.sessionNote?.hasPrefix("Locked") == true)
     // Long enough to be meant: a part of less than a second is left out.
     s.snapStarted = s.uptime - 3
-    await t.down()
+    // Only the eyes in the pill stop the screen and leave the session going.
+    s.clickEyes()
     try await t.b.until { s.snapState == .off && s.captured.first?.url != nil }
-    await t.up(after: 1)
+    #expect(s.inSession && s.phase == .recording)
     await t.down()
     try await t.running()
     await t.up(after: 1)
-    try await t.b.until { s.snapState == .off && s.captured.count == 2 && s.captured.last?.url != nil }
-    #expect(s.inSession && s.phase == .recording)
+    #expect(s.inSession && s.phase == .recording && s.captured.count == 2)
     s.discard()
   }
   /// macOS asks for the camera while the keys are down. Its answer may come long after.

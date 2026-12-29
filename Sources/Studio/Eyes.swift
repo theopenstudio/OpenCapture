@@ -35,6 +35,16 @@ extension Studio {
   func toggleEyes(_ eyes: Eyes = Eyes()) {
     if eyesOpen { closeEyes() } else { openEyes(eyes) }
   }
+  /// The button in the pill. It alone takes the screen away and lets the voice go on, so it says so.
+  func clickEyes() {
+    guard eyesOpen else { return openEyes() }
+    closeEyes()
+    guard speaking else { return }
+    note(
+      phase == .paused
+        ? "The screen is off. Your recording is paused."
+        : "The screen stopped. Your voice is still recording.")
+  }
   func openEyes(_ eyes: Eyes = Eyes()) {
     guard speaking, !quitting, snapState != .picking else { return }
     guard !takesNote else { return note("Finish your note first") }
