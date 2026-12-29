@@ -1,3 +1,6 @@
+Setting the app up for someone? Read [SETUP.md](SETUP.md) and stop there.  
+Changing the code? Go on here.
+
 # Working on OpenCapture
 
 OpenCapture is a private, on-device capture app for Apple Silicon Macs: speak, circle, snap or film, and use it anywhere. It was called OpenSpeech until 1.20.0. It is open source, so everything in this repository is public.
@@ -7,6 +10,8 @@ Read [README.md](README.md) first. It covers what the app does, how it behaves a
 ## Rapid development
 
 OpenCapture is in rapid development. Merge and install all the time, and test in the installed app.
+
+**This section, and the parts of the rules below about merging and installing, apply to the maintainer's own agents on the maintainer's Mac and account. A contributor's agent does not merge or install this way: follow [CONTRIBUTING.md](CONTRIBUTING.md).**
 
 - When it builds and the tests under [Build and test](#build-and-test) pass, open the pull request, let GitHub merge it, and install the new version on the maintainer's Mac, in one go. Never ask first, and don't wait for a review. This holds for every agent, whoever passed the work on. Only the maintainer saying stop holds it back.
 - **GitHub does the merging.** It takes a pull request into `main` only when two checks are green, and refuses everything else, also from an admin:
@@ -22,6 +27,8 @@ OpenCapture is in rapid development. Merge and install all the time, and test in
 
 | Path | What it holds |
 |---|---|
+| [SETUP.md](SETUP.md) | Setting the app up for someone |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to send a change from outside |
 | `Sources/DictationCore/` | Shared logic: types, spoken commands and formatting, the hold shortcut, delivery, usage limits |
 | `Sources/Studio/` | The Mac app: recording, models, widget, settings, permissions and inserting text |
 | `Sources/Studio/AddOns.swift` | [Add-ons](README.md#add-ons): finding, checking, starting and stopping them, and their rows in the menu bar list |

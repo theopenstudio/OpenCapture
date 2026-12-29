@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/theopenstudio/OpenCapture/security/advisories/new
+    about: In private. Please do not open a public issue for it.
+  - name: Set up OpenCapture
+    url: https://github.com/theopenstudio/OpenCapture/blob/main/SETUP.md
+    about: Install it yourself or with an agent, and check that it works.
