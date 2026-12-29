@@ -110,7 +110,9 @@ import SwiftUI
   func menuDidClose(_ menu: NSMenu) { usage.menu(open: false) }
   /// The icon and the menu follow what the app is doing.
   func updateStatus() {
-    let filming = studio.snapState == .filming
+    let speaking = studio.phase == .recording || studio.phase == .paused
+    // A part of a recording ends with the eyes in the pill. Finish is for all of it.
+    let filming = studio.snapState == .filming && !speaking
     if let item {
       // While a video is recording the icon is there to stop it, even if it is usually hidden.
       let visible = studio.showsMenuIcon || filming
@@ -123,8 +125,8 @@ import SwiftUI
           accessibilityDescription: filming ? "Finish video" : BrandMark.name) : Mark.menuIcon
       item.button?.toolTip = filming ? "Finish the video" : Self.iconTip
     }
-    statusMenu?.item(withTag: Self.snapTag)?.title = filming ? "Finish Video" : "Screen"
-    let speaking = studio.phase == .recording || studio.phase == .paused
+    statusMenu?.item(withTag: Self.snapTag)?.title =
+      filming ? "Finish Video" : !speaking ? "Screen" : studio.eyesOpen ? "Stop the Screen" : "Add the Screen"
     statusMenu?.item(withTag: Self.speechTag)?.title = speaking ? "Finish Speech" : "Speech"
     statusMenu?.item(withTitle: "Paste Back")?.isEnabled =
       studio.shelf != nil || !studio.library.entries.isEmpty
@@ -141,7 +143,7 @@ import SwiftUI
     let event = NSApp.currentEvent
     let secondary =
       event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true
-    switch Self.click(secondary: secondary, filming: studio.snapState == .filming) {
+    switch Self.click(secondary: secondary, filming: studio.snapState == .filming && studio.phase == .idle) {
     case .menu: showStatusMenu()
     case .finishVideo: studio.finishSnap()
     case .tray: tray?.isShown == true ? closeTray(back: true) : openTray()
@@ -327,7 +329,7 @@ import SwiftUI
     }
     studio.trail.opened = { [weak film] in film?.windowsChanged() }
     ScreenContent.line = { [weak studio] in
-      guard let studio, !studio.inSession else { return [] }
+      guard let studio, studio.phase == .idle else { return [] }
       return Set(studio.trail.windows)
     }
     let returning = studio.defaults.bool(forKey: "hasOpenedStudio")

@@ -180,7 +180,7 @@ private actor Ear {
     #expect(notes.pointer.last?.display == 1 && notes.pointer.last?.x == 0.5 && notes.pointer.last?.y == 0.75)
     #expect(notes.clicked.count == 1 && notes.clicked[0].display == 1 && notes.clicked[0].at >= 0.1)
     #expect(notes.filmed.map(\.display) == [0])
-    #expect(stopped > 0 && b.s.pointerLog == nil)
+    #expect(stopped == 1 && b.s.pointerLog == nil)
     // The words come after the video, and the card grows to show them.
     b.s.openResult(byHand: true)
     try await b.until { b.s.filmWords.text(snap.url) != nil }

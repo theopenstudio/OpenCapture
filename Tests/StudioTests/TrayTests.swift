@@ -349,6 +349,16 @@ import Testing
     }
     b.s.snaps.pin(made[2], true)
     try b.s.snaps.toss(made[5])
+    b.s.lastTake = Array(made.prefix(3))
+    for (filter, name) in [(ShelfFilter.last, "shelf-after-take"), (.all, "shelf-all")] {
+      try await save(
+        desk(
+          AnyView(
+            ShelfDrop(
+              s: b.s, store: b.s.snaps, lip: 32, scrolls: false, filter: filter,
+              picked: made[0].id, close: {}))), name)
+    }
+    b.s.lastTake = []
     try await save(shelf(0, nil), "shelf-open")
     try await save(shelf(32, made[0].id), "shelf-open-housing-picked")
 

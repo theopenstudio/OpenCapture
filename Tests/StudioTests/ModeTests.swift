@@ -172,12 +172,18 @@ import Testing
       }
     }
   }
-  @Test func aRecordChordIsIgnoredDuringADictationAndHeardInASession() async throws {
+  @Test func aRecordChordIsHeardDuringADictationAndInASession() async throws {
     for (chord, said) in records {
       let b = Bench(snap: usual), keys = b.keys
       b.phase = .recording
       keys.locked = { true }
+      // It adds the screen and takes it away. The dictation is not interrupted.
       #expect(keys.route(.down(19, chord.mods, false)) && keys.route(.up(19)))
+      for _ in 0..<300 where b.log.isEmpty { try await pause(10) }
+      #expect(b.log == [said], "\(b.log)")
+      b.log = []
+      // Snap and other keys that do nothing now still never reach the app in front.
+      #expect(keys.route(.down(usual.key!, usual.mods, false)) && keys.route(.up(usual.key!)))
       try await pause(30)
       #expect(b.log.isEmpty, "\(b.log)")
       b.agentTake = true

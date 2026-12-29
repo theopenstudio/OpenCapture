@@ -226,14 +226,21 @@ actor CleanupEngine {
     else { throw Issue("The model did not return usable text.") }
     return value
   }
+  static let unavailable = "unavailable"
+  /// The reason in words, for the history and the notice.
+  static func says(_ reason: String) -> String {
+    reason == unavailable
+      ? "Cleanup unavailable · light rules used" : "Faithfulness check kept original wording"
+  }
+  /// What to use, and the reason the model's words were not used where they were not.
   func edit(_ raw: String, mode: Mode, terms: [Term], instruction: String) throws -> (
     String, String?
   ) {
     let base = FormatterEngine.baseline(raw, mode: mode, terms: terms)
     guard mode != .verbatim, !base.isEmpty else { return (base, nil) }
-    guard child?.isRunning == true else { return (base, "Cleanup unavailable · light rules used") }
+    guard child?.isRunning == true else { return (base, Self.unavailable) }
     var renderedLines = [String]()
-    var rejected = false
+    var refused: CleanupRefusal?
     for line in base.components(separatedBy: "\n") {
       var chunks = [String]()
       var pending = ""
@@ -260,15 +267,13 @@ actor CleanupEngine {
         let result = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         let choice = (result?["choices"] as? [[String: Any]])?.first
         let value = ((choice?["message"] as? [String: Any])?["content"] as? String ?? "")
-          .trimmingCharacters(in: .whitespacesAndNewlines)
-        let valid =
-          choice?["finish_reason"] as? String == "stop"
-          && FormatterEngine.faithful(value, to: chunk, terms: terms)
-        renderedChunks.append(valid ? value : chunk)
-        rejected = rejected || !valid
+        let checked = FormatterEngine.accept(value, for: chunk, terms: terms)
+        let whole = choice?["finish_reason"] as? String == "stop"
+        renderedChunks.append(whole ? checked.text ?? chunk : chunk)
+        refused = refused ?? (whole ? checked.refusal : .length)
       }
       renderedLines.append(renderedChunks.joined(separator: " "))
     }
-    return (renderedLines.joined(separator: "\n"), rejected ? "Faithfulness check kept original wording" : nil)
+    return (renderedLines.joined(separator: "\n"), refused?.rawValue)
   }
 }

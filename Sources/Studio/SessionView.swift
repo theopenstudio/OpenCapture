@@ -8,29 +8,31 @@ import SwiftUI
   static let tile = CGSize(width: 113, height: 73), gap: CGFloat = 7, side: CGFloat = 16
   /// Seven side by side. More scroll.
   static let width = tile.width * 7 + gap * 6 + side * 2
-  static let height: CGFloat = 172, empty: CGFloat = 50
+  static let height: CGFloat = 172
   static let large = CGSize(width: 560, height: 342), foot: CGFloat = 42
   /// Between the large one, the space and the pill.
   static let apart: CGFloat = 8
   static func size(_ s: Studio) -> NSSize {
     let pill = WidgetSize.recording(s)
-    guard !s.spaceFolded else { return pill }
-    var height = pill.height + apart + (s.captured.isEmpty ? empty : Self.height)
+    guard s.trayShown else { return pill }
+    var height = pill.height + apart + Self.height
     if s.shownCapture != nil { height += apart + large.height + foot }
     return NSSize(width: max(pill.width, width + 6), height: height)
   }
 }
 extension Studio {
-  /// What the working space would say, while it is folded away.
-  var foldedNote: String? { inSession && spaceFolded ? sessionNote : nil }
+  /// What the tray would say, while it is closed.
+  var foldedNote: String? {
+    (speaking || snapState == .filming) && !trayShown ? sessionNote : nil
+  }
   /// The one under the pointer, once it can be shown.
   var shownCapture: Captured? {
-    guard !spaceFolded, let largeCapture else { return nil }
+    guard trayShown, let largeCapture else { return nil }
     return captured.first { $0.number == largeCapture && $0.url != nil }
   }
 }
 
-/// What this session captured, in order, over the recording pill.
+/// What this recording captured, in order, over the pill. It opens from the small stack.
 struct CaptureSpace: View {
   @ObservedObject var s: Studio
   @ViewState private var leaving: DispatchWorkItem?
@@ -40,10 +42,10 @@ struct CaptureSpace: View {
       if let shown = s.shownCapture {
         large(shown).onHover { rest(on: $0 ? shown.number : nil) }
       }
-      Group {
-        if s.captured.isEmpty { empty } else { full }
-      }.buttonStyle(.plain).frame(width: SpaceBox.width).onNight(16)
+      full.buttonStyle(.plain).frame(width: SpaceBox.width).onNight(16)
     }
+    .pointerWatched { s.trayPointer(.tray, inside: $0) }
+    .onDisappear { s.trayPointer(.tray, inside: false) }
   }
   /// Large at once. Leaving waits a moment, so the pointer can go from the small one to the large one.
   private func rest(on number: Int?) {
@@ -58,13 +60,6 @@ struct CaptureSpace: View {
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.22, execute: work)
   }
 
-  private var empty: some View {
-    HStack(spacing: 12) {
-      said("Circle something with the pointer, or take a picture")
-      Spacer(minLength: 0)
-      keys
-    }.padding(.horizontal, SpaceBox.side).frame(height: SpaceBox.empty)
-  }
   private var full: some View {
     VStack(spacing: 0) {
       ScrollViewReader { scroll in
@@ -95,7 +90,8 @@ struct CaptureSpace: View {
         }.disabled(count == 0).tip(some ? "Copy the chosen ones" : "Copy them all")
         said("or drag them into any app").padding(.leading, 4)
         Spacer(minLength: 0)
-        keys
+        // A video of its own has only its camera.
+        if s.takesPictures { keys }
       }.padding(.horizontal, SpaceBox.side).frame(maxHeight: .infinity)
     }.frame(height: SpaceBox.height)
   }
@@ -133,7 +129,7 @@ struct CaptureSpace: View {
       CapturePicture(item: item, large: true)
         .frame(width: SpaceBox.large.width - 2, height: SpaceBox.large.height - 1)
         .background(.black.opacity(0.45)).clipped()
-        .overlay { CaptureGrip(files: { item.url.map { [$0] } ?? [] }) }
+        .overlay { CaptureGrip(s: s, files: { item.url.map { [$0] } ?? [] }) }
       HStack(spacing: 8) {
         Text(item.name + " at " + Captured.clock(item.start)).font(.system(size: 12.5, weight: .semibold))
         Text("\(place) of \(s.captured.count)").font(.system(size: 12.5)).foregroundStyle(.white.opacity(0.6))
@@ -188,9 +184,7 @@ private struct CaptureTile: View {
       }
       .overlay {
         if item.url != nil {
-          CaptureGrip(files: { s.dragged(item.number) }, began: { s.largeCapture = nil }) {
-            s.pick(item.number)
-          }
+          CaptureGrip(s: s, files: { s.dragged(item.number) }) { s.pick(item.number) }
         }
       }
       .onHover(perform: hover)
@@ -209,12 +203,14 @@ private struct CaptureTile: View {
 }
 
 /// The picture, or the first moment of a video. The large one plays, without sound.
-private struct CapturePicture: View {
+struct CapturePicture: View {
   let item: Captured, large: Bool
+  /// The mark that says a picture is a video.
+  private let mark: Bool
   @ViewState private var image: NSImage?
   private let snap: Snap?
-  init(item: Captured, large: Bool) {
-    (self.item, self.large) = (item, large)
+  init(item: Captured, large: Bool, mark: Bool = true) {
+    (self.item, self.large, self.mark) = (item, large, mark)
     snap = item.url.map { Snap(url: $0, kind: item.video ? .video : .picture, made: .distantPast) }
     _image = ViewState(initialValue: snap.flatMap(SnapPictures.ready))
   }
@@ -227,7 +223,7 @@ private struct CapturePicture: View {
       if item.video {
         if large, let url = item.url {
           SilentVideo(url: url)
-        } else {
+        } else if mark {
           Image(systemName: "play.fill").font(.system(size: 12)).foregroundStyle(.white)
             .frame(width: 26, height: 26).background(.black.opacity(0.55), in: Circle())
         }
@@ -268,16 +264,26 @@ private struct SilentVideo: NSViewRepresentable {
 
 /// Takes the click and the drag. SwiftUI drags one file at a time, and this one takes several.
 struct CaptureGrip: NSViewRepresentable {
+  let s: Studio
   let files: () -> [URL]
-  var began: () -> Void = {}
   var clicked: () -> Void = {}
   func makeNSView(context: Context) -> GripView { GripView() }
   func updateNSView(_ view: GripView, context: Context) {
-    (view.files, view.began, view.clicked) = (files, began, clicked)
+    (view.files, view.clicked) = (files, clicked)
+    // The tray stays while something is on its way out of it.
+    view.began = { [weak s] in
+      s?.largeCapture = nil
+      s?.trayDragging = true
+    }
+    view.ended = { [weak s] in
+      s?.trayDragging = false
+      s?.followTray()
+    }
   }
 }
 final class GripView: NSView, NSDraggingSource {
   var files: () -> [URL] = { [] }, began: () -> Void = {}, clicked: () -> Void = {}
+  var ended: () -> Void = {}
   private var from: NSPoint?
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
   override func mouseDown(with event: NSEvent) { from = event.locationInWindow }
@@ -312,5 +318,8 @@ final class GripView: NSView, NSDraggingSource {
   func draggingSession(
     _ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext
   ) -> NSDragOperation { .copy }
+  func draggingSession(
+    _ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation
+  ) { ended() }
   func ignoreModifierKeys(for session: NSDraggingSession) -> Bool { true }
 }

@@ -88,7 +88,8 @@ enum FeatureCatalog {
         "While you record hands-free, click **Pause** in the widget. Click **Resume** to carry on in the same recording.",
       highlights: [
         "Want a key for it? Choose one next to **Pause / resume** in **Settings → Shortcuts**.",
-        "Videos cannot be paused.",
+        "If the screen is on too, it rests as well and comes back when you resume.",
+        "A video that began with **Screen** cannot be paused.",
       ],
       intents: ["pause", "resume", "take a break while recording"],
       since: first, icon: .symbol("pause.fill"), destination: .settings, section: "Shortcuts"),
@@ -196,11 +197,11 @@ enum FeatureCatalog {
       summary:
         "Record with {dictate} or {record}. While you do, hold {highlight} and draw a circle around something with the pointer. No clicking. Let go of {highlight} and the line is gone.",
       highlights: [
-        "The circle beside the widget does it without holding a key. At rest, one click starts hands-free **Speech** with highlighting on. During a recording it switches highlighting on or off. It is off again when the recording ends.",
+        "The circle beside the widget does it without holding a key. At rest, one click starts hands-free **Speech** with highlighting on, and a small line over the pill says to draw a circle until you do. During a recording it switches highlighting on or off. It is off again when the recording ends.",
         "A green line follows the pointer, so you see what you draw. Come back near the start and the circle closes by itself.",
         "In a dictation each circle gets a number and becomes a picture next to the words you were saying. In a video of the screen the line is in the video. A video of one window cannot have it.",
         "{highlight} types nothing and keeps its own job in the app you are in: a capital letter, an arrow or a click with it down goes there and draws nothing. Choose another key next to **Highlight** in **Settings → Shortcuts**.",
-        "A note under the pointer reminds you of the key while you record. Turn it off with **Show the key under the pointer** in **Settings → Highlight**.",
+        "A note under the pointer reminds you of the key, and that two taps take a picture. Turn it off with **Show the key under the pointer** in **Settings → Highlight**.",
         "Pictures need **Screen Recording**. Without it, your words are still kept.",
       ],
       intents: ["circle", "draw on screen", "highlight something", "green line", "numbered pictures", "annotate a video"],
@@ -210,7 +211,9 @@ enum FeatureCatalog {
       summary:
         "Click in the text box of an AI app. Hold {dictate} and talk. Hold {highlight} as well and circle what you mean. Let go, and your words and pictures are pasted.",
       highlights: [
-        "It works in the Claude and ChatGPT apps, and in coding agents in a terminal.",
+        "The Claude, ChatGPT, Codex, T3 Code and Slack apps get your words with numbers for the pictures, then the pictures. A terminal gets the paths of the files.",
+        "Browsers and other apps get your words, a link to each file and then the pictures. Code editors get the words and links only.",
+        "Rather have links? Choose **Links** next to **Pictures arrive as** in **Settings → Highlight**.",
         "You can decide halfway. What you said before the first circle is in the prompt too.",
         "Circle nothing and it is an ordinary dictation, also when highlighting was on.",
         "Turn off **Paste when I let go** in **Settings → Highlight** to check each prompt first.",
@@ -223,12 +226,11 @@ enum FeatureCatalog {
       summary:
         "Click the circle beside the widget: it turns green and hands-free **Speech** starts. Keep talking. Press ⌃⇧A for an area, ⌃⇧W for the window under the pointer or ⌃⇧S for the whole screen. Add ⌘ for a video. When you finish, it is all one prompt.",
       highlights: [
-        "In any hands-free dictation the same keys work from your first circle on.",
-        "Everything you capture is lined up above the recording pill. Rest the pointer on one to see it large.",
+        "In any hands-free dictation the same keys work from the start.",
+        "What you capture is a small stack beside the recording pill. Rest the pointer on it for all of it, or click it to keep it open.",
         "Click to choose several, then **Paste**, **Copy** or drag them into any app. Recording goes on.",
-        "To finish a video, press its keys again or click the red time in the pill.",
+        "To finish a video, press its keys again or click the open eyes that are lit in the pill.",
         "Pictures and videos are saved in the **Drive** at once, also if you cancel.",
-        "Click **captured** in the pill to fold the pictures away.",
       ],
       intents: [
         "session", "several screenshots", "record screen while talking", "working space",
@@ -283,7 +285,7 @@ enum FeatureCatalog {
         "Move the pointer to another display and rest it there, and the same video goes on with that display.",
         "Either of the two finishes a video that runs, however it was started.",
         "Or click **Screen** in the widget, the menu bar or on **Home**.",
-        "While you talk hands-free with highlighting on, the video becomes part of the prompt.",
+        "While you speak, {record} adds the screen to what you are saying, and stops it again.",
         "Change both under **Settings → Shortcuts**.",
       ],
       intents: [
@@ -293,10 +295,40 @@ enum FeatureCatalog {
       since: "1.23.0", icon: .symbol("record.circle"), destination: .settings,
       section: "Screen Snap"),
     Feature(
+      slug: "add-screen", topic: .snap, title: "Add your screen while you talk",
+      summary:
+        "While you speak, click the closed eyes in the recording pill or press {record}. They open, and the display under the pointer is recorded too. Do it again and the screen stops, while your voice goes on.",
+      highlights: [
+        "As often as you like, in one recording. Your voice has no gaps.",
+        "The left of the pill shows what is being recorded now: your voice, or your voice and the screen.",
+        "It works for a recording that began with **Screen** too, when **Record my voice in videos** is on.",
+        "When you finish it is one prompt: your words in order, with a mark where each video began. The videos are in the **Drive** too.",
+        "If the screen cannot be recorded, your voice goes on.",
+      ],
+      intents: [
+        "add screen to a dictation", "stop the screen and keep talking", "open eyes", "close eyes",
+        "screen on and off", "voice and screen",
+      ],
+      since: "1.33.0", icon: .mode(.snap)),
+    Feature(
+      slug: "tap-picture", topic: .snap, title: "Two taps take a picture",
+      summary:
+        "While you record anything, tap {highlight} twice quickly. A picture of the display under the pointer is taken.",
+      highlights: [
+        "In a dictation the picture joins your words. In a video it is saved and the video goes on.",
+        "The camera in the recording pill does the same.",
+        "A capital letter, or a click or an arrow with {highlight} down, never takes one.",
+        "Holding {highlight} still highlights.",
+        "A picture or video key pressed while your last words are still being written runs as soon as they are done.",
+      ],
+      intents: ["double tap", "quick picture", "screenshot while talking", "camera button", "shift twice"],
+      since: "1.37.0", icon: .symbol("camera"), destination: .settings, section: "Highlight"),
+    Feature(
       slug: "snap-during-video", topic: .snap, title: "Take a picture while you record",
       summary:
         "While a video records, press {snap} or click the camera in the pill. A picture of the display under the pointer is saved, and the video goes on.",
       highlights: [
+        "Tapping {highlight} twice takes one too.",
         "Take as many as you like. Each one is an ordinary snap.",
         "**Picture saved** shows over the pill.",
       ],
@@ -442,6 +474,7 @@ enum FeatureCatalog {
       highlights: [
         "It is there for 5 seconds after a paste. Change that with **Time to undo** in **Settings → General**.",
         "It only undoes when the text box is still as OpenCapture left it.",
+        "It takes back dictated words. After a prompt with pictures, use the app's own undo.",
         "Some apps cannot confirm a paste. There, use the app's own undo.",
       ],
       intents: ["undo", "remove pasted text", "pasted in the wrong place"],
@@ -514,6 +547,8 @@ enum FeatureCatalog {
         "Rest the pointer on the camera at the top of your screen. Pinned and recent snaps drop down. Drag one into any app.",
       highlights: [
         "A display without a camera housing has a thin tab at the top, shown when there are snaps.",
+        "After a recording that captured something, it drops down by itself and shows what was saved. **Last recording** and **All** switch between the two. Turn that off with **Drop the shelf after a recording** in **Settings → Screen Snap**.",
+        "It also opens while you record.",
         "Turn it off with **Show snaps under the camera** in **Settings → Screen Snap**.",
       ],
       intents: ["notch", "recent screenshots", "shelf", "top of the screen"],

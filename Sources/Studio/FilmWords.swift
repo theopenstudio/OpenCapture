@@ -258,8 +258,14 @@ extension Studio {
     pointerLog = PointerLog()
     notesFilm(target)
     notePointer()
-    stopClicks()
+    unwatchClicks()
     stopClicks = watchClicks { [weak self] point, button in self?.noteClick(point, button) }
+  }
+  /// Once, and never again for the same video: taking a monitor away twice crashes the app.
+  func unwatchClicks() {
+    let stop = stopClicks
+    stopClicks = {}
+    stop()
   }
   /// What the video shows from now on.
   func notesFilm(_ target: SnapTarget) {
@@ -285,7 +291,7 @@ extension Studio {
   /// The file is complete, and still where it was recorded. A video is worth more than its notes, so
   /// a folder that cannot keep them changes nothing.
   func keepNotes(_ url: URL) {
-    stopClicks()
+    unwatchClicks()
     guard let log = pointerLog else { return }
     pointerLog = nil
     // The words of a session are in its prompt.

@@ -80,10 +80,56 @@ import Testing
     #expect(b.s.tourHint.contains("records a video") && b.s.tour?.worked == false)
     b.s.snap()
     try await b.until { b.s.tour?.worked == true }
-    #expect(b.s.tourHint.isEmpty && b.s.practice.pictures.count == 1 && b.s.snapState == .filming)
-    b.s.finishSnap()
+    #expect(b.s.tourHint.isEmpty && b.s.practice.pictures.count == 1)
+    // The step is done, so the video ends by itself and the tour is not left waiting for it.
     try await b.until { b.s.snapState == .off }
+    #expect(b.s.tour?.step == .snap)
     b.s.endTour()
+  }
+
+  @Test func aVideoInAnotherStepSaysSoAndSkipFinishesIt() async throws {
+    let b = SnapBench()
+    defer { b.end() }
+    allow(b.s)
+    b.s.startTour(from: .bar)
+    b.s.snap()
+    b.picker.choose(SnapChoice(target: b.anywhere, video: true))
+    try await b.until { b.s.snapFilmRunning }
+    #expect(b.s.tourHint.contains("records a video") && b.s.tourHint.contains("to finish it"))
+    b.s.skipTourStep()
+    try await b.until { b.s.snapState == .off }
+    // The video of the step before is no picture for this one.
+    #expect(b.s.tour?.step == .snap && b.s.tour?.worked == false)
+    b.s.endTour()
+  }
+
+  @Test func aVideoStillRunningWhenTheTourEndsIsKeptAndNotPasted() async throws {
+    let b = SnapBench()
+    defer { b.end() }
+    let target = FakeTarget(nil, b.board)
+    b.s.promptTarget = { target }
+    b.s.library.preferences.snapPaste = .snap
+    allow(b.s)
+    b.s.startTour(from: .snap)
+    b.s.snap()
+    b.picker.choose(SnapChoice(target: b.anywhere, video: true))
+    try await b.until { b.s.snapFilmRunning }
+    b.s.endTour()
+    try await b.until { b.s.snapState == .off }
+    try await Task.sleep(nanoseconds: 300_000_000)
+    #expect(target.got.isEmpty && b.s.snaps.snaps.count == 1)
+  }
+
+  @Test func aTakeWithNoWordsSaysWhatToDo() async throws {
+    let b = try TakeBench()
+    allow(b.s)
+    b.s.startTour()
+    b.answers = [.failure(NoSpeech())]
+    try b.take()
+    try await b.until { b.s.phase == .idle && b.s.jobs.isEmpty }
+    #expect(b.s.tourHint.contains("didn’t hear anything") && b.s.tour?.worked == false)
+    b.s.endTour()
+    await b.end()
   }
 
   @Test func endingDuringATakeKeepsItInDrafts() async throws {

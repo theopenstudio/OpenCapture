@@ -43,6 +43,14 @@ extension View {
     overlay(alignment: .trailing) {
       HighlightCircle(s: s, size: WidgetSize.pill).offset(x: HighlightCircle.gap + WidgetSize.pill)
     }
+    // What the recording captured sits at its left, no taller than the pill.
+    .overlay(alignment: .leading) {
+      if s.showsStack {
+        // The pill keeps room at its left for the eyes while they are closed.
+        CaptureStack(s: s).offset(
+          x: RecordingPill.room(s) - RecordingPill.width(s) - HighlightCircle.gap - CaptureStack.width)
+      }
+    }
   }
 }
 
@@ -114,6 +122,7 @@ extension Studio {
     highlight.whole = false
     followPointer()
     explainHighlight()
+    onHUD(true)
   }
   /// The switch belongs to one recording. Nothing that records, so it is off.
   func endHighlight() {
@@ -121,7 +130,7 @@ extension Studio {
     highlightOn = false
   }
   private func explainHighlight() {
-    guard highlights, snapState == .filming, !inSession, highlight.oneWindow else { return }
+    guard highlights, snapState == .filming, phase == .idle, highlight.oneWindow else { return }
     pictureNote("The line can't be in a video of one window", icon: "macwindow")
   }
   func beginHighlight(agent: Bool) {
@@ -135,7 +144,10 @@ extension Studio {
     let speaking = phase == .recording || phase == .paused
     let held =
       (speaking || snapState == .filming) && keys.highlighting || speaking && highlight.whole
-    if held != highlightHeld { highlightHeld = held }
+    if held != highlightHeld {
+      highlightHeld = held
+      onHUD(true)
+    }
     guard speaking, salvaging == nil else { return }
     // Holding the key is not enough: a prompt begins with the first circle.
     let prompt = !takesNote && (highlightOn || highlight.whole || hasCaptures)
@@ -255,6 +267,36 @@ extension Studio {
 /// A small tip at the pointer while you record: which key highlights.
 struct HighlightHint: View {
   let key: String
-  static func text(_ key: String) -> String { "Hold \(key) to highlight" }
-  var body: some View { TipView(tip: Tip(Self.text(key))) }
+  /// One key, two uses. A chosen pair of keys is not written twice.
+  static func picture(_ key: String) -> String { key.count == 1 ? key + key : key + " twice" }
+  static func text(_ key: String) -> String { "\(key) highlight · \(picture(key)) picture" }
+  /// Its own, smaller than a tooltip: it follows the pointer over what the person is doing.
+  var body: some View { SmallNote(text: Self.text(key)) }
+}
+
+/// One small line in the dark, at the pointer or over the pill.
+struct SmallNote: View {
+  let text: String
+  static let height: CGFloat = 24, side: CGFloat = 8
+  static func width(_ text: String) -> CGFloat {
+    (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 11, weight: .medium)])
+      .width.rounded(.up) + 2 * side
+  }
+  var body: some View {
+    Text(text).font(.system(size: 11, weight: .medium)).foregroundStyle(.white)
+      .lineLimit(1).fixedSize().padding(.horizontal, Self.side).frame(height: Self.height)
+      .onNight(7)
+      .environment(\.colorScheme, .dark)
+  }
+}
+
+extension Studio {
+  /// With highlighting switched on and nothing circled yet, the pill says what to do.
+  var circlePrompt: String? {
+    guard phase == .recording || phase == .paused, !cancelling, !takesNote, highlights,
+      captured.isEmpty, circles == 0, !missedCircles, sessionNote == nil, snapState != .picking
+    else { return nil }
+    let picture = highlightShortcut.map { " · \(HighlightHint.picture($0.label)) picture" }
+    return "Draw a circle around something" + (picture ?? "")
+  }
 }
