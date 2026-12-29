@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.29.1
+
+- Press Esc, or your own Cancel keys, while the card says **Working on it** to stop changing your words. The card and the clipboard keep what they had, and the model stops working on it at once. Before, Esc did nothing there.
+
 ## 1.29.0
 
 - A recording follows you to another display. Start one with **⌥⌘2** or **⌥⇧⌘2**, or of a whole display in a Magic Capture session. Rest the pointer on another display for a moment and the same video goes on there, with your face if it was in it. It stays one file, in the size it started with. A display you picked yourself with **⇧⌘2** stays the one you picked.

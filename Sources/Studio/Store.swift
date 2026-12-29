@@ -214,6 +214,7 @@ enum Page: String, CaseIterable {
   @Published var working = false
   /// The change the card waits for, and how many still use the model.
   var changeID: UUID?, changes = 0
+  var changeTask: Task<Void, Never>?
   /// What to record as soon as the paste is done, or the video of the session before is saved.
   var afterPaste: CaptureMode?
   var quitting = false
@@ -335,7 +336,7 @@ enum Page: String, CaseIterable {
     delivery = Delivery()
   /// Loaded only while a take is being transformed, so it costs no idle memory.
   let reshaper = CleanupEngine()
-  private var reshapeReady: Task<String, Error>?
+  var reshapeReady: Task<String, Error>?
   let root: URL, resources: URL, runtime: URL
   var clipboard: ClipboardSink = Clipboard()
   var destinationProvider: () -> Destination? = { AXField().flatMap(Destination.init) }
@@ -464,6 +465,7 @@ enum Page: String, CaseIterable {
     keys.filming = { [weak self] in self?.snapState == .filming }
     keys.onPreview = { [weak self] in self?.togglePreview() }
     keys.sessionOn = { [weak self] in self?.inSession ?? false }
+    keys.changing = { [weak self] in self?.working == true && self?.phase == .idle }
     keys.onSession = { [weak self] in self?.capture($0, video: $1) }
     spaceFolded = defaults.bool(forKey: Self.foldedKey)
     updateAgentKey()
@@ -729,6 +731,7 @@ enum Page: String, CaseIterable {
       snapPicker?.cancel()
       return
     }
+    if action == .cancel, working, phase == .idle { return stopChange() }
     if cancelling {
       switch action {
       case .cancel: saveDraft()

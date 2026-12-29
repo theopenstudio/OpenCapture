@@ -585,13 +585,17 @@ extension Studio {
     changeID = change
     changes += 1
     onHUD(true)
-    Task {
+    changeTask?.cancel()  // An earlier change nobody is waiting for any more.
+    changeTask = Task {
       var changed: String?
       do {
         try await reshaper.prepare(model: model.url, runtime: runtime)
         changed = try await reshaper.reshape(text, request: request)
         log(.transformed)
-      } catch { log(.transformFailed, errorCode: (error as NSError).code) }
+      } catch {
+        // Being stopped is not a failure.
+        if !Task.isCancelled { log(.transformFailed, errorCode: (error as NSError).code) }
+      }
       await releaseReshaper()
       // A new recording may have started meanwhile. It owns the widget now.
       guard changeID == change else { return }
@@ -606,5 +610,15 @@ extension Studio {
       }
       startCountdown(6)
     }
+  }
+  /// Cancel while words are being changed: the card and the clipboard keep what they had.
+  func stopChange() {
+    guard working else { return }
+    changeTask?.cancel()
+    changeTask = nil
+    changeID = nil  // Whatever still arrives is not looked at.
+    working = false
+    receipt = "Stopped · kept as it was"
+    startCountdown(6)
   }
 }

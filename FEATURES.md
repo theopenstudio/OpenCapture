@@ -412,6 +412,7 @@ When there is nowhere to paste, your words are copied and shown on a card above 
 Rest the pointer on the card that shows your words and click **Add a prompt**. Type what to change, such as **shorter**, and press Return. The new words are copied.
 
 - It needs a Gemma or Qwen model from **Settings → Models**.
+- Press Esc while it works to stop. Your words stay as they were.
 - If the change does not work, your words stay as they were.
 
 *New in 1.10.0*

@@ -184,7 +184,7 @@ Pictures, videos and Magic Captures that are not pinned stay for at most 7 days,
 | [Talk and send](#talk-and-send) | ⌃ ⌥ ⌘ D | Hold and let go, or tap and tap again, to paste and press Return |
 | Finish locked recording | ⌥ ⌘ tap | Recording or paused |
 | Pause or resume | Widget controls | Hands-free recording or paused |
-| Cancel | Esc | Recording, paused, transcribing, or cleaning |
+| Cancel | Esc | Recording, paused, transcribing, cleaning, or changing the words on the card |
 | Magic Capture | Hold ⌃ ⌥, or ⌥ ⌘ if dictation uses ⌃ ⌥ | [Talk and circle](#magic-capture-show-an-ai-what-you-mean). Add Space for hands-free. |
 | Screen Snap | ⇧ ⌘ 2 | Press to [snap](#screen-snap). While a video records it takes a picture. Ignored during a dictation. |
 | Record the screen | ⌥ ⌘ 2 | Hold to record the whole display, and let go to finish. Or tap to start, and press again to finish. Ignored during a dictation. |
@@ -330,7 +330,7 @@ OpenCapture never looks for new versions online. To update a download, quit Open
 
 OpenCapture finds the focused input field and its current selection when transcription and cleanup finish. You can click a different field, move the cursor, switch pages or switch applications while dictating. The text goes to the editor focused at delivery time. OpenCapture retries briefly if the focused editor is temporarily unavailable. For direct selected-text insertion, it verifies the current field and caret before editing without changing the clipboard. Terminal and web-style editors receive one native Paste event at their current caret. When possible, OpenCapture verifies the new value and restores the previous clipboard while it still owns the temporary contents. It skips native Paste for concealed, unmaterializable or oversized clipboard contents.
 
-If OpenCapture finds no usable input field at delivery time, it opens a six-second preview above the Dock. The card shows the start of the text and **Copy**. Rest the pointer on it to read all of it, change it with **Add a prompt**, or close it. The time stands still while the pointer is there. Clipboard fallback copies automatically when possible. A newer clipboard change during attempted delivery is preserved. A secure field also takes the clipboard path.
+If OpenCapture finds no usable input field at delivery time, it opens a six-second preview above the Dock. The card shows the start of the text and **Copy**. Rest the pointer on it to read all of it, change it with **Add a prompt**, or close it. While the card says **Working on it**, press Esc (or your own Cancel keys) to stop the change: the words on the card and the clipboard stay as they were. At any other time the card leaves Esc to the app in front. The time stands still while the pointer is there. Clipboard fallback copies automatically when possible. A newer clipboard change during attempted delivery is preserved. A secure field also takes the clipboard path.
 
 A confirmed paste flashes **Pasted** for under a second. If OpenCapture sends native Paste without an accessible receipt, it flashes **Paste sent** and leaves the transcript available on the clipboard. If the selected field changes during the write itself, delivery can fall back to the clipboard. Check the field before using **⌃⌘V** to avoid inserting the same text twice.
 

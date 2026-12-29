@@ -97,7 +97,8 @@ public struct BindingKey: Codable, Equatable {
 public enum SecureInputChords {
   public static func needed(
     phase: Phase, holding: Bool, bindings: [Action: BindingKey], agent: BindingKey? = nil,
-    snap: BindingKey? = nil, record: [BindingKey] = [], send: BindingKey? = nil, session: Bool = false
+    snap: BindingKey? = nil, record: [BindingKey] = [], send: BindingKey? = nil, session: Bool = false,
+    changing: Bool = false
   ) -> [BindingKey] {
     var chords = [BindingKey]()
     func add(_ chord: BindingKey) {
@@ -105,7 +106,8 @@ public enum SecureInputChords {
       if chord.key != nil, chord.mods & 16 == 0, !chords.contains(chord) { chords.append(chord) }
     }
     for action in Action.allCases {
-      guard action.available(in: phase), let chord = bindings[action],
+      guard action.available(in: phase) || (changing && action == .cancel),
+        let chord = bindings[action],
         chord.isAllowed(for: action)
       else { continue }
       // A held key needs its release, which a registered chord does not report here.
@@ -121,8 +123,8 @@ public enum SecureInputChords {
     record.forEach(add)
     if let send { add(send) }
     if session { SessionShortcut.all.forEach(add) }
+    if phase != .idle || changing { add(.escape) }
     if phase != .idle {
-      add(.escape)
       if holding, let start = bindings[.toggle] { add(.init(start.mods, BindingKey.escape.key)) }
       if let agent { add(.init(agent.mods, BindingKey.escape.key)) }
     }
@@ -143,9 +145,13 @@ public struct ShortcutRouter {
   private var held = Set<Int>()
   private var swallowed = Set<Int>()
   public mutating func handle(
-    _ e: KeyEvent, time: Double, phase: Phase, bindings: [Action: BindingKey]
+    _ e: KeyEvent, time: Double, phase: Phase, bindings: [Action: BindingKey],
+    changing: Bool = false
   ) -> (Action?, Bool) {
-    func available(_ action: Action) -> Bool { action.available(in: phase) }
+    // A change to the words on the result card can be cancelled though nothing is recording.
+    func available(_ action: Action) -> Bool {
+      action.available(in: phase) || (changing && action == .cancel)
+    }
     switch e {
     case .flags(let mods):
       if mods != 0 {
