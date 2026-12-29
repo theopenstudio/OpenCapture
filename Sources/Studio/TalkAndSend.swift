@@ -46,6 +46,26 @@ extension Studio {
       self.save()
     }
   }
+  /// The next press of a mouse button that is not left or right becomes Talk and send's.
+  func learnSendButton() {
+    guard keysReady, phase == .idle else {
+      message = "Enable Accessibility and keyboard access before recording a shortcut."
+      return
+    }
+    stopLearning()
+    buttonLearning = true
+    keys.learnButton = { [weak self] button in
+      guard let self else { return }
+      self.buttonLearning = false
+      self.setSendButton(button)
+    }
+  }
+  func setSendButton(_ button: MouseButton?) {
+    stopLearning()
+    library.preferences.sendButton = button
+    updateAgentKey()
+    save()
+  }
   /// Starts a hands-free take, or finishes the one that runs, however it was started.
   func talkAndSend() {
     if cancelling { return draftAndBegin(locked: true) }

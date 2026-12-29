@@ -342,7 +342,16 @@ final class Keys {
   /// The Talk and send keys came up. `held` is nil when the release was never seen, and
   /// `started` says whether that press began a take.
   var onSendUp: (_ held: Double?, _ started: Bool) -> Void = { _, _ in }
-  private var sendDown: (chord: BindingKey, began: Double, started: Bool)?
+  /// `chord` is nil while the mouse button is what is held.
+  private var sendDown: (chord: BindingKey?, began: Double, started: Bool)?
+  var sendButton: MouseButton?
+  var learnButton: ((MouseButton) -> Void)?
+  /// The button whose press was ours, so its drag and release are too.
+  private var takenButton: Int?
+  var isButtonDown: (Int) -> Bool = {
+    CGMouseButton(rawValue: UInt32($0)).map { CGEventSource.buttonState(.combinedSessionState, button: $0) }
+      ?? false
+  }
   private var snapHeld: Int?
   private var pressKeys: [BindingKey] {
     [snapKey, recordKey, recordFaceKey, sendKey, previewKey].compactMap { $0 }
@@ -375,7 +384,7 @@ final class Keys {
     stop()
     let kinds: [CGEventType] = [
       .flagsChanged, .keyDown, .keyUp, .leftMouseDown, .rightMouseDown, .otherMouseDown,
-      .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .scrollWheel,
+      .otherMouseUp, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .scrollWheel,
     ]
     let mask = kinds.reduce(UInt64(0)) { $0 | 1 << $1.rawValue }
     let callback: CGEventTapCallBack = { _, type, event, ref in
@@ -391,6 +400,18 @@ final class Keys {
         DispatchQueue.main.async { [weak keys] in keys?.releaseHeldTake() }
         if let p = keys.port { CGEvent.tapEnable(tap: p, enable: true) }
         return Unmanaged.passUnretained(event)
+      }
+      if [.otherMouseDown, .otherMouseDragged, .otherMouseUp].contains(type) {
+        let button = MouseButton(
+          Int(event.getIntegerValueField(.mouseEventButtonNumber)),
+          software: event.getIntegerValueField(.eventSourceUnixProcessID) != 0)
+        let ours =
+          type == .otherMouseDown
+          ? keys.mouseDown(button, at: keys.now())
+          : keys.mouse(button, up: type == .otherMouseUp, at: keys.now())
+        if ours { return nil }
+        // A release nobody took is not a click for the shortcuts.
+        if type == .otherMouseUp { return Unmanaged.passUnretained(event) }
       }
       let mods = BindingKey.flags(event.flags)
       if type == .flagsChanged, let report = keys.onModifiers {
@@ -453,11 +474,55 @@ final class Keys {
   }
   /// The release may have been missed. The take is finished then, never left running unseen.
   func checkSendHold() {
-    guard let down = sendDown, let key = down.chord.key else { return }
-    if isKeyDown(key) {
-      snapHeld = key
-    } else {
-      releaseSend(at: nil)
+    guard let down = sendDown else { return }
+    if let key = down.chord?.key {
+      if isKeyDown(key) {
+        snapHeld = key
+        return
+      }
+    } else if let number = takenButton, isButtonDown(number) {
+      return
+    }
+    takenButton = nil
+    releaseSend(at: nil)
+  }
+  /// True means the press was ours and the app under the pointer must not get it.
+  func mouseDown(_ button: MouseButton, at time: Double) -> Bool {
+    if let learn = learnButton {
+      guard button.number >= 2 else { return false }
+      takenButton = button.number
+      endLearn()
+      DispatchQueue.main.async { learn(button) }
+      return true
+    }
+    guard learn == nil, button == sendButton else { return false }
+    takenButton = button.number
+    passBy(.pointer)
+    pressSend(nil, at: time)
+    return true
+  }
+  /// The rest of a press that was ours: dragging and letting go.
+  func mouse(_ button: MouseButton, up: Bool, at time: Double) -> Bool {
+    guard takenButton == button.number else { return false }
+    if up {
+      takenButton = nil
+      if let down = sendDown, down.chord == nil { releaseSend(at: time) }
+    }
+    return true
+  }
+  /// Keys or a button that began a hold on the way give way to Talk and send. Otherwise it
+  /// finishes the take that is running.
+  private func pressSend(_ chord: BindingKey?, at time: Double) {
+    let agent = agentTake()
+    let abandon =
+      phase() != .idle && !locked() && (agent || usesHold)
+      && now() - (agent ? agentStarted : holdStarted) < 1
+    sendDown = (chord, time, phase() == .idle || abandon)
+    hold.spend()
+    agentHold.spend()
+    DispatchQueue.main.async {
+      if abandon { if agent { self.onAgentInterrupted() } else { self.onHoldInterrupted() } }
+      self.onSend()
     }
   }
   private func releaseSend(at time: Double?) {
@@ -518,7 +583,7 @@ final class Keys {
   }
   private func routeSnap(_ input: KeyEvent, at time: Double) -> Bool {
     // Letting go of the key, or of any of its modifiers, lets go of Talk and send.
-    if let chord = sendDown?.chord {
+    if let chord = sendDown?.chord ?? nil {
       switch input {
       case .up(let key) where key == chord.key: releaseSend(at: time)
       case .flags(let mods) where mods & chord.mods != chord.mods: releaseSend(at: time)
@@ -572,19 +637,7 @@ final class Keys {
         return true
       }
       if chord == sendKey {
-        // Keys that began a hold on the way to this chord give way to it. Otherwise it
-        // finishes the take that is running.
-        let agent = agentTake()
-        let abandon =
-          phase() != .idle && !locked() && (agent || usesHold)
-          && now() - (agent ? agentStarted : holdStarted) < 1
-        sendDown = (chord, time, phase() == .idle || abandon)
-        hold.spend()
-        agentHold.spend()
-        DispatchQueue.main.async {
-          if abandon { if agent { self.onAgentInterrupted() } else { self.onHoldInterrupted() } }
-          press()
-        }
+        pressSend(chord, at: time)
         return true
       }
       guard phase() == .idle else {
@@ -692,7 +745,7 @@ final class Keys {
       guard let self, let key = chord.key else { return }
       _ = self.route(.down(key, chord.mods, false))
       // Talk and send and the record keys may be held, so they wait for their release.
-      if self.sendDown?.chord.key != key, self.recordHold.held?.key != key { _ = self.route(.up(key)) }
+      if self.sendDown?.chord?.key != key, self.recordHold.held?.key != key { _ = self.route(.up(key)) }
     }
     systemChords.onRelease = { [weak self] chord in
       guard let self, let key = chord.key, self.snapHeld == key else { return }
@@ -719,6 +772,7 @@ final class Keys {
     source = nil
     ignoreUp = nil
     snapHeld = nil
+    takenButton = nil
     releaseSend(at: nil)
     if recordHold.held != nil { onRecordHold(.finish) }
     recordHold = RecordHold()
@@ -731,6 +785,7 @@ final class Keys {
   }
   func endLearn() {
     learn = nil
+    learnButton = nil
     learnMods = 0
     pending?.cancel()
     hold = HoldShortcut()

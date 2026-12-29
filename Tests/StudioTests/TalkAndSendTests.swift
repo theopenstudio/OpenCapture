@@ -248,6 +248,55 @@ private final class Board: ClipboardSink {
     try await b.wait(2)
     #expect(b.log == ["send", "up lost true"])
   }
+  private let top = MouseButton(2, software: true)
+
+  @Test func aMouseButtonIsHeldOrClicked() async throws {
+    for (held, word) in [(0.1, "tap"), (0.9, "hold")] {
+      let (b, _) = holdBench()
+      b.keys.sendButton = top
+      #expect(b.keys.mouseDown(top, at: 10))
+      #expect(b.keys.mouse(top, up: false, at: 10.05))
+      #expect(b.keys.mouse(top, up: true, at: 10 + held))
+      try await b.wait(2)
+      #expect(b.log == ["send", "up \(word) true"])
+    }
+  }
+  @Test func otherButtonsAreLeftAlone() async throws {
+    let (b, _) = holdBench()
+    #expect(!b.keys.mouseDown(top, at: 1))
+    b.keys.sendButton = top
+    // The real wheel click has the same number but no software behind it.
+    for other in [MouseButton(2, software: false), MouseButton(3, software: true)] {
+      #expect(!b.keys.mouseDown(other, at: 1) && !b.keys.mouse(other, up: true, at: 2))
+    }
+    try await b.settle()
+    #expect(b.log.isEmpty)
+  }
+  @Test func aMissedButtonReleaseIsNoticed() async throws {
+    let (b, _) = holdBench()
+    b.keys.sendButton = top
+    #expect(b.keys.mouseDown(top, at: 1))
+    b.keys.isButtonDown = { _ in false }
+    b.keys.checkSendHold()
+    try await b.wait(2)
+    #expect(b.log == ["send", "up lost true"])
+  }
+  @Test func theButtonIsChosenByPressingIt() async throws {
+    let bench = SnapBench()
+    defer { bench.end() }
+    let s = bench.s, side = MouseButton(3, software: false)
+    var got: MouseButton?
+    s.keys.learnButton = { got = $0 }
+    // Left and right stay what they are.
+    #expect(!s.keys.mouseDown(MouseButton(0, software: false), at: 1))
+    #expect(s.keys.mouseDown(side, at: 1) && s.keys.mouse(side, up: true, at: 1.1))
+    for _ in 0..<300 where got == nil { try await Task.sleep(nanoseconds: 10_000_000) }
+    #expect(got == side && s.keys.learnButton == nil && side.label == "Mouse button 4")
+    s.setSendButton(side)
+    #expect(s.keys.sendButton == side && s.library.preferences.sendButton == side)
+    s.setSendButton(nil)
+    #expect(s.keys.sendButton == nil)
+  }
   @Test func itReachesTheAppDuringSecureInputLikeTheOtherShortcuts() {
     for phase in [Phase.idle, .recording] {
       let chords = SecureInputChords.needed(

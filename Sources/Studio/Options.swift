@@ -270,6 +270,17 @@ struct Options: View {
           if s.sendLearning { s.stopLearning() } else { s.learnSend() }
         }
       }
+      SettingRow("Talk and send button", "Click here, then press a mouse button. Not left or right") {
+        if preferences.sendButton != nil {
+          Button("Remove") { s.setSendButton(nil) }.buttonStyle(.quiet)
+            .accessibilityLabel("Remove the mouse button")
+        }
+        KeyButton(
+          name: "Talk and send button", keys: preferences.sendButton?.label, learning: s.buttonLearning
+        ) {
+          if s.buttonLearning { s.stopLearning() } else { s.learnSendButton() }
+        }
+      }
       SettingSwitch(
         "Press Return after pasting", "Only for Talk and send, and only once the words are in the box",
         isOn: saved({ $0.sendReturn ?? true }, { $0.sendReturn = $1 }))
@@ -295,6 +306,7 @@ struct Options: View {
           s.library.preferences.snapOff = nil
           s.library.preferences.sendBinding = nil
           s.library.preferences.sendReturn = nil
+          s.library.preferences.sendButton = nil
           s.updateAgentKey()
           s.save()
         }.buttonStyle(.quiet).accessibilityLabel("Restore default shortcuts")

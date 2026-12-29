@@ -88,6 +88,19 @@ public enum SendShortcut {
   }
 }
 
+/// A mouse button for Talk and send, besides its keys. Never the left or right one.
+public struct MouseButton: Codable, Equatable, Sendable {
+  /// As macOS counts them: 2 is the middle button.
+  public var number: Int
+  /// Mouse software posted it. That tells a remapped button from the real one of the same number.
+  public var software: Bool
+  public init(_ number: Int, software: Bool) {
+    self.number = number
+    self.software = software
+  }
+  public var label: String { number == 2 ? "Middle button" : "Mouse button \(number + 1)" }
+}
+
 /// The keys for pictures and videos during a hands-free Magic Capture. They are only ours while one
 /// runs, so other apps keep them the rest of the time.
 public enum SessionShortcut {
