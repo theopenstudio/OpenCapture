@@ -140,7 +140,7 @@ struct SearchPanel: View {
       HStack(spacing: 10) {
         Group {
           if let mode = finding.mode {
-            ModeIcon(mode: mode, size: 17)
+            ModeIcon(mode: mode, size: 17, square: true)
           } else {
             Image(systemName: finding.icon).font(.system(size: 13))
           }

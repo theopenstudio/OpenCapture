@@ -2,7 +2,7 @@
 
 ## 1.32.1
 
-- New icons for what you say and what you see. **Speech** is a face from the side, talking. **Screen** is an eye.
+- New icons for what you say and what you see. **Speech** is a face from the side, talking. **Screen** is two eyes.
 - Tooltips come almost at once, and at once when you move to the next control. They fade in briefly, or not at all with **Reduce Motion**.
 - Tooltips look like the widget, and show your own shortcuts as keys.
 

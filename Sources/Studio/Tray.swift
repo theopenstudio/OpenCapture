@@ -368,13 +368,14 @@ struct TrayView: View {
     } label: {
       HStack(spacing: 5) {
         ModeIcon(mode: mode, size: 13)
-        Text(mode.rawValue)
+        Text(mode.rawValue).fixedSize()
       }.foregroundStyle(paleInk).padding(.horizontal, 10).frame(height: 26)
         .background(paleFill, in: RoundedRectangle(cornerRadius: 7))
     }.tip(Tip(mode.rawValue, keys: keys)).accessibilityLabel(mode.rawValue)
   }
   private var footer: some View {
-    HStack(spacing: 12) {
+    // Close enough together that both names fit beside the icons.
+    HStack(spacing: 8) {
       HStack(spacing: 6) {
         start(.speech, s.keys.bindings[.toggle]?.label) { s.act(.toggle) }
         start(.snap, s.pressShortcuts[.record]?.label) { s.record() }

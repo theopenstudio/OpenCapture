@@ -7,6 +7,16 @@ enum CaptureMode: String, CaseIterable {
 struct ModeIcon: View {
   let mode: CaptureMode
   var size: CGFloat = 18
+  /// For places that have room for a square only: the eyes are made as wide as it, no wider.
+  var square = false
+  /// The eyes shut.
+  var closed = false
+  /// The eyes are wider than high, 28 by 20. The others are square.
+  var frame: CGSize {
+    guard mode == .snap else { return CGSize(width: size, height: size) }
+    let width = square ? size : size * 1.5
+    return CGSize(width: width, height: width * 20 / 28)
+  }
   var body: some View {
     ZStack {
       switch mode {
@@ -17,15 +27,22 @@ struct ModeIcon: View {
         Drawing(box: 20, draw: Self.pointer).stroke(style: line)
         Drawing(box: 20, draw: Self.sparkles).fill()
       case .snap:
-        Drawing(box: 20, draw: Self.lids).stroke(style: line)
-        // Even and odd, so the light in the iris is a hole and works on any background.
-        Drawing(box: 20, draw: Self.iris).fill(style: FillStyle(eoFill: true))
+        Drawing(box: 28, high: 20, draw: Self.brows).stroke(style: line)
+        if closed {
+          Drawing(box: 28, high: 20, draw: Self.shut).stroke(style: line)
+        } else {
+          Drawing(box: 28, high: 20, draw: Self.eyes).stroke(style: line)
+          Drawing(box: 28, high: 20, draw: Self.pupils).fill()
+        }
       }
-    }.frame(width: size, height: size).accessibilityHidden(true)
+    }.frame(width: frame.width, height: frame.height)
+      // The others keep their square, so a row of them stays level.
+      .frame(height: square ? size : nil).accessibilityHidden(true)
   }
   /// One line weight for all three: 1.5 in 20, never thinner than 1.3 points, so it stays readable.
   private var line: StrokeStyle {
-    StrokeStyle(lineWidth: max(1.3, size * 1.5 / 20), lineCap: .round, lineJoin: .round)
+    let high = mode == .snap ? frame.height : size
+    return StrokeStyle(lineWidth: max(1.3, high * 1.5 / 20), lineCap: .round, lineJoin: .round)
   }
   /// What you say: a face from the side, close up. Nose and upper lip, then lower lip and chin,
   /// with the mouth open between them and two sound waves leaving it.
@@ -46,17 +63,32 @@ struct ModeIcon: View {
         clockwise: false)
     }
   }
-  /// What you see: the almond of an eye from the front.
-  nonisolated private static func lids(_ p: inout Path) {
-    p.move(1.6, 10)
-    p.curve(5, 2.8, 15, 2.8, 18.4, 10)
-    p.curve(15, 17.2, 5, 17.2, 1.6, 10)
-    p.closeSubpath()
+  /// What you see: a face zoomed in on its eyes.
+  nonisolated private static func brows(_ p: inout Path) {
+    p.move(2.4, 5.4)
+    p.quad(6.8, 1.8, 11.6, 4.4)
+    p.move(25.6, 5.4)
+    p.quad(21.2, 1.8, 16.4, 4.4)
   }
-  /// The iris, round as a lens, with the light it catches.
-  nonisolated private static func iris(_ p: inout Path) {
-    p.addEllipse(in: CGRect(x: 6.4, y: 6.4, width: 7.2, height: 7.2))
-    p.addEllipse(in: CGRect(x: 10, y: 7.6, width: 2.4, height: 2.4))
+  nonisolated private static func eyes(_ p: inout Path) {
+    for x in [7.2, 20.8] as [CGFloat] {
+      let y: CGFloat = 11.8
+      p.move(x - 5.2, y)
+      p.curve(x - 2.808, y - 5.848, x + 2.808, y - 5.848, x + 5.2, y)
+      p.curve(x + 2.808, y + 5.848, x - 2.808, y + 5.848, x - 5.2, y)
+      p.closeSubpath()
+    }
+  }
+  nonisolated private static func pupils(_ p: inout Path) {
+    for x in [7.6, 21.2] as [CGFloat] {
+      p.addEllipse(in: CGRect(x: x - 2.1, y: 11.6 - 2.1, width: 4.2, height: 4.2))
+    }
+  }
+  nonisolated private static func shut(_ p: inout Path) {
+    p.move(2.5, 10.8)
+    p.quad(7.2, 14.75, 11.9, 10.8)
+    p.move(16.1, 10.8)
+    p.quad(20.8, 14.75, 25.5, 10.8)
   }
   nonisolated private static func pointer(_ p: inout Path) {
     p.move(7.6, 7.6)
@@ -116,16 +148,18 @@ struct TrayIcon: View {
       .accessibilityHidden(true)
   }
 }
-/// A path drawn in a square of `box` units, scaled to the space it gets.
+/// A path drawn in a box of `box` units wide, square unless `high` says otherwise, scaled to the
+/// space it gets.
 private struct Drawing: Shape {
   let box: CGFloat
+  var high: CGFloat? = nil
   let draw: @Sendable (inout Path) -> Void
   func path(in rect: CGRect) -> Path {
     var path = Path()
     draw(&path)
     return path.applying(
       CGAffineTransform(translationX: rect.minX, y: rect.minY)
-        .scaledBy(x: rect.width / box, y: rect.height / box))
+        .scaledBy(x: rect.width / box, y: rect.height / (high ?? box)))
   }
 }
 extension Path {
