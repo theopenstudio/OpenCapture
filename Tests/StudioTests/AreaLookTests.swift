@@ -76,7 +76,9 @@ import Testing
       if let glow = view as? GlowView { glow.layer?.render(in: context.cgContext) } else {
         let own = try bitmap(place.size)
         view.cacheDisplay(in: view.bounds, to: own)
-        own.draw(in: NSRect(origin: .zero, size: place.size))
+        own.draw(
+          in: NSRect(origin: .zero, size: place.size), from: .zero, operation: .sourceOver, fraction: 1,
+          respectFlipped: false, hints: nil)
       }
       context.cgContext.restoreGState()
     }

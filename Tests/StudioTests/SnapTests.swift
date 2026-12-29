@@ -60,6 +60,8 @@ import Testing
     while narrowWaits { try await Task.sleep(nanoseconds: 5_000_000) }
     if refusesToNarrow { throw Issue("No") }
     narrowed.append(target)
+    // The file before goes, as it does in a real one.
+    if let old = self.url { try? FileManager.default.removeItem(at: old) }
     (before, self.url) = (self.url, url)
   }
   var looks: (@MainActor (CGImage) -> Void)?
