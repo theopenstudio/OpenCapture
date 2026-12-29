@@ -64,7 +64,7 @@ extension Studio {
 
 /// Over the recording pill after captures were deleted. The strip may be gone with the last of them.
 struct UndoPill: View {
-  let s: Studio, said: String
+  let said: String, undo: () -> Void
   static let height: CGFloat = 32
   private static let side: CGFloat = 13, spacing: CGFloat = 10
   static func width(_ said: String) -> CGFloat {
@@ -77,7 +77,7 @@ struct UndoPill: View {
   var body: some View {
     HStack(spacing: Self.spacing) {
       Text(said).fontWeight(.medium).lineLimit(1).fixedSize()
-      Button { s.undoDelete() } label: {
+      Button(action: undo) {
         Text("Undo").fontWeight(.semibold).foregroundStyle(jade).fixedSize()
           .frame(height: Self.height).contentShape(Rectangle())
       }.buttonStyle(.plain)

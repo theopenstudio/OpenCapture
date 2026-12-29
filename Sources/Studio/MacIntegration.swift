@@ -353,6 +353,9 @@ final class Keys {
   var onPreview: () -> Void = {}
   /// A new recording still offers an area or a window. Any key means the whole screen, and does what
   /// it always does. Only Escape does nothing else then.
+  /// What was just saved is on offer to be deleted. Escape keeps it, and does nothing else.
+  var offersKeep: () -> Bool = { false }
+  var onKeep: () -> Void = {}
   var choosing: () -> Bool = { false }
   var onChoosing: () -> Void = {}
   private var choiceKey: Int?
@@ -804,6 +807,14 @@ final class Keys {
     case .down(let key, _, true): return key == choiceKey
     case .down(let key, let mods, false):
       choiceKey = nil
+      if learn == nil, offersKeep() {
+        let own = BindingKey(mods, key)
+        if own == .escape || own == bindings[.cancel] {
+          DispatchQueue.main.async { self.onKeep() }
+          choiceKey = key
+          return true
+        }
+      }
       guard learn == nil, choosing() else { return false }
       DispatchQueue.main.async { self.onChoosing() }
       // With the record keys still down, their modifiers are too.

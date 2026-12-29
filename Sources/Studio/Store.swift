@@ -357,6 +357,8 @@ enum Page: String, CaseIterable {
   var faceAsked: Bool?
   /// The camera has shown something for this video.
   @Published var faceCame = false
+  /// What the recording that just ended saved, while Delete is on offer. See KeptSpace.swift.
+  @Published var kept: KeptCaptures?
   /// What was deleted a moment ago. See CaptureDelete.swift.
   @Published var deleted: DeletedCaptures?
   /// The button in the recording bar, for the recording it was clicked in.
@@ -599,6 +601,8 @@ enum Page: String, CaseIterable {
     keys.onSend = { [weak self] in self?.talkAndSend() }
     keys.onSendUp = { [weak self] in self?.sendKeysUp(after: $0, started: $1) }
     keys.filming = { [weak self] in self?.snapState == .filming }
+    keys.offersKeep = { [weak self] in self.map { WidgetSize.shows($0) == .kept } ?? false }
+    keys.onKeep = { [weak self] in self?.keepAll() }
     keys.choosing = { [weak self] in self?.asksArea ?? false }
     keys.onChoosing = { [weak self] in self?.endArea() }
     keys.onPreview = { [weak self] in self?.togglePreview() }
@@ -1810,6 +1814,7 @@ enum Page: String, CaseIterable {
     }
     followSession()
     followDeleted()
+    followKept()
     followClearing()
     tickTour()
     if snapState == .filming, let snapStarted {

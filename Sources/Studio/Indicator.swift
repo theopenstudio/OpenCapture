@@ -222,7 +222,7 @@ struct Indicator: View {
       case .filming, .recording, .session:
         VStack(spacing: 6) {
           if s.trayShown { CaptureSpace(s: s).padding(.bottom, SpaceBox.apart - 6) }
-          if let gone = s.deleted { UndoPill(s: s, said: gone.said) }
+          if let gone = s.deleted { UndoPill(said: gone.said) { s.undoDelete() } }
           if let prompt = s.circlePrompt { SmallNote(text: prompt) }
           if let note = s.foldedNote { FaceNotePill(note: note, icon: "info.circle") }
           if s.snapState == .filming, let note = s.faceNote { FaceNotePill(note: note) }
@@ -244,6 +244,11 @@ struct Indicator: View {
           Text("Pasting").font(.system(size: 12, weight: .medium))
         }.padding(.bottom, 3)
       case .result: ResultCard(s: s)
+      case .kept:
+        VStack(spacing: 6) {
+          KeptSpace(s: s)
+          resting
+        }.padding(.bottom, 4)
       case .tossed: if s.receipt == Studio.archived { archived } else { tossed }
       case .drafted: drafted
       case .shelf: ShelfView(s: s)
