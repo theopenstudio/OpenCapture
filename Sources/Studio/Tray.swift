@@ -44,6 +44,7 @@ struct TrayView: View {
   let close: (Bool) -> Void
   /// Off only for pictures of the view, which cannot draw a scroll view.
   var scrolls = true
+  var addOns: AddOns?
   /// Always starts off, so the tray opens on the last capture.
   @ViewState private var filter: CaptureFilter?
   @ViewState private var picked: String?
@@ -54,9 +55,11 @@ struct TrayView: View {
 
   init(
     s: Studio, usage: UsageMonitor, filter: CaptureFilter? = nil, picked: String? = nil,
-    showsDrafts: Bool = false, scrolls: Bool = true, close: @escaping (Bool) -> Void
+    showsDrafts: Bool = false, scrolls: Bool = true, addOns: AddOns? = nil,
+    close: @escaping (Bool) -> Void
   ) {
     (self.s, store, self.usage, self.scrolls, self.close) = (s, s.snaps, usage, scrolls, close)
+    self.addOns = addOns
     drafts = s.drafts
     prompts = s.prompts
     names = s.names
@@ -89,6 +92,7 @@ struct TrayView: View {
         content(list)
       }
       tossed
+      if let addOns { AddOnRows(addOns: addOns, leave: leave) }
       Divider()
       footer
       UsageMeterView(monitor: usage).frame(maxWidth: .infinity)

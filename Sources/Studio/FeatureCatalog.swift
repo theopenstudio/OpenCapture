@@ -322,7 +322,7 @@ enum FeatureCatalog {
         "A picture or video key pressed while your last words are still being written runs as soon as they are done.",
       ],
       intents: ["double tap", "quick picture", "screenshot while talking", "camera button", "shift twice"],
-      since: "1.35.0", icon: .symbol("camera"), destination: .settings, section: "Highlight"),
+      since: "1.37.0", icon: .symbol("camera"), destination: .settings, section: "Highlight"),
     Feature(
       slug: "snap-during-video", topic: .snap, title: "Take a picture while you record",
       summary:

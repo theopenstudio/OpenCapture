@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.35.0
+## 1.37.0
 
 - Tap the highlight key twice during any recording, held, hands-free or a video, to take a picture of the display under the pointer. In a dictation it joins your words. A capital letter, ⇧click or ⇧ with an arrow never takes one.
 - The camera button is in the pill during a dictation too, and the tip at the pointer now reads **⇧ highlight · ⇧⇧ picture**.
@@ -13,6 +13,10 @@
 - Videos you made in the tour are not pasted into another app, also when they finish after it.
 - Cleanup is used more often. It used to be thrown away when it wrote "five" as 5 or 1000 as 1,000, put quotes around a name, or wrote "I don't, I don't" once.
 - Cleanup can no longer turn "I cannot do it" into "I can do it", or "there is no reason" into "there is a reason". The words you said are used instead.
+
+## 1.36.0
+
+- Add-ons: a place for local add-on apps. One signed with the same certificate as OpenCapture gets a row in the menu bar list. None is included.
 
 ## 1.33.0
 

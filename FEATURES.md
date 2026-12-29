@@ -350,7 +350,7 @@ While you record anything, tap ⇧ twice quickly. A picture of the display under
 - Holding ⇧ still highlights.
 - A picture or video key pressed while your last words are still being written runs as soon as they are done.
 
-*New in 1.35.0*
+*New in 1.37.0*
 
 <a id="snap-during-video"></a>
 ### Take a picture while you record

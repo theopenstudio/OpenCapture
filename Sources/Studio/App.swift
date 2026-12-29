@@ -8,6 +8,7 @@ import SwiftUI
 {
   let studio: Studio
   let usage = UsageMonitor()
+  private(set) lazy var addOns = AddOns(root: studio.root)
   init(studio: Studio) {
     self.studio = studio
     super.init()
@@ -166,7 +167,9 @@ import SwiftUI
     popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     popover.appearance = NSAppearance(named: .darkAqua)
     popover.delegate = self
-    let view = TrayView(s: studio, usage: usage) { [weak self] back in self?.closeTray(back: back) }
+    let view = TrayView(s: studio, usage: usage, addOns: addOns) { [weak self] back in
+      self?.closeTray(back: back)
+    }
       .fixedSize()
       .onGeometryChange(for: CGSize.self) { $0.size } action: { [weak popover] size in
         popover?.contentSize = size
@@ -348,6 +351,7 @@ import SwiftUI
       activate: { NSApp.activate(ignoringOtherApps: true) })
     studio.startSetup(returning: returning)
     studio.beginUpdates()
+    Task { await addOns.start() }
     item.isVisible = studio.showsMenuIcon
     presentHUD(true)
     NotificationCenter.default.addObserver(
@@ -504,6 +508,7 @@ import SwiftUI
     studio.stopLearning()
   }
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    addOns.stop()
     Task {
       await studio.shutdown()
       await studio.updates.finish()

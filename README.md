@@ -363,6 +363,16 @@ Only optional model downloads need internet access after installation. The app v
 - In **Settings → Profiles**, enable **Apply formatting by destination app**, click **Choose application…**, pick a style and click **Save**. You can use different styles for email, messaging, code, notes and AI prompts.
 - To change the app itself, open the Swift package in Xcode or your preferred editor. The [command parser and cleanup prompts](Sources/DictationCore/Formatting.swift) are a starting point for changes with your AI coding assistant.
 
+## Add-ons
+
+An add-on is a separate app that OpenCapture starts and lists in the menu bar. None is included.
+
+- Put `<Name>.app` in `~/Library/Application Support/Stilltype/AddOns/`.
+- Its `Info.plist` needs `CFBundleName`, `CFBundleExecutable` and `OpenCaptureAddOn` set to the number `1`. `OpenCaptureAddOnSymbol` (an SF Symbol name) and `OpenCaptureAddOnDetail` (a short line) are optional.
+- It is started only if its signature is valid and made with the same certificate as OpenCapture's. A build with no certificate starts none.
+- It is an app of its own to macOS, with its own permissions. It cannot use OpenCapture's, and OpenCapture passes it no audio, transcripts, history or captures.
+- It gets `--add-on` and OpenCapture's process ID, plus `--open` when a click starts it, and should quit when that process ends. **Open** sends a running one the reopen event. Quitting OpenCapture asks it to quit.
+
 ## Updates
 
 **Coming from OpenSpeech:** quit OpenSpeech, move **OpenCapture.app** to **Applications** and delete **OpenSpeech.app**. It is the same app to macOS, so permissions stay, and it reads the same settings, history and captures. The folders on your Mac keep their old names, so nothing has to move and links you gave an agent go on working. `Scripts/install.py` does all of this for you once OpenSpeech is closed.
