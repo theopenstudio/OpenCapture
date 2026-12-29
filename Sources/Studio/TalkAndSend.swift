@@ -75,14 +75,13 @@ extension Studio {
       recordingLocked = true
       begin()
     case .recording, .paused:
-      // A Magic Capture has its own endings, and its prompt is never sent for you.
-      guard !agentTake else { return }
       finishAndSend()
     case .transcribing, .cleaning: break
     }
   }
   private func finishAndSend(press: Bool = true) {
-    let wanted = press && (library.preferences.sendReturn ?? true)
+    // A prompt with pictures is pasted, and never sent for you.
+    let wanted = press && !hasCaptures && (library.preferences.sendReturn ?? true)
     finish(returnTo: wanted ? destinationProvider() : nil)
   }
   /// Letting go sooner than this is a tap.
@@ -95,7 +94,7 @@ extension Studio {
     guard started, held.map({ $0 >= Self.sendTap }) ?? true else { return }
     // Let go while an earlier paste was still going: nothing should start afterwards.
     if phase == .idle { afterPaste = nil }
-    guard phase == .recording || phase == .paused, !agentTake, !cancelling else { return }
+    guard phase == .recording || phase == .paused, !cancelling else { return }
     finishAndSend(press: held != nil)
   }
   /// Called once the words are in. Waits for the shortcut's keys to be up first.

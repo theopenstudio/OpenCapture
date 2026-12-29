@@ -315,6 +315,11 @@ final class Keys {
   var agentKey: BindingKey? { didSet { if agentKey != oldValue { resetAgent() } } }
   var agentTake: () -> Bool = { false }
   var onAgentHold: (HoldEffect) -> Void = { _ in }
+  /// Highlights while it is held during a recording. It is only watched, never taken.
+  var highlightKey: BindingKey? { didSet { if highlightKey != oldValue { resetHighlight() } } }
+  var onHighlight: () -> Void = {}
+  private var highlightHold = HighlightHold()
+  var highlighting: Bool { highlightHold.isOn }
   /// Another key followed the agent keys at once, so they belonged to another app.
   var onAgentInterrupted: () -> Void = {}
   /// The dictation keys turned out to be the start of the Snap shortcut.
@@ -394,6 +399,7 @@ final class Keys {
         keys.hold = HoldShortcut()
         keys.pending?.cancel()
         keys.resetAgent()
+        keys.resetHighlight()
         keys.snapHeld = nil
         keys.checkSendHold()
         keys.checkRecordHold()
@@ -446,7 +452,8 @@ final class Keys {
       case .keyUp: input = .up(code)
       default: input = .pointer
       }
-      return keys.route(input, at: keys.time(of: event, code)) ? nil : Unmanaged.passUnretained(event)
+      let ours = keys.route(input, at: keys.time(of: event, code), scroll: type == .scrollWheel)
+      return ours ? nil : Unmanaged.passUnretained(event)
     }
     guard
       let tap = CGEvent.tapCreate(
@@ -541,6 +548,22 @@ final class Keys {
       input, at: time, cancel: bindings[.cancel] ?? .escape)
     if let effect { DispatchQueue.main.async { self.onRecordHold(effect) } }
     return ours
+  }
+  /// The highlight key may join the dictation keys while they are held.
+  private var beside: Int { highlightKey?.mods ?? 0 }
+  /// Follows the highlight key next to all shortcuts. Moving over a page while it is held is fine,
+  /// so a scroll does not count as a click.
+  private func watchHighlight(_ input: KeyEvent, ours: Bool) {
+    var keeps = false
+    if ours, case .down(let key, _, _) = input { keeps = key == bindings[.lock]?.key }
+    let now = phase(), start = bindings[.toggle]?.mods ?? 0
+    let changed = highlightHold.handle(
+      input, key: highlightKey, beside: start,
+      recording: now == .recording || now == .paused || filming(), keeps: keeps)
+    if changed != nil { DispatchQueue.main.async { self.onHighlight() } }
+  }
+  private func resetHighlight() {
+    if highlightHold.reset() { DispatchQueue.main.async { self.onHighlight() } }
   }
   private func resetAgent() {
     agentPending?.cancel()
@@ -665,7 +688,7 @@ final class Keys {
         if usesHold, let start = bindings[.toggle], let lock = bindings[.lock] {
           _ = hold.handle(
             .flags(0), phase: phase(forAgent: false), locked: false, start: start, lock: lock,
-            cancel: bindings[.cancel] ?? .escape)
+            cancel: bindings[.cancel] ?? .escape, beside: beside)
         }
         if let agentKey {
           _ = agentHold.handle(
@@ -684,7 +707,7 @@ final class Keys {
     if usesHold, let start = bindings[.toggle], let lock = bindings[.lock],
       hold.handle(
         input, phase: phase(forAgent: false), locked: !agentTake() && locked(), start: start,
-        lock: lock, cancel: escape
+        lock: lock, cancel: escape, beside: beside
       ).0 == .disarm
     {
       pending?.cancel()
@@ -700,7 +723,12 @@ final class Keys {
     _ = router.handle(input, time: now(), phase: phase(), bindings: [:])
   }
   /// Applies one keyboard event to the shortcuts. True means it was ours to swallow.
-  func route(_ input: KeyEvent, at time: Double? = nil) -> Bool {
+  func route(_ input: KeyEvent, at time: Double? = nil, scroll: Bool = false) -> Bool {
+    let ours = passOn(input, at: time)
+    if !scroll { watchHighlight(input, ours: ours) }
+    return ours
+  }
+  private func passOn(_ input: KeyEvent, at time: Double?) -> Bool {
     if case .flags(let mods) = input { reported = mods }
     if routeSnap(input, at: time ?? now()) { return true }
     var regular = bindings
@@ -709,7 +737,7 @@ final class Keys {
     {
       let (effect, consumed) = hold.handle(
         input, phase: phase(forAgent: false), locked: !agentTake() && locked(), start: start,
-        lock: lock, cancel: cancel)
+        lock: lock, cancel: cancel, beside: beside)
       if let effect {
         pending?.cancel()
         if effect == .arm {
@@ -781,6 +809,7 @@ final class Keys {
     router = ShortcutRouter()
     hold = HoldShortcut()
     resetAgent()
+    resetHighlight()
     releaseHeldTake()
   }
   func endLearn() {
@@ -791,6 +820,7 @@ final class Keys {
     hold = HoldShortcut()
     router = ShortcutRouter()
     resetAgent()
+    resetHighlight()
   }
 }
 

@@ -69,17 +69,16 @@ public struct HighlightNote {
   public private(set) var shows = false
   public init() {}
   public mutating func see(_ point: CGPoint, at time: Double, wanted: Bool) -> Bool {
-    guard wanted, let from else {
+    guard wanted, var start = from else {
       self = HighlightNote()
       if wanted { (from, last, moved) = (point, point, time) }
       return false
     }
-    var from = from
     // It counts as a new move from where the pointer rested.
-    if time - moved >= Self.rest { (shows, from) = (false, last) }
+    if time - moved >= Self.rest { (shows, start) = (false, last) }
     if hypot(point.x - last.x, point.y - last.y) >= Self.still { (last, moved) = (point, time) }
-    if hypot(point.x - from.x, point.y - from.y) >= Self.far { shows = true }
-    self.from = from
+    if hypot(point.x - start.x, point.y - start.y) >= Self.far { shows = true }
+    from = start
     return shows
   }
   /// Just below the pointer, or above it at the foot of the display. Always whole on the display.

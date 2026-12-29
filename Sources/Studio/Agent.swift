@@ -167,18 +167,40 @@ enum ScreenPicture {
   }
 }
 
-/// Follows the pointer while an agent take records. Clicks pass straight through.
+/// Follows the pointer while highlighting. Clicks pass straight through.
 @MainActor final class PointerTrail {
   /// Over the working space the pointer is choosing something, not circling it.
   var isOurs: (CGPoint) -> Bool = { _ in false }
   /// Returns the number to show, or nil when no picture could be taken.
   var onCircle: (LoopFinder.Loop, NSScreen) -> Int? = { _, _ in nil }
+  /// In a video a closed circle has no number, because it belongs to no picture.
+  var numbered = true
+  enum Line { case gone, ready, drawn }
+  /// The windows it draws in have just opened.
+  var opened: () -> Void = {}
   private var finder = LoopFinder(), timer: Timer?, panels = [(NSScreen, NSPanel, CAShapeLayer)]()
   private static let green = NSColor(red: 0.20, green: 0.84, blue: 0.45, alpha: 1)
   var windows: [CGWindowID] { panels.map { CGWindowID($0.1.windowNumber) } }
-  func start() {
-    guard timer == nil else { return }
+  func show(_ line: Line) {
+    guard line != .gone else { return stop() }
+    if panels.isEmpty {
+      open()
+      opened()
+    }
+    guard (line == .drawn) != (timer != nil) else { return }
     finder = LoopFinder()
+    guard line == .drawn else {
+      timer?.invalidate()
+      timer = nil
+      return draw([])
+    }
+    let next = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+      MainActor.assumeIsolated { self?.follow() }
+    }
+    RunLoop.main.add(next, forMode: .common)
+    timer = next
+  }
+  private func open() {
     panels = NSScreen.screens.map { screen in
       let panel = NSPanel(
         contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel],
@@ -200,11 +222,6 @@ enum ScreenPicture {
       panel.orderFrontRegardless()
       return (screen, panel, line)
     }
-    let next = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
-      MainActor.assumeIsolated { self?.follow() }
-    }
-    RunLoop.main.add(next, forMode: .common)
-    timer = next
   }
   func stop() {
     timer?.invalidate()
@@ -235,7 +252,8 @@ enum ScreenPicture {
     guard let loop else { return }
     let center = CGPoint(x: loop.bounds.midX, y: loop.bounds.midY)
     guard let (screen, panel, _) = panels.first(where: { $0.0.frame.contains(center) }) else { return }
-    if let number = onCircle(loop, screen) { show(loop, number, panel, screen) }
+    guard numbered else { return ring(loop, nil, panel, screen) }
+    if let number = onCircle(loop, screen) { ring(loop, number, panel, screen) }
   }
   private static func path(_ points: [CGPoint], _ origin: CGPoint) -> CGPath {
     let path = CGMutablePath()
@@ -264,12 +282,14 @@ enum ScreenPicture {
       y: min(max(spot.y, screen.minY + edge), screen.maxY - edge))
   }
   static let badgeSize: CGFloat = 26
-  /// The closed line with its number.
-  static func ring(_ loop: LoopFinder.Loop, _ number: Int, in screen: CGRect, scale: CGFloat) -> CALayer {
+  /// The closed line, with its number if it has one.
+  static func ring(_ loop: LoopFinder.Loop, _ number: Int?, in screen: CGRect, scale: CGFloat) -> CALayer {
     let holder = CALayer(), ring = line(scale: scale)
     let path = path(loop.points, screen.origin).mutableCopy()!
     path.closeSubpath()
     ring.path = path
+    holder.addSublayer(ring)
+    guard let number else { return holder }
     let font = NSFont.monospacedDigitSystemFont(ofSize: 16, weight: .bold)
     let label = NSAttributedString(
       string: "\(number)", attributes: [.font: font, .foregroundColor: NSColor.black])
@@ -285,11 +305,10 @@ enum ScreenPicture {
     text.contentsScale = scale
     text.frame = CGRect(x: 0, y: (badgeSize - ceil(size.height)) / 2, width: width, height: ceil(size.height))
     badge.addSublayer(text)
-    holder.addSublayer(ring)
     holder.addSublayer(badge)
     return holder
   }
-  private func show(_ loop: LoopFinder.Loop, _ number: Int, _ panel: NSPanel, _ screen: NSScreen) {
+  private func ring(_ loop: LoopFinder.Loop, _ number: Int?, _ panel: NSPanel, _ screen: NSScreen) {
     let holder = Self.ring(loop, number, in: screen.frame, scale: screen.backingScaleFactor)
     panel.contentView?.layer?.addSublayer(holder)
     let fade = CABasicAnimation(keyPath: "opacity")
@@ -373,6 +392,7 @@ extension Studio {
   /// Snap stays clear of the agent keys, so the two always change together.
   func updateAgentKey() {
     keys.agentKey = agentShortcut
+    keys.highlightKey = highlightShortcut
     let presses = pressShortcuts
     keys.snapKey = presses[.snap]
     keys.recordKey = presses[.record]
@@ -427,7 +447,7 @@ extension Studio {
       }
       return
     }
-    let active = agentTake && (phase == .recording || phase == .paused)
+    let active = highlight.byAgent && (phase == .recording || phase == .paused)
     switch effect {
     case .start, .lock:
       if phase == .idle {
@@ -448,22 +468,23 @@ extension Studio {
   }
   /// The agent keys turned out to be the start of another app's shortcut.
   func abandonAgentTake() {
-    guard agentTake, phase == .recording, !recordingLocked, !cancelling else { return }
+    guard highlight.byAgent, phase == .recording, !recordingLocked, !cancelling else { return }
     discardSilently()
   }
   func followPointer() {
+    followHighlight()
     guard tracksPointer else { return }
-    if agentTake && phase == .recording && !cancelling && snapState != .picking {
-      trail.start()
-    } else {
-      trail.stop()
-    }
+    trail.numbered = phase != .idle
+    trail.show(pointerLine)
+    highlight.hint.follow(hintedKey)
   }
   /// Returns the picture's number, or nil when macOS does not allow pictures yet.
   func circled(_ loop: LoopFinder.Loop, screen: CGRect, display: CGDirectDisplayID, scale: CGFloat)
     -> Int?
   {
-    guard agentTake, phase == .recording else { return nil }
+    guard highlights, !takesNote, phase == .recording else { return nil }
+    // From here on it is a prompt, with everything that was said before.
+    defer { followHighlight() }
     guard screenAllowed() else {
       missedCircles = true
       return nil

@@ -1,7 +1,7 @@
 import AppKit
 import DictationCore
 
-/// One thing captured while a Magic Capture runs: a circle, a picture or a video.
+/// One thing captured while a recording that highlights runs: a circle, a picture or a video.
 struct Captured: Identifiable, Equatable {
   enum Kind: Equatable {
     case circle, area, window, screen
@@ -56,7 +56,7 @@ struct Captured: Identifiable, Equatable {
   }
 }
 
-/// A hands-free Magic Capture is a session: it keeps listening while you circle things, take
+/// A hands-free recording that highlights is a session: it keeps listening while you circle things, take
 /// pictures and record videos. Everything is saved the moment it is made, and becomes part of the
 /// prompt when the session ends.
 extension Studio {
@@ -85,6 +85,8 @@ extension Studio {
     guard agentTake else { return }
     if snapState == .picking { snapPicker?.cancel() }
     if snapState == .filming { finishSnap() }
+    // Nothing was circled or taken, so these are ordinary words.
+    if !hasCaptures { endAgentTake(keepingPictures: false) }
   }
   func followSession() {
     if filmNote != nil, uptime >= filmNoteUntil {

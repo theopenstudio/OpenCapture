@@ -300,6 +300,7 @@ import SwiftUI
       var windows = [self.hud.captureID].compactMap(\.self) + (self.cameraShelf?.windows ?? [])
       windows += self.demoBar?.windows ?? []
       windows += self.faceBubble?.windows ?? []
+      windows += self.studio.highlight.hint.windows
       if let tip = Tips.shared.window { windows.append(tip) }
       if let tray = self.tray?.contentViewController?.view.window?.captureID {
         windows.append(tray)
@@ -308,8 +309,17 @@ import SwiftUI
     }
     // Over the widget the pointer is choosing something, not circling it.
     studio.trail.isOurs = { [weak self] in
+      guard let self, self.hud.isVisible, self.hud.frame.contains($0) else { return false }
+      return self.studio.recordingLocked || self.studio.snapState == .filming
+    }
+    studio.highlight.hint.isOurs = { [weak self] in
       guard let hud = self?.hud, hud.isVisible else { return false }
-      return self?.studio.recordingLocked == true && hud.frame.contains($0)
+      return hud.frame.contains($0)
+    }
+    studio.trail.opened = { [weak film] in film?.windowsChanged() }
+    ScreenContent.line = { [weak studio] in
+      guard let studio, !studio.inSession else { return [] }
+      return Set(studio.trail.windows)
     }
     let returning = studio.defaults.bool(forKey: "hasOpenedStudio")
     studio.launch()

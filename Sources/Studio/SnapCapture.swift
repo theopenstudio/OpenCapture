@@ -12,13 +12,13 @@ import ScreenCaptureKit
   }
 
   /// For a video everything of OpenCapture is left out, also what opens later, such as the bubble
-  /// with your face. Only its ordinary windows stay in. `widget` keeps all of it in, for a demo.
+  /// with your face. Only its ordinary windows and the line stay in. `widget` keeps all of it in, for a demo.
   static func film(
     _ target: SnapTarget, hidden: [CGWindowID], face: Bool, widget: Bool, content known: ScreenContent
   ) async throws -> (SCContentFilter, SCStreamConfiguration) {
     if case .window = target { return try await source(target, hidden: hidden, video: true) }
     if widget { return try await source(target, hidden: hidden, video: true) }
-    let showing = ScreenContent.ordinary.subtracting(hidden)
+    let showing = ScreenContent.filmed.subtracting(hidden)
     let content = try await known.content(for: target.screen)
     guard let us = content.applications.first(where: { $0.processID == getpid() }) else {
       // Without a window of ours on screen there is nothing to leave out, but a bubble may come.
@@ -115,16 +115,16 @@ import ScreenCaptureKit
     guard let take, take.writesItself else { throw Issue("This recording stays on its display.") }
     try await point(take, at: .screen(screen), hidden: hidden)
   }
-  /// Our window was opened while a display is filmed. It is shown like any other app's.
+  /// Our window, or the one with the line, was opened while a display is filmed. It is shown like any other app's.
   func windowsChanged() {
     guard let take, let showing, !showsWidget else { return }
     if case .window = showing.target { return }
-    guard !ScreenContent.ordinary.isSubset(of: showing.windows) else { return }
+    guard !ScreenContent.filmed.isSubset(of: showing.windows) else { return }
     Task { try? await point(take, at: showing.target, hidden: showing.hidden) }
   }
   /// The size of the video and everything else about it stay as they are.
   private func point(_ take: FilmTake, at target: SnapTarget, hidden: [CGWindowID]) async throws {
-    let windows = ScreenContent.ordinary
+    let windows = ScreenContent.filmed
     let (filter, _) = try await screenAnswer(within: 3) { [showsWidget] in
       try await SnapCapture.film(
         target, hidden: hidden, face: take.hasFace, widget: showsWidget, content: .shared)
@@ -187,7 +187,7 @@ import ScreenCaptureKit
         target, hidden: hidden, face: face != nil, widget: showsWidget, content: .shared)
     }
     timing.found = ProcessInfo.processInfo.systemUptime
-    let windows = ScreenContent.ordinary
+    let windows = ScreenContent.filmed
     options.minimumFrameInterval = CMTime(value: 1, timescale: 30)
     options.captureMicrophone = sound
     if sound, let id = microphone(), AVCaptureDevice(uniqueID: id) != nil {

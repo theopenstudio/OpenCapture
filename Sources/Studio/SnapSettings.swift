@@ -28,6 +28,9 @@ extension Studio {
     if let own = chosenSendKeys, !SnapShortcut.isFree(own, bindings, agent: agent) {
       return "\(chord.label) overlaps \(Self.sendTitle)'s \(own.label). Choose different keys."
     }
+    if let own = chosenHighlightKey, !HighlightShortcut.isFree(own, bindings) {
+      return "\(chord.label) overlaps \(own.label), which highlights. Choose different keys."
+    }
     return nil
   }
   /// What to say when one of these had keys before and now has none.

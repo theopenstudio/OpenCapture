@@ -20,6 +20,9 @@ struct Preferences: Codable {
   /// Chosen agent keys. Nil uses the first standard pair that is free.
   var agentBinding: BindingKey?
   var agentOff: Bool?
+  /// Highlights while it is held. Nil is ⌃, or what is free. The note about it is on when nil.
+  var highlightBinding: BindingKey?
+  var highlightHint: Bool?
   /// Nil means the standard choice, so older libraries keep opening.
   var magicPaste: Bool?
   var snapBinding: BindingKey?
@@ -132,6 +135,7 @@ enum Page: String, CaseIterable {
   @Published var unsaved = Set<String>()
   @Published var learning: Action?
   @Published var learningAgent = false
+  @Published var learningHighlight = false
   @Published var learningPress: PressShortcut?
   @Published var sendLearning = false
   @Published var buttonLearning = false
@@ -142,6 +146,7 @@ enum Page: String, CaseIterable {
   /// Highlighting: kept on with the circle beside the pill, or on while its key is held.
   @Published var highlightOn = false
   @Published var highlightHeld = false
+  let highlight = Highlighter()
   @Published var circles = 0
   // A hands-free Magic Capture with pictures and videos. See Session.swift.
   @Published var captured = [Captured]()
@@ -203,6 +208,7 @@ enum Page: String, CaseIterable {
       guard snapState != oldValue else { return }
       onMenu()
       syncFace()
+      followPointer()
     }
   }
   @Published var snapSeconds = 0
@@ -234,7 +240,7 @@ enum Page: String, CaseIterable {
   @Published var noteCategory = "Idea"
   var noteListens = false, noteHasKeyboard: () -> Bool = { false }
   /// This take's words go into the note.
-  private var takesNote = false
+  private(set) var takesNote = false
   @Published var showsQuickSettings = false { didSet { if showsQuickSettings != oldValue { onHUD(true) } } }
   var snapPicker: SnapPicking?, snapFilm: SnapFilming?
   var snapPicture: (SnapTarget, [CGWindowID]) async throws -> CGImage = { _, _ in
@@ -458,7 +464,8 @@ enum Page: String, CaseIterable {
       return self.phase
     }
     keys.onAction = { [weak self] in self?.act($0) }
-    keys.agentTake = { [weak self] in self?.agentTake ?? false }
+    keys.agentTake = { [weak self] in self?.highlight.byAgent ?? false }
+    setUpHighlight()
     keys.onAgentHold = { [weak self] in self?.agentGesture($0) }
     keys.onAgentInterrupted = { [weak self] in self?.abandonAgentTake() }
     keys.onHoldInterrupted = { [weak self] in self?.abandonTake() }
@@ -683,11 +690,12 @@ enum Page: String, CaseIterable {
     }
   }
   func stopLearning() {
-    guard learning != nil || learningAgent || learningPress != nil || sendLearning || buttonLearning || keys.learn != nil
+    guard learning != nil || learningAgent || learningHighlight || learningPress != nil || sendLearning || buttonLearning || keys.learn != nil
     else { return }
     keys.endLearn()
     learning = nil
     learningAgent = false
+    learningHighlight = false
     learningPress = nil
     sendLearning = false
     buttonLearning = false
@@ -707,10 +715,10 @@ enum Page: String, CaseIterable {
     case .lock: act(.lock)
     case .finish:
       forgetWaiting(.speech)
-      if !agentTake, phase == .recording || phase == .paused { finish() }
+      if !highlight.byAgent, phase == .recording || phase == .paused { finish() }
     case .cancel:
       forgetWaiting(.speech)
-      if !agentTake, phase == .recording || phase == .paused { cancel() }
+      if !highlight.byAgent, phase == .recording || phase == .paused { cancel() }
     case .arm, .disarm: break
     }
   }
@@ -729,7 +737,7 @@ enum Page: String, CaseIterable {
   }
   /// The dictation keys turned out to be the start of the Snap shortcut.
   func abandonTake() {
-    guard !agentTake, phase == .recording, !recordingLocked, !cancelling else { return }
+    guard !highlight.byAgent, phase == .recording, !recordingLocked, !cancelling else { return }
     discardSilently()
   }
   func act(_ action: Action) {
@@ -816,7 +824,7 @@ enum Page: String, CaseIterable {
   /// Stops the take and asks what to do with it. Transcription starts at once and
   /// the model loads while the request is being typed.
   func transform() {
-    guard !agentTake, !cancelling, !asking, phase == .recording || phase == .paused else { return }
+    guard !hasCaptures, !cancelling, !asking, phase == .recording || phase == .paused else { return }
     guard let model = reshapeModel else {
       message = "Download a Gemma or Qwen model in Settings to use Transform."
       openFromWidget(.settings)
@@ -879,8 +887,7 @@ enum Page: String, CaseIterable {
     captureContext()
     let path = root.appendingPathComponent("Temporary/\(UUID().uuidString).wav")
     file = path
-    agentTake = agent
-    if agent { startSession() }
+    beginHighlight(agent: agent)
     // The recording takes over the widget. An older prompt stays folded afterwards.
     shelfOpen = false
     // Speaking somewhere else puts the feedback box away. Its words are kept.
@@ -1528,6 +1535,7 @@ enum Page: String, CaseIterable {
     timer?.invalidate()
     keys.stop()
     trail.stop()
+    highlight.hint.follow(nil)
     if !cancelling { draftReason = .leftOpen }
     saveDraft()
     await draftWork?.value
