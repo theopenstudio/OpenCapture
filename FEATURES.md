@@ -22,10 +22,10 @@ This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text th
 - [Write differently in each app](#app-profiles)
 - [Teach it names and terms](#dictionary)
 
-**Magic Capture**
+**Highlight**
 
+- [Circle things while you record](#circle-things)
 - [Show an AI what you mean](#magic-capture)
-- [Circle things while you talk](#circle-things)
 - [Take pictures and videos while you talk](#capture-session)
 - [Edit a prompt before you paste](#edit-prompt)
 - [Get your last prompt back](#bring-back)
@@ -123,7 +123,7 @@ Hold ⌃⌥⌘D, speak, and let go. Or tap it, speak, and tap it again. Your wor
 
 Open **Settings → Shortcuts** and set **Activation** to **Tap to toggle**. Then tap ⌥⌘ to start and tap it again to finish.
 
-- **Hold to talk** is the usual setting. Magic Capture is always a hold.
+- **Hold to talk** is the usual setting.
 
 *Since 1.6 or earlier*
 
@@ -227,35 +227,41 @@ Open **Dictionary**. Type how you say it, then how it should be written, and cli
 
 *Since 1.6 or earlier*
 
-## Magic Capture
+## Highlight
+
+<a id="circle-things"></a>
+### Circle things while you record
+
+Record with ⌥⌘ or ⌥⌘2. While you do, hold ⌃ and draw a circle around something with the pointer. No clicking. Let go of ⌃ and the line is gone.
+
+- To keep it on, click the circle beside the widget. Green means it is on, and it stays on until you click it again.
+- A green line follows the pointer, so you see what you draw. Come back near the start and the circle closes by itself.
+- In a dictation each circle gets a number and becomes a picture next to the words you were saying. In a video of the screen the line is in the video. A video of one window cannot have it.
+- ⌃ types nothing and keeps its own job in the app you are in. Choose another key next to **Highlight** in **Settings → Shortcuts**.
+- A note under the pointer reminds you of the key while you record. Turn it off with **Show the key under the pointer** in **Settings → Highlight**.
+- Pictures need **Screen Recording**. Without it, your words are still kept.
+
+*New in 1.9.0*
 
 <a id="magic-capture"></a>
 ### Show an AI what you mean
 
-Click in the text box of an AI app. Hold ⌃⌥, talk, and circle things on screen with the pointer. Let go, and your words and pictures are pasted.
+Click in the text box of an AI app. Hold ⌥⌘ and talk. Hold ⌃ as well and circle what you mean. Let go, and your words and pictures are pasted.
 
 - It works in the Claude and ChatGPT apps, and in coding agents in a terminal.
-- Add Space to go hands-free, or click **Magic Capture** in the widget.
-- Turn off **Paste when I let go** in **Settings → Magic Capture** to check each prompt first.
-
-*New in 1.9.0*
-
-<a id="circle-things"></a>
-### Circle things while you talk
-
-Hold ⌃⌥ and draw a circle around something with the pointer. No clicking. Each circle gets a number and becomes a picture next to the words you were saying.
-
-- A green line follows the pointer, so you see what you draw. Come back near the start and the circle closes by itself.
-- Pictures need **Screen Recording**. Without it, your words are still kept.
-- Pictures are private to you on this Mac and are kept in the **Drive**. Old Magic Captures that are not pinned go to the Trash.
+- You can decide halfway. What you said before the first circle is in the prompt too.
+- Circle nothing and it is an ordinary dictation, also when highlighting was on.
+- Turn off **Paste when I let go** in **Settings → Highlight** to check each prompt first.
+- Each prompt is kept in the **Drive** as a Magic Capture, with its pictures. Old ones that are not pinned go to the Trash.
 
 *New in 1.9.0*
 
 <a id="capture-session"></a>
 ### Take pictures and videos while you talk
 
-Hold ⌃⌥, tap Space and let go. Keep talking. Press ⌃⇧A for an area, ⌃⇧W for the window under the pointer or ⌃⇧S for the whole screen. Add ⌘ for a video. When you finish, it is all one prompt.
+Click the circle beside the widget so it is green, then click **Speech** and keep talking. Press ⌃⇧A for an area, ⌃⇧W for the window under the pointer or ⌃⇧S for the whole screen. Add ⌘ for a video. When you finish, it is all one prompt.
 
+- In any hands-free dictation the same keys work from your first circle on.
 - Everything you capture is lined up above the recording pill. Rest the pointer on one to see it large.
 - Click to choose several, then **Paste**, **Copy** or drag them into any app. Recording goes on.
 - To finish a video, press its keys again or click the red time in the pill.
@@ -267,7 +273,7 @@ Hold ⌃⌥, tap Space and let go. Keep talking. Press ⌃⇧A for an area, ⌃�
 <a id="edit-prompt"></a>
 ### Edit a prompt before you paste
 
-While you record hands-free with Magic Capture, click the wand to finish and open the prompt above the Dock. Change the words or remove a picture. Then click a text box and press ⌃⌘V.
+After you circled something hands-free, click the wand to finish and open the prompt above the Dock. Change the words or remove a picture. Then click a text box and press ⌃⌘V.
 
 - It also opens by itself when there is no text box, when no words were heard, or when a circle has no picture.
 - Fold it away and it waits. The widget shows a small tray, and ⌃⌘V still pastes it.
@@ -294,6 +300,7 @@ Press ⇧⌘2. Drag an area, click a window, or press Return for the whole scree
 
 - Press Esc to give up.
 - The widget and the picker are never in the picture.
+- **Area or Window…** in the menu bar opens the same picker.
 - Snaps are ordinary files in **Recordings/Snaps** in your home folder, or in a folder you choose. Old ones that are not pinned go to the Trash.
 - It needs **Screen Recording** permission.
 
@@ -309,7 +316,8 @@ Hold ⌥⌘2 and the whole display under the pointer is recorded until you let g
 - ⌥⇧⌘2 works the same and adds your face, which joins as soon as the camera is ready. ⌥⌘2 is always without it, whatever **Show my face in videos** says.
 - Move the pointer to another display and rest it there, and the same video goes on with that display.
 - Either of the two finishes a video that runs, however it was started.
-- During a hands-free Magic Capture the video becomes part of it.
+- Or click **Screen** in the widget, the menu bar or on **Home**.
+- While you talk hands-free with highlighting on, the video becomes part of the prompt.
 - Change both under **Settings → Shortcuts**.
 
 *New in 1.23.0*
@@ -343,7 +351,7 @@ Your words are written down on this Mac just after a video is saved. They are on
 - **Copy words** copies the text. **With times and pointer** adds when you said each line, on which display your pointer was and where, for an agent that cannot watch the video.
 - Search in the Drive finds a video by what you said in it.
 - The words, the pointer and your clicks are kept with the video file and are gone when it is. Never which keys you pressed.
-- Words need **Record my voice in videos**. During a Magic Capture they are in the prompt already.
+- Words need **Record my voice in videos**. During a dictation they are in the prompt already.
 - Turn it off with **Keep what you pointed at and said** in **Settings → Screen Snap**.
 
 *New in 1.29.0*
@@ -446,7 +454,7 @@ Rest the pointer on the card of a new snap. It opens with **Copy** and icons for
 
 Click in a text box and press ⌃⌘V. The last thing you said is pasted again, in any app.
 
-- A Magic Capture prompt that is waiting is pasted first.
+- A prompt with pictures that is waiting is pasted first.
 - If you corrected the words in **History**, you get the corrected ones.
 - **Paste Back** is also in the menu bar.
 
@@ -475,7 +483,7 @@ Open **Drive** in the OpenCapture window. Everything you said, circled, snapped 
 - Rest the pointer on a card for **Copy**, **Pin** and more. The size at the top is everything together, and **Show in Finder** has it for each kind.
 - Everything stays on this Mac. Words are kept until you delete them.
 - Pictures, videos and Magic Captures that are not pinned go to the Trash after a while. Each card says how long it has.
-- Turn off **Keep Magic Captures in the Drive** in **Settings → Magic Capture** to delete their pictures after 24 hours.
+- Turn off **Keep Magic Captures in the Drive** in **Settings → Highlight** to delete their pictures after 24 hours.
 
 *New in 1.13.0*
 
@@ -588,7 +596,7 @@ Open **Settings → Words** and turn on **Keep the sound of dictations**. In **H
 Open the OpenCapture window. **Home** shows what needs you, what is happening now, what you just captured, and today by the hour.
 
 - **Needs you** holds permissions that are missing, drafts you can rescue, a prompt that waits to be pasted, and words worth adding to the dictionary.
-- Click **Speak**, **Magic Capture** or **Screen Snap** to start one. The keys next to them do the same from any app.
+- Click **Speech** or **Screen** to start. The keys next to them do the same from any app.
 - Click a capture under **Just captured** or **Today** to see it large.
 
 *New in 1.18.0*
@@ -606,9 +614,10 @@ In the OpenCapture window, press **⌘K** or click the search bar at the top. Ty
 <a id="widget"></a>
 ### Start anything from the widget
 
-Rest the pointer on the small bar above the Dock. It opens with **Speech**, **Magic Capture**, **Snap** and **Settings**. Click one to start.
+Rest the pointer on the small bar above the Dock. It opens with **Speech**, **Screen** and **Settings**, and the highlight circle beside them. Click one to start.
 
 - The name and shortcut of each icon show above it.
+- **Screen** records the display the pointer is on, right away. Click the checkmark or press ⌥⌘2 to finish.
 - Rest the pointer on any other button to read what it does.
 - It stays when you close the OpenCapture window. Right-click it to quit.
 
@@ -627,9 +636,10 @@ Open **Settings → Shortcuts**. Click the keys next to an action and press the 
 <a id="quick-settings"></a>
 ### Change settings from the widget
 
-Rest the pointer on the widget and click **Settings**. Change the three shortcuts, what is pasted by itself, the microphone and the camera. Click **All settings…** for the rest.
+Rest the pointer on the widget and click **Settings**. Change the shortcuts, what is pasted by itself, the microphone and the camera. Click **All settings…** for the rest.
 
-- Click the keys next to a mode, then press the new ones.
+- Click the keys next to a name, then press the new ones.
+- **Feedback** opens a box for an idea or a problem.
 
 *New in 1.10.0*
 
@@ -640,8 +650,8 @@ Open **Settings** and pick a part on the left, or type what you are looking for 
 
 - **General** shows the permissions OpenCapture needs. Click **Allow** next to one that is missing.
 - The window is dark. Choose **Light** or **Match Mac** next to **Appearance** in **General**.
-- **Words**, **Magic Capture** and **Screen Snap** each have their own part. All keys are together in **Shortcuts**.
-- **Screen Recording** is only for Magic Capture pictures, snaps and demos.
+- **Words**, **Highlight** and **Screen Snap** each have their own part. All keys are together in **Shortcuts**.
+- **Screen Recording** is only for what you circle, snaps, videos and demos.
 
 *Since 1.6 or earlier*
 
@@ -659,7 +669,7 @@ Open **Settings → Models**. Click **Download** next to a model, then **Select*
 <a id="setup"></a>
 ### Take the short tour again
 
-Open **Settings → General** and click **Show me how it works**. You can try speaking and Magic Capture right there.
+Open **Settings → General** and click **Show me how it works**. You can try speaking and circling right there.
 
 - Words you practice with are not pasted anywhere.
 
@@ -668,7 +678,7 @@ Open **Settings → General** and click **Show me how it works**. You can try sp
 <a id="feedback"></a>
 ### Leave an idea or a problem
 
-Rest the pointer on the widget and click the light bulb next to it. Type a note, or click **Speak** and say it. Press Return to save.
+Rest the pointer on the widget, click **Settings** and then **Feedback**, the one with the light bulb. Type a note, or click **Speak** and say it. Press Return to save.
 
 - If you close the box, your words are kept until OpenCapture quits.
 - The **Feedback** page lists every note. They stay on this Mac.

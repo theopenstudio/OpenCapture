@@ -2,13 +2,13 @@ import DictationCore
 import Foundation
 
 enum FeatureTopic: String, CaseIterable {
-  case speak = "Speak", magic = "Magic Capture", snap = "Screen Snap"
+  case speak = "Speak", magic = "Highlight", snap = "Screen Snap"
   case after = "After you capture", find = "Find it again", app = "OpenCapture"
 }
 enum FeatureIcon: Equatable { case symbol(String), mode(CaptureMode) }
 
 /// One thing OpenCapture can do, in the words people read. Shortcuts can be changed, so texts
-/// name them as `{dictate}`, `{lock}`, `{magic}`, `{snap}`, `{record}`, `{recordFace}`,
+/// name them as `{dictate}`, `{lock}`, `{highlight}`, `{snap}`, `{record}`, `{recordFace}`,
 /// `{preview}`, `{send}`, `{paste}` and `{cancel}`.
 struct Feature: Identifiable {
   /// Permanent. Links, demo files and the switches below use it.
@@ -78,7 +78,7 @@ enum FeatureCatalog {
       slug: "tap-to-toggle", topic: .speak, title: "Tap once instead of holding",
       summary:
         "Open **Settings → Shortcuts** and set **Activation** to **Tap to toggle**. Then tap {dictate} to start and tap it again to finish.",
-      highlights: ["**Hold to talk** is the usual setting. Magic Capture is always a hold."],
+      highlights: ["**Hold to talk** is the usual setting."],
       intents: ["toggle", "push to talk", "press once to record", "holding keys hurts"],
       since: first, icon: .symbol("hand.tap"), destination: .settings, section: "Shortcuts",
       inWindow: true),
@@ -190,34 +190,40 @@ enum FeatureCatalog {
       since: first, icon: .symbol("character.book.closed"), destination: .dictionary,
       inWindow: true),
 
-    // MARK: Magic Capture
+    // MARK: Highlight
+    Feature(
+      slug: "circle-things", topic: .magic, title: "Circle things while you record",
+      summary:
+        "Record with {dictate} or {record}. While you do, hold {highlight} and draw a circle around something with the pointer. No clicking. Let go of {highlight} and the line is gone.",
+      highlights: [
+        "To keep it on, click the circle beside the widget. Green means it is on, and it stays on until you click it again.",
+        "A green line follows the pointer, so you see what you draw. Come back near the start and the circle closes by itself.",
+        "In a dictation each circle gets a number and becomes a picture next to the words you were saying. In a video of the screen the line is in the video. A video of one window cannot have it.",
+        "{highlight} types nothing and keeps its own job in the app you are in. Choose another key next to **Highlight** in **Settings → Shortcuts**.",
+        "A note under the pointer reminds you of the key while you record. Turn it off with **Show the key under the pointer** in **Settings → Highlight**.",
+        "Pictures need **Screen Recording**. Without it, your words are still kept.",
+      ],
+      intents: ["circle", "draw on screen", "highlight something", "green line", "numbered pictures", "annotate a video"],
+      since: "1.9.0", icon: .symbol("lasso"), destination: .settings, section: "Highlight"),
     Feature(
       slug: "magic-capture", topic: .magic, title: "Show an AI what you mean",
       summary:
-        "Click in the text box of an AI app. Hold {magic}, talk, and circle things on screen with the pointer. Let go, and your words and pictures are pasted.",
+        "Click in the text box of an AI app. Hold {dictate} and talk. Hold {highlight} as well and circle what you mean. Let go, and your words and pictures are pasted.",
       highlights: [
         "It works in the Claude and ChatGPT apps, and in coding agents in a terminal.",
-        "Add Space to go hands-free, or click **Magic Capture** in the widget.",
-        "Turn off **Paste when I let go** in **Settings → Magic Capture** to check each prompt first.",
+        "You can decide halfway. What you said before the first circle is in the prompt too.",
+        "Circle nothing and it is an ordinary dictation, also when highlighting was on.",
+        "Turn off **Paste when I let go** in **Settings → Highlight** to check each prompt first.",
+        "Each prompt is kept in the **Drive** as a Magic Capture, with its pictures. Old ones that are not pinned go to the Trash.",
       ],
-      intents: ["prompt with pictures", "AI agent", "agent mode", "send a screenshot to an AI", "point at things"],
-      since: "1.9.0", icon: .mode(.magic), destination: .settings, section: "Magic Capture"),
-    Feature(
-      slug: "circle-things", topic: .magic, title: "Circle things while you talk",
-      summary:
-        "Hold {magic} and draw a circle around something with the pointer. No clicking. Each circle gets a number and becomes a picture next to the words you were saying.",
-      highlights: [
-        "A green line follows the pointer, so you see what you draw. Come back near the start and the circle closes by itself.",
-        "Pictures need **Screen Recording**. Without it, your words are still kept.",
-        "Pictures are private to you on this Mac and are kept in the **Drive**. Old Magic Captures that are not pinned go to the Trash.",
-      ],
-      intents: ["circle", "draw on screen", "highlight something", "green line", "numbered pictures"],
-      since: "1.9.0", icon: .symbol("lasso"), destination: .settings, section: "General"),
+      intents: ["prompt with pictures", "AI agent", "magic capture", "send a screenshot to an AI", "point at things"],
+      since: "1.9.0", icon: .mode(.magic), destination: .settings, section: "Highlight"),
     Feature(
       slug: "capture-session", topic: .magic, title: "Take pictures and videos while you talk",
       summary:
-        "Hold {magic}, tap Space and let go. Keep talking. Press ⌃⇧A for an area, ⌃⇧W for the window under the pointer or ⌃⇧S for the whole screen. Add ⌘ for a video. When you finish, it is all one prompt.",
+        "Click the circle beside the widget so it is green, then click **Speech** and keep talking. Press ⌃⇧A for an area, ⌃⇧W for the window under the pointer or ⌃⇧S for the whole screen. Add ⌘ for a video. When you finish, it is all one prompt.",
       highlights: [
+        "In any hands-free dictation the same keys work from your first circle on.",
         "Everything you capture is lined up above the recording pill. Rest the pointer on one to see it large.",
         "Click to choose several, then **Paste**, **Copy** or drag them into any app. Recording goes on.",
         "To finish a video, press its keys again or click the red time in the pill.",
@@ -232,7 +238,7 @@ enum FeatureCatalog {
     Feature(
       slug: "edit-prompt", topic: .magic, title: "Edit a prompt before you paste",
       summary:
-        "While you record hands-free with Magic Capture, click the wand to finish and open the prompt above the Dock. Change the words or remove a picture. Then click a text box and press {paste}.",
+        "After you circled something hands-free, click the wand to finish and open the prompt above the Dock. Change the words or remove a picture. Then click a text box and press {paste}.",
       highlights: [
         "It also opens by itself when there is no text box, when no words were heard, or when a circle has no picture.",
         "Fold it away and it waits. The widget shows a small tray, and {paste} still pastes it.",
@@ -240,7 +246,7 @@ enum FeatureCatalog {
       ],
       intents: ["change prompt", "remove a picture", "prompt waiting", "ready to paste", "held prompt"],
       since: "1.9.0", icon: .symbol("square.and.pencil"), destination: .settings,
-      section: "Magic Capture"),
+      section: "Highlight"),
     Feature(
       slug: "bring-back", topic: .magic, title: "Get your last prompt back",
       summary:
@@ -260,6 +266,7 @@ enum FeatureCatalog {
       highlights: [
         "Press Esc to give up.",
         "The widget and the picker are never in the picture.",
+        "**Area or Window…** in the menu bar opens the same picker.",
         "Snaps are ordinary files in **Recordings/Snaps** in your home folder, or in a folder you choose. Old ones that are not pinned go to the Trash.",
         "It needs **Screen Recording** permission.",
       ],
@@ -275,7 +282,8 @@ enum FeatureCatalog {
         "{recordFace} works the same and adds your face, which joins as soon as the camera is ready. {record} is always without it, whatever **Show my face in videos** says.",
         "Move the pointer to another display and rest it there, and the same video goes on with that display.",
         "Either of the two finishes a video that runs, however it was started.",
-        "During a hands-free Magic Capture the video becomes part of it.",
+        "Or click **Screen** in the widget, the menu bar or on **Home**.",
+        "While you talk hands-free with highlighting on, the video becomes part of the prompt.",
         "Change both under **Settings → Shortcuts**.",
       ],
       intents: [
@@ -313,7 +321,7 @@ enum FeatureCatalog {
         "**Copy words** copies the text. **With times and pointer** adds when you said each line, on which display your pointer was and where, for an agent that cannot watch the video.",
         "Search in the Drive finds a video by what you said in it.",
         "The words, the pointer and your clicks are kept with the video file and are gone when it is. Never which keys you pressed.",
-        "Words need **Record my voice in videos**. During a Magic Capture they are in the prompt already.",
+        "Words need **Record my voice in videos**. During a dictation they are in the prompt already.",
         "Turn it off with **Keep what you pointed at and said** in **Settings → Screen Snap**.",
       ],
       intents: [
@@ -421,7 +429,7 @@ enum FeatureCatalog {
       summary:
         "Click in a text box and press {paste}. The last thing you said is pasted again, in any app.",
       highlights: [
-        "A Magic Capture prompt that is waiting is pasted first.",
+        "A prompt with pictures that is waiting is pasted first.",
         "If you corrected the words in **History**, you get the corrected ones.",
         "**Paste Back** is also in the menu bar.",
       ],
@@ -450,7 +458,7 @@ enum FeatureCatalog {
         "Rest the pointer on a card for **Copy**, **Pin** and more. The size at the top is everything together, and **Show in Finder** has it for each kind.",
         "Everything stays on this Mac. Words are kept until you delete them.",
         "Pictures, videos and Magic Captures that are not pinned go to the Trash after a while. Each card says how long it has.",
-        "Turn off **Keep Magic Captures in the Drive** in **Settings → Magic Capture** to delete their pictures after 24 hours.",
+        "Turn off **Keep Magic Captures in the Drive** in **Settings → Highlight** to delete their pictures after 24 hours.",
       ],
       intents: ["storage", "library", "gallery", "all my recordings", "old screenshots", "find a prompt"],
       since: "1.13.0", icon: .symbol("externaldrive"), destination: .drive, inWindow: true),
@@ -563,7 +571,7 @@ enum FeatureCatalog {
         "Open the OpenCapture window. **Home** shows what needs you, what is happening now, what you just captured, and today by the hour.",
       highlights: [
         "**Needs you** holds permissions that are missing, drafts you can rescue, a prompt that waits to be pasted, and words worth adding to the dictionary.",
-        "Click **Speak**, **Magic Capture** or **Screen Snap** to start one. The keys next to them do the same from any app.",
+        "Click **Speech** or **Screen** to start. The keys next to them do the same from any app.",
         "Click a capture under **Just captured** or **Today** to see it large.",
       ],
       intents: ["dashboard", "overview", "today", "what did I do today", "start page", "timeline"],
@@ -581,9 +589,10 @@ enum FeatureCatalog {
     Feature(
       slug: "widget", topic: .app, title: "Start anything from the widget",
       summary:
-        "Rest the pointer on the small bar above the Dock. It opens with **Speech**, **Magic Capture**, **Snap** and **Settings**. Click one to start.",
+        "Rest the pointer on the small bar above the Dock. It opens with **Speech**, **Screen** and **Settings**, and the highlight circle beside them. Click one to start.",
       highlights: [
         "The name and shortcut of each icon show above it.",
+        "**Screen** records the display the pointer is on, right away. Click the checkmark or press {record} to finish.",
         "Rest the pointer on any other button to read what it does.",
         "It stays when you close the OpenCapture window. Right-click it to quit.",
       ],
@@ -603,8 +612,11 @@ enum FeatureCatalog {
     Feature(
       slug: "quick-settings", topic: .app, title: "Change settings from the widget",
       summary:
-        "Rest the pointer on the widget and click **Settings**. Change the three shortcuts, what is pasted by itself, the microphone and the camera. Click **All settings…** for the rest.",
-      highlights: ["Click the keys next to a mode, then press the new ones."],
+        "Rest the pointer on the widget and click **Settings**. Change the shortcuts, what is pasted by itself, the microphone and the camera. Click **All settings…** for the rest.",
+      highlights: [
+        "Click the keys next to a name, then press the new ones.",
+        "**Feedback** opens a box for an idea or a problem.",
+      ],
       intents: ["quick settings", "small settings box", "paste when I let go"],
       since: "1.10.0", icon: .symbol("slider.horizontal.2.square")),
     Feature(
@@ -614,8 +626,8 @@ enum FeatureCatalog {
       highlights: [
         "**General** shows the permissions OpenCapture needs. Click **Allow** next to one that is missing.",
         "The window is dark. Choose **Light** or **Match Mac** next to **Appearance** in **General**.",
-        "**Words**, **Magic Capture** and **Screen Snap** each have their own part. All keys are together in **Shortcuts**.",
-        "**Screen Recording** is only for Magic Capture pictures, snaps and demos.",
+        "**Words**, **Highlight** and **Screen Snap** each have their own part. All keys are together in **Shortcuts**.",
+        "**Screen Recording** is only for what you circle, snaps, videos and demos.",
       ],
       intents: ["permissions", "preferences", "allow microphone", "accessibility", "shortcuts do not work", "dark mode"],
       since: first, icon: .symbol("slider.horizontal.3"), destination: .settings,
@@ -634,7 +646,7 @@ enum FeatureCatalog {
     Feature(
       slug: "setup", topic: .app, title: "Take the short tour again",
       summary:
-        "Open **Settings → General** and click **Show me how it works**. You can try speaking and Magic Capture right there.",
+        "Open **Settings → General** and click **Show me how it works**. You can try speaking and circling right there.",
       highlights: ["Words you practice with are not pasted anywhere."],
       intents: ["tutorial", "onboarding", "practice", "how does it work"],
       since: "1.9.0", icon: .symbol("graduationcap"), destination: .settings, section: "General",
@@ -642,7 +654,7 @@ enum FeatureCatalog {
     Feature(
       slug: "feedback", topic: .app, title: "Leave an idea or a problem",
       summary:
-        "Rest the pointer on the widget and click the light bulb next to it. Type a note, or click **Speak** and say it. Press Return to save.",
+        "Rest the pointer on the widget, click **Settings** and then **Feedback**, the one with the light bulb. Type a note, or click **Speak** and say it. Press Return to save.",
       highlights: [
         "If you close the box, your words are kept until OpenCapture quits.",
         "The **Feedback** page lists every note. They stay on this Mac.",
@@ -702,14 +714,14 @@ enum FeatureCatalog {
   // MARK: Shortcuts in the text
 
   static let tokens = [
-    "dictate", "lock", "magic", "snap", "record", "recordFace", "preview", "send", "paste", "cancel",
+    "dictate", "lock", "highlight", "snap", "record", "recordFace", "preview", "send", "paste", "cancel",
   ]
   /// Bold marks stay. `**` is Markdown for both the page and the file.
   static func fill(_ text: String, _ keys: [String: String]) -> String {
     keys.reduce(text) { $0.replacingOccurrences(of: "{\($1.key)}", with: $1.value) }
   }
   static func keys(
-    _ bindings: [Action: BindingKey], magic: BindingKey?, snap: BindingKey?, record: BindingKey?,
+    _ bindings: [Action: BindingKey], highlight: BindingKey?, snap: BindingKey?, record: BindingKey?,
     recordFace: BindingKey?, preview: BindingKey?, send: BindingKey?
   ) -> [String: String] {
     func name(_ action: Action, _ otherwise: String) -> String {
@@ -718,7 +730,7 @@ enum FeatureCatalog {
     return [
       "dictate": name(.toggle, "the dictation keys"), "lock": name(.lock, "the lock keys"),
       "paste": name(.recall, "the Paste Back keys"), "cancel": name(.cancel, "Esc"),
-      "magic": magic?.label ?? "the Magic Capture keys", "snap": snap?.label ?? "the Snap keys",
+      "highlight": highlight?.label ?? "the highlight key", "snap": snap?.label ?? "the Snap keys",
       "record": record?.label ?? "the record keys",
       "send": send?.label ?? "the Talk and send keys",
       "preview": preview?.label ?? "the preview keys",
@@ -727,7 +739,7 @@ enum FeatureCatalog {
   }
   static var standardKeys: [String: String] {
     keys(
-      BindingKey.defaults, magic: AgentShortcut.standard(beside: BindingKey.defaults),
+      BindingKey.defaults, highlight: HighlightShortcut.standard,
       snap: SnapShortcut.standard, record: PressShortcut.record.standard,
       recordFace: PressShortcut.recordFace.standard,
       preview: PressShortcut.preview.standard, send: SendShortcut.standard)
@@ -805,9 +817,9 @@ extension WidgetTip {
     switch self {
     case .held: return "edit-prompt"
     case .speech: return "hands-free"
-    case .snap: return "snap-picture"
+    case .snap: return "snap-record"
     case .settings: return "quick-settings"
-    case .highlight: return "magic-capture"
+    case .highlight: return "circle-things"
     }
   }
 }
@@ -829,8 +841,8 @@ extension CaptureMode {
   var feature: String {
     switch self {
     case .speech: return "dictate"
-    case .magic: return "magic-capture"
-    case .snap: return "snap-picture"
+    case .magic: return "circle-things"
+    case .snap: return "snap-record"
     }
   }
 }
