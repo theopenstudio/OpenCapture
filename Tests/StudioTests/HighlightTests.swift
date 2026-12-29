@@ -108,12 +108,12 @@ import Testing
     let b = Bench()
     (b.phase, b.locked) = (.recording, true)
     #expect(!b.press(.flags(1)) && b.keys.highlighting)
-    // Scrolling on goes with circling. ⌃C and ⌃click are for the app in front.
+    // Clicks and scrolling go with circling while it records. ⌃C is for the app in front.
     #expect(!b.keys.route(.pointer, scroll: true) && b.keys.highlighting)
     #expect(!b.press(.down(8, 1, false)) && !b.press(.up(8)) && !b.keys.highlighting)
     _ = b.press(.flags(0))
     #expect(!b.press(.flags(1)) && b.keys.highlighting)
-    #expect(!b.press(.pointer) && !b.keys.highlighting)
+    #expect(!b.press(.pointer) && b.keys.highlighting)
     _ = b.press(.flags(0))
     try await b.wait { b.changes == 4 }
     #expect(b.log.isEmpty && b.phase == .recording)

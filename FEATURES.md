@@ -172,7 +172,7 @@ Right-click the widget and open **Microphone** or **Camera**. Pick one, or **Sam
 - It works while you dictate. The same recording goes on with the new microphone.
 - The choice is only for OpenCapture. Your Mac's sound input stays as it is.
 - If the one you chose is unplugged, the Mac's is used until it is back.
-- A video keeps the microphone and camera it started with.
+- A video keeps the microphone it started with. The camera can be changed while it records, with the arrow beside your face button.
 - Both are also in the small settings of the widget, and in **Settings → General** and **Settings → Screen Snap**.
 
 *New in 1.22.0*
@@ -241,10 +241,12 @@ Record with ⌥⌘ or ⌥⌘2. While you do, hold ⇧ and draw a circle around s
 
 - The circle beside the widget does it without holding a key. At rest, one click starts hands-free **Speech** with highlighting on, and a small line over the pill says to draw a circle until you do. During a recording it switches highlighting on or off. It is off again when the recording ends.
 - With an add-on that takes jobs, a click on the circle at rest, or ⌃⇧Space, turns taking jobs on: it listens until you turn it off, and each pause hands your words to the add-on. Holding ⇧ still highlights.
-- A green line follows the pointer, so you see what you draw. Come back near the start and the circle closes by itself.
+- A green line follows the pointer, so you see what you draw. Come back near the start and the circle closes by itself. Circles, ovals and boxes count, however sloppy. A zigzag, an arrow or a wedge does not.
+- Circle the same thing again and it stays one picture, with its number at both places in your words. If the screen there has changed, or you circle something small inside a large circle, that is a new picture.
 - In a dictation each circle gets a number and becomes a picture next to the words you were saying. In a video of the screen the line is in the video. A video of one window cannot have it.
-- ⇧ types nothing and keeps its own job in the app you are in: a capital letter, an arrow or a click with it down goes there and draws nothing. Choose another key next to **Highlight** in **Settings → Shortcuts**.
+- ⇧ types nothing and keeps its own job in the app you are in: a capital letter or an arrow with it down goes there and draws nothing. A click or a scroll goes there too, and you can go on circling. Dragging draws nothing. Choose another key next to **Highlight** in **Settings → Shortcuts**.
 - A note under the pointer reminds you of the key. Turn it off with **Show the key under the pointer** in **Settings → Highlight**.
+- While you record, a small sound wave sits under the pointer and moves with your voice, with a red dot before it while a video records. It is never in a video or a picture. Turn it off with **Show the sound wave under the pointer** in **Settings → Highlight**.
 - Pictures need **Screen Recording**. Without it, your words are still kept.
 
 *New in 1.31.0*
@@ -270,9 +272,10 @@ Click in the text box of an AI app. Hold ⌥⌘ and talk. Hold ⇧ as well and c
 Click the circle beside the widget: it turns green and hands-free **Speech** starts. Keep talking. Press ⌃⇧A for an area, ⌃⇧W for the window under the pointer or ⌃⇧S for the whole screen. Add ⌘ for a video. When you finish, it is all one prompt.
 
 - In any hands-free dictation the same keys work from the start.
-- What you capture is a small stack beside the recording pill. Rest the pointer on it for all of it, or click it to keep it open.
+- What you capture is a small stack beside the recording pill. Click it for all of it, where the live preview is. Click it again, or anywhere else, to close it.
 - Click to choose several, then **Paste**, **Copy** or drag them into any app. Recording goes on.
-- To finish a video, press its keys again or click the open eyes that are lit in the pill.
+- **Delete all**, or **Delete 2** with two chosen, moves them to the Trash. **Undo** over the pill brings them back.
+- To finish a video and go on talking, press its ⌃⇧ keys again or click the open eyes that are lit in the pill. ⌥⌘2 ends the whole recording.
 - Pictures and videos are saved in the **Drive** at once, also if you cancel.
 
 *New in 1.21.0*
@@ -325,7 +328,7 @@ Hold ⌥⌘2 and the display under the pointer is recorded until you let go. Or 
 - Move the pointer to another display and rest it there, and the same video goes on with that display.
 - Either of the two finishes a video that runs, however it was started.
 - Or click **Screen** in the widget, the menu bar or on **Home**.
-- While you speak, ⌥⌘2 adds the screen to what you are saying, and stops it again.
+- While you speak, ⌥⌘2 adds the screen to what you are saying. Pressed again, it finishes it all.
 - Change both under **Settings → Shortcuts**.
 
 *New in 1.23.0*
@@ -358,9 +361,10 @@ While the screen is recorded, a soft red glow runs around what is in the video: 
 <a id="add-screen"></a>
 ### Add your screen while you talk
 
-While you speak, click the closed eyes in the recording pill or press ⌥⌘2. They open, and the display under the pointer is recorded too. Do it again and the screen stops, while your voice goes on.
+While you speak, click the closed eyes in the recording pill or press ⌥⌘2. They open, and the display under the pointer is recorded too. Click the eyes again and the screen stops, while your voice goes on. ⌥⌘2 then ends the whole recording.
 
 - As often as you like, in one recording. Your voice has no gaps.
+- While the screen is recorded, ⌥⌘2 finishes your voice and the screen together, as the checkmark does. A line under the pill says which keys end it.
 - The left of the pill shows what is being recorded now: your voice, or your voice and the screen.
 - It works for a recording that began with **Screen** too, when **Record my voice in videos** is on.
 - When you finish it is one prompt: your words in order, with a mark where each video began. The videos are in the **Drive** too.
@@ -374,7 +378,7 @@ While you speak, click the closed eyes in the recording pill or press ⌥⌘2. T
 While you record anything, tap ⇧ twice quickly. A picture of the display under the pointer is taken.
 
 - In a dictation the picture joins your words. In a video it is saved and the video goes on.
-- The camera in the recording pill does the same.
+- The picture button in the recording pill does the same.
 - A capital letter, or a click or an arrow with ⇧ down, never takes one.
 - Holding ⇧ still highlights.
 - A picture or video key pressed while your last words are still being written runs as soon as they are done.
@@ -384,7 +388,7 @@ While you record anything, tap ⇧ twice quickly. A picture of the display under
 <a id="snap-during-video"></a>
 ### Take a picture while you record
 
-While a video records, press ⇧⌘2 or click the camera in the pill. A picture of the display under the pointer is saved, and the video goes on.
+While a video records, press ⇧⌘2 or click the picture button in the pill. A picture of the display under the pointer is saved, and the video goes on.
 
 - Tapping ⇧ twice takes one too.
 - Take as many as you like. Each one is an ordinary snap.
@@ -395,11 +399,11 @@ While a video records, press ⇧⌘2 or click the camera in the pill. A picture 
 <a id="snap-preview"></a>
 ### See what is being recorded
 
-While a video records, rest the pointer on the pill. A small live picture of the video opens above it, and closes when you leave.
+While a video records, the top of a live picture looks out over the pill. Rest the pointer on it or on the pill, or click it, and it grows. Leave, and it goes back.
 
-- Click the picture, or press ⌃⌥⌘2, to keep it open. Do it again to hide it.
+- Click the grown picture, or press ⌃⌥⌘2, to pin it open. Do it again to let it go back.
 - Next time it is as you left it.
-- It is never in the video, and nothing is drawn for it while it is hidden.
+- While only its top shows, it is redrawn less often. It is never in the video.
 
 *New in 1.29.0*
 
@@ -446,9 +450,11 @@ Under **Settings → Screen Snap**, press **Change…** to pick a folder for pic
 Press ⌥⇧⌘2 and the screen records with your face in a round bubble. Drag it where you want it, also while recording.
 
 - **Show my face in videos** in **Settings → Screen Snap** is for videos you start in the ⇧⌘2 picker. The two record shortcuts decide for themselves.
+- While the screen records, click the person button in the pill to show your live face in the bottom right corner, or where you left it. Click again to hide it. The video goes on.
+- The small arrow beside it picks the camera. It takes the one you chose, else the Mac's, else any that is connected.
 - ⌥⇧⌘2 is for one video only. The next one is as you had it.
 - It works for an area, a window and the whole screen. In a window video the bubble sits inside the window.
-- The camera is on only while such a video is set up or recorded, and you are mirrored, as on screen.
+- The camera is on only while your face is set up or in a video, and you are mirrored, as on screen.
 - Without a camera, or with it unplugged or not allowed, the screen is still recorded and OpenCapture says so.
 - It needs **Camera** permission, asked when you first turn it on. The picture stays on this Mac.
 
@@ -602,9 +608,11 @@ Click the menu bar icon, then **Words**, **Pictures**, **Videos**, **Prompts** o
 Rest the pointer on the camera at the top of your screen. Pinned and recent snaps drop down. Drag one into any app.
 
 - The number of captures shows at the top: a small pill on a display without a camera housing, or just under the camera. With nothing on the shelf there is no number.
-- Rest the pointer on a capture and click **Archive** to take it off the shelf, or click **Clear** for everything. **Undo** brings them back. No file is moved or deleted.
+- Rest the pointer on a capture and click **Archive** to take it off the shelf, or click **Clear** for everything. No file is moved or deleted.
+- Under the large preview, **Archive** and **Toss** go straight on to the next capture, so you can clear many with the pointer in one place. **Undo** at the top brings the whole run back.
 - A video plays when the pointer rests on it, with buttons to mute it and open it large. It is silent while you record. With Reduce Motion, click **Play**.
-- After a recording that captured something, it drops down by itself and shows what was saved. **Last recording** and **All** switch between the two. Turn that off with **Drop the shelf after a recording** in **Settings → Screen Snap**.
+- After a recording that saved two or more captures, a small space over the pill says how many, with **Delete** and **Keep**. Doing nothing keeps them, and **Undo** brings deleted ones back.
+- After other recordings that captured something, it drops down by itself and shows what was saved. **Last recording** and **All** switch between the two. Turn that off with **Drop the shelf after a recording** in **Settings → Screen Snap**.
 - It also opens while you record.
 - Turn it off with **Show snaps under the camera** in **Settings → Screen Snap**.
 

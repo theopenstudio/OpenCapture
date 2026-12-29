@@ -11,7 +11,10 @@ import Testing
   var preview: CALayer? { on ? CALayer() : nil }
   private var run = 0
   private(set) var feed: FaceFeed?
-  func start(into feed: FaceFeed) async throws {
+  /// The cameras that are connected, the chosen one, the Mac's, and the one in use.
+  var connected = ["built-in"], chosen: String?, mac: String? = "built-in"
+  private(set) var camera: String?
+  func start(into feed: FaceFeed, without lost: Set<String>) async throws {
     starts += 1
     run += 1
     let mine = run
@@ -19,6 +22,9 @@ import Testing
     while waits { try await Task.sleep(nanoseconds: 5_000_000) }
     if broken { throw Issue("The camera is in use.") }
     guard mine == run else { throw CancellationError() }
+    guard let found = FaceCamera.pick(chosen: chosen, mac: mac, connected: connected, without: lost)
+    else { throw Issue("No camera was found.") }
+    camera = found
     self.feed = feed
     on = true
     send()
@@ -27,6 +33,7 @@ import Testing
     run += 1
     if on { stops += 1 }
     on = false
+    camera = nil
   }
   func send() { feed?.push(facePicture(), at: FaceFeed.now) }
 }
@@ -328,6 +335,54 @@ struct FaceMovieTests {
     let rate = try await track.load(.nominalFrameRate)
     #expect(rate > 25, "\(rate)")
   }
+  /// The face button: the screen alone, then you, then the screen alone, then you again.
+  @Test(.disabled(if: onGitHub, "Needs video rendered in real time, which GitHub's virtual Mac cannot do"))
+  func aFaceThatJoinsLeavesAndReturnsGivesOneVideo() async throws {
+    let folder = try folder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("button.mp4")
+    let feed = FaceFeed(), queue = DispatchQueue(label: "face.button")
+    let movie = try FaceMovie(url: url, width: 640, height: 360, sound: true, feed: feed, queue: queue)
+    movie.followsScreen = true
+    let camera = facePicture(), screen = screenPicture()
+    let start = FaceFeed.now
+    for i in 0..<120 {
+      let time = FaceFeed.now, you = (30..<60).contains(i) || i >= 90
+      queue.sync {
+        if i == 30 || i == 90 { movie.followsScreen = false }
+        if i == 60 {
+          feed.clear()
+          movie.followsScreen = true
+        }
+        if you { feed.push(camera, at: time) }
+        movie.picture(screen)
+        if you { movie.face(at: time) }
+        movie.tick(at: time)
+        movie.sound(tone(at: time, channels: 1))
+      }
+      let wait = CMTimeSubtract(CMTimeAdd(start, CMTime(value: CMTimeValue(i + 1), timescale: 30)), FaceFeed.now).seconds
+      if wait > 0 { try await Task.sleep(for: .seconds(wait)) }
+    }
+    let error: Error? = await withCheckedContinuation { next in
+      queue.async { movie.finish { next.resume(returning: $0) } }
+    }
+    #expect(error == nil)
+    let d = FaceLayout.diameter(in: CGSize(width: 640, height: 360))
+    let place = FaceLayout.frame(.standard, in: CGRect(x: 0, y: 0, width: 640, height: 360), diameter: d)
+    for (seconds, you) in [(0.5, false), (1.5, true), (2.6, false), (3.5, true)] {
+      let seen = color(try await frame(url, at: seconds), place.midX, place.midY)
+      #expect(you ? seen.g > 200 && seen.b < 70 : seen.b > 200 && seen.g < 70, "\(seconds): \(seen)")
+    }
+    let asset = AVURLAsset(url: url)
+    let length = try await asset.load(.duration).seconds
+    #expect(length > 3.8 && length < 4.4, "\(length)")
+    let pictures = try await asset.loadTracks(withMediaType: .video)
+    #expect(pictures.count == 1)
+    #expect(try await pictures[0].load(.naturalSize) == CGSize(width: 640, height: 360))
+    #expect(try await pictures[0].load(.nominalFrameRate) > 20)
+    let sound = try #require(try await asset.loadTracks(withMediaType: .audio).first)
+    #expect(try await sound.load(.timeRange).duration.seconds > 3.7)
+  }
   /// The whole screen is recorded for a while, and then only a part of it is wanted.
   @Test func anotherFileTakesOverWithEveryWordAndNothingOfTheFirstPicture() async throws {
     let folder = try folder()
@@ -545,8 +600,10 @@ struct FaceMovieTests {
     defer { b.end() }
     video(b)
     try await b.until { b.s.snapFilmRunning && b.s.faceCame }
+    camera.connected = []
     b.s.faceFeed.clear()
     b.s.followFace()
+    try await b.until { b.s.faceNote != nil }
     #expect(b.s.faceNote == Studio.faceless && !camera.on && b.s.snapState == .filming)
     #expect(b.film.stopped == 0)
   }

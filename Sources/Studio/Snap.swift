@@ -475,6 +475,10 @@ enum SnapState { case off, picking, taking, filming, saving }
   func stop() async throws
   /// Draws you into the next recording.
   func use(_ face: FaceOverlay?)
+  /// The next recording may get your face later with `showFace`, from the pictures in `feed`.
+  func mayShowFace(_ feed: FaceFeed)
+  /// You join the recording that runs, or leave it. It goes on as it is. When it throws, you stay out.
+  func showFace(_ on: Bool) async throws
   /// The next recording is written so that it can be opened even if OpenCapture ends in the middle.
   func writeSafely()
   /// The next recording says how long its start took.
@@ -506,6 +510,8 @@ extension SnapFilming {
   }
   func timed(_ tell: @escaping @MainActor (FilmTiming) -> Void) {}
   func writeSafely() {}
+  func mayShowFace(_ feed: FaceFeed) {}
+  func showFace(_ on: Bool) async throws { throw Issue("This recording stays without your camera.") }
   func use(_ face: FaceOverlay?) {}
 }
 /// Lets the person choose what to snap. Calls `done` once, with nil when they gave up.

@@ -209,7 +209,7 @@ extension Studio {
     }
   }
   /// Over the pill while the video runs. After it, only trouble is still worth saying.
-  func pictureNote(_ text: String, icon: String = "camera") {
+  func pictureNote(_ text: String, icon: String = "photo") {
     if snapState == .filming {
       filmNote = text
       filmNoteIcon = icon
@@ -240,11 +240,16 @@ extension Studio {
       sessionNote = nil
       closeTray()
     }
+    // Asking for your face with the shortcut counts over an earlier click.
+    if face == true { faceKept = nil }
     filmed = Eyes(target: target, face: face, follows: follows)
     highlight.oneWindow = false
     if case .window = target { highlight.oneWindow = true }
     faceAsked = face
-    filmsFace = face ?? (library.preferences.snapFace == true)
+    filmsFace = keptFace ?? face ?? (library.preferences.snapFace == true)
+    faceLost = []
+    faceChange += 1
+    faceJoin = nil
     faceArea = filmsFace ? faceRect(target) : nil
     previewNear = false
     faceNote = nil
@@ -278,6 +283,8 @@ extension Studio {
         let url = try snaps.newFile(.video)
         snapFile = url
         snapFilm.use(faceOverlay())
+        // So that you can join it later, with the button in the recording bar.
+        snapFilm.mayShowFace(faceFeed)
         if session { snapFilm.writeSafely() }
         if filmDisplay != nil { snapFilm.mayMove() }
         if narrows { snapFilm.mayNarrow() }
@@ -288,6 +295,8 @@ extension Studio {
           failed: { [weak self] in self?.filmingStopped($0) })
         snapStarted = uptime
         snapFilmRunning = true
+        // Clicked while it was starting.
+        if filmsFace != faceGiven, snapState == .filming { tellFilm(filmsFace) }
         followPointer()
         if session { keepRecord() }
         // Finish may have been pressed while it was starting.

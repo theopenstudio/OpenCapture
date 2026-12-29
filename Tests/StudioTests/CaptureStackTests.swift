@@ -306,8 +306,9 @@ import Testing
     try await run(b) { s.snapState == .off && s.captured.allSatisfy { $0.url != nil } }
     #expect(s.phase == .recording && s.captured.count == 3 && s.showsStack)
     s.discard()
-    try await run(b) { seen.drops == 1 }
-    #expect(s.lastTake.count == 3)
+    // Three were saved: they stay over the bar, and the shelf does not drop as well.
+    try await run(b) { s.kept != nil }
+    #expect(s.lastTake.count == 3 && s.kept?.snaps.count == 3 && seen.drops == 0)
   }
   @Test func theStacksPicturesPasteAsPictures() async throws {
     let b = try bench(), s = b.s
@@ -405,8 +406,8 @@ import Testing
     s.quickPicture()
     try await run(b) { s.captured.allSatisfy { $0.url != nil } }
     s.discard()
-    try await run(b) { seen.drops == 1 }
-    #expect(s.lastTake.count == 2)
+    try await run(b) { s.kept != nil }
+    #expect(s.lastTake.count == 2 && seen.drops == 0)
     // A video counts, with the pictures taken while it ran, and comes first.
     s.record()
     try await run(b) { s.snapFilmRunning }
@@ -415,8 +416,81 @@ import Testing
     try await run(b) { s.captured.first?.url != nil }
     #expect(s.showsStack)
     s.finishSnap()
-    try await run(b) { seen.drops == 2 }
-    #expect(s.lastTake.map(\.kind) == [.video, .picture] && s.captured.isEmpty)
+    try await run(b) { s.kept != nil }
+    #expect(s.lastTake.map(\.kind) == [.video, .picture] && s.captured.isEmpty && seen.drops == 0)
+  }
+  /// Two or more stay over the resting bar, to be kept or thrown away in one go.
+  @Test func whatWasSavedCanBeDeletedAfterwardsAndBroughtBack() async throws {
+    let b = try bench(), s = b.s
+    defer { b.end() }
+    func record(_ count: Int) async throws {
+      try await dictate(b)
+      for _ in 0..<count { s.quickPicture() }
+      try await run(b) { s.captured.count == count && s.captured.allSatisfy { $0.url != nil } }
+      s.discard()
+    }
+    func shows() -> Bool { WidgetSize.shows(s) == .kept }
+    // One is not worth asking about.
+    try await record(1)
+    try await run(b) { s.lastTake.count == 1 }
+    #expect(s.kept == nil)
+    try await record(3)
+    try await run(b) { s.kept != nil }
+    s.dismissReceipt()
+    let files = s.kept!.snaps.map(\.url)
+    func there() -> [Bool] { files.map { FileManager.default.fileExists(atPath: $0.path) } }
+    #expect(shows() && there() == [true, true, true])
+    try drawn(Indicator(s: s), WidgetSize.of(s), "after-the-end")
+    // It stays under the pointer, and leaves by itself without it, with everything kept.
+    s.keptPointer(inside: true)
+    s.kept?.until = s.uptime - 1
+    s.tick(interactive: false)
+    #expect(shows())
+    s.keptPointer(inside: false)
+    #expect(s.kept!.until > s.uptime + 7)
+    s.kept?.until = s.uptime - 1
+    s.tick(interactive: false)
+    #expect(s.kept == nil && there() == [true, true, true])
+    // Two picked go, one stays, and Undo brings both back.
+    #expect(s.offerKept(s.lastTake, of: s.recordings))
+    s.pickKept(files[0].path)
+    s.pickKept(files[2].path)
+    try drawn(Indicator(s: s), WidgetSize.of(s), "after-the-end-two-picked")
+    s.deleteKept()
+    #expect(there() == [false, true, false] && s.kept?.gone.count == 2 && s.lastTake.count == 1 && shows())
+    try drawn(Indicator(s: s), WidgetSize.of(s), "after-deleting")
+    s.undoKept()
+    #expect(there() == [true, true, true] && s.kept == nil && s.snaps.snaps.count == 4)
+    // All of them.
+    #expect(s.offerKept(files.compactMap(s.snap(at:)), of: s.recordings))
+    s.deleteKept()
+    #expect(there() == [false, false, false])
+    s.kept?.until = s.uptime - 1
+    s.tick(interactive: false)
+    #expect(s.kept == nil && there() == [false, false, false])
+    // Keep folds it at once, and so does the next recording.
+    try await record(2)
+    try await run(b) { s.kept != nil }
+    s.keepAll()
+    #expect(s.kept == nil)
+    try await record(2)
+    try await run(b) { s.kept != nil }
+    let saved = s.kept!.snaps.map(\.url)
+    try await dictate(b)
+    #expect(s.kept == nil && saved.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
+    s.discard()
+  }
+  @Test func escapeKeepsThemAndDoesNothingElse() async throws {
+    let keys = Keys()
+    var offered = true, kept = 0, actions = 0
+    keys.offersKeep = { offered }
+    keys.onKeep = { kept += 1 }
+    keys.onAction = { _ in actions += 1 }
+    #expect(keys.route(.down(53, 0, false)) && keys.route(.up(53)))
+    try await pause()
+    #expect(kept == 1 && actions == 0)
+    offered = false
+    #expect(!keys.route(.down(53, 0, false)) && !keys.route(.up(53)))
   }
   @Test func itDoesNotDropWithTheSettingOffOrOverTheNextRecording() async throws {
     let seen = Seen()

@@ -8,14 +8,12 @@ import SwiftUI
   static let tile = CGSize(width: 113, height: 73), gap: CGFloat = 7, side: CGFloat = 16
   /// Seven side by side at most. More scroll.
   static let most = tile.width * 7 + gap * 6 + side * 2
-  /// Room in the row of buttons for one more, beside Paste and Copy.
-  static let spare: CGFloat = 90
   static let hint = "or drag them into any app", video = "add ⌘ for video"
   static let height: CGFloat = 172
   static let large = CGSize(width: 560, height: 342), foot: CGFloat = 42
   /// Between the large one, the space and the pill.
   static let apart: CGFloat = 8
-  private static func wide(_ text: String, _ size: CGFloat, _ weight: NSFont.Weight = .regular)
+  static func wide(_ text: String, _ size: CGFloat, _ weight: NSFont.Weight = .regular)
     -> CGFloat
   {
     (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: weight)])
@@ -39,9 +37,9 @@ import SwiftUI
   static func fit(_ s: Studio) -> (width: CGFloat, names: Bool, hint: Bool) {
     let count = CGFloat(min(s.captured.count, 7))
     let tiles: CGFloat = count * tile.width + max(0, count - 1) * gap + side * 2
-    // Paste, Copy, the spare one and the space between them.
-    var buttons: CGFloat = side * 2 + spare + 64
-    buttons += wide("Paste all", 12, .semibold) + wide("Copy", 12, .semibold)
+    // Three buttons with their padding, and the space between them.
+    var buttons: CGFloat = side * 2 + 92
+    for name in ["Paste all", "Copy", "Delete all"] { buttons += wide(name, 12, .semibold) }
     let said: String? = s.sessionPasting ? "Pasting" : s.sessionNote
     if let said { buttons += wide(said, 12) + 12 }
     let names = tiles >= buttons + keys(s, names: true)
@@ -128,6 +126,12 @@ struct CaptureSpace: View {
             .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 7))
             .contentShape(Rectangle())
         }.disabled(count == 0).tip(some ? "Copy the chosen ones" : "Copy them all")
+        Button { s.deleteCaptured() } label: {
+          Text(some ? "Delete \(count)" : "Delete all").font(.system(size: 12, weight: .semibold))
+            .lineLimit(1).fixedSize().padding(.horizontal, 10).frame(height: PaleButton.height)
+            .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 7))
+            .contentShape(Rectangle())
+        }.disabled(count == 0 || s.sessionPasting).tip("To the Trash. You can undo it.")
         said(SpaceBox.hint).padding(.leading, 4)
         Spacer(minLength: 0)
         // A video of its own has only its camera.

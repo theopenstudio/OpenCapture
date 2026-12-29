@@ -228,10 +228,72 @@ import Testing
     s.dropCaptured(1)
     s.dropCaptured(2)
     #expect(s.captured.map(\.number) == [3] && s.largeCapture == nil && s.circles == 1)
-    // The snap can be taken back from the Trash.
+    // Both can be taken back from the Trash.
     #expect(!exists(snap) && !exists(ring) && s.snaps.snaps.isEmpty)
-    #expect(try Files.fm.contentsOfDirectory(atPath: b.folder.appendingPathComponent("Bin").path).count == 1)
+    #expect(try Files.fm.contentsOfDirectory(atPath: b.folder.appendingPathComponent("Bin").path).count == 2)
     #expect(await s.collectPictures().map(\.number) == [3])
+    s.discard()
+  }
+  @Test func deleteAllOrTheChosenOnesAndUndoBringsThemBack() async throws {
+    let b = try bench(), s = b.s
+    defer { b.end() }
+    try await start(b)
+    s.capture(.screen)
+    try circle(b)
+    try circle(b, at: 600)
+    try await run(b) { s.captured.count == 3 && s.captured.allSatisfy { $0.url != nil } }
+    let files = s.captured.compactMap(\.url), bin = b.folder.appendingPathComponent("Bin")
+    // Nothing happens by itself, and one that is still being saved is never part of it.
+    s.captured.append(Captured(number: 9, kind: .screen, start: 1))
+    #expect(s.deletable.map(\.number) == [1, 2, 3] && s.deleted == nil && files.allSatisfy(exists))
+    s.pick(1)
+    s.pick(3)
+    #expect(s.deletable.map(\.number) == [1, 3])
+    s.deleteCaptured()
+    #expect(s.captured.map(\.number) == [2, 9] && s.circles == 1 && s.deleted?.said == "2 moved to Trash")
+    #expect(!exists(files[0]) && exists(files[1]) && !exists(files[2]))
+    #expect(try Files.fm.contentsOfDirectory(atPath: bin.path).count == 2)
+    s.undoDelete()
+    #expect(s.captured.map(\.number) == [1, 2, 3, 9] && s.circles == 2 && s.deleted == nil)
+    #expect(files.allSatisfy(exists))
+    s.picked = []
+    s.deleteCaptured()
+    #expect(s.captured.map(\.number) == [9] && !files.contains(where: exists) && s.phase == .recording)
+    // Undo is there also with nothing left to open, and there is room for it.
+    s.captured = []
+    let with = WidgetSize.of(s).height
+    s.deleted?.until = s.uptime - 1
+    s.tick(interactive: false)
+    #expect(s.deleted == nil && WidgetSize.of(s).height == with - UndoPill.height - 6)
+    #expect(try Files.fm.contentsOfDirectory(atPath: bin.path).count == 3)
+    s.discard()
+  }
+  @Test func nothingIsDeletedFromUnderAPaste() async throws {
+    let b = try bench(), s = b.s
+    defer { b.end() }
+    try await start(b)
+    try circle(b)
+    try await run(b) { s.captured.allSatisfy { $0.url != nil } }
+    s.sessionPasting = true
+    s.deleteCaptured()
+    #expect(s.captured.count == 1 && s.deleted == nil)
+    s.sessionPasting = false
+    s.discard()
+  }
+  @Test func thePictureOfTheStripAfterDeleting() async throws {
+    let b = try bench(), s = b.s
+    defer { b.end() }
+    try await start(b)
+    for x in [150.0, 400, 650] { try circle(b, at: x) }
+    try await run(b) { s.captured.count == 3 && s.captured.allSatisfy { $0.url != nil } }
+    s.clickStack()
+    s.sessionNote = nil
+    try drawn(Indicator(s: s), WidgetSize.of(s), "strip-none-picked")
+    s.pick(1)
+    s.pick(2)
+    try drawn(Indicator(s: s), WidgetSize.of(s), "strip-two-picked")
+    s.deleteCaptured()
+    try drawn(Indicator(s: s), WidgetSize.of(s), "strip-after-deleting")
     s.discard()
   }
   @Test func whatTheTrayWouldSayShowsWhileItIsClosed() async throws {

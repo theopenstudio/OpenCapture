@@ -125,7 +125,7 @@ enum FeatureCatalog {
         "It works while you dictate. The same recording goes on with the new microphone.",
         "The choice is only for OpenCapture. Your Mac's sound input stays as it is.",
         "If the one you chose is unplugged, the Mac's is used until it is back.",
-        "A video keeps the microphone and camera it started with.",
+        "A video keeps the microphone it started with. The camera can be changed while it records, with the arrow beside your face button.",
         "Both are also in the small settings of the widget, and in **Settings → General** and **Settings → Screen Snap**.",
       ],
       intents: [
@@ -232,6 +232,7 @@ enum FeatureCatalog {
         "In any hands-free dictation the same keys work from the start.",
         "What you capture is a small stack beside the recording pill. Click it for all of it, where the live preview is. Click it again, or anywhere else, to close it.",
         "Click to choose several, then **Paste**, **Copy** or drag them into any app. Recording goes on.",
+        "**Delete all**, or **Delete 2** with two chosen, moves them to the Trash. **Undo** over the pill brings them back.",
         "To finish a video and go on talking, press its ⌃⇧ keys again or click the open eyes that are lit in the pill. {record} ends the whole recording.",
         "Pictures and videos are saved in the **Drive** at once, also if you cancel.",
       ],
@@ -351,24 +352,24 @@ enum FeatureCatalog {
         "While you record anything, tap {highlight} twice quickly. A picture of the display under the pointer is taken.",
       highlights: [
         "In a dictation the picture joins your words. In a video it is saved and the video goes on.",
-        "The camera in the recording pill does the same.",
+        "The picture button in the recording pill does the same.",
         "A capital letter, or a click or an arrow with {highlight} down, never takes one.",
         "Holding {highlight} still highlights.",
         "A picture or video key pressed while your last words are still being written runs as soon as they are done.",
       ],
       intents: ["double tap", "quick picture", "screenshot while talking", "camera button", "shift twice"],
-      since: "1.37.0", icon: .symbol("camera"), destination: .settings, section: "Highlight"),
+      since: "1.37.0", icon: .symbol("photo"), destination: .settings, section: "Highlight"),
     Feature(
       slug: "snap-during-video", topic: .snap, title: "Take a picture while you record",
       summary:
-        "While a video records, press {snap} or click the camera in the pill. A picture of the display under the pointer is saved, and the video goes on.",
+        "While a video records, press {snap} or click the picture button in the pill. A picture of the display under the pointer is saved, and the video goes on.",
       highlights: [
         "Tapping {highlight} twice takes one too.",
         "Take as many as you like. Each one is an ordinary snap.",
         "**Picture saved** shows over the pill.",
       ],
       intents: ["screenshot while recording", "photo during video", "picture in a recording"],
-      since: "1.23.0", icon: .symbol("camera"), destination: .settings, section: "Screen Snap"),
+      since: "1.23.0", icon: .symbol("photo"), destination: .settings, section: "Screen Snap"),
     Feature(
       slug: "snap-preview", topic: .snap, title: "See what is being recorded",
       summary:
@@ -426,9 +427,11 @@ enum FeatureCatalog {
         "Press {recordFace} and the screen records with your face in a round bubble. Drag it where you want it, also while recording.",
       highlights: [
         "**Show my face in videos** in **Settings → Screen Snap** is for videos you start in the {snap} picker. The two record shortcuts decide for themselves.",
+        "While the screen records, click the person button in the pill to show your live face in the bottom right corner, or where you left it. Click again to hide it. The video goes on.",
+        "The small arrow beside it picks the camera. It takes the one you chose, else the Mac's, else any that is connected.",
         "{recordFace} is for one video only. The next one is as you had it.",
         "It works for an area, a window and the whole screen. In a window video the bubble sits inside the window.",
-        "The camera is on only while such a video is set up or recorded, and you are mirrored, as on screen.",
+        "The camera is on only while your face is set up or in a video, and you are mirrored, as on screen.",
         "Without a camera, or with it unplugged or not allowed, the screen is still recorded and OpenCapture says so.",
         "It needs **Camera** permission, asked when you first turn it on. The picture stays on this Mac.",
       ],
@@ -586,7 +589,8 @@ enum FeatureCatalog {
         "Rest the pointer on a capture and click **Archive** to take it off the shelf, or click **Clear** for everything. No file is moved or deleted.",
         "Under the large preview, **Archive** and **Toss** go straight on to the next capture, so you can clear many with the pointer in one place. **Undo** at the top brings the whole run back.",
         "A video plays when the pointer rests on it, with buttons to mute it and open it large. It is silent while you record. With Reduce Motion, click **Play**.",
-        "After a recording that captured something, it drops down by itself and shows what was saved. **Last recording** and **All** switch between the two. Turn that off with **Drop the shelf after a recording** in **Settings → Screen Snap**.",
+        "After a recording that saved two or more captures, a small space over the pill says how many, with **Delete** and **Keep**. Doing nothing keeps them, and **Undo** brings deleted ones back.",
+        "After other recordings that captured something, it drops down by itself and shows what was saved. **Last recording** and **All** switch between the two. Turn that off with **Drop the shelf after a recording** in **Settings → Screen Snap**.",
         "It also opens while you record.",
         "Turn it off with **Show snaps under the camera** in **Settings → Screen Snap**.",
       ],
