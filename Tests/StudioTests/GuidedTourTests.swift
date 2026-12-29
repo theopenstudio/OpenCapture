@@ -6,7 +6,7 @@ import Testing
 @testable import Studio
 
 /// The guided tour in the app: nothing of it leaves it, nothing is lost, and it stays out of the way.
-@MainActor struct GuidedTourTests {
+@MainActor @Suite(.serialized) struct GuidedTourTests {
   private func allow(_ s: Studio) {
     (s.mic, s.access, s.keysReady, s.screen) = (true, true, true, true)
   }
@@ -163,8 +163,34 @@ import Testing
 
   private static let screens = [("13in", CGSize(width: 1440, height: 900)), ("large", CGSize(width: 2560, height: 1440))]
 
+  /// One window's content as a picture, the way the screen would put it together.
+  private func drawn(_ view: some View, _ size: CGSize, dark: Bool) throws -> NSImage {
+    let host = NSHostingView(rootView: view.environment(\.controlActiveState, .key))
+    let window = NSWindow(
+      contentRect: NSRect(origin: NSPoint(x: -9000, y: -9000), size: size),
+      styleMask: [.borderless], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.isOpaque = false
+    window.backgroundColor = .clear
+    window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+    window.contentView = host
+    window.orderBack(nil)
+    defer { window.close() }
+    host.frame = NSRect(origin: .zero, size: size)
+    host.layoutSubtreeIfNeeded()
+    RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+    let image = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+    host.cacheDisplay(in: host.bounds, to: image)
+    let picture = NSImage(size: size)
+    picture.addRepresentation(image)
+    return picture
+  }
+
   /// A display with the menu bar and the Dock, and the tour over it, as the windows are stacked.
-  private func scene(_ s: Studio, _ screen: CGSize, demoTime: Double?) -> (some View, TourLayout) {
+  private func scene(_ s: Studio, _ screen: CGSize, dark: Bool, demoTime: Double?) throws
+    -> (some View, TourLayout)
+  {
     let frame = CGRect(origin: .zero, size: screen)
     let visible = CGRect(x: 0, y: 70, width: screen.width, height: screen.height - 95)
     let barSize = WidgetSize.of(s)
@@ -185,6 +211,8 @@ import Testing
     }
     let ask = TourPlace.card(
       NSHostingView(rootView: TourAskView(s: s)).fittingSize, hole: nil, avoid: [], screen: visible)
+    // The bar is always dark, in a window of its own.
+    let barPicture = try drawn(Indicator(s: s), bar.size, dark: true)
     let view = ZStack(alignment: .topLeading) {
       // Stands for whatever the person has open.
       LinearGradient(colors: [Color(white: 0.78), Color(white: 0.55)], startPoint: .top, endPoint: .bottom)
@@ -194,7 +222,7 @@ import Testing
         TourDimView(stage: stage)
         at(TourPracticeView(s: s), layout.practice)
       }
-      at(Indicator(s: s), bar)
+      at(Image(nsImage: barPicture), bar)
       if asking {
         at(TourAskView(s: s), ask)
       } else {
@@ -216,7 +244,7 @@ import Testing
     for (size, screen) in Self.screens {
       for dark in [true, false] {
         s.library.preferences.appearance = dark ? .dark : .light
-        let (view, layout) = scene(s, screen, demoTime: demoTime)
+        let (view, layout) = try scene(s, screen, dark: dark, demoTime: demoTime)
         // Every card is on the screen and over neither what it explains nor the practice window.
         if s.tour != nil {
           let whole = CGRect(origin: .zero, size: screen)
@@ -225,22 +253,11 @@ import Testing
           if let hole = layout.hole { #expect(!layout.card.intersects(hole), "\(name) \(size)") }
         }
         guard let folder else { continue }
-        let host = NSHostingView(rootView: view.environment(\.controlActiveState, .key))
-        let window = NSWindow(
-          contentRect: NSRect(origin: NSPoint(x: -9000, y: -9000), size: screen),
-          styleMask: [.borderless], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.alphaValue = 0
-        window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        window.contentView = host
-        defer { window.close() }
-        host.frame = NSRect(origin: .zero, size: screen)
-        host.layoutSubtreeIfNeeded()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
-        let image = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: image)
+        let picture = try drawn(view, screen, dark: dark)
+        let data = try #require((picture.representations.first as? NSBitmapImageRep)?
+          .representation(using: .png, properties: [:]))
         try Files.dir(URL(fileURLWithPath: folder))
-        try image.representation(using: .png, properties: [:])?.write(
+        try data.write(
           to: URL(fileURLWithPath: folder)
             .appendingPathComponent("tour-\(name)-\(size)-\(dark ? "dark" : "light").png"))
       }
@@ -268,6 +285,12 @@ import Testing
         s.skipTourStep()
       }
     }
+    s.endTour()
+    // The bar open under the pointer.
+    s.startTour(from: .bar)
+    s.widgetHovered = true
+    try save(s, "7-bar-open")
+    s.widgetHovered = false
     s.endTour()
     // With a permission missing the card asks for it, and what worked says so.
     s.screen = false

@@ -164,8 +164,10 @@ struct TourCardView: View {
     let need = step.need(s.tourFacts)
     return TourCardBox {
       header(tour)
-      Text(s.tourSentence(step)).lineSpacing(3).foregroundStyle(muted)
-        .fixedSize(horizontal: false, vertical: true)
+      if need == nil {
+        Text(s.tourSentence(step)).lineSpacing(3).foregroundStyle(muted)
+          .fixedSize(horizontal: false, vertical: true)
+      }
       if let need {
         VStack(alignment: .leading, spacing: 8) {
           Text(need.reason).fixedSize(horizontal: false, vertical: true)
@@ -276,13 +278,39 @@ struct TourPracticeView: View {
     }.frame(width: TourWindow.size.width, height: TourWindow.size.height, alignment: .topLeading)
       .background(paper, in: RoundedRectangle(cornerRadius: 16))
       .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(strongRule).allowsHitTesting(false))
+      .overlay(shade)
       .foregroundStyle(ink).font(.words)
+  }
+  /// The part to look at, or nil when the thing to look at is somewhere else.
+  private var lit: CGRect? {
+    guard let tour = s.tour else { return nil }
+    // Both the circled cup and the words that came with it.
+    if tour.step == .show, tour.worked { return CGRect(origin: .zero, size: TourWindow.size) }
+    return switch tour.target {
+    case .textBox: TourWindow.textBox.insetBy(dx: -6, dy: -6)
+    case .picture: TourWindow.picture.insetBy(dx: -6, dy: -6)
+    case .bar, .menuIcon: nil
+    }
+  }
+  /// The window is above the dim layer, so it carries its own share of the spotlight.
+  private var shade: some View {
+    let hole = lit ?? CGRect(x: TourWindow.size.width / 2, y: TourWindow.size.height / 2, width: 0, height: 0)
+    return ZStack(alignment: .topLeading) {
+      HoleShape(hole: hole, radius: 14).fill(.black.opacity(0.5), style: FillStyle(eoFill: true))
+      if hole.width > 1, hole.width < TourWindow.size.width {
+        RoundedRectangle(cornerRadius: 14).strokeBorder(highlightGreen, lineWidth: 2)
+          .frame(width: hole.width, height: hole.height).position(x: hole.midX, y: hole.midY)
+      }
+    }.clipShape(RoundedRectangle(cornerRadius: 16))
+      .animation(s.reducesMotion ? nil : .easeInOut(duration: 0.45), value: hole)
+      .allowsHitTesting(false).accessibilityHidden(true)
   }
   private var picture: some View {
     ZStack(alignment: .bottomTrailing) {
-      Image(systemName: "cup.and.saucer.fill").font(.system(size: 76)).foregroundStyle(onPale)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(pale, in: RoundedRectangle(cornerRadius: 12))
+      // A picture, so it looks the same in light and dark.
+      Image(systemName: "cup.and.saucer.fill").font(.system(size: 76))
+        .foregroundStyle(Color(white: 0.1)).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(white: 0.92), in: RoundedRectangle(cornerRadius: 12))
         .accessibilityLabel("A picture of a cup")
       if let taken = s.practice.pictures.first {
         Image(nsImage: taken).resizable().scaledToFit().frame(maxWidth: 130, maxHeight: 76)

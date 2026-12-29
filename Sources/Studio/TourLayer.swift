@@ -28,9 +28,14 @@ struct TourLayout: Equatable {
       case .bar: bar.insetBy(dx: -10, dy: -8).intersection(screen)
       case .menuIcon: icon.flatMap { screen.intersects($0) ? $0.insetBy(dx: -6, dy: -3) : nil }
       }
+    // The bar opens under the pointer. The card keeps clear of it from the start, so it stays put.
+    let width = max(bar.width, 260)
+    let open = CGRect(
+      x: bar.midX - width / 2, y: bar.minY, width: width, height: max(bar.height, 74))
     return TourLayout(
       practice: practice, hole: hole,
-      card: TourPlace.card(card, hole: hole, avoid: [practice, bar], screen: visible))
+      card: TourPlace.card(
+        card, hole: target == .bar ? open : hole, avoid: [practice, open], screen: visible))
   }
   /// In the places of a view that covers the display: from its top left.
   static func inView(_ rect: CGRect, screen: CGRect) -> CGRect {
@@ -105,7 +110,9 @@ struct TourLayout: Equatable {
     let layout = TourLayout.make(
       target: tour.target, screen: screen.frame, visible: screen.visibleFrame, bar: barFrame,
       icon: icon(), card: size)
-    let practice = practice ?? make(TourPracticeView(s: s), level: TourLevel.practice)
+    // A click on it brings OpenCapture to the front, and with that a tour that stepped aside.
+    let practice =
+      practice ?? make(TourPracticeView(s: s), level: TourLevel.practice, activates: true)
     self.practice = practice
     practice.appearance = appearance
     if s.tourAside {
@@ -152,10 +159,13 @@ struct TourLayout: Equatable {
     if panel.frame != frame { panel.setFrame(frame, display: true) }
     if !panel.isVisible || panel === card { panel.orderFrontRegardless() }
   }
-  private func make<Content: View>(_ view: Content, level: NSWindow.Level) -> NSPanel {
+  private func make<Content: View>(
+    _ view: Content, level: NSWindow.Level, activates: Bool = false
+  ) -> NSPanel {
     let panel = TourPanel(
       contentRect: NSRect(x: 0, y: 0, width: 10, height: 10),
-      styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+      styleMask: activates ? .borderless : [.borderless, .nonactivatingPanel], backing: .buffered,
+      defer: false)
     panel.isReleasedWhenClosed = false
     panel.isOpaque = false
     panel.backgroundColor = .clear
