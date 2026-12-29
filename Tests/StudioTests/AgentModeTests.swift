@@ -432,30 +432,16 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
 
   // MARK: Setup
   @Test func setupIsShortAndShownOnce() {
-    #expect(SetupStep.first(returning: false, done: false, saved: nil) == .permissions)
-    #expect(SetupStep.first(returning: true, done: false, saved: nil) == .agent)
-    #expect(SetupStep.first(returning: true, done: true, saved: nil) == nil)
-    // macOS reopened the app after an approval.
-    #expect(SetupStep.first(returning: true, done: false, saved: "dictate") == .dictate)
     let root = temporaryFolder(), s = studio(root)
     defer { UserDefaults.standard.removePersistentDomain(forName: root.lastPathComponent) }
     s.startSetup(returning: false)
+    #expect(s.setup == .permissions && !s.touring)
     s.nextSetupStep()
-    s.nextSetupStep()
-    #expect(s.setup == .agent)
-    s.putOnShelf("make this bigger", words: [], shots: [])
-    s.nextSetupStep()
-    #expect(s.setup == nil && s.shelf == nil && s.keys.onModifiers == nil)
-    s.startSetup(returning: true)
-    #expect(s.setup == nil)
-    // A prompt that was already waiting is kept when someone replays setup.
-    s.putOnShelf("real", words: [], shots: [])
-    s.replaySetup()
-    s.putOnShelf("practice", words: [], shots: [])
-    s.putOnShelf("practice again", words: [], shots: [])
-    #expect(s.shelf?.text == "practice again")
-    s.endSetup()
-    #expect(s.shelf?.text == "real" && s.pastedShelf == nil)
+    #expect(s.setup == nil && s.defaults.bool(forKey: Studio.setupDone))
+    // The tour follows, when nothing is in the way.
+    s.endTour()
+    s.startSetup(returning: false)
+    #expect(s.setup == .permissions)
   }
   @Test func screenRecordingClearsOnlyAnOutdatedApproval() {
     #expect(PermissionRequest("Screen Recording", access: false).reset == ["ScreenCapture"])
@@ -682,11 +668,9 @@ extension DesktopTests {
         s.mic = true
         s.access = true
         s.keysReady = true
-        for (step, screen) in [(SetupStep.permissions, false), (.dictate, false), (.agent, false), (.agent, true)] {
+        for screen in [false, true] {
           s.screen = screen
-          s.showSetup(step)
-          if step == .dictate { s.practiceText = "Hello, this is my first dictation." ; s.heldModifiers = 10 }
-          else { s.heldModifiers = 0 }
+          s.showSetup(.permissions)
           let host = NSHostingView(rootView: StudioView(s: s))
           let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 930, height: 650), styleMask: [.titled],
@@ -694,7 +678,7 @@ extension DesktopTests {
           window.isReleasedWhenClosed = false
           window.contentView = host
           host.layoutSubtreeIfNeeded()
-          try await snapshot("setup-\(step.rawValue)\(screen ? "-allowed" : "")", host)
+          try await snapshot("setup-permissions\(screen ? "-allowed" : "")", host)
           window.close()
         }
       }

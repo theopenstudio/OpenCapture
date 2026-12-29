@@ -204,6 +204,8 @@ private final class Count: @unchecked Sendable { var value = 0 }
       ("field in the window", { s.unsaved = ["correction"] }, { s.unsaved = [] }),
       ("model download", { s.installing = "model" }, { s.installing = nil }),
       ("setup", { s.setup = SetupStep.allCases[0] }, { s.setup = nil }),
+      ("tour question", { s.tourAsking = true }, { s.tourAsking = false }),
+      ("tour", { s.tour = Tour(TourFacts(), at: 0) }, { s.tour = nil }),
       ("prompt that is not kept", {
         s.library.preferences.forgetsPrompts = true
         s.shelf = Shelf(text: "words")
