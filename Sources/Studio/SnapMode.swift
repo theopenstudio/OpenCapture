@@ -69,6 +69,7 @@ extension Studio {
     case .taking, .saving: return
     case .off, .picking: break
     }
+    if waitForWriting({ [weak self] in self?.record(face: face) }) { return }
     guard phase == .idle || speaking, !pasting, !askingToRecord, !quitting else { return }
     stopLearning()
     if snapState == .picking {
@@ -129,6 +130,7 @@ extension Studio {
   /// During a hands-free Magic Capture it becomes part of that. See Session.swift.
   /// It always opens on a picture, so the same keys always do the same.
   func startSnap(video: Bool = false) {
+    if !takesPictures, waitForWriting({ [weak self] in self?.startSnap(video: video) }) { return }
     guard phase == .idle || takesPictures, !pasting, let snapPicker else { return }
     stopLearning()
     guard mayCapture() else { return }

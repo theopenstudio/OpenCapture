@@ -10,8 +10,10 @@ import Testing
   func cancel() { choose(nil) }
   /// What the bar was asked to open on.
   var offered: (video: Bool, camera: Bool)?
+  var offers = 0
   func offer(video: Bool, camera: Bool, changed: @escaping @MainActor (Bool, Bool) -> Void) {
     offered = (video, camera)
+    offers += 1
   }
   func choose(_ choice: SnapChoice?) {
     let answer = done

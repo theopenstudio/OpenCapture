@@ -198,6 +198,162 @@ import Testing
     s.discard()
   }
 
+  // MARK: With ⌃⌥ to talk and ⇧ to highlight
+
+  @Test func shiftHeldHighlightsAndTwoTapsOnlyTakeAPicture() async throws {
+    let keys = Keys()
+    keys.bindings[.toggle] = BindingKey(3)
+    keys.bindings[.lock] = BindingKey(3, 49)
+    keys.highlightKey = BindingKey(4)
+    var pictures = 0, highlighted = false
+    keys.phase = { .recording }
+    keys.locked = { true }
+    keys.onPicture = { pictures += 1 }
+    keys.onHighlight = { highlighted = highlighted || keys.highlighting }
+    _ = keys.route(.flags(4))
+    #expect(keys.highlighting)
+    try await Task.sleep(nanoseconds: 500_000_000)
+    _ = keys.route(.flags(0))
+    try await pause()
+    #expect(pictures == 0 && highlighted && !keys.highlighting)
+    taps(keys)
+    try await pause()
+    #expect(pictures == 1 && !keys.highlighting)
+  }
+  @Test func twoTapsDoNotSwitchHighlighting() async throws {
+    let b = try bench(), s = b.s
+    defer { b.end() }
+    try await dictate(b)
+    for on in [false, true] {
+      if on { s.clickHighlight() }
+      s.keys.highlightKey = BindingKey(4)
+      taps(s.keys)
+      try await pause()
+      s.followHighlight()
+      #expect(s.highlightOn == on && !s.highlightHeld && s.highlights == on)
+    }
+    s.discard()
+  }
+
+  // MARK: The pill
+
+  @Test func afterAClickAtRestThePillSaysWhatToDoUntilTheFirstCircle() async throws {
+    let b = try TakeBench(), s = b.s
+    s.clickHighlight()
+    #expect(s.circlePrompt?.hasPrefix("Draw a circle around something") == true)
+    #expect(s.circlePrompt?.hasSuffix("picture") == (s.highlightShortcut != nil))
+    #expect(WidgetSize.of(s).height == 48 + SmallNote.height + 6)
+    #expect(try b.circle() == 1)
+    #expect(s.circlePrompt == nil)
+    s.discard()
+    // Not without highlighting.
+    s.act(.lock)
+    #expect(s.circlePrompt == nil && WidgetSize.of(s).height == 48)
+    s.discard()
+    await b.end()
+  }
+  @Test func withEverythingOnThePillStaysNarrowAndClearOfTheStack() async throws {
+    let b = try bench(), s = b.s
+    defer { b.end() }
+    try await dictate(b)
+    s.clickHighlight()
+    s.quickPicture()
+    #expect(s.showsStack && s.takesPictures)
+    let pill = RecordingPill.width(s), room = RecordingPill.room(s)
+    #expect(pill <= room && room < 420)
+    // The stack ends one gap before the pill begins.
+    #expect(WidgetSize.of(s).width >= room + 2 * (HighlightCircle.gap + CaptureStack.width))
+    s.discard()
+  }
+
+  // MARK: Pictures, a video and speech
+
+  @Test func aPictureInAVideoThatGoesOnAsSpeechIsOnTheShelfAtTheEnd() async throws {
+    let seen = Seen()
+    let b = try bench(seen), s = b.s
+    defer { b.end() }
+    s.mic = true
+    s.record()
+    try await run(b) { s.snapFilmRunning && s.recorder.elapsed > 0.2 }
+    s.keys.highlightKey = BindingKey(4)
+    taps(s.keys)
+    try await run(b) { s.captured.first?.url != nil }
+    s.snapStarted = s.uptime - 5
+    s.toggleEyes()
+    try await run(b) { s.phase == .recording && s.captured.allSatisfy { $0.url != nil } }
+    #expect(s.captured.count == 2 && s.showsStack)
+    // Eyes opened and closed again, with the stack there.
+    s.toggleEyes()
+    try await run(b) { s.snapFilmRunning }
+    s.snapStarted = s.uptime - 5
+    s.toggleEyes()
+    try await run(b) { s.snapState == .off && s.captured.allSatisfy { $0.url != nil } }
+    #expect(s.phase == .recording && s.captured.count == 3 && s.showsStack)
+    s.discard()
+    try await run(b) { seen.drops == 1 }
+    #expect(s.lastTake.count == 3)
+  }
+  @Test func theStacksPicturesPasteAsPictures() async throws {
+    let b = try bench(), s = b.s
+    defer { b.end() }
+    let target = FakeTarget("com.anthropic.claudefordesktop", b.board)
+    s.promptTarget = { target }
+    try await dictate(b)
+    s.quickPicture()
+    s.quickPicture()
+    try await run(b) { s.captured.count == 2 && s.captured.allSatisfy { $0.url != nil } }
+    s.clickStack()
+    let files = s.captured.compactMap(\.url)
+    s.pasteCaptured()
+    try await run(b) { !s.sessionPasting }
+    #expect(target.got == files.map { "file " + $0.lastPathComponent })
+    s.discard()
+  }
+
+  // MARK: A key pressed while the words are written
+
+  @Test func aPictureKeyPressedWhileWritingOpensThePickerAfterwardsOnce() async throws {
+    let b = try TakeBench(), s = b.s
+    let picker = FakePicker()
+    s.snapPicker = picker
+    s.screenAllowed = { true }
+    s.act(.lock)
+    try b.finish()
+    #expect(s.phase == .transcribing)
+    s.startSnap()
+    s.startSnap()
+    #expect(s.snapState == .off && s.afterWriting != nil)
+    b.answers = [.success("Done.")]
+    try await b.until { s.snapState == .picking }
+    try await Task.sleep(nanoseconds: 100_000_000)
+    #expect(s.afterWriting == nil && picker.offers == 1)
+    await b.end()
+  }
+  @Test func aCancelOrANewRecordingOrALongWaitDropsThePress() async throws {
+    let b = try TakeBench(), s = b.s
+    let picker = FakePicker()
+    s.snapPicker = picker
+    s.screenAllowed = { true }
+    for drop in 0..<3 {
+      s.act(.lock)
+      try b.finish()
+      s.startSnap()
+      #expect(s.afterWriting != nil)
+      switch drop {
+      case 0: s.act(.cancel)
+      case 1: s.act(.toggle)
+      default: s.afterWriting?.at -= Studio.writingWait
+      }
+      if drop == 1 { s.begin() }
+      b.answers.append(.success("Done."))
+      try await b.until { s.jobs.isEmpty }
+      try await Task.sleep(nanoseconds: 100_000_000)
+      #expect(s.afterWriting == nil && s.snapState == .off && picker.offers == 0, "case \(drop)")
+      if s.phase != .idle { s.discard() }
+    }
+    await b.end()
+  }
+
   // MARK: Never in a picture
 
   @Test func everyPictureLeavesOurWindowsOut() async throws {

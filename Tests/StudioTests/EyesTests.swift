@@ -465,7 +465,7 @@ import Testing
     #expect(s.sessionNote == "Couldn't save the picture" && s.phase == .recording)
     s.act(.cancel)
     s.saveDraft()
-    try await b.until { s.drafts.drafts.first?.pictures.count == 1 }
+    try await b.until { s.drafts.drafts.first?.pictures.count == 3 }
     // The two pictures and the video, each once, with their files.
     #expect(s.snaps.snaps.count == 3)
     #expect(s.snaps.snaps.allSatisfy { Files.fm.fileExists(atPath: $0.url.path) })

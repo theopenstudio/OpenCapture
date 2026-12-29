@@ -117,7 +117,13 @@ enum Page: String, CaseIterable {
   @Published var previewFraction = 1.0
   var receiptSpan = 3.0
   @Published var page = Page.desk
-  @Published var phase = Phase.idle { didSet { endHighlight() } }
+  @Published var phase = Phase.idle {
+    didSet {
+      endHighlight()
+      // After whoever ended the last words has finished with them.
+      if phase == .idle, afterWriting != nil { DispatchQueue.main.async { self.runAfterWriting() } }
+    }
+  }
   /// True while the widget asks what to do with a cancelled take. The take holds its phase until then.
   @Published private(set) var cancelling = false
   @Published var cancelFraction = 0.0
@@ -253,6 +259,8 @@ enum Page: String, CaseIterable {
   /// A press that came while a take could not start. It starts as soon as what was in the way is
   /// done: a paste, a capture that is being saved, or a take that has to end first.
   var afterPaste: CaptureMode?
+  /// A picture or video key pressed while the last words were still being written.
+  var afterWriting: (at: Double, run: () -> Void)?
   var quitting = false
   /// The feedback box. See NoteBox.swift.
   @Published var noting = false
@@ -821,9 +829,26 @@ enum Page: String, CaseIterable {
     startWaiting()
   }
   func startWaiting() {
-    guard !pasting, phase == .idle, !quitting, let mode = afterPaste else { return }
+    guard !pasting, phase == .idle, !quitting else { return }
+    guard let mode = afterPaste else { return runAfterWriting() }
     afterPaste = nil
     begin(agent: mode == .magic)
+  }
+  /// How long a press is worth keeping.
+  static let writingWait = 10.0
+  /// True when the last words are still on their way, so this has to wait for them.
+  func waitForWriting(_ run: @escaping () -> Void) -> Bool {
+    let writing = phase != .idle && phase != .recording && phase != .paused
+    guard writing || (phase == .idle && (pasting || delivering)) else { return false }
+    afterWriting = (uptime, run)
+    return true
+  }
+  func runAfterWriting() {
+    guard let waiting = afterWriting else { return }
+    if uptime - waiting.at >= Self.writingWait { return afterWriting = nil }
+    guard phase == .idle, !pasting, !delivering, snapState == .off, !quitting else { return }
+    afterWriting = nil
+    waiting.run()
   }
   /// The dictation keys turned out to be the start of the Snap shortcut.
   func abandonTake() {
@@ -838,6 +863,7 @@ enum Page: String, CaseIterable {
       snapPicker?.cancel()
       return
     }
+    if action == .cancel { afterWriting = nil }
     if action == .cancel, working, phase == .idle { return stopChange() }
     if cancelling {
       switch action {
@@ -968,6 +994,8 @@ enum Page: String, CaseIterable {
   }
   func begin(agent: Bool = false) {
     guard canBegin, !quitting else { return }
+    // Something else is being started, so an earlier picture or video key is forgotten.
+    afterWriting = nil
     // A paste takes a few seconds when it has pictures. Keys still held then start the take.
     guard !pasting, phase == .idle || letGo() else {
       afterPaste = agent ? .magic : .speech
@@ -1692,6 +1720,7 @@ enum Page: String, CaseIterable {
     onMenu()
   }
   func tick(interactive: Bool) {
+    if afterWriting != nil { runAfterWriting() }
     if interactive { keys.followSecureInput() }
     if let countdown {
       cancelFraction = countdown.fraction(at: uptime)

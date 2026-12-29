@@ -44,6 +44,10 @@ enum WidgetShows {
       size.width = max(size.width, QuietPill.width(quiet) + 8)
       size.height += QuietPill.height + 6
     }
+    if let prompt = s.circlePrompt {
+      size.width = max(size.width, SmallNote.width(prompt) + 8)
+      size.height += SmallNote.height + 6
+    }
     let filming = s.snapState == .filming
     let notes = [s.foldedNote, filming ? s.faceNote : nil, filming ? s.filmNote : nil]
     for note in notes.compactMap({ $0 }) {

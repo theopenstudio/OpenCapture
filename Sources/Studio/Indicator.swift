@@ -211,6 +211,7 @@ struct Indicator: View {
       case .filming, .recording, .session:
         VStack(spacing: 6) {
           if s.trayShown { CaptureSpace(s: s).padding(.bottom, SpaceBox.apart - 6) }
+          if let prompt = s.circlePrompt { SmallNote(text: prompt) }
           if let note = s.foldedNote { FaceNotePill(note: note, icon: "info.circle") }
           if s.snapState == .filming, let note = s.faceNote { FaceNotePill(note: note) }
           if s.snapState == .filming, let note = s.filmNote {
