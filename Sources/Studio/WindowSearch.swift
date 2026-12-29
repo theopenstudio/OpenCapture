@@ -5,7 +5,10 @@ import SwiftUI
 /// Something the search in the title bar can open.
 struct Finding: Identifiable {
   enum Target: Equatable { case page(Page), capture(String), setting(SettingsSection, String), feature(String) }
-  let target: Target, icon: String, title: String
+  let target: Target, icon: String
+  /// Drawn in place of the symbol, for what is said and what is seen.
+  var mode: CaptureMode?
+  let title: String
   var detail = ""
   var id: String { "\(target)\(title)" }
 }
