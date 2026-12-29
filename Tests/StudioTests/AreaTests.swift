@@ -41,13 +41,25 @@ import Testing
       s.pointerScreen = { [left] in left }
       s.onGlow = { [unowned self] in shows.append($0) }
       s.windowPlace = { [unowned self] _ in window }
-      s.keys.hidesKeys = { false }
+      let keys = s.keys
+      keys.hidesKeys = { false }
+      // What `start` connects in the app.
+      keys.phase = { [unowned self] in s.phase }
+      keys.choosing = { [unowned self] in s.asksArea }
+      keys.onChoosing = { [unowned self] in s.endArea() }
+      keys.onRecord = { [unowned self] in s.recordPressed(face: $0) }
+      keys.onRecordHold = { [unowned self] in s.recordHeld($0) }
+      keys.onAction = { [unowned self] in s.act($0) }
     }
     let part = CGRect(x: 100, y: 540, width: 960, height: 270)
     func tick() { s.tick(interactive: false) }
-    func running() async throws {
+    /// `waits` keeps the layer for as long as the test needs, also on a busy Mac.
+    func running(waits: Bool = true) async throws {
       try await b.until { s.snapFilmRunning }
+      // A real recording has its file from the start, so nothing else gets that name.
+      if let url = film.url { FileManager.default.createFile(atPath: url.path, contents: nil) }
       tick()
+      if waits, s.areaUntil != nil { s.areaUntil = s.uptime + 600 }
     }
     func until(_ what: () -> Bool) async throws {
       try await b.until {
@@ -91,7 +103,7 @@ import Testing
     t.s.record()
     // It is there with the recording, not after it, and it does not hold it up.
     #expect(t.s.snapState == .filming && t.area.asked.map(ObjectIdentifier.init) == [t.left].map(ObjectIdentifier.init) && t.area.isOpen)
-    try await t.running()
+    try await t.running(waits: false)
     if case .screen = t.film.target {} else { Issue.record("Not the whole display") }
     #expect(t.film.mayNarrows == 1 && t.s.asksArea)
     let until = try #require(t.s.areaUntil)
@@ -366,6 +378,7 @@ import Testing
   @Test func lettingGoOfATapKeepsTheLayer() async throws {
     let t = Bench(), keys = t.s.keys
     defer { t.b.end() }
+    keys.now = { 1000 }
     t.s.updateAgentKey()
     let chord = PressShortcut.record.standard
     _ = keys.route(.flags(chord.mods))
@@ -505,8 +518,10 @@ import Testing
     let film = SnapFilm(), screen = NSScreen.screens[0], scale = screen.backingScaleFactor
     var failures = 0
     film.mayNarrow()
+    let called = ProcessInfo.processInfo.systemUptime
     try await film.start(
       .screen(screen), to: first, sound: false, hidden: [], level: { _ in }, failed: { _ in failures += 1 })
+    let started = ProcessInfo.processInfo.systemUptime
     try await Task.sleep(for: .seconds(1))
     // What cannot be filmed leaves the recording as it was.
     await #expect(throws: (any Error).self) {
@@ -519,15 +534,16 @@ import Testing
     let took = ProcessInfo.processInfo.systemUptime - asked
     film.settle()
     try await Task.sleep(for: .seconds(1))
+    let stopping = ProcessInfo.processInfo.systemUptime
     try await film.stop()
-    let whole = ProcessInfo.processInfo.systemUptime - asked + 1
+    let stopped = ProcessInfo.processInfo.systemUptime
     // One file, in the shape of the area, as long as the recording was.
     #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["part.mp4"])
     let asset = AVURLAsset(url: second)
     let track = try #require(try await asset.loadTracks(withMediaType: .video).first)
     let length = try await asset.load(.duration).seconds, size = try await track.load(.naturalSize)
-    print("NARROWED in", took, "s, video", length, "s of", whole, "s, size", size)
+    print("NARROWED in", took, "s, video", length, "s of", stopping - started, "to", stopped - called, "s, size", size)
     #expect(failures == 0 && size == CGSize(width: 600 * scale, height: 300 * scale))
-    #expect(length > whole - 0.6 && length < whole + 0.6)
+    #expect(length > stopping - started - 0.6 && length < stopped - called + 0.3)
   }
 }
