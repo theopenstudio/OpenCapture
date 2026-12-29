@@ -440,8 +440,9 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
     #expect(s.setup == nil && s.defaults.bool(forKey: Studio.setupDone))
     // The tour follows, when nothing is in the way.
     s.endTour()
+    // Once is enough.
     s.startSetup(returning: false)
-    #expect(s.setup == .permissions)
+    #expect(s.setup == nil && !s.touring)
   }
   @Test func screenRecordingClearsOnlyAnOutdatedApproval() {
     #expect(PermissionRequest("Screen Recording", access: false).reset == ["ScreenCapture"])
