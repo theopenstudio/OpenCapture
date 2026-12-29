@@ -25,6 +25,8 @@ import Foundation
   var place = Place.front, step = Step.working
   /// It belongs to the tour, so its words go into no other app.
   var practice = false
+  /// Heard for an add-on while it takes jobs. Such words go into no app.
+  var listened: Listened?
   /// Locked, so no key was held. That is how the bar starts one.
   var handsFree = false
   /// The recording is deleted when the work ends. Not when it is kept to try again.

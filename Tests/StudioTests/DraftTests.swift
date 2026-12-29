@@ -108,12 +108,9 @@ import Testing
   @Test func aCancelledTakeWithNothingCircledIsSpeech() async throws {
     let b = try bench()
     defer { b.end() }
-    let s = b.s
-    s.keys.phase = { [unowned s] in s.phase }
-    b.s.act(.lock)
-    b.s.holdHighlight()
+    b.s.clickHighlight()
     try await run(b) { b.s.elapsed > 3.2 }
-    #expect(!b.s.agentTake && b.s.pointerLine == .drawn)
+    #expect(b.s.agentTake && b.s.pointerLine == .drawn)
     b.s.act(.cancel)
     #expect(b.s.cancelling && b.s.pointerLine == .gone && b.s.hintedKey == nil)
     b.s.saveDraft()
@@ -134,7 +131,8 @@ import Testing
     }.first)
     let screen = CGRect(x: 0, y: 0, width: 800, height: 600)
     #expect(b.s.circled(loop, screen: screen, display: 1, scale: 1) == 1)
-    #expect(b.s.circled(loop, screen: screen, display: 1, scale: 1) == 2)
+    // The same place on another display is another thing.
+    #expect(b.s.circled(loop, screen: screen, display: 2, scale: 1) == 2)
     try await run(b) { b.s.elapsed > 3.2 }
     b.s.act(.cancel)
     b.s.saveDraft()

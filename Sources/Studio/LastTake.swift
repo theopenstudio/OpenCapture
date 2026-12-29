@@ -45,7 +45,10 @@ extension Studio {
     guard !items.isEmpty else { return }
     lastTake = items
     let prefs = library.preferences
-    guard prefs.cameraShelf != false, prefs.shelfDrops != false, !recordsNow, snapState == .off
+    // With two or more it stays over the bar instead, and the shelf does not drop as well.
+    guard !recordsNow, snapState == .off else { return }
+    if offerKept(items, of: recording) { return }
+    guard prefs.cameraShelf != false, prefs.shelfDrops != false
     else { return }
     onLastTake()
   }

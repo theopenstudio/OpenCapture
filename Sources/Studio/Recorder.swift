@@ -78,6 +78,11 @@ final class Recorder {
   private var heardUntil: AVAudioFramePosition = 0
   private var failureSent = false
 
+  /// Seconds of the newest sound that `roll` puts at the start of the next file.
+  var keepsTail = 0.0
+  private var tail = [AVAudioPCMBuffer]()
+  private var energy: Float = 0, gathered = 0
+
   var fixtureInput: URL?
   /// Bluetooth needs a moment to switch modes. Anything longer is stuck.
   var openLimit = 4.0
@@ -121,6 +126,9 @@ final class Recorder {
       paused = false
       level = 0
       loudest = 0
+      tail = []
+      energy = 0
+      gathered = 0
       heardUntil = 0
       failureSent = false
     }
@@ -466,11 +474,22 @@ final class Recorder {
         let output = try matched(buffer, to: writer.processingFormat)
         if output.frameLength > 0 { try writer.write(from: output) }
         frames += AVAudioFramePosition(output.frameLength)
+        if keepsTail > 0, output.frameLength > 0, let copy = output.copy() as? AVAudioPCMBuffer {
+          tail.append(copy)
+          var held = tail.reduce(0) { $0 + Int($1.frameLength) }
+          while held - Int(tail[0].frameLength) >= Int(keepsTail * sampleRate) {
+            held -= Int(tail.removeFirst().frameLength)
+          }
+        }
         if let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 {
           var rms: Float = 0
           vDSP_rmsqv(samples, 1, &rms, vDSP_Length(buffer.frameLength))
           loudest = max(loudest, rms)
           if rms > Self.quietRMS { heardUntil = frames }
+          if keepsTail > 0 {
+            energy += rms * rms
+            gathered += 1
+          }
           level = max(0, min(1, (20 * log10(Double(max(rms, 0.00001))) + 55) / 55))
         }
       } catch {
@@ -480,6 +499,29 @@ final class Recorder {
     }
     if first { DispatchQueue.main.async { [weak self] in self?.audioArrived(id) } }
     if let failure { DispatchQueue.main.async { [weak self] in self?.onFailure(failure) } }
+  }
+  /// How loud the sound since the last call was, in dBFS. Nil when none has come in.
+  func takeLevel() -> Double? {
+    lock.withLock {
+      guard gathered > 0 else { return nil }
+      let rms = (energy / Float(gathered)).squareRoot()
+      (energy, gathered) = (0, 0)
+      return 20 * log10(Double(max(rms, 0.00001)))
+    }
+  }
+  /// Goes on in a new file without stopping the microphone. The new one begins with the end of the
+  /// old one, so that a word that has just begun is whole.
+  func roll(to path: URL) throws {
+    flush()
+    try lock.withLock {
+      guard let old = writer else { throw Issue("Nothing is being recorded.") }
+      let next = try AVAudioFile(
+        forWriting: path, settings: old.fileFormat.settings,
+        commonFormat: old.processingFormat.commonFormat,
+        interleaved: old.processingFormat.isInterleaved)
+      for buffer in tail { try next.write(from: buffer) }
+      writer = next
+    }
   }
   /// Writes what has arrived, before something changes what happens to it.
   private func flush() { lock.withLock { flowing }?.flush() }

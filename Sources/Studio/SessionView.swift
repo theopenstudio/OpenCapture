@@ -6,17 +6,56 @@ import SwiftUI
 /// Sizes of the working space, so the panel can be sized before it is drawn.
 @MainActor enum SpaceBox {
   static let tile = CGSize(width: 113, height: 73), gap: CGFloat = 7, side: CGFloat = 16
-  /// Seven side by side. More scroll.
-  static let width = tile.width * 7 + gap * 6 + side * 2
+  /// Seven side by side at most. More scroll.
+  static let most = tile.width * 7 + gap * 6 + side * 2
+  static let hint = "or drag them into any app", video = "add ⌘ for video"
   static let height: CGFloat = 172
   static let large = CGSize(width: 560, height: 342), foot: CGFloat = 42
   /// Between the large one, the space and the pill.
   static let apart: CGFloat = 8
+  static func wide(_ text: String, _ size: CGFloat, _ weight: NSFont.Weight = .regular)
+    -> CGFloat
+  {
+    (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: weight)])
+      .width.rounded(.up) + 1
+  }
+  /// The three picture keys, with or without their names. A video of its own has none.
+  private static func keys(_ s: Studio, names: Bool) -> CGFloat {
+    guard s.takesPictures else { return 0 }
+    var width: CGFloat = names ? 8 + 14 * 3 + wide(video, 12) : 8 + 14 * 2
+    for pick in SessionShortcut.Pick.allCases {
+      let label: String = SessionShortcut.key(pick).label
+      // The symbol, and the cap of its keys with their spacing.
+      let cap: CGFloat = wide(label, 11, .medium) + CGFloat(label.count) + 10
+      width += 16 + 6 + cap
+      if names { width += 6 + wide(pick.rawValue.capitalized, 12, .medium) }
+    }
+    return width
+  }
+  /// The strip is as wide as its tiles and its row of buttons need. The keys get their names, and
+  /// the row its hint, only where the tiles leave room for them.
+  static func fit(_ s: Studio) -> (width: CGFloat, names: Bool, hint: Bool) {
+    let count = CGFloat(min(s.captured.count, 7))
+    let tiles: CGFloat = count * tile.width + max(0, count - 1) * gap + side * 2
+    // Three buttons with their padding, and the space between them.
+    var buttons: CGFloat = side * 2 + 92
+    for name in ["Paste all", "Copy", "Delete all"] { buttons += wide(name, 12, .semibold) }
+    let said: String? = s.sessionPasting ? "Pasting" : s.sessionNote
+    if let said { buttons += wide(said, 12) + 12 }
+    let names = tiles >= buttons + keys(s, names: true)
+    let row: CGFloat = buttons + keys(s, names: names)
+    let hints = said == nil && tiles >= row + wide(hint, 12) + 12
+    return (min(most, max(tiles, row)).rounded(.up), names, hints)
+  }
   static func size(_ s: Studio) -> NSSize {
     let pill = WidgetSize.recording(s)
     guard s.trayShown else { return pill }
     var height = pill.height + apart + Self.height
-    if s.shownCapture != nil { height += apart + large.height + foot }
+    var width = fit(s).width
+    if s.shownCapture != nil {
+      height += apart + large.height + foot
+      width = max(width, large.width)
+    }
     return NSSize(width: max(pill.width, width + 6), height: height)
   }
 }
@@ -42,10 +81,9 @@ struct CaptureSpace: View {
       if let shown = s.shownCapture {
         large(shown).onHover { rest(on: $0 ? shown.number : nil) }
       }
-      full.buttonStyle(.plain).frame(width: SpaceBox.width).onNight(16)
+      full.buttonStyle(.plain).frame(width: SpaceBox.fit(s).width).onNight(16)
     }
-    .pointerWatched { s.trayPointer(.tray, inside: $0) }
-    .onDisappear { s.trayPointer(.tray, inside: false) }
+    .onDisappear { s.largeCapture = nil }
   }
   /// Large at once. Leaving waits a moment, so the pointer can go from the small one to the large one.
   private func rest(on number: Int?) {
@@ -88,7 +126,13 @@ struct CaptureSpace: View {
             .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 7))
             .contentShape(Rectangle())
         }.disabled(count == 0).tip(some ? "Copy the chosen ones" : "Copy them all")
-        said("or drag them into any app").padding(.leading, 4)
+        Button { s.deleteCaptured() } label: {
+          Text(some ? "Delete \(count)" : "Delete all").font(.system(size: 12, weight: .semibold))
+            .lineLimit(1).fixedSize().padding(.horizontal, 10).frame(height: PaleButton.height)
+            .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 7))
+            .contentShape(Rectangle())
+        }.disabled(count == 0 || s.sessionPasting).tip("To the Trash. You can undo it.")
+        said(SpaceBox.hint).padding(.leading, 4)
         Spacer(minLength: 0)
         // A video of its own has only its camera.
         if s.takesPictures { keys }
@@ -96,31 +140,34 @@ struct CaptureSpace: View {
     }.frame(height: SpaceBox.height)
   }
   private func said(_ usual: String) -> some View {
-    Text(s.sessionPasting ? "Pasting" : s.sessionNote ?? usual).font(.system(size: 12)).lineLimit(1)
+    Text(s.sessionPasting ? "Pasting" : s.sessionNote ?? (SpaceBox.fit(s).hint ? usual : "")).font(.system(size: 12)).lineLimit(1)
       .foregroundStyle(.white.opacity(s.sessionNote == nil ? 0.6 : 0.95))
   }
   private var keys: some View {
-    HStack(spacing: 14) {
-      key(.area, "Area", "viewfinder", "Drag an area")
-      key(.window, "Window", "macwindow", "The window under the pointer")
-      key(.screen, "Screen", "display", "The display the pointer is on")
-      Text("add ⌘ for video").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+    let names = SpaceBox.fit(s).names
+    return HStack(spacing: 14) {
+      key(.area, "Area", "viewfinder", "Drag an area", names)
+      key(.window, "Window", "macwindow", "The window under the pointer", names)
+      key(.screen, "Screen", "display", "The display the pointer is on", names)
+      if names {
+        Text(SpaceBox.video).font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+      }
     }.fixedSize()
   }
-  private func key(_ pick: SessionShortcut.Pick, _ name: String, _ symbol: String, _ help: String)
-    -> some View
-  {
+  private func key(
+    _ pick: SessionShortcut.Pick, _ name: String, _ symbol: String, _ help: String, _ named: Bool
+  ) -> some View {
     Button {
       s.capture(pick, video: NSEvent.modifierFlags.contains(.command), byButton: true)
     } label: {
       HStack(spacing: 6) {
         Image(systemName: symbol).font(.system(size: 12, weight: .medium))
-        Text(name).font(.system(size: 12, weight: .medium))
+        if named { Text(name).font(.system(size: 12, weight: .medium)) }
         Text(SessionShortcut.key(pick).label).font(.system(size: 11, weight: .medium)).kerning(1)
           .foregroundStyle(.white.opacity(0.65)).padding(.horizontal, 5).frame(height: 18)
           .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 5))
       }.frame(height: 26).contentShape(Rectangle())
-    }.tip(help + ". With ⌘ it is a video.").accessibilityLabel(name + " picture")
+    }.tip((named ? "" : name + ": ") + help + ". With ⌘ it is a video.").accessibilityLabel(name + " picture")
   }
 
   private func large(_ item: Captured) -> some View {
@@ -270,20 +317,12 @@ struct CaptureGrip: NSViewRepresentable {
   func makeNSView(context: Context) -> GripView { GripView() }
   func updateNSView(_ view: GripView, context: Context) {
     (view.files, view.clicked) = (files, clicked)
-    // The tray stays while something is on its way out of it.
-    view.began = { [weak s] in
-      s?.largeCapture = nil
-      s?.trayDragging = true
-    }
-    view.ended = { [weak s] in
-      s?.trayDragging = false
-      s?.followTray()
-    }
+    // The large one goes, so it is not in the way of where the files are going.
+    view.began = { [weak s] in s?.largeCapture = nil }
   }
 }
 final class GripView: NSView, NSDraggingSource {
   var files: () -> [URL] = { [] }, began: () -> Void = {}, clicked: () -> Void = {}
-  var ended: () -> Void = {}
   private var from: NSPoint?
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
   override func mouseDown(with event: NSEvent) { from = event.locationInWindow }
@@ -318,8 +357,5 @@ final class GripView: NSView, NSDraggingSource {
   func draggingSession(
     _ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext
   ) -> NSDragOperation { .copy }
-  func draggingSession(
-    _ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation
-  ) { ended() }
   func ignoreModifierKeys(for session: NSDraggingSession) -> Bool { true }
 }

@@ -220,8 +220,8 @@ struct HighlightKeyTests {
     #expect(!k.on(.flags(1)))
   }
   @Test func otherShortcutsWithTheSameModifierStopIt() {
-    // ⌃C, ⌃click and ⌃⇧A. After those the key has to come up first.
-    for event in [KeyEvent.down(8, 1, false), .pointer] {
+    // ⌃C and ⌃⇧A. After those the key has to come up first.
+    for event in [KeyEvent.down(8, 1, false)] {
       let k = Keys()
       #expect(k.on(.flags(1)) && !k.on(event) && !k.on(.up(8)) && !k.on(.flags(1)))
       #expect(!k.on(.flags(0)) && k.on(.flags(1)))
@@ -237,9 +237,9 @@ struct HighlightKeyTests {
   @Test func typingWithShiftNeverHighlights() {
     #expect(HighlightShortcut.standard == BindingKey(4))
     for beside in [0, 10] {
-      // A capital letter, an arrow that selects, ⇧click and ⇧drag: it goes at once and stays
-      // away until ⇧ comes up, also for the letters that follow.
-      for event in [KeyEvent.down(0, beside | 4, false), .down(123, beside | 4, false), .pointer] {
+      // A capital letter and an arrow that selects: it goes at once and stays away until ⇧ comes
+      // up, also for the letters that follow.
+      for event in [KeyEvent.down(0, beside | 4, false), .down(123, beside | 4, false)] {
         let k = Keys()
         k.key = .init(4)
         _ = k.on(.flags(beside))
@@ -260,6 +260,24 @@ struct HighlightKeyTests {
     let k = Keys()
     k.key = .init(4)
     #expect(k.on(.flags(4)) && !k.on(.down(0, 4, true)))
+  }
+  /// People click while they show something, so a click or a scroll ends nothing.
+  @Test func aClickWhileRecordingKeepsItOn() {
+    let k = Keys()
+    k.key = .init(4)
+    #expect(k.on(.flags(4)))
+    #expect(k.on(.pointer) && k.change == nil && k.on(.pointer))
+    #expect(!k.on(.down(0, 4, false)) && !k.on(.pointer))
+    // Before a recording, ⇧click is another app's, and ⇧ has to come up.
+    let early = Keys()
+    early.key = .init(4)
+    early.recording = false
+    _ = early.on(.flags(4))
+    _ = early.on(.pointer)
+    early.recording = true
+    #expect(!early.on(.flags(4)) && !early.hold.isOn)
+    let began = early.hold.began(key: .init(4), beside: 10)
+    #expect(!began)
   }
   /// ⌥⌘ and ⇧ together start a recording that highlights, and they are also the start of ⌥⇧⌘2.
   @Test func shiftHeldWithTheKeysToTalkStillGivesWayToAShortcut() {
@@ -433,64 +451,5 @@ struct HighlightTapsTests {
       let took = none.handle(event, at: time, key: nil, beside: 0, recording: true)
       #expect(!took)
     }
-  }
-}
-
-/// The tray over the stack of captures.
-struct TrayHoverTests {
-  @Test func restingOpensItAndLeavingClosesItAfterAMoment() {
-    var tray = TrayHover()
-    tray.pointer(inside: true, at: 1)
-    tray.look(at: 1.1, held: false)
-    #expect(!tray.isOpen)
-    tray.look(at: 1.15, held: false)
-    #expect(tray.isOpen && tray.due == nil)
-    tray.pointer(inside: false, at: 2)
-    tray.look(at: 2.2, held: false)
-    #expect(tray.isOpen)
-    // Back within the moment, so it stays.
-    tray.pointer(inside: true, at: 2.25)
-    tray.look(at: 3, held: false)
-    #expect(tray.isOpen)
-    tray.pointer(inside: false, at: 3)
-    tray.look(at: 3.3, held: false)
-    #expect(!tray.isOpen)
-  }
-  @Test func passingOverItDoesNotOpenIt() {
-    var tray = TrayHover()
-    tray.pointer(inside: true, at: 1)
-    tray.pointer(inside: false, at: 1.1)
-    tray.look(at: 2, held: false)
-    #expect(!tray.isOpen && tray.due == nil)
-  }
-  @Test func itStaysWhileSomethingIsDraggedOrChosen() {
-    var tray = TrayHover()
-    tray.pointer(inside: true, at: 0)
-    tray.look(at: 0.2, held: false)
-    tray.pointer(inside: false, at: 1)
-    tray.look(at: 1.3, held: true)
-    tray.look(at: 9, held: true)
-    #expect(tray.isOpen)
-    tray.look(at: 9.3, held: false)
-    #expect(!tray.isOpen)
-  }
-  @Test func aClickKeepsItUntilTheNextClick() {
-    var tray = TrayHover()
-    tray.pointer(inside: true, at: 0)
-    tray.click()
-    #expect(tray.isOpen && tray.isPinned)
-    tray.pointer(inside: false, at: 1)
-    tray.look(at: 60, held: false)
-    #expect(tray.isOpen)
-    tray.pointer(inside: true, at: 61)
-    tray.click()
-    #expect(!tray.isOpen)
-    // The pointer still rests there, and it stays closed until it comes back.
-    tray.look(at: 70, held: false)
-    #expect(!tray.isOpen)
-    tray.pointer(inside: false, at: 71)
-    tray.pointer(inside: true, at: 72)
-    tray.look(at: 72.2, held: false)
-    #expect(tray.isOpen && !tray.isPinned)
   }
 }

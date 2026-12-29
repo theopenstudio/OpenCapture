@@ -114,6 +114,17 @@ extension View {
       .overlay(Capsule().strokeBorder(edge).allowsHitTesting(false))
   }
 }
+extension View {
+  /// Where the green button has no room, a green dot still says that jobs are on.
+  func jobsDot(_ on: Bool) -> some View {
+    overlay(alignment: .topLeading) {
+      if on {
+        Circle().fill(highlightGreen).frame(width: 8, height: 8).padding(2)
+          .accessibilityLabel("Taking jobs")
+      }
+    }
+  }
+}
 struct PaleButton: ButtonStyle {
   static let height: CGFloat = 26, side: CGFloat = 10
   @Environment(\.isEnabled) private var enabled
@@ -205,12 +216,13 @@ struct Indicator: View {
     let shows = WidgetSize.shows(s)
     Group {
       switch shows {
-      case .cancelling: SavePill(s: s)
+      // Where the pill was, so a second tap on Cancel lands on it.
+      case .cancelling: SavePill(s: s).padding(.bottom, s.keysLineRoom)
       case .asking: TransformField(s: s)
       case .picking: Color.clear.accessibilityHidden(true)
       case .filming, .recording, .session:
         VStack(spacing: 6) {
-          if s.trayShown { CaptureSpace(s: s).padding(.bottom, SpaceBox.apart - 6) }
+          if let gone = s.deleted { UndoPill(said: gone.said) { s.undoDelete() } }
           if let prompt = s.circlePrompt { SmallNote(text: prompt) }
           if let note = s.foldedNote { FaceNotePill(note: note, icon: "info.circle") }
           if s.snapState == .filming, let note = s.faceNote { FaceNotePill(note: note) }
@@ -218,8 +230,21 @@ struct Indicator: View {
             FaceNotePill(note: note, icon: s.filmNoteIcon)
           }
           if let quiet = s.quietMicrophone { QuietPill(s: s, microphone: quiet) }
-          if s.showsPreview { FilmPreview(s: s, picture: s.filmPicture) }
-          RecordingPill(s: s).withCaptureStack(s)
+          // The strip of captures takes the preview's place, so there is never both.
+          if s.trayShown {
+            CaptureSpace(s: s).padding(.bottom, SpaceBox.apart - 6)
+          } else if s.showsPreview || s.showsPeek {
+            FilmPreview(s: s, picture: s.filmPicture, grown: s.showsPreview)
+              // Peeking, it sits on the pill.
+              .padding(.bottom, s.showsPreview ? 0 : -6)
+          }
+          VStack(spacing: KeysLine.gap) {
+            RecordingPill(s: s)
+              .pointerWatched { s.previewPointer(.bar, inside: $0) }
+              .onDisappear { s.previewPointer(.bar, inside: false) }
+              .besideHighlight(s)
+            if let line = s.keysLine { KeysLine(text: line) }
+          }
         }.padding(.bottom, 3)
       case .snapping:
         pill {
@@ -232,6 +257,11 @@ struct Indicator: View {
           Text("Pasting").font(.system(size: 12, weight: .medium))
         }.padding(.bottom, 3)
       case .result: ResultCard(s: s)
+      case .kept:
+        VStack(spacing: 6) {
+          KeptSpace(s: s)
+          resting
+        }.padding(.bottom, 4)
       case .tossed: if s.receipt == Studio.archived { archived } else { tossed }
       case .drafted: drafted
       case .shelf: ShelfView(s: s)
@@ -256,7 +286,8 @@ struct Indicator: View {
           Text(s.receipt).font(.system(size: 12, weight: .medium))
         }.padding(.bottom, 3)
       }
-    }.foregroundStyle(.white).environment(\.colorScheme, .dark).preferredColorScheme(.dark).frame(
+    }.jobsDot(s.jobsShown && ![.rest, .open, .held].contains(shows))
+    .foregroundStyle(.white).environment(\.colorScheme, .dark).preferredColorScheme(.dark).frame(
       maxWidth: .infinity, maxHeight: .infinity,
       // The panel grows upward, so the widget stays at its foot.
       alignment: shows == .shelf || shows == .asking || shows == .note ? .center : .bottom)
@@ -270,7 +301,9 @@ struct Indicator: View {
   private var tossed: some View {
     let name = s.snaps.tossed.map { s.names.addedName(.snap($0.snap)) ?? $0.snap.name }
     return SlimCard(
-      title: s.receipt, detail: name ?? "", button: "Undo", help: "Bring the snap back"
+      title: s.receipt,
+      detail: s.snaps.tossedRun.count > 1 ? "\(s.snaps.tossedRun.count) snaps" : name ?? "",
+      button: "Undo", help: "Bring the snap back"
     ) {
       s.undoToss()
     } icon: {
@@ -301,6 +334,14 @@ struct Indicator: View {
     }
   }
   private var resting: some View {
+    restingMark.overlay(alignment: .trailing) {
+      // While jobs are on, the green button stays in sight.
+      if s.jobsShown {
+        HighlightCircle(s: s, size: 24).offset(x: HighlightCircle.gap + 24)
+      }
+    }
+  }
+  private var restingMark: some View {
     Button {
       s.act(.lock)
     } label: {
@@ -314,7 +355,7 @@ struct Indicator: View {
     Button {
       s.openShelf()
     } label: {
-      TrayIcon(size: 16).heldDot().frame(width: 36, height: 24).onNightPill()
+      TrayIcon(size: 16).heldDot().jobsDot(s.jobsShown).frame(width: 36, height: 24).onNightPill()
         .contentShape(Capsule())
     }.buttonStyle(.plain).tip(Tip("Prompt held", keys: s.pasteLabel))
       .accessibilityLabel("Prompt held. \(s.pasteLabel) pastes it.")
@@ -338,6 +379,8 @@ struct RecordingPill: View {
   @ObservedObject var s: Studio
   @Environment(\.accessibilityReduceMotion) private var still
   static let spacing: CGFloat = 10, leading: CGFloat = 14, trailing: CGFloat = 7, button: CGFloat = 28
+  /// Your face and the arrow to the cameras, while the screen is recorded.
+  static let faceWide = button + CameraArrow.width
   /// The button of the eyes is wider than the others, as its drawing is.
   static let eyesWide: CGFloat = 34
   private static let wave: CGFloat = 56, time: CGFloat = 38
@@ -354,18 +397,17 @@ struct RecordingPill: View {
   /// The room it takes at most. It grows to the left when the screen is added, so that its buttons
   /// stay where they are and a second tap lands on the same one.
   static func room(_ s: Studio) -> CGFloat {
-    width(s) + (s.canMoveEyes && !s.eyesOpen ? RecordingIcon.pair + RecordingIcon.gap : 0)
+    width(s) + (s.canMoveEyes && !s.eyesOpen ? RecordingIcon.pair + RecordingIcon.gap + faceWide : 0)
   }
   /// Each part has a set width, so the panel can be sized before it is drawn.
   static func width(_ s: Studio) -> CGFloat {
     let video = isVideo(s), full = video || s.recordingLocked
     var parts = [RecordingIcon.width(voice: hasVoice(s), eyes: s.eyesOpen), wave, time]
-    if s.snapState == .filming, s.filmsFace { parts.append(16) }
     // What a session captured is in the stack beside it.
     if !s.inSession, !video, s.agentTake, s.circles > 0 { parts.append(chip(s.circles)) }
     // A dictation has a camera of its own, except for a note.
     let camera: CGFloat = !video && !s.takesNote ? 1 : 0
-    let buttons = ((full ? 4 : 1) + camera) * button + (s.canMoveEyes ? eyesWide : 0)
+    let buttons = ((full ? 4 : 1) + camera) * button + (s.canMoveEyes ? eyesWide : 0) + (s.eyesOpen ? faceWide : 0)
     return parts.reduce(leading + trailing, +) + CGFloat(parts.count - 1) * spacing + 6
       + buttons
   }
@@ -380,11 +422,6 @@ struct RecordingPill: View {
     HStack(spacing: 6) {
       HStack(spacing: Self.spacing) {
         RecordingIcon(voice: Self.hasVoice(s), eyes: eyes)
-        if s.snapState == .filming, s.filmsFace {
-          Image(systemName: "person.crop.circle").font(.system(size: 13, weight: .medium))
-            .frame(width: 16).tip("Your camera is on")
-            .accessibilityElement().accessibilityLabel("Your camera is on")
-        }
         if !video, s.openingMicrophone, s.phase != .paused {
           // Words are lost until sound arrives, so there is no line and no time yet.
           MicrophoneStarting().frame(width: Self.wave + Self.spacing + Self.time, height: 22)
@@ -404,11 +441,13 @@ struct RecordingPill: View {
         }
       }
       HStack(spacing: 0) {
+        // First, so nothing under the pointer moves when it comes with the screen.
+        myCamera(eyes)
         if s.canMoveEyes { eyesButton(eyes) }
         if full {
           button("Add a prompt", "wand.and.stars") { wand(video: video) }
           if video {
-            button(s.cameraTip.name, "camera", keys: s.cameraTip.keys) { s.quickPicture() }
+            button(s.cameraTip.name, "photo", keys: s.cameraTip.keys) { s.quickPicture() }
           } else {
             let paused = s.phase == .paused
             button(
@@ -417,7 +456,9 @@ struct RecordingPill: View {
             ) { s.act(.pause) }
           }
         }
-        if !video, !s.takesNote { button(s.cameraTip.name, "camera", keys: s.cameraTip.keys) { s.quickPicture() } }
+        if !video, !s.takesNote {
+          button(s.cameraTip.name, "photo", keys: s.cameraTip.keys) { s.quickPicture() }
+        }
         if video { button("Cancel the video", "xmark") { s.cancelSnap() } } else { CancelButton(s: s) }
         if full {
           button(
@@ -435,7 +476,7 @@ struct RecordingPill: View {
   }
   private func eyesButton(_ on: Bool) -> some View {
     Button {
-      s.toggleEyes()
+      s.clickEyes()
     } label: {
       ModeIcon(mode: .snap, size: 16, closed: !on).frame(width: Self.eyesWide - 3, height: 26)
         .background(.white.opacity(on ? 0.2 : 0), in: RoundedRectangle(cornerRadius: 8))
@@ -443,8 +484,34 @@ struct RecordingPill: View {
     }.tip(
       Tip(
         on ? "Stop the screen. Your voice goes on." : "Add the screen",
-        keys: s.pressShortcuts[.record]?.label))
+        // While the screen is on the record keys end it all, so they are not this button's.
+        keys: on ? nil : s.pressShortcuts[.record]?.label))
       .accessibilityLabel("Screen").accessibilityValue(on ? "On" : "Off").accessibilityAddTraits(.isToggle)
+  }
+  /// Your face in the video, and the arrow to the cameras, while the screen is recorded.
+  @ViewBuilder private func myCamera(_ eyes: Bool) -> some View {
+    if eyes {
+      faceButton
+      CameraArrow(s: s)
+    }
+  }
+  private var faceButton: some View {
+    let on = s.faceOn, starting = s.faceStarting
+    return Button {
+      s.toggleFace()
+    } label: {
+      Group {
+        if starting {
+          ProgressView().controlSize(.small).scaleEffect(0.65)
+        } else {
+          Image(systemName: "person.crop.square").font(.system(size: 14, weight: .medium))
+        }
+      }.frame(width: Self.button - 3, height: 26)
+        .background(.white.opacity(on ? 0.2 : 0), in: RoundedRectangle(cornerRadius: 8))
+        .frame(width: Self.button, height: 34).contentShape(Rectangle())
+    }.tip(Tip(starting ? "Starting your camera" : on ? "Hide my camera" : "Show my camera"))
+      .accessibilityLabel("My camera").accessibilityValue(starting ? "Starting" : on ? "On" : "Off")
+      .accessibilityAddTraits(.isToggle)
   }
   @ViewBuilder private func wave(eyes: Bool) -> some View {
     if s.phase == .paused {
@@ -542,12 +609,7 @@ struct QuietPill: View {
   }
 }
 
-enum WidgetTip: Hashable, CaseIterable {
-  case held, speech, snap, settings
-  /// The round button of an add-on, by its place in the row.
-  case addOn(Int)
-  static let allCases: [WidgetTip] = [.held, .speech, .snap, .settings, .addOn(0)]
-}
+enum WidgetTip: CaseIterable { case held, speech, snap, settings, highlight }
 
 /// Icons only. The name and shortcut of the one under the pointer show above it.
 private struct OpenWidget: View {
@@ -569,20 +631,13 @@ private struct OpenWidget: View {
   /// The settings box stays over the icons, as far as the panel has room.
   static func boxShift(_ s: Studio) -> CGFloat {
     guard s.shelf != nil else { return 0 }
-    return min(shift(s), (openWidth(s, held: true) - QuickSettings.width) / 2 - 3)
+    return min(shift(s), (WidgetSize.openWidth(held: true) - QuickSettings.width) / 2 - 3)
   }
-  private static func openWidth(_ s: Studio, held: Bool) -> CGFloat {
-    WidgetSize.openWidth(held: held, addOns: s.addOns.count)
-  }
-  private var panelWidth: CGFloat { Self.openWidth(s, held: s.shelf != nil) }
   private var items: [WidgetTip] { Self.items(s) }
   private var width: CGFloat { Self.width(s) }
   /// From the middle of the pill to the middle of an icon.
   private func center(_ item: WidgetTip) -> CGFloat {
-    if case .addOn(let place) = item {
-      let step = AddOnCircle.gap + AddOnCircle.small
-      return width / 2 + step * CGFloat(place + 1) - AddOnCircle.small / 2
-    }
+    if item == .highlight { return width / 2 + HighlightCircle.gap + HighlightCircle.small / 2 }
     let index = CGFloat(items.firstIndex(of: item) ?? 0)
     return -width / 2 + 5 + index * Self.button + Self.button / 2 + (item == .settings ? 1 : 0)
   }
@@ -590,7 +645,7 @@ private struct OpenWidget: View {
     let shift = Self.shift(s)
     VStack(spacing: 6) {
       if !s.showsQuickSettings {
-        let item = named(preset ?? hovered ?? (s.shelf == nil ? nil : .held))
+        let item = preset ?? hovered ?? (s.shelf == nil ? nil : .held)
         ZStack {
           if let item { name(item, at: shift + center(item)).transition(.opacity) }
         }.frame(height: TipView.height)
@@ -606,26 +661,16 @@ private struct OpenWidget: View {
         }
       }.buttonStyle(.plain).padding(.horizontal, 5).frame(height: 36)
         .onNightPill()
-        .overlay(alignment: .trailing) { addOnButtons }
-        .offset(x: shift)
-    }.frame(width: panelWidth)
-  }
-  /// One round button for each add-on, at the right of the pill.
-  private var addOnButtons: some View {
-    HStack(spacing: AddOnCircle.gap) {
-      ForEach(Array(s.addOns.enumerated()), id: \.element.id) { place, addOn in
-        AddOnCircle(addOn: addOn, lit: (preset ?? hovered) == .addOn(place)) {
-          s.openFromWidget(addOn)
-        }.pointerWatched { inside in
-          if inside { hovered = .addOn(place) } else if hovered == .addOn(place) { hovered = nil }
+        .overlay(alignment: .trailing) {
+          HighlightCircle(
+            s: s, size: HighlightCircle.small, lit: (preset ?? hovered) == .highlight, tips: false
+          )
+            .pointerWatched { inside in
+              if inside { hovered = .highlight } else if hovered == .highlight { hovered = nil }
+            }.offset(x: HighlightCircle.gap + HighlightCircle.small)
         }
-      }
-    }.fixedSize().offset(x: CGFloat(s.addOns.count) * (AddOnCircle.gap + AddOnCircle.small))
-  }
-  /// An add-on that left the list under the pointer has no name to show.
-  private func named(_ item: WidgetTip?) -> WidgetTip? {
-    if case .addOn(let place)? = item, !s.addOns.indices.contains(place) { return nil }
-    return item
+        .offset(x: shift)
+    }.frame(width: WidgetSize.openWidth(held: s.shelf != nil))
   }
   private func words(_ item: WidgetTip) -> Tip {
     switch item {
@@ -633,12 +678,13 @@ private struct OpenWidget: View {
     case .speech: return Tip("Speech", keys: s.keys.bindings[.toggle]?.label)
     case .snap: return Tip("Screen", keys: s.pressShortcuts[.record]?.label)
     case .settings: return Tip("Settings")
-    case .addOn(let place): return Tip(s.addOns.indices.contains(place) ? s.addOns[place].name : "")
+    case .highlight:
+      return s.highlightTip
     }
   }
   private func name(_ item: WidgetTip, at x: CGFloat) -> some View {
     let tip = words(item)
-    let room = max(0, (panelWidth - TipView.size(tip).width) / 2 - 2)
+    let room = max(0, (WidgetSize.openWidth(held: s.shelf != nil) - TipView.size(tip).width) / 2 - 2)
     return TipView(tip: tip)
       .offset(x: min(room, max(-room, x))).allowsHitTesting(false).accessibilityHidden(true)
   }
@@ -652,7 +698,7 @@ private struct OpenWidget: View {
       case .settings:
         if s.showsQuickSettings { s.stopLearning() }
         s.showsQuickSettings.toggle()
-      case .addOn: break  // Its button is `AddOnCircle`.
+      case .highlight: s.clickHighlight()
       }
     } label: {
       Group {
@@ -661,7 +707,7 @@ private struct OpenWidget: View {
         case .speech: ModeIcon(mode: .speech)
         case .snap: ModeIcon(mode: .snap)
         case .settings: SettingsIcon().foregroundStyle(.white.opacity(0.85))
-        case .addOn: EmptyView()
+        case .highlight: EmptyView()
         }
       }.frame(width: Self.button, height: 30)
         .background(

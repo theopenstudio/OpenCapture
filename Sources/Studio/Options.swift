@@ -287,6 +287,13 @@ struct Options: View {
           if s.buttonLearning { s.stopLearning() } else { s.learnSendButton() }
         }
       }
+      if let helper = s.addOns?.helper {
+        SettingRow(helper.name, "Press to turn it on or off", listed: false) {
+          KeyButton(name: helper.name, keys: s.jobShortcut?.label, learning: s.jobLearning) {
+            if s.jobLearning { s.stopLearning() } else { s.learnJob() }
+          }
+        }
+      }
       SettingSwitch(
         "Press Return after pasting", "Only for Talk and send, and only once the words are in the box",
         isOn: saved({ $0.sendReturn ?? true }, { $0.sendReturn = $1 }))
@@ -318,6 +325,7 @@ struct Options: View {
           for press in PressShortcut.allCases { s.library.preferences[keysOf: press] = nil }
           s.library.preferences.snapOff = nil
           s.library.preferences.sendBinding = nil
+          s.library.preferences.jobBinding = nil
           s.library.preferences.sendReturn = nil
           s.library.preferences.sendButton = nil
           s.updateAgentKey()
@@ -384,11 +392,15 @@ struct Options: View {
 
   @ViewBuilder private var magic: some View {
     SettingGroup("While you record") {
-      SettingRow("Hold to highlight", "While you record, hold it and circle things with the pointer") { highlightKey }
+      SettingRow("Hold to highlight", "Or click the circle beside the widget while you record") { highlightKey }
       SettingSwitch(
         "Show the key under the pointer", "While highlighting is off and you move the pointer",
         isOn: Binding(
           get: { preferences.highlightHint ?? true }, set: { s.setHighlightHint($0) }))
+      SettingSwitch(
+        "Show the sound wave under the pointer", "While you record. A red dot too while a video records",
+        isOn: Binding(
+          get: { preferences.pointerMark ?? true }, set: { s.setPointerMark($0) }))
       SettingSwitch(
         "Paste when I let go", "Your words and pictures. With no text box, they wait above the Dock",
         isOn: Binding(

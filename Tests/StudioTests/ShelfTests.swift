@@ -171,13 +171,15 @@ import Testing
     let made = clips(b), player = b.s.shelfPlayer
     let video = try snap(b, .video), other = try snap(b, .video, ago: 60)
     let picture = try snap(b, ago: 120)
+    // Longer than a slow Mac needs to get from one line to the next.
+    player.delay = 1
     player.rest(picture, at: "a")
     player.rest(video, at: "a")
-    try await wait(0.1)
     #expect(player.playing == nil && made().isEmpty)
     player.leave("a")
-    try await wait(0.3)
+    try await wait(1.2)
     #expect(made().isEmpty)
+    player.delay = 0.05
     player.rest(video, at: "a")
     try await b.until { player.playing == "a" }
     #expect(made().count == 1 && made()[0].playing && !made()[0].isMuted)

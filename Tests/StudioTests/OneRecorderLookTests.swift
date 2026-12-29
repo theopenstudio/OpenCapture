@@ -5,7 +5,7 @@ import Testing
 
 @testable import Studio
 
-/// Pictures of the pill and its buttons, on nothing, when OPENCAPTURE_VIEW_CAPTURES is set.
+/// Pictures of the pill with its highlight circle, on nothing, when OPENCAPTURE_VIEW_CAPTURES is set.
 @MainActor struct OneRecorderLookTests {
   private func draw(_ view: some View, _ size: NSSize, _ name: String) throws {
     guard let folder = ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"] else { return }
@@ -48,7 +48,9 @@ import Testing
     let size = WidgetSize.of(s), narrow = RecordingPill.width(s), place = cancel()
     try pill("voice")
     s.snapState = .filming
-    #expect(s.eyesOpen && WidgetSize.of(s) == size && RecordingPill.width(s) > narrow)
+    // The preview peeks out above the bar. The bar itself stays where it is.
+    let filming = NSSize(width: size.width, height: size.height + FilmPreview.peek)
+    #expect(s.eyesOpen && WidgetSize.of(s) == filming && RecordingPill.width(s) > narrow)
     #expect(RecordingPill.room(s) == RecordingPill.width(s) && cancel() == place)
     try pill("screen")
     // The part is being saved. The pill is about the voice, which goes on.
@@ -80,7 +82,73 @@ import Testing
     #expect(!s.canMoveEyes && RecordingPill.width(s) < voiced)
     try pill("screen-silent")
   }
-  @Test func thePillAndItsButtonsInEveryState() throws {
+  /// Made-up pictures only.
+  private func madeUp(_ i: Int) -> CGImage {
+    let c = CGContext(
+      data: nil, width: 960, height: 600, bitsPerComponent: 8, bytesPerRow: 0,
+      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    func paint(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ box: CGRect) {
+      c.setFillColor(CGColor(red: r, green: g, blue: b, alpha: 1))
+      c.fill(box)
+    }
+    let hue = CGFloat(i % 9) / 9
+    paint(0.2 + 0.5 * hue, 0.35, 0.8 - 0.5 * hue, CGRect(x: 0, y: 0, width: 960, height: 600))
+    paint(0.92, 0.93, 0.95, CGRect(x: 90, y: 80, width: 780, height: 420))
+    paint(0.12, 0.14, 0.16, CGRect(x: 0, y: 570, width: 960, height: 30))
+    paint(0.3, 0.32, 0.36, CGRect(x: 130, y: 420, width: 90 + 50 * CGFloat(i % 5), height: 36))
+    return c.makeImage()!
+  }
+  @Test func thePeekTheStripAndTheKeys() async throws {
+    let b = SnapBench()
+    defer { b.end() }
+    let s = b.s
+    s.mic = true
+    for i in 0..<20 { s.meter.add(0.2 + 0.7 * abs(sin(Double(i)))) }
+    func pill(_ name: String) throws { try draw(Indicator(s: s), WidgetSize.of(s), "peek-" + name) }
+    s.phase = .recording
+    s.recordingLocked = true
+    s.elapsed = 42
+    try pill("keys-hands-free")
+    s.recordingLocked = false
+    try pill("keys-held")
+    s.phase = .idle
+    s.snapState = .filming
+    s.snapSeconds = 42
+    s.filmSound = true
+    s.filmVoice = FilmVoice(file: b.folder, started: 0)
+    s.filmPicture.image = madeUp(0)
+    try pill("peek-video")
+    s.previewNear = true
+    try pill("grown")
+    s.previewNear = false
+    let folder = b.folder.appendingPathComponent("made")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    var made = [Captured]()
+    for i in 1...9 {
+      let url = folder.appendingPathComponent("\(i).png")
+      try ScreenPicture.save(madeUp(i), to: url)
+      made.append(Captured(number: i, kind: .screen, start: Double(i * 7), url: url))
+      _ = await SnapPictures.load(Snap(url: url, kind: .picture, made: .distantPast))
+    }
+    for count in [2, 9] {
+      s.captured = Array(made.prefix(count))
+      s.clickStack()
+      try pill("strip-video-\(count)")
+      s.closeTray()
+    }
+    // With the voice recording too, the strip has the picture keys.
+    s.phase = .recording
+    s.recordingLocked = true
+    s.elapsed = 75
+    for count in [2, 9] {
+      s.captured = Array(made.prefix(count))
+      s.clickStack()
+      try pill("strip-voice-\(count)")
+      s.closeTray()
+    }
+    try pill("peek-voice-and-screen")
+  }
+  @Test func theHighlightCircleInEveryState() throws {
     let b = SnapBench()
     defer { b.end() }
     let s = b.s
@@ -90,19 +158,12 @@ import Testing
     try pill("rest")
     s.widgetHovered = true
     try pill("open")
-    for (tip, name) in [(WidgetTip.speech, "speech"), (.snap, "screen"), (.settings, "settings")] {
+    for (tip, name) in [(WidgetTip.speech, "speech"), (.snap, "screen"), (.settings, "settings"), (.highlight, "highlight")] {
       try pill("tip-" + name, tip: tip)
     }
-    s.addOns = [.example]
-    try pill("open-add-on")
-    try pill("tip-add-on", tip: .addOn(0))
     s.shelf = Shelf(text: "Why is this bar so low?")
-    try pill("open-held-add-on", tip: .addOn(0))
-    s.addOns = [.example, .second, .third]
-    try pill("open-held-three", tip: .addOn(2))
+    try pill("open-held", tip: .highlight)
     s.shelf = nil
-    try pill("open-three", tip: .addOn(2))
-    s.addOns = [.example]
     s.widgetHovered = false
     for i in 0..<20 { s.meter.add(0.2 + 0.7 * abs(sin(Double(i)))) }
     s.phase = .recording
@@ -113,11 +174,20 @@ import Testing
     s.highlightHeld = false
     s.recordingLocked = true
     try pill("speech")
+    s.highlightOn = true
+    try pill("speech-on")
     s.snapState = .filming
     s.phase = .idle
     s.recordingLocked = false
+    s.highlightOn = true
     s.snapSeconds = 64
+    try pill("screen-on")
+    s.highlightOn = false
     try pill("screen")
+    let bulb = Image(systemName: "lightbulb").font(.system(size: 14, weight: .medium))
+      .foregroundStyle(.white.opacity(0.85)).frame(width: 36, height: 36).background(night, in: Circle())
+      .overlay(Circle().strokeBorder(.white.opacity(0.17)))
+    try draw(bulb, NSSize(width: 36, height: 36), "bulb")
     try draw(
       HighlightHint(key: HighlightShortcut.standard.label).padding(6), NSSize(width: 200, height: 36),
       "hint")
