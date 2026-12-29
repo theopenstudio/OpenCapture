@@ -394,7 +394,7 @@ struct TrayView: View {
         s.onOpenStudio(.settings)
       }.tip("Settings")
       Menu {
-        Button("Area or Window…") { leave { s.snap() } }
+        Button("Take a Picture…") { leave { s.snap() } }
         Divider()
         Button("Paste Back") { leave { s.act(.recall) } }
           .disabled(s.shelf == nil && s.library.entries.isEmpty)

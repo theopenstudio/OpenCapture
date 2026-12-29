@@ -263,6 +263,11 @@ extension Studio {
   }
   /// What the video shows from now on.
   func notesFilm(_ target: SnapTarget) {
+    pointerLog?.films(display(target.screen), part(target), at: uptime)
+  }
+  /// What it shows from the start, now that this was chosen.
+  func notesFilmed(_ target: SnapTarget) { pointerLog?.filmsOnly(display(target.screen), part(target)) }
+  private func part(_ target: SnapTarget) -> CGRect {
     let screen = target.screen, frame = screen.frame
     var part = CGRect(x: 0, y: 0, width: 1, height: 1)
     if case .area(let area, _) = target, frame.width > 0, frame.height > 0 {
@@ -270,7 +275,7 @@ extension Studio {
       part = CGRect(
         origin: corner, size: CGSize(width: area.width / frame.width, height: area.height / frame.height))
     }
-    pointerLog?.films(display(screen), part, at: uptime)
+    return part
   }
   func notePointer() {
     guard pointerLog != nil, let screen = pointerScreen() else { return }

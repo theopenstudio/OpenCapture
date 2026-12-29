@@ -50,6 +50,18 @@ import Testing
     if refuses { throw Issue("No") }
     moved.append(screen.number!)
   }
+  /// Whether it may become an area or a window, what it became, and whether macOS says no to that.
+  var mayNarrows = 0, settles = 0, narrowed = [SnapTarget](), refusesToNarrow = false, narrowWaits = false
+  /// The file of before the last narrowing.
+  var before: URL?
+  func mayNarrow() { mayNarrows += 1 }
+  func settle() { settles += 1 }
+  func narrow(to target: SnapTarget, in url: URL, hidden: [CGWindowID]) async throws {
+    while narrowWaits { try await Task.sleep(nanoseconds: 5_000_000) }
+    if refusesToNarrow { throw Issue("No") }
+    narrowed.append(target)
+    (before, self.url) = (self.url, url)
+  }
   var looks: (@MainActor (CGImage) -> Void)?
   func look(_ show: (@MainActor (CGImage) -> Void)?) { looks = show }
   var safely = 0

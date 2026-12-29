@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The few settings worth changing from the widget, in a box right above it.
 struct QuickSettings: View {
-  static let width: CGFloat = 268, height: CGFloat = 361
+  static let width: CGFloat = 268, height: CGFloat = 331
   private static let paste = "Paste what I circled when I let go"
   @ObservedObject var s: Studio
   var body: some View {
@@ -27,9 +27,6 @@ struct QuickSettings: View {
       shortcut(
         .snap, label: s.pressShortcuts[.record]?.label, learning: s.learningPress == .record
       ) { s.learnPress(.record) }
-      shortcut(
-        .snap, picker: true, label: s.snapShortcut?.label, learning: s.learningSnap
-      ) { s.learnSnap() }
       divider
       HStack(spacing: 8) {
         Text(Self.paste).lineLimit(2)
@@ -106,23 +103,26 @@ struct QuickSettings: View {
     }.frame(height: 30)
   }
   private func shortcut(
-    _ mode: CaptureMode, picker: Bool = false, label: String?, learning: Bool,
+    _ mode: CaptureMode, label: String?, learning: Bool,
     _ learn: @escaping () -> Void
   ) -> some View {
-    let title = picker ? "Area or window" : mode.rawValue
+    let title = mode.rawValue
+    // It is nothing to start with. It joins what is being recorded.
+    let adds = mode == .magic && label != nil
     return HStack(spacing: 9) {
-      Group {
-        if picker { Image(systemName: "rectangle.dashed") } else { ModeIcon(mode: mode, size: 17) }
-      }.frame(width: 26).foregroundStyle(.white.opacity(0.85))
+      ModeIcon(mode: mode, size: 17).frame(width: 26).foregroundStyle(.white.opacity(0.85))
       Text(title)
       Spacer()
       Button(action: learn) {
-        Text(learning ? "Press keys…" : label ?? "Off").font(.system(size: 12, weight: .semibold))
+        Text(learning ? "Press keys…" : label.map { adds ? "+ " + $0 : $0 } ?? "Off").font(.system(size: 12, weight: .semibold))
           .lineLimit(1).padding(.horizontal, 9).frame(minWidth: 68, minHeight: 22)
           .background(.white.opacity(learning ? 0.22 : 0.1), in: RoundedRectangle(cornerRadius: 7))
           .contentShape(Rectangle())
       }.tip("Change the \(title) shortcut")
-        .accessibilityLabel("\(title) shortcut, \(label ?? "off"). Change")
+        .accessibilityLabel(
+          adds
+            ? "\(title) shortcut, add \(s.highlightShortcut?.spoken ?? "it") while recording. Change"
+            : "\(title) shortcut, \(label ?? "off"). Change")
     }.frame(height: 30)
   }
   private var choices: some View {

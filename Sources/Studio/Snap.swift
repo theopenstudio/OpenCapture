@@ -351,12 +351,23 @@ enum SnapState { case off, picking, taking, filming, saving }
   /// Goes on in the same file with another display, fitted into the size it began with. When it
   /// throws, the recording goes on as it was.
   func move(to screen: NSScreen, hidden: [CGWindowID]) async throws
+  /// The next recording may become an area or a window with `narrow`, until `settle` says it will not.
+  func mayNarrow()
+  func settle()
+  /// Goes on as only this part, from the first moment and with every word, in a new file that takes
+  /// the place of the one before. When it throws, the recording goes on as it was.
+  func narrow(to target: SnapTarget, in url: URL, hidden: [CGWindowID]) async throws
 }
 extension SnapFilming {
   func look(_ show: (@MainActor (CGImage) -> Void)?) {}
   func mayMove() {}
   func move(to screen: NSScreen, hidden: [CGWindowID]) async throws {
     throw Issue("This recording stays on its display.")
+  }
+  func mayNarrow() {}
+  func settle() {}
+  func narrow(to target: SnapTarget, in url: URL, hidden: [CGWindowID]) async throws {
+    throw Issue("This recording stays as it is.")
   }
   func timed(_ tell: @escaping @MainActor (FilmTiming) -> Void) {}
   func writeSafely() {}

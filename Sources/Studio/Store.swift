@@ -45,6 +45,8 @@ struct Preferences: Codable {
   var filmPreview: Bool?
   /// Where the pointer was and what was said, kept with each video. Nil is on.
   var filmNotes: Bool?
+  /// A glow around what is being recorded. Nil is on.
+  var filmGlow: Bool?
   /// Nil uses the ones the Mac uses.
   var microphone: InputDevice?
   var camera: InputDevice?
@@ -236,6 +238,8 @@ enum Page: String, CaseIterable {
       onMenu()
       syncFace()
       followPointer()
+      if snapState != .filming { endArea() }
+      syncGlow()
       // After whoever ended it has said what became of it.
       if snapState == .off, afterPaste != nil { DispatchQueue.main.async { self.startWaiting() } }
       if snapState == .off, eyesWaiting != nil { DispatchQueue.main.async { self.followEyes() } }
@@ -287,6 +291,14 @@ enum Page: String, CaseIterable {
   var filmPressed: Double?
   /// Which display a video shows, when it follows the pointer.
   var filmDisplay: DisplayFollower?, displayMove: Task<Void, Never>?, faceHeld = false
+  // An area or a window, chosen after the start. See AreaStep.swift.
+  var areaLayer: AreaChoosing?
+  /// The display that is being asked about, and until when.
+  var areaScreen: NSScreen?, areaUntil: Double?
+  var narrowing: Task<Void, Never>?, areaMissed = false
+  /// The glow that is on show, and what shows it. See RecordingGlow.swift.
+  var glow: GlowShows?, onGlow: (GlowShows?) -> Void = { _ in }
+  var windowPlace: (CGWindowID) -> CGRect? = { SnapWindow.place($0) }
   /// The key is held while macOS asks for the camera.
   var heldQuestion = false, cameraQuestion: UUID?
   /// Where the pointer is while a video records, and when its first picture was. See FilmWords.swift.
@@ -552,6 +564,8 @@ enum Page: String, CaseIterable {
     keys.onSend = { [weak self] in self?.talkAndSend() }
     keys.onSendUp = { [weak self] in self?.sendKeysUp(after: $0, started: $1) }
     keys.filming = { [weak self] in self?.snapState == .filming }
+    keys.choosing = { [weak self] in self?.asksArea ?? false }
+    keys.onChoosing = { [weak self] in self?.endArea() }
     keys.onPreview = { [weak self] in self?.togglePreview() }
     keys.sessionOn = { [weak self] in
       guard let self else { return false }
@@ -1745,9 +1759,11 @@ enum Page: String, CaseIterable {
       let seconds = Int(uptime - snapStarted)
       if snapSeconds != seconds { snapSeconds = seconds }
       followFace()
+      followArea()
       followDisplay()
       notePointer()
     }
+    syncGlow()
     tickDemo()
     if phase == .idle && !receipt.isEmpty {
       if showsResult {

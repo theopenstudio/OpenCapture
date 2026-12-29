@@ -68,6 +68,18 @@ final class FaceMovie: @unchecked Sendable {
   private var screen: CVPixelBuffer?
   private var last = CMTime.invalid
   private var finished = false
+  /// Nothing new comes in. What waits is still written.
+  private var ending = false
+  let width: Int, height: Int
+  /// The time of the first frame, which is where the file begins.
+  private(set) var zero = CMTime.invalid
+  /// Voice that is still to be written. The writer is not always ready, and none of it may be lost.
+  private var waiting = [CMSampleBuffer]()
+  /// Frames of the same picture that are still to be written, when this file took over from another.
+  private var held = [CMTime]()
+  /// While it is still being chosen what to film, everything said is kept, for the file that may take over.
+  var keepsVoice = false { didSet { if !keepsVoice { voice = [] } } }
+  private(set) var voice = [CMSampleBuffer]()
   /// Without a camera to set the pace, every new picture of the screen is a frame.
   var followsScreen = false
   /// The first frame is in the file.
@@ -80,6 +92,7 @@ final class FaceMovie: @unchecked Sendable {
   init(url: URL, width: Int, height: Int, sound: Bool, feed: FaceFeed, queue: DispatchQueue) throws {
     self.queue = queue
     self.feed = feed
+    (self.width, self.height) = (width, height)
     writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
     // What is written stays readable if something ends it early.
     writer.movieFragmentInterval = CMTime(value: 2, timescale: 1)
@@ -139,21 +152,67 @@ final class FaceMovie: @unchecked Sendable {
 
   /// Keeps the video moving when no camera picture has arrived for a moment.
   func tick(at now: CMTime) {
+    flush()
     guard last.isValid, CMTimeSubtract(now, last).seconds > 0.1 else { return }
     // A little behind, so a camera picture that is on its way is not too old to use.
     frame(at: CMTimeSubtract(now, CMTime(value: 1, timescale: 20)))
   }
 
+  /// Goes on where `other` is now, from its first moment: with everything said in it, and with this
+  /// picture for the time before. So nobody sees what was filmed before the choice, and no word is lost.
+  func takeOver(from other: FaceMovie, _ picture: CVPixelBuffer) -> Bool {
+    guard other.zero.isValid, !other.finished, other.writer.status == .writing, !last.isValid else { return false }
+    screen = picture
+    followsScreen = other.followsScreen
+    frame(at: other.zero)
+    guard last.isValid else { return false }
+    // Often enough for a player that jumps around in the file.
+    let step = CMTime(value: 1, timescale: 4)
+    var next = CMTimeAdd(other.zero, step)
+    while next < other.last {
+      held.append(next)
+      next = CMTimeAdd(next, step)
+    }
+    waiting = other.voice
+    flush()
+    return true
+  }
+
+  /// Writes what is waiting, as far as the writer takes it.
+  private func flush() {
+    guard !finished, last.isValid, writer.status == .writing else { return }
+    var moved = true
+    while moved {
+      moved = false
+      if let time = held.first, video.isReadyForMoreMediaData {
+        held.removeFirst()
+        draw(at: time)
+        moved = true
+      }
+      if let audio, let next = waiting.first, audio.isReadyForMoreMediaData {
+        waiting.removeFirst()
+        if !audio.append(next) { return check() }
+        moved = true
+      }
+    }
+  }
+
   private func frame(at time: CMTime, closing: Bool = false) {
-    guard !finished, let screen, writer.status == .writing, video.isReadyForMoreMediaData,
-      !last.isValid || CMTimeSubtract(time, last).seconds > (closing ? 0 : 1.0 / 45),
-      let pool = adaptor.pixelBufferPool
+    guard !finished, !ending, writer.status == .writing, held.isEmpty, video.isReadyForMoreMediaData,
+      !last.isValid || CMTimeSubtract(time, last).seconds > (closing ? 0 : 1.0 / 45)
     else { return check() }
+    draw(at: time)
+  }
+  private func draw(at time: CMTime) {
+    guard let screen, let pool = adaptor.pixelBufferPool else { return check() }
     var made: CVPixelBuffer?
     guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made) == kCVReturnSuccess, let made
     else { return }
     let start = !last.isValid
-    if start { writer.startSession(atSourceTime: time) }
+    if start {
+      writer.startSession(atSourceTime: time)
+      zero = time
+    }
     compositor.draw(screen, face: feed.latest(at: time), spot: feed.spot, into: made)
     guard adaptor.append(made, withPresentationTime: time) else { return check() }
     last = time
@@ -162,10 +221,11 @@ final class FaceMovie: @unchecked Sendable {
   }
 
   func sound(_ buffer: CMSampleBuffer) {
-    guard !finished, last.isValid, writer.status == .writing, let audio,
-      audio.isReadyForMoreMediaData, let mono = Self.mono(buffer)
+    guard !finished, !ending, last.isValid, writer.status == .writing, audio != nil, let mono = Self.mono(buffer)
     else { return }
-    if !audio.append(mono) { check() }
+    if keepsVoice { voice.append(mono) }
+    waiting.append(mono)
+    flush()
   }
 
   private func check() {
@@ -177,8 +237,22 @@ final class FaceMovie: @unchecked Sendable {
   /// Ends the file. Answers with an error when it has no picture or could not be completed.
   func finish(done: @escaping @Sendable (Error?) -> Void) {
     frame(at: FaceFeed.now, closing: true)
+    ending = true
+    empty(until: CMTimeAdd(FaceFeed.now, CMTime(value: 3, timescale: 1)), done)
+  }
+  /// The last words are written before the file is closed. A writer that takes no more of them does
+  /// not keep the file open for ever.
+  private func empty(until limit: CMTime, _ done: @escaping @Sendable (Error?) -> Void) {
+    flush()
+    if !finished, writer.status == .writing, last.isValid, !(held.isEmpty && waiting.isEmpty), FaceFeed.now < limit {
+      return queue.asyncAfter(deadline: .now() + 0.01) { self.empty(until: limit, done) }
+    }
+    close(done)
+  }
+  private func close(_ done: @escaping @Sendable (Error?) -> Void) {
     finished = true
     screen = nil
+    (waiting, held, voice) = ([], [], [])
     guard writer.status == .writing, last.isValid else {
       let error = writer.error ?? Issue("The video has no picture in it.")
       // Cancelling deletes the file. After a failure, what was written is worth keeping.
@@ -190,6 +264,13 @@ final class FaceMovie: @unchecked Sendable {
     writer.finishWriting { [writer] in
       done(writer.status == .completed ? nil : writer.error ?? Issue("The video was not finished."))
     }
+  }
+  /// It never took over. Its file goes.
+  func drop() {
+    finished = true
+    screen = nil
+    (waiting, held, voice) = ([], [], [])
+    if writer.status == .writing { writer.cancelWriting() }
   }
 
   /// One channel of plain samples, whatever the microphone gives. More than two channels

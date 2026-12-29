@@ -270,6 +270,11 @@ extension BindingKey {
       | (f.contains(.maskShift) ? 4 : 0) | (f.contains(.maskCommand) ? 8 : 0)
       | (f.contains(.maskSecondaryFn) ? 16 : 0)
   }
+  /// The modifiers as words, for VoiceOver.
+  var spoken: String {
+    [(1, "Control"), (2, "Option"), (4, "Shift"), (8, "Command"), (16, "Function")]
+      .filter { mods & $0.0 != 0 }.map(\.1).joined(separator: " ")
+  }
   var label: String {
     var s = [(1, "⌃"), (2, "⌥"), (4, "⇧"), (8, "⌘"), (16, "fn")].filter { mods & $0.0 != 0 }.map(
       \.1
@@ -346,6 +351,11 @@ final class Keys {
   var previewKey: BindingKey?
   var filming: () -> Bool = { false }
   var onPreview: () -> Void = {}
+  /// A new recording still offers an area or a window. Any key means the whole screen, and does what
+  /// it always does. Only Escape does nothing else then.
+  var choosing: () -> Bool = { false }
+  var onChoosing: () -> Void = {}
+  private var choiceKey: Int?
   /// Talk and send, a press like Snap. A mouse button can post it.
   var sendKey: BindingKey?
   var onSend: () -> Void = {}
@@ -769,10 +779,36 @@ final class Keys {
   func route(
     _ input: KeyEvent, at time: Double? = nil, scroll: Bool = false, moved: Double? = nil
   ) -> Bool {
+    if passChoice(input) { return true }
     let ours = passOn(input, at: time)
     if !scroll { watchHighlight(input, ours: ours) }
     watchTaps(input, at: moved ?? time ?? now())
     return ours
+  }
+  private func passChoice(_ input: KeyEvent) -> Bool {
+    switch input {
+    case .up(let key):
+      guard key == choiceKey else { return false }
+      choiceKey = nil
+      return true
+    case .down(let key, _, true): return key == choiceKey
+    case .down(let key, let mods, false):
+      choiceKey = nil
+      guard learn == nil, choosing() else { return false }
+      DispatchQueue.main.async { self.onChoosing() }
+      // With the record keys still down, their modifiers are too.
+      let own = BindingKey(mods & ~(recordHold.held?.mods ?? 0), key)
+      guard own == .escape || own == bindings[.cancel] else { return false }
+      choiceKey = key
+      return true
+    case .flags(let mods):
+      // Letting go of the keys that began the recording is not a key press.
+      if mods & ~reported != 0, learn == nil, choosing() {
+        DispatchQueue.main.async { self.onChoosing() }
+      }
+      return false
+    case .pointer: return false
+    }
   }
   private func passOn(_ input: KeyEvent, at time: Double?) -> Bool {
     if case .flags(let mods) = input { reported = mods }

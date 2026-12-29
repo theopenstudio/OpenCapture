@@ -215,12 +215,12 @@ import Testing
     let menu = delegate.makeStatusMenu()
     delegate.statusMenu = menu
     b.s.onMenu = { delegate.updateStatus() }
-    // Speech and Screen, and the picker for anything smaller. Magic Capture is not a thing to start.
-    #expect(menu.items.map(\.title).filter { ["Speech", "Screen", "Area or Window…"].contains($0) }.count == 3)
+    // Speech and Screen, and a picture of anything. Magic Capture is not a thing to start.
+    #expect(menu.items.map(\.title).filter { ["Speech", "Screen", "Take a Picture…"].contains($0) }.count == 3)
     #expect(!menu.items.contains { $0.title.contains("Magic") })
     let screen = try #require(menu.item(withTitle: "Screen")), speech = try #require(menu.item(withTitle: "Speech"))
     #expect(screen.action == #selector(AppDelegate.recordScreen) && speech.action == #selector(AppDelegate.toggle))
-    #expect(menu.item(withTitle: "Area or Window…")?.action == #selector(AppDelegate.snap))
+    #expect(menu.item(withTitle: "Take a Picture…")?.action == #selector(AppDelegate.snap))
     #expect(menu.item(withTitle: "Show Snaps in Finder")?.action == #selector(AppDelegate.showSnaps))
 
     delegate.snap()
