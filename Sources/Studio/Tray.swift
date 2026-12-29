@@ -360,27 +360,37 @@ struct TrayView: View {
     close(true)
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { then() }
   }
+  private func start(_ mode: CaptureMode, _ help: String, _ action: @escaping @MainActor () -> Void)
+    -> some View
+  {
+    Button {
+      leave(action)
+    } label: {
+      HStack(spacing: 5) {
+        ModeIcon(mode: mode, size: 13)
+        Text(mode.rawValue)
+      }.foregroundStyle(paleInk).padding(.horizontal, 10).frame(height: 26)
+        .background(paleFill, in: RoundedRectangle(cornerRadius: 7))
+    }.tip(help).accessibilityLabel(mode.rawValue)
+  }
   private var footer: some View {
-    HStack(spacing: 14) {
-      Button {
-        leave { s.snap() }
-      } label: {
-        HStack(spacing: 5) {
-          ModeIcon(mode: .snap, size: 13)
-          Text("Snap")
-        }.foregroundStyle(paleInk).padding(.horizontal, 10).frame(height: 26)
-          .background(paleFill, in: RoundedRectangle(cornerRadius: 7))
-      }.tip("Take a picture or video of the screen").accessibilityLabel("Snap")
+    HStack(spacing: 12) {
+      HStack(spacing: 6) {
+        start(.speech, "Dictate hands-free, or finish") { s.act(.toggle) }
+        start(.snap, "Record the display the pointer is on") { s.record() }
+      }
       Spacer(minLength: 0)
-      Button("Open OpenCapture") {
+      Button("Open") {
         close(false)
         s.onOpenStudio(s.page)
-      }.tip("Open the OpenCapture window")
+      }.tip("Open the OpenCapture window").accessibilityLabel("Open OpenCapture")
       Button("Settings") {
         close(false)
         s.onOpenStudio(.settings)
       }.tip("Open Settings")
       Menu {
+        Button("Area or Window…") { leave { s.snap() } }
+        Divider()
         Button("Paste Back") { leave { s.act(.recall) } }
           .disabled(s.shelf == nil && s.library.entries.isEmpty)
         if s.remaining > 0 { Button("Undo Last Paste") { leave { s.undo() } } }

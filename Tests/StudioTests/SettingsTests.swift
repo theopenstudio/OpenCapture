@@ -70,7 +70,7 @@ import Testing
       return s.openSection == nil
     }
     #expect(try await taken())
-    s.goTo(.settings, section: "Magic Capture")
+    s.goTo(.settings, section: "Highlight")
     #expect(try await taken())
   }
   @Test func theLookIsSavedAndOldSettingsStayDark() throws {

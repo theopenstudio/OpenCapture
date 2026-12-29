@@ -186,3 +186,132 @@ struct HoldTests {
     phase: .idle, holding: true, bindings: bindings, changing: true)
   #expect(changing.contains(.escape) && changing.contains(own))
 }
+
+/// The highlight key: held along with a recording, and never in the way of anything else.
+struct HighlightKeyTests {
+  private final class Keys {
+    var hold = HighlightHold(), recording = true, key: BindingKey? = HighlightShortcut.standard
+    var change: Bool?
+    func on(_ event: KeyEvent, keeps: Bool = false) -> Bool {
+      change = hold.handle(event, key: key, beside: 10, recording: recording, keeps: keeps)
+      return hold.isOn
+    }
+    func reset() -> Bool { hold.reset() }
+  }
+  @Test func itIsOnWhileItIsHeldAloneOrWithTheKeysToTalk() {
+    for beside in [0, 10] {
+      let k = Keys()
+      #expect(!k.on(.flags(beside)))
+      #expect(k.on(.flags(beside | 1)))
+      #expect(k.change == true)
+      #expect(k.on(.flags(beside | 1)) && k.change == nil)
+      #expect(!k.on(.flags(beside)))
+      #expect(k.on(.flags(beside | 1)))
+    }
+  }
+  @Test func outsideARecordingItIsNothing() {
+    let k = Keys()
+    k.recording = false
+    #expect(!k.on(.flags(1)))
+    // Down before the recording began, as in ⌃⌥⌘D. It counts from the next press.
+    k.recording = true
+    #expect(!k.on(.flags(11)) && !k.on(.flags(10)) && k.on(.flags(11)))
+    k.key = nil
+    #expect(!k.on(.flags(1)))
+  }
+  @Test func otherShortcutsWithTheSameModifierStopIt() {
+    // ⌃C, ⌃click and ⌃⇧A. After those the key has to come up first.
+    for event in [KeyEvent.down(8, 1, false), .pointer] {
+      let k = Keys()
+      #expect(k.on(.flags(1)) && !k.on(event) && !k.on(.up(8)) && !k.on(.flags(1)))
+      #expect(!k.on(.flags(0)) && k.on(.flags(1)))
+    }
+    var k = Keys()
+    #expect(k.on(.flags(1)) && !k.on(.flags(5)) && !k.on(.down(0, 5, false)) && !k.on(.flags(1)))
+    // Space that goes hands-free is part of the recording.
+    k = Keys()
+    #expect(k.on(.flags(11)) && k.on(.down(49, 11, false), keeps: true) && k.on(.flags(1)))
+    #expect(k.reset() && !k.hold.isOn && !k.reset())
+  }
+  @Test func aKeyOfTheRecordingItselfIsRefused() {
+    let usual = BindingKey.defaults
+    #expect(HighlightShortcut.isFree(BindingKey(1), usual) && HighlightShortcut.isFree(BindingKey(5), usual))
+    for taken in [BindingKey(2), BindingKey(8), BindingKey(3), BindingKey(1, 8), BindingKey(0)] {
+      #expect(!HighlightShortcut.isFree(taken, usual))
+    }
+    #expect(HighlightShortcut.resolve(chosen: nil, bindings: usual) == BindingKey(1))
+    #expect(HighlightShortcut.resolve(chosen: BindingKey(4), bindings: usual) == BindingKey(4))
+    // Somebody talks with ⌃⌥, so ⌃ is taken and what they chose may be too.
+    let own: [Action: BindingKey] = [.toggle: .init(3), .lock: .init(3, 49)]
+    #expect(HighlightShortcut.resolve(chosen: BindingKey(2), bindings: own) == BindingKey(4))
+  }
+  /// The hold to talk, with the highlight key pressed in the middle of it.
+  @Test func addingItChangesNothingAboutTheHold() {
+    var hold = HoldShortcut()
+    func pass(_ event: KeyEvent, _ phase: Phase, locked: Bool = false) -> (HoldEffect?, Bool) {
+      hold.handle(
+        event, phase: phase, locked: locked, start: .init(10), lock: .init(10, 49), cancel: .escape,
+        beside: 1)
+    }
+    func fire() -> HoldEffect? { hold.fire() }
+    func begin() {
+      hold = HoldShortcut()
+      #expect(pass(.flags(10), .idle).0 == .arm && fire() == .start)
+      #expect(pass(.flags(11), .recording) == (nil, false))
+    }
+    // Let go in any order: it finishes once.
+    for rest in [[10, 2, 0], [3, 1, 0], [9, 8, 0]] {
+      begin()
+      #expect(rest.map { pass(.flags($0), .recording).0 }.compactMap { $0 } == [.finish])
+    }
+    // Space goes hands-free and Escape cancels, with ⌃ still down.
+    begin()
+    #expect(pass(.down(49, 11, false), .recording) == (.lock, true))
+    begin()
+    #expect(pass(.down(53, 11, false), .recording) == (.cancel, true))
+    // Hands-free, a tap of the keys to talk finishes while ⌃ is held.
+    hold = HoldShortcut()
+    _ = pass(.flags(1), .recording, locked: true)
+    _ = pass(.flags(11), .recording, locked: true)
+    #expect(pass(.flags(1), .recording, locked: true).0 == .finish)
+    // Before a recording ⌃ is the start of another shortcut, such as ⌃⌥⌘D.
+    hold = HoldShortcut()
+    #expect(pass(.flags(10), .idle).0 == .arm && pass(.flags(11), .idle).0 == .disarm)
+    #expect(fire() == nil)
+  }
+}
+
+struct HighlightNoteTests {
+  @Test func itComesWhenThePointerGoesSomewhereAndLeavesWhenItRests() {
+    var note = HighlightNote()
+    func see(_ x: CGFloat, _ time: Double, _ wanted: Bool = true) -> Bool {
+      note.see(CGPoint(x: x, y: 0), at: time, wanted: wanted)
+    }
+    #expect(!see(0, 0) && !see(30, 0.2) && !see(10, 0.3) && see(41, 0.5))
+    // Still there for a moment, and a hand that trembles does not keep it.
+    #expect(see(41, 1.9) && !see(42, 2.0) && !see(60, 2.2) && see(90, 2.4))
+    // Highlighting: gone at once, and it starts from nothing afterwards.
+    #expect(!see(95, 2.5, false) && !see(95, 2.6) && !see(120, 2.7) && see(140, 2.8))
+  }
+  @Test func aSlowDriftIsNotAMove() {
+    var note = HighlightNote(), shown = false
+    for step in 0..<40 {
+      shown = note.see(CGPoint(x: Double(step) * 5, y: 0), at: Double(step) * 1.6, wanted: true) || shown
+    }
+    #expect(!shown)
+  }
+  @Test func itStaysWholeOnTheDisplayOfThePointer() {
+    let size = CGSize(width: 320, height: 56)
+    for screen in [CGRect(x: 0, y: 0, width: 1440, height: 900), CGRect(x: -1920, y: -400, width: 1920, height: 1080)] {
+      let middle = CGPoint(x: screen.midX, y: screen.midY)
+      let usual = HighlightNote.place(size, pointer: middle, screen: screen)
+      #expect(usual.midX == middle.x && usual.maxY < middle.y && middle.y - usual.maxY < 40)
+      for x in [screen.minX, screen.midX, screen.maxX - 1] {
+        for y in [screen.minY, screen.minY + 60, screen.midY, screen.maxY - 1] {
+          let place = HighlightNote.place(size, pointer: CGPoint(x: x, y: y), screen: screen)
+          #expect(screen.contains(place) && !place.contains(CGPoint(x: x, y: y)))
+        }
+      }
+    }
+  }
+}

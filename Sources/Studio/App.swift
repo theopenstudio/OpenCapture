@@ -22,13 +22,14 @@ import SwiftUI
   /// Who had the keyboard when the tray opened.
   private var previousApp: NSRunningApplication?
   private var outsideClicks: Any?
-  static let snapTag = 72
+  static let snapTag = 72, speechTag = 73
   static let iconTip = "OpenCapture: everything you captured, newest first"
   static let menuTips = [
     UpdateWords.menu: UpdateWords.tip,
     "Open OpenCapture": "Open the OpenCapture window",
-    "Start / finish dictation": "Dictate hands-free, or finish and insert the words",
-    "Snap": "Take a picture or video of the screen",
+    "Speech": "Dictate hands-free, or finish and insert the words",
+    "Screen": "Record the display the pointer is on, or finish the video",
+    "Area or Window…": "Choose what to take a picture or video of",
     "Paste Back": "Paste the waiting prompt, or the last thing you said",
     "Bring Back Last Prompt": "Hold the last prompt again, to edit or paste it",
     "Show Snaps in Finder": "Open the folder your snaps are in",
@@ -42,8 +43,9 @@ import SwiftUI
     for (name, action, key) in [
       (UpdateWords.menu, #selector(restartToUpdate), ""),
       ("Open OpenCapture", #selector(openStudio), ""),
-      ("Start / finish dictation", #selector(toggle), ""),
-      ("Snap", #selector(snap), ""),
+      ("Speech", #selector(toggle), ""),
+      ("Screen", #selector(recordScreen), ""),
+      ("Area or Window…", #selector(snap), ""),
       ("Paste Back", #selector(recall), ""),
       ("Bring Back Last Prompt", #selector(bringBack), ""),
       ("Show Snaps in Finder", #selector(showSnaps), ""),
@@ -56,7 +58,8 @@ import SwiftUI
       entry.toolTip = Self.menuTips[name]
       menu.addItem(entry)
     }
-    menu.item(withTitle: "Snap")?.tag = Self.snapTag
+    menu.item(withTitle: "Speech")?.tag = Self.speechTag
+    menu.item(withTitle: "Screen")?.tag = Self.snapTag
     menu.item(withTitle: UpdateWords.menu)?.isHidden = true
     menu.item(withTitle: "Undo Last Paste")?.isHidden = true
     menu.item(withTitle: "Bring Back Last Prompt")?.isHidden = true
@@ -118,7 +121,9 @@ import SwiftUI
           accessibilityDescription: filming ? "Finish video" : BrandMark.name) : Mark.menuIcon
       item.button?.toolTip = filming ? "Finish the video" : Self.iconTip
     }
-    statusMenu?.item(withTag: Self.snapTag)?.title = filming ? "Finish Video" : "Snap"
+    statusMenu?.item(withTag: Self.snapTag)?.title = filming ? "Finish Video" : "Screen"
+    let speaking = studio.phase == .recording || studio.phase == .paused
+    statusMenu?.item(withTag: Self.speechTag)?.title = speaking ? "Finish Speech" : "Speech"
     statusMenu?.item(withTitle: "Paste Back")?.isEnabled =
       studio.shelf != nil || !studio.library.entries.isEmpty
     statusMenu?.item(withTitle: "Bring Back Last Prompt")?.isHidden = studio.pastedShelf == nil
@@ -300,6 +305,7 @@ import SwiftUI
       var windows = [self.hud.captureID].compactMap(\.self) + (self.cameraShelf?.windows ?? [])
       windows += self.demoBar?.windows ?? []
       windows += self.faceBubble?.windows ?? []
+      windows += self.studio.highlight.hint.windows
       if let tip = Tips.shared.window { windows.append(tip) }
       if let tray = self.tray?.contentViewController?.view.window?.captureID {
         windows.append(tray)
@@ -308,8 +314,17 @@ import SwiftUI
     }
     // Over the widget the pointer is choosing something, not circling it.
     studio.trail.isOurs = { [weak self] in
+      guard let self, self.hud.isVisible, self.hud.frame.contains($0) else { return false }
+      return self.studio.recordingLocked || self.studio.snapState == .filming
+    }
+    studio.highlight.hint.isOurs = { [weak self] in
       guard let hud = self?.hud, hud.isVisible else { return false }
-      return self?.studio.recordingLocked == true && hud.frame.contains($0)
+      return hud.frame.contains($0)
+    }
+    studio.trail.opened = { [weak film] in film?.windowsChanged() }
+    ScreenContent.line = { [weak studio] in
+      guard let studio, !studio.inSession else { return [] }
+      return Set(studio.trail.windows)
     }
     let returning = studio.defaults.bool(forKey: "hasOpenedStudio")
     studio.launch()
@@ -436,10 +451,9 @@ import SwiftUI
     NSApp.activate(ignoringOtherApps: true)
   }
   @objc func bringBack() { studio.bringBack() }
-  @objc func snap() {
-    // While filming this item reads Finish Video.
-    if studio.snapState == .filming { studio.finishSnap() } else { studio.snap() }
-  }
+  /// While filming this item reads Finish Video.
+  @objc func recordScreen() { studio.record() }
+  @objc func snap() { studio.snap() }
   @objc func showSnaps() { studio.revealSnap(nil) }
   @objc func undoLastPaste() { studio.undo() }
   @objc func copyRecent(_ sender: NSMenuItem) {

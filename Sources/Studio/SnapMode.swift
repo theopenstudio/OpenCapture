@@ -178,7 +178,7 @@ extension Studio {
   func pictureWhileFilming() {
     guard snapState == .filming, mayCapture() else { return }
     guard let screen = pointerScreen() else { return pictureNote("No display to capture") }
-    let take = snapPicture, hidden = ownWindows(), limit = screenLimit, id = UUID()
+    let take = snapPicture, hidden = ownWindows() + trail.windows, limit = screenLimit, id = UUID()
     filmPictures[id] = Task {
       defer { filmPictures[id] = nil }
       do {
@@ -204,11 +204,15 @@ extension Studio {
       toast(text, "exclamationmark.circle")
     }
   }
+  /// The line is in a video. In a session it belongs to the prompt instead.
+  private var hiddenInFilm: [CGWindowID] { ownWindows() + (inSession ? trail.windows : []) }
   /// `follows` goes along when the pointer moves to another display.
   func film(_ target: SnapTarget, face: Bool? = nil, follows: Bool = false) {
     guard let snapFilm else { return snapFailed(Issue("Video is not available.")) }
     let session = inSession
     if session { sessionFilmStarted(target) }
+    highlight.oneWindow = false
+    if case .window = target { highlight.oneWindow = true }
     faceAsked = face
     filmsFace = face ?? (library.preferences.snapFace == true)
     faceArea = filmsFace ? faceRect(target) : nil
@@ -240,11 +244,12 @@ extension Studio {
         if filmDisplay != nil { snapFilm.mayMove() }
         snapFilm.timed { [weak self] in self?.filmBegan($0, pressed: pressed) }
         try await snapFilm.start(
-          target, to: url, sound: filmSound, hidden: ownWindows() + trail.windows,
+          target, to: url, sound: filmSound, hidden: hiddenInFilm,
           level: { [weak self] in if !session { self?.meter.add($0) } },
           failed: { [weak self] in self?.filmingStopped($0) })
         snapStarted = uptime
         snapFilmRunning = true
+        followPointer()
         if session { keepRecord() }
         // Finish may have been pressed while it was starting.
         if snapState == .saving { await saveFilm() }
@@ -262,7 +267,7 @@ extension Studio {
     displayMove = Task {
       defer { displayMove = nil }
       do {
-        try await snapFilm.move(to: screen, hidden: ownWindows() + trail.windows)
+        try await snapFilm.move(to: screen, hidden: hiddenInFilm)
         guard filmID == film, snapState == .filming else { return }
         log(.filmMoved, seconds: uptime - asked)
         notesFilm(.screen(screen))

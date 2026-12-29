@@ -215,18 +215,37 @@ import Testing
     let menu = delegate.makeStatusMenu()
     delegate.statusMenu = menu
     b.s.onMenu = { delegate.updateStatus() }
-    let snap = try #require(menu.item(withTitle: "Snap"))
-    #expect(snap.action == #selector(AppDelegate.snap))
+    // Speech and Screen, and the picker for anything smaller. Magic Capture is not a thing to start.
+    #expect(menu.items.map(\.title).filter { ["Speech", "Screen", "Area or Window…"].contains($0) }.count == 3)
+    #expect(!menu.items.contains { $0.title.contains("Magic") })
+    let screen = try #require(menu.item(withTitle: "Screen")), speech = try #require(menu.item(withTitle: "Speech"))
+    #expect(screen.action == #selector(AppDelegate.recordScreen) && speech.action == #selector(AppDelegate.toggle))
+    #expect(menu.item(withTitle: "Area or Window…")?.action == #selector(AppDelegate.snap))
     #expect(menu.item(withTitle: "Show Snaps in Finder")?.action == #selector(AppDelegate.showSnaps))
 
     delegate.snap()
     #expect(b.s.snapState == .picking)
     b.picker.choose(SnapChoice(target: b.anywhere, video: true))
     try await b.until { b.s.snapFilmRunning }
-    #expect(snap.title == "Finish Video")
-    delegate.snap()
+    #expect(screen.title == "Finish Video")
+    delegate.recordScreen()
     try await b.until { b.s.shownSnap != nil }
-    #expect(snap.title == "Snap" && b.film.stopped == 1)
+    #expect(screen.title == "Screen" && b.film.stopped == 1)
+
+    // Screen starts at once, with the whole display.
+    b.s.shownSnap = nil
+    b.film.target = nil
+    delegate.recordScreen()
+    try await b.until { b.s.snapFilmRunning }
+    if case .screen = try #require(b.film.target) {} else { Issue.record("Not a whole display") }
+    delegate.recordScreen()
+    try await b.until { b.s.shownSnap != nil }
+    b.s.phase = .recording
+    delegate.updateStatus()
+    #expect(speech.title == "Finish Speech")
+    b.s.phase = .idle
+    delegate.updateStatus()
+    #expect(speech.title == "Speech")
   }
 
   /// A window that is never ordered in, so views lay out and load as they would on screen.

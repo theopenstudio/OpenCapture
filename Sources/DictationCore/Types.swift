@@ -144,6 +144,14 @@ public enum KeyEvent {
   case down(Int, Int, Bool)
   case up(Int)
   case pointer
+  /// The same event as if these modifiers were not down.
+  func without(_ mods: Int) -> KeyEvent {
+    switch self {
+    case .flags(let flags): return .flags(flags & ~mods)
+    case .down(let key, let flags, let repeated): return .down(key, flags & ~mods, repeated)
+    case .up, .pointer: return self
+    }
+  }
 }
 public struct ShortcutRouter {
   public init() {}

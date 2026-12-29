@@ -200,10 +200,26 @@ enum FilmSound {
     guard file >= 0 else { throw Issue("The video is not there any more.") }
     defer { close(file) }
     try Files.dir(folder)
-    let words = try await Self.words(url, folder, hear) { [weak self] in await self?.turn() }
+    // Moved just as it is opened, the video is no longer where it was. It is read again where it is.
+    var place = Self.place(file) ?? url, words = [SpokenWord]()
+    while true {
+      do {
+        words = try await Self.words(place, folder, hear) { [weak self] in await self?.turn() }
+        break
+      } catch {
+        guard let now = Self.place(file), now != place else { throw error }
+        place = now
+      }
+    }
     let speech = FilmSpeech(words)
     try FilmNote.write(speech, file)
     return speech
+  }
+  /// Where an open file is now.
+  private static func place(_ file: Int32) -> URL? {
+    var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+    guard fcntl(file, F_GETPATH, &path) == 0 else { return nil }
+    return URL(fileURLWithPath: String(cString: path))
   }
   /// Off the main thread.
   private nonisolated static func words(

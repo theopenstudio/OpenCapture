@@ -28,6 +28,9 @@ extension Studio {
     if let own = chosenSendKeys, !SnapShortcut.isFree(own, bindings, agent: agent) {
       return "\(chord.label) overlaps \(Self.sendTitle)'s \(own.label). Choose different keys."
     }
+    if let own = chosenHighlightKey, !HighlightShortcut.isFree(own, bindings) {
+      return "\(chord.label) overlaps \(own.label), which highlights. Choose different keys."
+    }
     return nil
   }
   /// What to say when one of these had keys before and now has none.
@@ -104,7 +107,7 @@ extension Studio {
   }
   /// The wand while recording: finish, and open the prompt for editing instead of pasting.
   func addToMagic() {
-    guard agentTake, !cancelling, phase == .recording || phase == .paused else { return }
+    guard hasCaptures, !cancelling, phase == .recording || phase == .paused else { return }
     keepsPrompt = true
     finish()
   }
