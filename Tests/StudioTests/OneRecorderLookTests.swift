@@ -75,5 +75,21 @@ import Testing
     try draw(
       HighlightHint(key: HighlightShortcut.standard.label).padding(6), NSSize(width: 200, height: 36),
       "hint")
+    // The tip where it really comes up beside the arrow.
+    let size = PointerHint.make(HighlightShortcut.standard.label)
+    defer { size.close() }
+    let canvas = CGSize(width: 200, height: 80), pointer = CGPoint(x: 30, y: 56)
+    let place = HighlightNote.place(
+      size.frame.size, pointer: pointer, screen: CGRect(origin: .zero, size: canvas))
+    let arrow = NSCursor.arrow
+    try draw(
+      ZStack(alignment: .topLeading) {
+        Color(white: 0.92)
+        HighlightHint(key: HighlightShortcut.standard.label)
+          .offset(x: place.minX, y: canvas.height - place.maxY)
+        Image(nsImage: arrow.image)
+          .offset(x: pointer.x - arrow.hotSpot.x, y: canvas.height - pointer.y - arrow.hotSpot.y)
+      }.frame(width: canvas.width, height: canvas.height, alignment: .topLeading),
+      NSSize(width: canvas.width, height: canvas.height), "hint-at-pointer")
   }
 }

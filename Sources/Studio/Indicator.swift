@@ -599,7 +599,7 @@ private struct OpenWidget: View {
     case .snap: return Tip("Screen", keys: s.pressShortcuts[.record]?.label)
     case .settings: return Tip("Settings")
     case .highlight:
-      return Tip(s.highlightClick)
+      return s.highlightTip
     }
   }
   private func name(_ item: WidgetTip, at x: CGFloat) -> some View {

@@ -8,11 +8,21 @@
 - When a recording that captured something ends, the shelf under the camera drops down and shows what was saved, with a switch between **Last recording** and **All**. Turn it off with **Drop the shelf after a recording** in **Settings → Screen Snap**. You can also open the shelf during a recording.
 - ⌃⇧A, ⌃⇧W and ⌃⇧S work from the start of a hands-free dictation, not only after the first circle.
 
+## 1.32.3
+
+- The highlight key is **⇧** now. Hold it while you record and draw. It was ⌃. A key you chose yourself stays. If ⇧ is part of your recording keys, the first free of ⌃, ⌥, ⌘ and fn is used.
+- Typing with ⇧ during a recording never highlights: a capital letter, ⇧ with an arrow, ⇧click, ⇧drag and ⇧⌘2 go where they always went.
+- The note at the pointer is now a small **Hold ⇧ to highlight** tip beside the arrow, the size of the other tips.
+- The circle beside the widget does more. At rest, one click starts hands-free **Speech** with highlighting on. During a recording it switches highlighting on or off. It is off again when the recording ends, so it is never green while nothing records.
+
 ## 1.32.1
 
 - New icons for what you say and what you see. **Speech** is a face from the side, talking. **Screen** is two eyes.
 - Tooltips come almost at once, and at once when you move to the next control. They fade in briefly, or not at all with **Reduce Motion**.
 - Tooltips look like the widget, and show your own shortcuts as keys.
+- **⇧⌘2** always opens on **Picture**. It used to open on what you used last, so somebody who had filmed once got a video when they wanted a picture. **V** is still one key away.
+- The picture step of the tour can no longer get stuck on a video. It says when a video is recording, and a picture you take during one counts. The steps say more clearly what to press and what to do with the mouse.
+- The highlight key also works when you press it first, or at the same moment as the keys you talk with.
 
 ## 1.32.0
 

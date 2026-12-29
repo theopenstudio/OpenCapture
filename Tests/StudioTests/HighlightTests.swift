@@ -65,6 +65,32 @@ import Testing
     _ = b.press(.flags(0))
     #expect(!b.keys.highlighting)
   }
+  /// People press the keys in any order, or all at once. Here with ⇧.
+  @Test func itMayGoDownBeforeOrTogetherWithTheKeysToTalk() async throws {
+    for order in [[4, 14], [14], [2, 6, 14], [4, 6, 14]] {
+      let b = Bench()
+      b.keys.highlightKey = .init(4)
+      for mods in order { #expect(!b.press(.flags(mods))) }
+      try await b.wait { b.phase == .recording }
+      #expect(b.log == ["dictate start"] && b.keys.highlighting, "\(order)")
+      #expect(!b.press(.flags(10)) && !b.keys.highlighting)
+      _ = b.press(.flags(0))
+      try await b.wait { b.log.count == 2 }
+      #expect(b.log == ["dictate start", "dictate finish"], "\(order)")
+    }
+    // With another key it is the shortcut of some other app, and nothing records.
+    let b = Bench()
+    b.keys.highlightKey = .init(4)
+    _ = b.press(.flags(14))
+    #expect(!b.press(.down(2, 14, false)))
+    try await Task.sleep(nanoseconds: 200_000_000)
+    #expect(b.log.isEmpty && b.phase == .idle && !b.keys.highlighting)
+    // Agent mode is held with ⌃⌥, so with ⌃ to highlight those three together stay nothing.
+    let c = Bench()
+    _ = c.press(.flags(11))
+    try await Task.sleep(nanoseconds: 200_000_000)
+    #expect(c.log.isEmpty && !c.keys.highlighting)
+  }
   @Test func spaceStillGoesHandsFreeWhileHighlighting() async throws {
     let b = Bench()
     _ = b.press(.flags(10))

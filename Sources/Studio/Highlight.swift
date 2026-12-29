@@ -13,12 +13,6 @@ struct HighlightCircle: View {
   /// Off where the widget already shows the name itself.
   var tips = true
   static let small: CGFloat = 36, gap: CGFloat = 6
-  private var tip: Tip {
-    guard s.recordsNow else { return Tip(s.highlightClick) }
-    return s.highlightOn || s.highlightHeld
-      ? Tip("Stop highlighting")
-      : Tip("Highlight", keys: s.highlightShortcut?.label, hold: true)
-  }
   private struct Named: ViewModifier {
     let tip: Tip?
     func body(content: Content) -> some View {
@@ -27,7 +21,7 @@ struct HighlightCircle: View {
   }
   var body: some View {
     let on = s.highlightOn || s.highlightHeld, records = s.recordsNow
-    let circle = Button {
+    Button {
       s.clickHighlight()
     } label: {
       ModeIcon(mode: .magic, size: 18)
@@ -37,14 +31,10 @@ struct HighlightCircle: View {
         .background(on ? highlightGreen : night, in: Circle())
         .overlay(Circle().strokeBorder(.white.opacity(on ? 0.35 : 0.17)))
         .contentShape(Circle())
-    }.buttonStyle(.plain).modifier(Named(tip: tips ? tip : nil))
-    // At rest a click starts a recording, so it is named for that.
-    if records {
-      circle.accessibilityLabel("Highlight")
-        .accessibilityValue(on ? "On" : "Off").accessibilityAddTraits(.isToggle)
-    } else {
-      circle.accessibilityLabel(s.highlightClick)
-    }
+    }.buttonStyle(.plain).modifier(Named(tip: tips ? s.highlightTip : nil))
+      .accessibilityLabel(records ? "Highlight" : s.highlightClick)
+      .accessibilityValue(records ? (on ? "On" : "Off") : "")
+      .accessibilityAddTraits(records ? .isToggle : [])
   }
 }
 extension View {
@@ -105,6 +95,11 @@ extension Studio {
   /// Speech or a video of the screen is being recorded, so highlighting has something to be in.
   var recordsNow: Bool {
     !cancelling && (phase == .recording || phase == .paused || snapState == .filming)
+  }
+  /// The circle's tooltip. During a recording it also names the key to hold instead.
+  var highlightTip: Tip {
+    guard recordsNow, !(highlightOn || highlightHeld) else { return Tip(highlightClick) }
+    return Tip("Highlight", keys: highlightShortcut?.label, hold: true)
   }
   /// What a click on the circle does now.
   var highlightClick: String {
