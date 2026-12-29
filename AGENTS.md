@@ -20,6 +20,7 @@ OpenCapture is in rapid development. Merge and install all the time, and test in
 |---|---|
 | `Sources/DictationCore/` | Shared logic: types, spoken commands and formatting, the hold shortcut, delivery, usage limits |
 | `Sources/Studio/` | The Mac app: recording, models, widget, settings, permissions and inserting text |
+| `Sources/Studio/AddOns.swift` | [Add-ons](README.md#add-ons): finding, checking, starting and stopping them, and their rows in the menu bar list |
 | `Tests/` | Tests for both |
 | `Scripts/` | Packaging, installing, signing, model downloads, fixtures and the live checks |
 | `Resources/` | Brand images and the model list |
