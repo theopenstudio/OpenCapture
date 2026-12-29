@@ -166,6 +166,12 @@ import Testing
     // A video has a camera button where speech has pause, so both are as wide.
     #expect(WidgetSize.of(s).width == speech)
     try capture(s, "11-filming")
+    s.previewNear = true
+    s.filmPicture.image = snapImage(480, 270)
+    size(s, speech, 48 + FilmPreview.height + 6)
+    try capture(s, "11-filming-preview")
+    s.previewNear = false
+    s.filmPicture.image = nil
     s.snapState = .saving
     size(s, 56, 48)
     try capture(s, "12-saving")
@@ -319,6 +325,19 @@ import Testing
     s.openResult()
     size(s, 374, 308)
     try capture(s, "19-result-video-full")
+    // What was said comes a moment later.
+    try FilmNote.write(PointerLog().notes(from: 0), speech: true, video.url)
+    s.filmWords.ready = { true }
+    s.filmWords.hear = { _ in [] }
+    let file = open(video.url.path, O_RDONLY)
+    try FilmNote.write(
+      FilmSpeech([.init("This button should be on the left, next to the search field, and the list can go.", 0, 4)]), file)
+    close(file)
+    size(s, 374, 353)
+    try capture(s, "19-result-video-words-full")
+    s.foldResult()
+    size(s, 374, 62)
+    try capture(s, "19-result-video-words")
 
     s.tossSnap(video)
     size(s, 374, 62)

@@ -26,18 +26,34 @@ import Testing
     level: @escaping @MainActor (Double) -> Void, failed: @escaping @MainActor (Error) -> Void
   ) async throws {
     if slow { try await Task.sleep(nanoseconds: 60_000_000) }
+    while waits { try await Task.sleep(nanoseconds: 5_000_000) }
     self.url = url
     self.failed = failed
     self.sound = sound
   }
+  /// Comes up only when a test says so.
+  var waits = false
+  var timing: (@MainActor (FilmTiming) -> Void)?
+  func timed(_ tell: @escaping @MainActor (FilmTiming) -> Void) { timing = tell }
+  var mayMoves = 0, moved = [CGDirectDisplayID](), refuses = false
+  func mayMove() { mayMoves += 1 }
+  func move(to screen: NSScreen, hidden: [CGWindowID]) async throws {
+    if refuses { throw Issue("No") }
+    moved.append(screen.number!)
+  }
+  var looks: (@MainActor (CGImage) -> Void)?
+  func look(_ show: (@MainActor (CGImage) -> Void)?) { looks = show }
   var safely = 0
   func writeSafely() { safely += 1 }
   var face: FaceOverlay?
   func use(_ face: FaceOverlay?) { self.face = face }
   func stop() async throws {
     stopped += 1
+    if let real { return try FileManager.default.copyItem(at: real, to: url!) }
     try Data("video".utf8).write(to: url!)
   }
+  /// What the recording turns out to be, when the test needs a video that plays.
+  var real: URL?
 }
 @MainActor final class FakeTarget: PromptTarget {
   let bundle: String?, board: NSPasteboard

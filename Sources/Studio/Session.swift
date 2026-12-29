@@ -125,7 +125,9 @@ extension Studio {
     }
   }
   private func got(_ target: SnapTarget, video: Bool, face: Bool? = nil) {
-    if video { film(target, face: face) } else { takeForSession(target) }
+    var follows = false
+    if case .screen = target { follows = true }
+    if video { film(target, face: face, follows: follows) } else { takeForSession(target) }
   }
 
   /// Saved like any other snap, so it is in the Drive whatever happens to the session. Another one

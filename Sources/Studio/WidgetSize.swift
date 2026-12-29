@@ -48,6 +48,10 @@ enum WidgetShows {
       size.width = max(size.width, FaceNotePill.width(note) + 8)
       size.height += FaceNotePill.height + 6
     }
+    if s.showsPreview {
+      size.width = max(size.width, FilmPreview.width + 8)
+      size.height += FilmPreview.height + 6
+    }
     return size
   }
   static func of(_ s: Studio) -> NSSize {

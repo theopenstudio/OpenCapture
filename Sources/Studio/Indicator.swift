@@ -213,8 +213,11 @@ struct Indicator: View {
           if shows == .session, !s.spaceFolded { CaptureSpace(s: s).padding(.bottom, SpaceBox.apart - 6) }
           if let note = s.foldedNote { FaceNotePill(note: note, icon: "info.circle") }
           if s.snapState == .filming, let note = s.faceNote { FaceNotePill(note: note) }
-          if s.snapState == .filming, let note = s.filmNote { FaceNotePill(note: note, icon: "camera") }
+          if s.snapState == .filming, let note = s.filmNote {
+            FaceNotePill(note: note, icon: s.filmNoteIcon)
+          }
           if let quiet = s.quietMicrophone { QuietPill(s: s, microphone: quiet) }
+          if s.showsPreview { FilmPreview(s: s, picture: s.filmPicture) }
           RecordingPill(s: s)
         }.padding(.bottom, 3)
       case .snapping:

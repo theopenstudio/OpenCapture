@@ -176,6 +176,8 @@ struct SlimCard<Icon: View>: View {
   nonisolated static let inner = width - side * 2
   /// The foot is as high as the slim card, so its light button stays where it was.
   static let header: CGFloat = 40, foot = SlimBox.height
+  /// Beside the words of a video is a button to copy them.
+  static let spoken = inner - 34
   static let line: CGFloat = 18, pictures: CGFloat = 54, working: CGFloat = 22
   static func lines(_ text: String, width: CGFloat = inner, max most: Int) -> Int {
     let box = (text as NSString).boundingRect(
@@ -212,6 +214,9 @@ struct SlimCard<Icon: View>: View {
       let picture = s.largeSnap ? large(snap) : picture(snap)
       across = max(width, picture.width)
       height += picture.height
+      if let said = s.filmWords.text(snap.url) {
+        rows.append(CGFloat(lines(said, width: spoken, max: 3)) * line)
+      }
     } else if let prompt = s.shownPrompt {
       if !prompt.shots.isEmpty { rows.append(pictures) }
       if !prompt.words.isEmpty { rows.append(CGFloat(lines(prompt.words, max: 3)) * line) }
@@ -249,6 +254,7 @@ struct ResultCard: View {
   @ObservedObject var s: Studio
   @ObservedObject var store: SnapStore
   @ObservedObject var names: CaptureNames
+  @ObservedObject var filmWords: FilmWords
   @ViewState private var waiting: Task<Void, Never>?
   @ViewState private var inside = false
   /// The buttons appear where the name was. A click that was meant for the name must not press one.
@@ -257,6 +263,7 @@ struct ResultCard: View {
     self.s = s
     store = s.snaps
     names = s.names
+    filmWords = s.filmWords
   }
   var body: some View {
     let size = ResultBox.size(s), full = s.showsFullResult
@@ -305,7 +312,10 @@ struct ResultCard: View {
     s.shownSnap != nil ? .snap : s.shownPrompt != nil ? .magic : .speech
   }
   private var detail: String {
-    if let snap = s.shownSnap { return names.addedName(.snap(snap)) ?? snap.name }
+    if let snap = s.shownSnap {
+      if !s.showsFullResult, let said = filmWords.text(snap.url) { return said }
+      return names.addedName(.snap(snap)) ?? snap.name
+    }
     return ResultBox.words(s).split(whereSeparator: \.isWhitespace).joined(separator: " ")
   }
 
@@ -371,7 +381,9 @@ struct ResultCard: View {
               height: CGFloat(ResultBox.lines(prompt.words, max: 3)) * ResultBox.line,
               alignment: .topLeading)
         }
-      } else if s.shownSnap == nil {
+      } else if let snap = s.shownSnap {
+        if let said = filmWords.text(snap.url) { spoken(said, snap) }
+      } else {
         ScrollView {
           Text(s.previewText).font(.system(size: 13)).lineSpacing(2).frame(
             maxWidth: .infinity, alignment: .leading)
@@ -386,7 +398,23 @@ struct ResultCard: View {
         PromptField(s: s)
       }
     }.padding(.horizontal, ResultBox.side)
-      .padding(.top, s.shownSnap != nil && (s.adding || s.working) ? ResultBox.gap : 0)
+      .padding(.top, s.shownSnap.map { s.adding || s.working || filmWords.text($0.url) != nil } == true ? ResultBox.gap : 0)
+  }
+  /// What was said in the video.
+  private func spoken(_ said: String, _ snap: Snap) -> some View {
+    HStack(alignment: .top, spacing: 8) {
+      Text(said).font(.system(size: 13)).lineSpacing(2).lineLimit(3).truncationMode(.tail)
+        .frame(
+          width: ResultBox.spoken,
+          height: CGFloat(ResultBox.lines(said, width: ResultBox.spoken, max: 3)) * ResultBox.line,
+          alignment: .topLeading)
+      Button {
+        s.copyWords(snap)
+      } label: {
+        Image(systemName: "text.quote").font(.system(size: 11.5, weight: .medium)).frame(width: 26, height: 20)
+          .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 6)).contentShape(Rectangle())
+      }.buttonStyle(.plain).tip("Copy what you said").accessibilityLabel("Copy what you said")
+    }
   }
   private var actions: some View {
     HStack(spacing: 5) {

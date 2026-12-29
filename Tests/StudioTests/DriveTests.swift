@@ -328,6 +328,16 @@ import Testing
     s.driveItem = s.snaps.snaps.first { $0.kind == .picture }?.id
     try await save("53-drive-picture")
     try await save("53-drive-picture-small", small)
+    let video = try #require(s.snaps.snaps.first { $0.kind == .video })
+    let said = "This button should be on the left. The one beside it, which nobody has pressed since the start of the year, can go to the menu, because it takes the room that the names of the people need when the window is small. The list below it can go. What I want here is one line for each person, with the day they started. The rest stays as it is. Then the color. It should be calm. Not grey. That is all for this page."
+    try FilmNote.write(PointerLog().notes(from: 0), speech: true, video.url)
+    let file = open(video.url.path, O_RDONLY)
+    let words = said.split(separator: " ").enumerated().map { SpokenWord(String($1), Double($0) * 0.4, Double($0) * 0.4 + 0.3) }
+    try FilmNote.write(FilmSpeech(words), file)
+    close(file)
+    s.driveItem = video.id
+    try await save("53-drive-video")
+    try await save("53-drive-video-small", small)
     s.driveItem = s.library.entries[0].id.uuidString
     try await save("54-drive-words")
     s.driveItem = nil

@@ -7,7 +7,7 @@ import Testing
 
 /// A camera that only pretends. It gives one green picture with a red left edge.
 @MainActor final class FakeCamera: FaceSource {
-  var starts = 0, stops = 0, on = false, broken = false, slow = false
+  var starts = 0, stops = 0, on = false, broken = false, slow = false, waits = false
   var preview: CALayer? { on ? CALayer() : nil }
   private var run = 0
   private(set) var feed: FaceFeed?
@@ -16,6 +16,7 @@ import Testing
     run += 1
     let mine = run
     if slow { try await Task.sleep(nanoseconds: 80_000_000) }
+    while waits { try await Task.sleep(nanoseconds: 5_000_000) }
     if broken { throw Issue("The camera is in use.") }
     guard mine == run else { throw CancellationError() }
     self.feed = feed
@@ -52,7 +53,7 @@ private func screenPicture() -> CVPixelBuffer {
     $0.fill(CGRect(x: 0, y: 0, width: 640, height: 360))
   }
 }
-private func facePicture() -> CVPixelBuffer {
+func facePicture() -> CVPixelBuffer {
   picture(320, 180) {
     $0.setFillColor(CGColor(red: 0, green: 1, blue: 0, alpha: 1))
     $0.fill(CGRect(x: 0, y: 0, width: 320, height: 180))
@@ -230,6 +231,43 @@ struct FaceMovieTests {
       }
     }
   }
+  /// The camera takes a second to open. The video has been running, and moving, since the start.
+  @Test(.disabled(if: onGitHub, "Needs video rendered in real time, which GitHub's virtual Mac cannot do"))
+  func theScreenKeepsItsPaceUntilTheCameraJoins() async throws {
+    let folder = try folder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("late.mp4")
+    let feed = FaceFeed(), queue = DispatchQueue(label: "face.late")
+    let movie = try FaceMovie(
+      url: url, width: 640, height: 360, sound: false, feed: feed, queue: queue)
+    let camera = facePicture(), screen = screenPicture()
+    for i in 0..<50 {
+      let time = FaceFeed.now
+      queue.sync {
+        movie.picture(screen)
+        if i >= 25 {
+          feed.push(camera, at: time)
+          movie.face(at: time)
+        }
+        movie.tick(at: time)
+      }
+      try await Task.sleep(nanoseconds: 33_000_000)
+    }
+    let error: Error? = await withCheckedContinuation { next in
+      queue.async { movie.finish { next.resume(returning: $0) } }
+    }
+    #expect(error == nil)
+    let d = FaceLayout.diameter(in: CGSize(width: 640, height: 360))
+    let place = FaceLayout.frame(
+      .standard, in: CGRect(x: 0, y: 0, width: 640, height: 360), diameter: d)
+    let before = color(try await frame(url, at: 0.3), place.midX, place.midY)
+    let after = color(try await frame(url, at: 1.5), place.midX, place.midY)
+    #expect(before.b > 200 && before.g < 70 && after.g > 200, "\(before) \(after)")
+    let track = try #require(
+      try await AVURLAsset(url: url).loadTracks(withMediaType: .video).first)
+    let rate = try await track.load(.nominalFrameRate)
+    #expect(rate > 18, "\(rate)")
+  }
   @Test func aCameraThatStopsLeavesTheRestOfTheVideo() async throws {
     let folder = try folder()
     defer { try? FileManager.default.removeItem(at: folder) }
@@ -328,19 +366,49 @@ struct FaceMovieTests {
       camera.broken = !refused
       if refused { b.s.cameraAccess = { .denied } }
       video(b)
-      try await b.until { b.s.snapFilmRunning }
-      #expect(b.film.face == nil && !camera.on && b.s.faceNote != nil)
+      try await b.until { b.s.snapFilmRunning && b.s.faceNote != nil }
+      // Without permission it is known at once. Otherwise the video has begun by then.
+      #expect((b.film.face == nil) == refused && !camera.on)
       #expect(WidgetSize.shows(b.s) == .filming)
       b.s.finishSnap()
       try await b.until { b.s.shownSnap != nil }
       #expect(b.s.receipt == "Copied · without your camera" && b.s.snaps.snaps.count == 1)
     }
   }
+  /// The screen and the voice do not wait for the camera.
+  @Test func theVideoStartsBeforeTheCamera() async throws {
+    let (b, camera) = bench()
+    defer { b.end() }
+    camera.waits = true
+    video(b)
+    try await b.until { b.s.snapFilmRunning }
+    b.s.tick(interactive: false)
+    #expect(!camera.on && b.film.face != nil && b.s.filmsFace && b.s.faceNote == nil)
+    camera.waits = false
+    try await b.until { b.s.faceCame }
+    #expect(camera.on && b.s.faceNote == nil)
+    b.s.finishSnap()
+    try await b.until { b.s.shownSnap != nil }
+    #expect(!camera.on && b.s.receipt == "Copied to clipboard")
+  }
+  @Test func aVideoThatEndsBeforeTheCameraSaysSo() async throws {
+    let (b, camera) = bench()
+    defer { b.end() }
+    camera.waits = true
+    video(b)
+    try await b.until { b.s.snapFilmRunning }
+    b.s.finishSnap()
+    try await b.until { b.s.shownSnap != nil }
+    #expect(b.s.receipt == "Copied · without your camera")
+    camera.waits = false
+    try await Task.sleep(nanoseconds: 60_000_000)
+    #expect(!camera.on && b.s.faceRun == nil && b.s.faceNote == nil)
+  }
   @Test func anUnpluggedCameraIsSaidAndTheVideoGoesOn() async throws {
     let (b, camera) = bench()
     defer { b.end() }
     video(b)
-    try await b.until { b.s.snapFilmRunning }
+    try await b.until { b.s.snapFilmRunning && b.s.faceCame }
     b.s.faceFeed.clear()
     b.s.followFace()
     #expect(b.s.faceNote == Studio.faceless && !camera.on && b.s.snapState == .filming)

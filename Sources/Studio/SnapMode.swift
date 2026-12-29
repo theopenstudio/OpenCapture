@@ -28,6 +28,36 @@ extension Studio {
     case .taking, .saving: break
     }
   }
+  /// A record key went down. Only a hold that began this video may end it when it is let go.
+  func recordPressed(face: Bool) {
+    heldFilm = nil
+    if snapState == .off || snapState == .picking { filmPressed = uptime }
+    let before = filmID, asked = askingToRecord
+    record(face: face)
+    if snapState == .filming, filmID != before { heldFilm = filmID }
+    if askingToRecord, !asked { heldQuestion = true }
+    if filmID == before { filmPressed = nil }
+  }
+  /// What happened to the record key that is being held.
+  func recordHeld(_ effect: RecordHold.Effect) {
+    if heldQuestion {
+      // macOS is still asking for the camera. Nobody is holding any more, so nothing starts later.
+      heldQuestion = false
+      if effect != .lock { askingToRecord = false }
+      return
+    }
+    guard let held = heldFilm else { return }
+    heldFilm = nil
+    guard held == filmID, snapState == .filming else { return }
+    switch effect {
+    case .finish: if !snapAsks { finishSnap() }
+    case .cancel: cancelSnap()
+    case .lock:
+      let keys = pressShortcuts[filmsFace && faceAsked == true ? .recordFace : .record]
+      let how = keys.map { "Locked · \($0.label) finishes" } ?? "Locked"
+      if inSession { note(how) } else { pictureNote(how, icon: "lock") }
+    }
+  }
   /// The record keys: the display under the pointer at once, and again to finish. `face` puts you
   /// in this one video and leaves the setting alone.
   func record(face: Bool = false) {
@@ -46,14 +76,23 @@ extension Studio {
     guard face, cameraAccess() == .notDetermined else { return recordScreen(face: face) }
     // Ask before the video starts, or its first seconds would have no face.
     let session = inSession, id = sessionID
+    let question = UUID()
     askingToRecord = true
+    cameraQuestion = question
     Task {
       _ = await askCamera()
+      // Let go of meanwhile, or asked again.
+      guard askingToRecord, cameraQuestion == question else { return }
       askingToRecord = false
+      let holding = heldQuestion
+      heldQuestion = false
       // Without the camera it records the screen alone, and says so.
       guard !quitting, inSession == session, !session || sessionID == id, snapState == .off
       else { return }
+      // The time it took to answer is not the app's.
+      filmPressed = uptime
       recordScreen(face: true)
+      if holding, snapState == .filming { heldFilm = filmID }
     }
   }
   private func recordScreen(face: Bool) {
@@ -61,7 +100,7 @@ extension Studio {
     guard phase == .idle, !pasting else { return }
     clearForCapture()
     guard let screen = pointerScreen() else { return toast("No display to capture", "video.slash") }
-    film(.screen(screen), face: face)
+    film(.screen(screen), face: face, follows: true)
   }
   /// Without Screen Recording it says so and opens that permission.
   private func mayCapture() -> Bool {
@@ -155,26 +194,39 @@ extension Studio {
     }
   }
   /// Over the pill while the video runs. After it, only trouble is still worth saying.
-  private func pictureNote(_ text: String) {
+  private func pictureNote(_ text: String, icon: String = "camera") {
     if snapState == .filming {
       filmNote = text
+      filmNoteIcon = icon
       filmNoteUntil = uptime + 3
       onHUD(true)
     } else if text != "Picture saved", snapState == .off, phase == .idle, !showsResult {
       toast(text, "exclamationmark.circle")
     }
   }
-  func film(_ target: SnapTarget, face: Bool? = nil) {
+  /// `follows` goes along when the pointer moves to another display.
+  func film(_ target: SnapTarget, face: Bool? = nil, follows: Bool = false) {
     guard let snapFilm else { return snapFailed(Issue("Video is not available.")) }
     let session = inSession
     if session { sessionFilmStarted(target) }
     faceAsked = face
     filmsFace = face ?? (library.preferences.snapFace == true)
     faceArea = filmsFace ? faceRect(target) : nil
+    previewNear = false
     faceNote = nil
+    faceCame = false
+    filmID = UUID()
+    filmDisplay = nil
+    if follows, screens().count > 1, let number = target.screen.number {
+      filmDisplay = DisplayFollower(on: number)
+    }
+    let pressed = filmPressed ?? uptime
     snapState = .filming
+    syncPreview()
     showFace()
     snapStarted = uptime
+    filmSound = snapSound
+    startNotes(target)
     snapSeconds = 0
     // The wave of a session shows its own microphone, which goes on.
     if !session { meter.reset() }
@@ -183,10 +235,12 @@ extension Studio {
       do {
         let url = try snaps.newFile(.video)
         snapFile = url
-        snapFilm.use(await faceOverlay())
+        snapFilm.use(faceOverlay())
         if session { snapFilm.writeSafely() }
+        if filmDisplay != nil { snapFilm.mayMove() }
+        snapFilm.timed { [weak self] in self?.filmBegan($0, pressed: pressed) }
         try await snapFilm.start(
-          target, to: url, sound: snapSound, hidden: ownWindows() + trail.windows,
+          target, to: url, sound: filmSound, hidden: ownWindows() + trail.windows,
           level: { [weak self] in if !session { self?.meter.add($0) } },
           failed: { [weak self] in self?.filmingStopped($0) })
         snapStarted = uptime
@@ -198,13 +252,46 @@ extension Studio {
       onMenu()
     }
   }
+  /// The video goes to the display the pointer has settled on.
+  func followDisplay() {
+    guard snapFilmRunning, snapState == .filming, displayMove == nil, !faceHeld,
+      filmDisplay != nil, let snapFilm, let screen = pointerScreen(),
+      filmDisplay?.see(screen.number, at: uptime) == true
+    else { return }
+    let film = filmID, asked = uptime
+    displayMove = Task {
+      defer { displayMove = nil }
+      do {
+        try await snapFilm.move(to: screen, hidden: ownWindows() + trail.windows)
+        guard filmID == film, snapState == .filming else { return }
+        log(.filmMoved, seconds: uptime - asked)
+        notesFilm(.screen(screen))
+        guard filmsFace else { return }
+        faceArea = faceRect(.screen(screen))
+        showFace()
+      } catch {
+        // Better one display than a broken video.
+        guard filmID == film, snapState == .filming else { return }
+        filmDisplay = nil
+        log(.filmMoved, errorCode: (error as NSError).code)
+        pictureNote("Still recording the other display", icon: "display")
+      }
+    }
+  }
+  private func filmBegan(_ timing: FilmTiming, pressed: Double) {
+    func since(_ time: Double) -> Int { Int(((time - pressed) * 1000).rounded()) }
+    filmZero = timing.picture
+    log(
+      .filmStarted, seconds: timing.picture - pressed, outcome: filmsFace ? "face" : "screen",
+      steps: .init(asked: since(timing.asked), found: since(timing.found)))
+  }
   /// `adding` opens the prompt field as soon as the video is saved.
   func finishSnap(adding: Bool = false) {
     guard snapState == .filming else { return }
     addAfterSnap = adding
     endQuestion()
     snapState = .saving
-    onHUD(true)
+    syncPreview()
     if snapFilmRunning { Task { await saveFilm() } }
   }
   /// Asks first, unless there is hardly anything to lose. The video goes on until the answer.
@@ -241,6 +328,7 @@ extension Studio {
     filmSeconds = seconds
     do {
       try await snapFilm?.stop()
+      keepNotes(url)
       if snapFate == .draft {
         let draft = Draft(kind: .video, reason: .cancelled, seconds: seconds)
         if (try? drafts.add(draft, moving: url)) != nil {
@@ -282,7 +370,18 @@ extension Studio {
   }
   private func endSnap() {
     snapState = .off
+    previewWait?.cancel()
+    previewNear = false
+    syncPreview()
+    heldFilm = nil
+    filmPressed = nil
+    filmDisplay = nil
+    faceHeld = false
     snapFile = nil
+    stopClicks()
+    stopClicks = {}
+    pointerLog = nil
+    filmZero = nil
     snapStarted = nil
     snapFilmRunning = false
     addAfterSnap = false
@@ -300,7 +399,8 @@ extension Studio {
     onMenu()
   }
   private func land(_ snap: Snap) {
-    let add = addAfterSnap, faceless = faceNote != nil
+    // A very short one can be over before the camera has shown anything.
+    let add = addAfterSnap, faceless = faceNote != nil || filmsFace && !faceCame
     let seconds = filmSeconds
     endSnap()
     log(.snapTaken, outcome: snap.kind.rawValue)
@@ -350,6 +450,7 @@ extension Studio {
     receipt = title
     shownSnap = snap
     forgetUndo()
+    if snap.kind == .video { filmWords.want([snap.url]) }
     startCountdown(8)
   }
   func startCountdown(_ seconds: Double) {
@@ -378,6 +479,13 @@ extension Studio {
     promptBoard.clearContents()
     let done = promptBoard.setString(snap.url.path, forType: .string)
     say(done ? "Path copied" : "Could not copy", snap)
+    return done
+  }
+  @discardableResult func copyWords(_ snap: Snap, timed: Bool = false) -> Bool {
+    guard let text = words(snap, timed: timed) else { return false }
+    promptBoard.clearContents()
+    let done = promptBoard.setString(text, forType: .string)
+    say(done ? "Words copied" : "Could not copy", snap)
     return done
   }
   /// Keeps the snap on show. From the camera shelf or the menu bar there is nothing to update.

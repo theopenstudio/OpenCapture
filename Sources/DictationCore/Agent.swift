@@ -24,15 +24,17 @@ public enum AgentShortcut {
   }
 }
 
-/// The shortcuts of Screen Snap that are pressed once: Snap, and the two that record at once.
+/// The shortcuts of Screen Snap that are pressed once: Snap, the two that record at once, and the
+/// one for the preview, which is ours only while a video records.
 public enum PressShortcut: CaseIterable, Sendable {
-  case snap, record, recordFace
-  /// ⇧⌘2, ⌥⌘2 and ⌥⇧⌘2.
+  case snap, record, recordFace, preview
+  /// ⇧⌘2, ⌥⌘2, ⌥⇧⌘2 and ⌃⌥⌘2.
   public var standard: BindingKey {
     switch self {
     case .snap: return SnapShortcut.standard
     case .record: return BindingKey(10, 19)
     case .recordFace: return BindingKey(14, 19)
+    case .preview: return BindingKey(11, 19)
     }
   }
   /// The keys each one has now. What the person chose counts first, so a standard shortcut gives

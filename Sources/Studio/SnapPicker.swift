@@ -141,7 +141,7 @@ struct SnapWindow: Equatable {
   func window(at point: CGPoint, fresh: Bool) -> SnapWindow? {
     // Windows open and move while you look for one.
     if fresh || Date().timeIntervalSince(listed.at) > 0.3 { listed = (windows(), Date()) }
-    let ours = Set(panels.map { CGWindowID(max(0, $0.windowNumber)) })
+    let ours = Set(panels.compactMap(\.captureID))
     return listed.windows.first { !ours.contains($0.id) && $0.rect.contains(point) }
   }
 

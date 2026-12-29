@@ -74,5 +74,14 @@ if (folder/"quotes.json").exists() and (folder/"newline.json").exists():
     quote, newline = load("quotes.json"), load("newline.json")
     if newline["clean"] == "\n":
         s += ["", f'The packaged app inserted a single newline from the spoken command “New line.” A separate spoken-quotation clip produced **{quote["clean"]}**. Both crossed the recording, recognition, cleanup and native insertion path with outbound TCP and UDP denied. [Newline run](Verification/Results/newline.json) · [Quotation run](Verification/Results/quotes.json)']
+if (folder/"recording-start.json").exists():
+    r = load("recording-start.json")
+    cell = lambda k: f'{statistics.median(r[k]):.0f} ms ({min(r[k])} to {max(r[k])})'
+    s += ["", "## Starting a screen recording", "",
+          "From asking for a recording to the first picture and macOS’s recorder both running. Five fresh starts of a small test program on an Apple M3 Ultra (32 cores, 96 GB, macOS 27.2.1), each with four recordings of one 1920 by 1080 display. Screen only, without a microphone or a camera, on a busy machine. The test program makes the same macOS calls as OpenCapture.", "",
+          "| | Before 1.28.0, median (range) | Since 1.28.0, median (range) |", "|---|---:|---:|",
+          f'| First recording after opening | {cell("before_first_ms")} | {cell("after_first_ms")} |',
+          f'| Later recordings | {cell("before_later_ms")} | {cell("after_later_ms")} |', "",
+          "The difference is asking macOS what is on screen, and making its first recorder, before the shortcut is pressed. The time a camera needs is not in this table. OpenCapture writes its own times for each recording to the local diagnostics. [Results](Verification/Results/recording-start.json)"]
 (base/"BENCHMARK.md").write_text("\n".join(s)+"\n")
 

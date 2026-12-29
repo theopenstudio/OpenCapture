@@ -378,6 +378,7 @@ extension Studio {
     keys.recordKey = presses[.record]
     keys.recordFaceKey = presses[.recordFace]
     keys.sendKey = sendShortcut
+    keys.previewKey = presses[.preview]
     objectWillChange.send()
   }
   func setAgentMode(_ on: Bool) {

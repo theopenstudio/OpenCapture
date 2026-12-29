@@ -101,21 +101,26 @@ Finish with the checkmark or by tapping ⌃⌥, and the words, pictures and vide
 3. **Picture** is taken when you let go. **Video** records until you press ⌥⌘2 or click the checkmark, with your voice if **Record my voice in videos** is on. **Video + face** adds [your face](#your-face-in-a-video). The × asks whether to [save it](#cancelled-and-lost-recordings). Esc is left to the app you are filming.
 4. **Use it.** The snap is copied, and a small card appears above the Dock with **Copy**. Rest the pointer on it to open it: the picture, **Add a prompt**, and icons for **Path**, **Pin** and **Toss**. Rest on the picture to see it large, or drag it into any app. **Add a prompt** takes your words and pastes them with the snap.
 
-**Record at once.** Press **⌥⌘2** and the whole display under the pointer is recorded, with no picker. Press it again to finish. **⌥⇧⌘2** does the same with your face. **⌥⌘2** is always without it, whatever **Show my face in videos** says. Either one finishes a video that runs, however it was started. If macOS has not asked about the camera yet, it asks before the video starts. Without the camera, the screen is still recorded.
+**Record at once.** Press **⌥⌘2** and the whole display under the pointer is recorded, with no picker. Hold the keys and it ends when you let go. Tap them and it goes on until you press them again. While you hold, press **Space** to lock it, so you can let go and use your hands. That Space does not reach the app you are in. **Esc** while you hold cancels it, and asks first after three seconds. **⌥⇧⌘2** does the same with your face, which joins as soon as the camera is ready. Your screen and voice do not wait for it. **⌥⌘2** is always without it, whatever **Show my face in videos** says. Either one finishes a video that runs, however it was started. If macOS has not asked about the camera yet, it asks before the video starts. Without the camera, the screen is still recorded.
+
+**It follows you to another display.** A recording you start with ⌥⌘2 or ⌥⇧⌘2 shows the display your pointer is on. Move to another one and rest there for about half a second, and the same video goes on with that display. Brushing past the edge changes nothing. The file keeps the size it started with, so a display with another shape gets bars at its sides. A display, window or area you picked with ⇧⌘2 stays as you picked it.
+
+**See what is being recorded.** Rest the pointer on the recording pill and a small live picture of the video opens above it. It closes when you leave. Click it, or press **⌃⌥⌘2**, to keep it open, and do the same to hide it. It is not in the video, and it is only drawn while you see it.
 
 **A picture while you record.** Press ⇧⌘2, or click the camera in the recording pill. A picture of the display under the pointer is saved and the video goes on. **Picture saved** shows over the pill. Take as many as you like.
 
 The picker, the widget and the camera shelf are never in the picture. The OpenCapture window is, when it is open where you snap. Screen Snap needs **Screen Recording** permission.
 
 - <a id="your-face-in-a-video"></a>**Your face in a video.** Off by default. Choose **Video + face** in the picker (or press C or F), press ⌥⇧⌘2 for one video, or use **Show my face in videos** in **Settings → Screen Snap**. You appear, mirrored, in a round bubble you can drag while recording. The video draws you itself from your camera, so it works for areas, windows and the whole screen, and the bubble on screen is left out of it. The camera runs only while such a video is set up or recorded. Without a camera, or with it refused, busy or unplugged, the screen is still recorded and OpenCapture says so. It needs **Camera** permission, asked when you first turn it on, and nothing leaves your Mac.
+- <a id="what-you-said-in-a-video"></a>**What you pointed at and said.** Just after a video is saved, your words in it are written down on your Mac, by the same speech model as your dictations. They appear on the card above the Dock, with a button to copy them, and under the large video in the Drive. **With times and pointer** there copies each line with its time, the display your pointer was on and where, and how often you clicked. That is made for an agent that cannot watch a video. It never keeps which keys you pressed. Turn it all off with **Keep what you pointed at and said** in **Settings → Screen Snap**. Videos made in a [session](#capture-while-you-talk) have their words in the prompt instead.
 - **Where snaps go.** Ordinary PNG and MP4 files, named without spaces, in `~/Recordings/Snaps` unless you choose another folder. The folders are the record, so changes you make in Finder show up. Old snaps that are not pinned go to the Trash, see [How long captures stay](#how-long-captures-stay). **Toss** moves a file to the Trash and can be undone.
 - **Your own folders.** Under **Settings → Screen Snap**, **Change…** picks a folder for pictures, and another for videos if you want them apart. **Reset** goes back. Changing folders moves, copies and deletes no file, and snaps in folders you chose before stay listed. A chosen folder may hold other things: only files OpenCapture saved there are listed, counted or tossed. It knows them by a mark on the file (the `app.openspeech.snap` extended attribute), so a renamed file stays listed, while one moved by a tool or service that drops the mark does not. In `~/Recordings/Snaps` every PNG and MP4 is listed, as before.
 - **When a folder is not there.** If a chosen folder is missing or cannot be written, such as an unplugged drive, the snap is saved in `~/Recordings/Snaps` and the card says so. A video is always recorded there first and moved when it is complete.
 - **Under the camera.** Rest the pointer on the camera housing to drop down pinned and recent snaps. A display without one gets a thin tab at the top center, shown only while there are snaps.
 - **Menu bar.** Click the icon for everything you captured, newest first. Click a snap to copy it, or drag it out. **Pinned** shows only the snaps you pinned.
-- **Settings.** Under **Settings → Screen Snap**, turn Screen Snap off, change its three shortcuts (snap, record and record with face), choose whether a snap is pasted by itself (**Off**, **Snap** or **Path**; terminals always get the path), record your voice or not, show your face or not, hide the shelf under the camera, choose where pictures and videos are saved, and open the folder.
+- **Settings.** Under **Settings → Screen Snap**, turn Screen Snap off, change its four shortcuts (snap, record, record with face and the preview), choose whether a snap is pasted by itself (**Off**, **Snap** or **Path**; terminals always get the path), record your voice or not, show your face or not, keep what you pointed at and said or not, hide the shelf under the camera, choose where pictures and videos are saved, and open the folder.
 
-Not there yet: pausing a video, recording sound from other apps, and recording several screens at once.
+Not there yet: pausing a video, recording sound from other apps, and recording several displays at the same time.
 
 ## The window
 
@@ -136,13 +141,15 @@ Not there yet: pausing a video, recording sound from other apps, and recording s
 Open **Drive** in the OpenCapture window for everything you said, circled, snapped and filmed, newest first. It is a library on your Mac, not a cloud service.
 
 - **Names.** Every capture has a short name, on its card, on the large view and in the menu bar list. Words and Magic Captures are named from what was said. Pictures and videos are named from the largest text in them, or one early frame, read on your Mac by macOS. One with no text is called **Picture** or **Video** with the time. To choose your own, right-click a card and choose **Rename…**. Your name always wins, and leaving it empty brings the automatic one back. Files are never renamed or moved.
-- **Find.** Search by name, by what was said, the app, the kind or the day, or show only **Words**, **Magic Captures**, **Pictures**, **Videos** or **Pinned**. Text inside pictures is read only to name them, so search finds a picture by its name, not by the rest of its text. Speech in videos is not searched.
+- **Find.** Search by name, by what was said, the app, the kind or the day, or show only **Words**, **Magic Captures**, **Pictures**, **Videos** or **Pinned**. Text inside pictures is read only to name them, so search finds a picture by its name, not by the rest of its text. A video is also found by [what you said in it](#what-you-said-in-a-video).
 - **Look.** Click anything to see it large. Videos play, and so does the sound of your words if you keep it. The arrow keys go to the next one and Esc goes back.
 - **Use.** Copy it, drag it into another app or show it in Finder. **Bring back** holds a Magic Capture above the Dock again, to edit or paste.
 - **Pin.** Pin a picture, a video or a Magic Capture on its card, with a right-click or on its large view, to keep it for good.
 - **Delete.** Snaps go to the Trash. Words and Magic Captures you delete yourself are deleted for good, after a question, and from History too.
 
 Names are read from pictures one at a time, at low priority, once for each file, and never while you are recording. The name read from a picture or video, and the one you give it, are notes on the file itself. They go wherever the file goes, also when you send a copy to someone, and are gone when the file is. Names you give to words and Magic Captures are in `Names.json`, next to the history.
+
+Where the pointer was, your clicks and your words are notes on the video file too. They go with it to Drafts, the Trash and other folders, and are gone when it is. A copy you make in Finder has them. They are marked as private, which tells macOS to leave them out when a file is shared. The words wait for a quiet moment: nothing is written down while you record or dictate, and what was missed is done after the next start.
 
 | What | Where it is | How long |
 |---|---|---|
@@ -180,8 +187,10 @@ Pictures, videos and Magic Captures that are not pinned stay for at most 7 days,
 | Cancel | Esc | Recording, paused, transcribing, cleaning, or changing the words on the card |
 | Magic Capture | Hold ⌃ ⌥, or ⌥ ⌘ if dictation uses ⌃ ⌥ | [Talk and circle](#magic-capture-show-an-ai-what-you-mean). Add Space for hands-free. |
 | Screen Snap | ⇧ ⌘ 2 | Press to [snap](#screen-snap). While a video records it takes a picture. Ignored during a dictation. |
-| Record the screen | ⌥ ⌘ 2 | Press to record the whole display, and again to finish. Ignored during a dictation. |
+| Record the screen | ⌥ ⌘ 2 | Hold to record the whole display, and let go to finish. Or tap to start, and press again to finish. Ignored during a dictation. |
 | Record with your face | ⌥ ⇧ ⌘ 2 | The same, with your face |
+| Show or hide the preview | ⌃ ⌥ ⌘ 2 | Only while a video records. Other apps keep these keys the rest of the time. |
+| Lock a held recording | Space | While you hold either of the two record shortcuts |
 | Capture in a session | ⌃ ⇧ A, W or S, with ⌘ for video | Only during a [hands-free Magic Capture](#capture-while-you-talk) |
 | Paste Back | ⌃ ⌘ V | Idle. Pastes a waiting Magic Capture prompt first, if there is one. |
 
@@ -360,7 +369,7 @@ Transcription-specific ratings, corrections and approval for training live in **
 
 **Settings → Storage** shows file sizes for recordings, the local library, diagnostics, temporary audio, Magic Captures, snaps, drafts, feature demos and models, with a combined total. Choose a dictation in History to delete its audio while keeping the text and approval, or delete the dictation and its recording together. Storage also provides bulk deletion. Every deletion you start there asks for confirmation. **Clearing** sets [how long captures stay](#how-long-captures-stay). Files you exported elsewhere remain under your control.
 
-The optional local diagnostics contain event times, matched actions, model identity, processing durations, permission state and delivery outcomes such as a missing field or changed target. They exclude transcript text, audio and clipboard contents. View recent events, reveal the JSONL files, switch logging off or clear the logs in Storage. The current and previous log files together are capped at approximately 1 MiB.
+The optional local diagnostics contain event times, matched actions, model identity, processing durations, how long a recording took to start or to change display, how long the words of a video took, permission state and delivery outcomes such as a missing field or changed target. They exclude transcript text, audio and clipboard contents. View recent events, reveal the JSONL files, switch logging off or clear the logs in Storage. The current and previous log files together are capped at approximately 1 MiB.
 
 ## Build and verify
 

@@ -72,6 +72,8 @@ final class FaceMovie: @unchecked Sendable {
   var followsScreen = false
   /// The first frame is in the file.
   var began: () -> Void = {}
+  /// Each frame as it went into the file, with you in it.
+  var drawn: (CVPixelBuffer) -> Void = { _ in }
   /// The file cannot be written any further.
   var broke: (Error) -> Void = { _ in }
 
@@ -127,7 +129,9 @@ final class FaceMovie: @unchecked Sendable {
   func picture(_ buffer: CVPixelBuffer) {
     let first = screen == nil
     screen = buffer
-    if first || followsScreen { frame(at: FaceFeed.now) }
+    let now = FaceFeed.now
+    // Until the camera shows something, and after it stopped, the screen sets the pace itself.
+    if first || followsScreen || feed.latest(at: now) == nil { frame(at: now) }
   }
 
   /// A camera picture sets the pace and the time, so lips and voice stay together.
@@ -153,6 +157,7 @@ final class FaceMovie: @unchecked Sendable {
     compositor.draw(screen, face: feed.latest(at: time), spot: feed.spot, into: made)
     guard adaptor.append(made, withPresentationTime: time) else { return check() }
     last = time
+    drawn(made)
     if start { began() }
   }
 

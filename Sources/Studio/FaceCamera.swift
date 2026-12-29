@@ -62,7 +62,8 @@ private final class CameraTake: NSObject, AVCaptureVideoDataOutputSampleBufferDe
       } catch { first.fire(.failure(error)) }
     }
     // A camera that another app holds, or a closed lid, gives no pictures.
-    try await first.wait(seconds: 2.5, late: Issue("The camera gave no picture."))
+    // The video is recording already, so a slow one gets its time.
+    try await first.wait(seconds: 5, late: Issue("The camera gave no picture."))
   }
 
   private func configure() throws {
