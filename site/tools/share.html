@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>The share picture, 1200 by 630</title>
+<link rel="stylesheet" href="../css/base.css">
+<style>
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body { position: relative; background: var(--forest) url(../img/tile-forest.avif); }
+  .cut { display: block; height: auto; }
+  .strips { position: absolute; z-index: 3; left: 44px; top: 56px; font-size: 100px; --h2: 100px; }
+  .strips .strip:nth-child(1) { --r: -2.4deg; --in: 0; font-size: 88px; }
+  .strips .strip:nth-child(2) { --r: 1.4deg; --in: 34px; font-size: 108px; margin-top: 6px; }
+  .by { position: absolute; z-index: 4; left: 46px; bottom: 46px; display: flex; align-items: center; gap: 22px; padding: 16px 44px 16px 18px; border-radius: 99px; background: var(--pill); color: #f1f5f1; font: 700 40px/1 var(--type); white-space: nowrap; }
+  .by img { width: 66px; height: 66px; }
+</style>
+</head>
+<body>
+  <img class="cut" src="../img/photo-manuscript.avif" alt="" style="width:300px; left:660px; top:-70px; transform:rotate(-8deg)">
+  <img class="cut" src="../img/photo-tablet.avif" alt="" style="width:270px; left:985px; top:-48px; transform:rotate(9deg)">
+  <img class="cut" src="../img/photo-flight.avif" alt="" style="width:520px; left:350px; top:308px; transform:rotate(-4deg)">
+  <img class="cut" src="../img/photo-papyrus.avif" alt="" style="width:420px; left:930px; top:450px; transform:rotate(-6deg)">
+  <img class="cut" id="man" src="../img/man-hold.avif" alt="" style="width:392px; left:786px; top:14px; z-index:1">
+  <img class="cut" src="../img/drop-shadow.avif" alt="" style="width:190px; left:894px; top:196px; z-index:2; opacity:.45">
+  <img class="cut" src="../img/drop.avif" alt="" style="width:190px; left:886px; top:184px; z-index:2">
+  <h1 class="strips"><span class="strip s4">Catch it as it comes,</span> <span class="strip s3">before it's gone.</span></h1>
+  <p class="by"><img src="../img/icon.avif" alt="">OpenCapture, a free Mac app</p>
+</body>
+</html>

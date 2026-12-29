@@ -24,6 +24,7 @@ OpenCapture is in rapid development. Merge and install all the time, and test in
 | `Scripts/` | Packaging, installing, signing, model downloads, fixtures and the live checks |
 | `Resources/` | Brand images and the model list |
 | `Sources/Studio/FeatureCatalog.swift` | The one list of features. The app's Features page and [FEATURES.md](FEATURES.md) are made from it |
+| `site/` | The landing page: plain HTML, CSS and JavaScript, no build step. Read [site/README.md](site/README.md) |
 | `Verification/` | Speech samples, references and saved results |
 
 ## Build and test
