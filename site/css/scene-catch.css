@@ -34,7 +34,8 @@
 /* on load: photographs slap down, then the men pop up, left to right */
 .moves #catch:not(.done) .old { animation: catch-slap .34s steps(2) both; }
 .moves #catch:not(.done) .man { animation: catch-pop .46s steps(2) both; }
-@keyframes catch-slap { 0% { opacity: 0; transform: translateY(-34px) scale(1.2) rotate(5deg); } 1% { opacity: 1; } 65% { transform: translateY(3px) scale(.97) rotate(-1deg); } 100% { opacity: 1; transform: none; } }
+/* the photographs start below their place, so they never pass behind the text */
+@keyframes catch-slap { 0% { opacity: 0; transform: translateY(26px) scale(.94) rotate(4deg); } 1% { opacity: 1; } 65% { transform: translateY(3px) scale(.97) rotate(-1deg); } 100% { opacity: 1; transform: none; } }
 @keyframes catch-pop { 0% { opacity: 0; transform: translateY(42%); } 1% { opacity: 1; } 50% { transform: translateY(-5%) rotate(-1.5deg); } 75% { transform: translateY(2%) rotate(1deg); } 100% { opacity: 1; transform: none; } }
 .moves #catch .o-cave { animation-delay: 0s; } .moves #catch .o-flight { animation-delay: .05s; } .moves #catch .o-papyrus { animation-delay: .1s; }
 .moves #catch .o-notes { animation-delay: .15s; } .moves #catch .o-manuscript { animation-delay: .2s; } .moves #catch .o-reporters { animation-delay: .25s; }
@@ -43,10 +44,14 @@
 .moves #catch .man.m-printer { animation-delay: .68s; } .moves #catch .man.m-typist { animation-delay: .79s; } .moves #catch .man.m-eighties { animation-delay: .9s; }
 .moves #catch .man.m-hold { animation-delay: 1.01s; }
 
+/* a short window: smaller figures, so the text keeps its own ground */
+@media (min-width: 801px) and (max-height: 840px) { #catch { --H: min(45svh, 31.5vw); } }
+
 /* a narrower window keeps the right photographs under the button */
 @media (min-width: 801px) and (max-width: 1200px) {
   #catch .o-flight { width: calc(var(--H) * .8); right: -5%; bottom: calc(var(--H) * .46); }
   #catch .o-notes { display: none; }
+  #catch .o-reporters { left: 75%; }
 }
 
 /* portrait and phone: words on top, three big figures that run off both edges */
