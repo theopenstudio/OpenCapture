@@ -192,30 +192,49 @@ final class FaceMovie: @unchecked Sendable {
     }
   }
 
+  /// The first channel as plain samples. A microphone gives its own format: many USB ones have 24
+  /// bits, and leaving one out would make every video with it silent.
+  static func samples(_ buffer: CMSampleBuffer) -> [Float]? {
+    guard let format = buffer.formatDescription?.audioStreamBasicDescription,
+      format.mFormatID == kAudioFormatLinearPCM
+    else { return nil }
+    let flags = format.mFormatFlags, bits = Int(format.mBitsPerChannel)
+    let apart = flags & kAudioFormatFlagIsNonInterleaved != 0
+    let channels = apart ? 1 : max(1, Int(format.mChannelsPerFrame))
+    let frame = Int(format.mBytesPerFrame), wide = frame / channels
+    guard bits > 0, wide * 8 >= bits, wide <= 8 else { return nil }
+    let isFloat = flags & kAudioFormatFlagIsFloat != 0
+    guard isFloat ? bits == wide * 8 && (bits == 32 || bits == 64) : wide <= 4 else { return nil }
+    let big = flags & kAudioFormatFlagIsBigEndian != 0
+    let signed = flags & kAudioFormatFlagIsSignedInteger != 0
+    // In a container that is wider than the sample, it sits at the top or at the bottom.
+    let low = bits < wide * 8 && flags & kAudioFormatFlagIsAlignedHigh == 0
+    let samples: [Float]? = try? buffer.withAudioBufferList { list, _ in
+      guard let first = list.first, let data = first.mData else { return nil }
+      let raw = UnsafeRawBufferPointer(start: data, count: Int(first.mDataByteSize))
+      return (0..<raw.count / frame).map { index in
+        var value: UInt64 = 0
+        for byte in 0..<wide {
+          value |= UInt64(raw[index * frame + byte]) << UInt64(8 * (big ? wide - 1 - byte : byte))
+        }
+        if isFloat {
+          return bits == 32
+            ? Float(bitPattern: UInt32(truncatingIfNeeded: value)) : Float(Double(bitPattern: value))
+        }
+        // The top bit of the sample becomes the top bit of the number, whatever its size.
+        value <<= UInt64(64 - (low ? bits : wide * 8))
+        if !signed { value ^= 1 << 63 }
+        return Float(Double(Int64(bitPattern: value)) / 0x1p63)
+      }
+    }
+    return samples.flatMap { $0.isEmpty ? nil : $0 }
+  }
   /// One channel of plain samples, whatever the microphone gives. More than two channels
   /// would otherwise be able to fail the whole file.
   static func mono(_ buffer: CMSampleBuffer) -> CMSampleBuffer? {
     guard var format = buffer.formatDescription?.audioStreamBasicDescription,
-      format.mFormatID == kAudioFormatLinearPCM
+      let samples = samples(buffer)
     else { return nil }
-    let isFloat = format.mFormatFlags & kAudioFormatFlagIsFloat != 0
-    let apart = format.mFormatFlags & kAudioFormatFlagIsNonInterleaved != 0
-    let step = apart ? 1 : max(1, Int(format.mChannelsPerFrame))
-    let samples: [Float]? = try? buffer.withAudioBufferList { list, _ in
-      guard let first = list.first, let data = first.mData else { return nil }
-      if isFloat, format.mBitsPerChannel == 32 {
-        let raw = data.assumingMemoryBound(to: Float.self)
-        return stride(from: 0, to: Int(first.mDataByteSize) / 4, by: step).map { raw[$0] }
-      }
-      if !isFloat, format.mBitsPerChannel == 16 {
-        let raw = data.assumingMemoryBound(to: Int16.self)
-        return stride(from: 0, to: Int(first.mDataByteSize) / 2, by: step).map {
-          Float(raw[$0]) / 32768
-        }
-      }
-      return nil
-    }
-    guard let samples, !samples.isEmpty else { return nil }
     format.mFormatFlags = kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked
     format.mChannelsPerFrame = 1
     format.mBitsPerChannel = 32

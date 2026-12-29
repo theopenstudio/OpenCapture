@@ -7,6 +7,12 @@
 - A video plays with sound when the pointer rests on it, small or large, with buttons to mute it (remembered) and to open it large. It is silent while you record, and stops when a recording begins. With Reduce Motion it waits for **Play**.
 - The shelf now holds every capture that is not archived, not only the first 12.
 
+## 1.37.1
+
+- Screen videos have your voice again with every microphone. Since 1.29.0 a microphone that records in 24 bits, as many USB ones do, gave a video without sound, and the level in the pill did not move.
+- If a video ever comes out without the sound it should have, your voice is no longer thrown away. It goes to Drafts, and OpenCapture says so.
+- OpenCapture no longer quits by itself when a screen video has been saved. The video was kept, but it was not copied and nothing was shown.
+
 ## 1.37.0
 
 - Tap the highlight key twice during any recording, held, hands-free or a video, to take a picture of the display under the pointer. In a dictation it joins your words. A capital letter, ⇧click or ⇧ with an arrow never takes one.
