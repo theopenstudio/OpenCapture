@@ -336,7 +336,7 @@ enum Page: String, CaseIterable {
   /// The number each of those has in what was captured.
   var filmNumbers = [UUID: Int]()
   @Published var filmNote: String?
-  var filmNoteIcon = "camera"
+  var filmNoteIcon = "photo"
   var filmNoteUntil = 0.0
   /// The camera is being asked for before a recording, and what is picked is remembered.
   var askingToRecord = false
@@ -356,7 +356,15 @@ enum Page: String, CaseIterable {
   /// What the record keys said about your face, for this video only. Nil follows the setting.
   var faceAsked: Bool?
   /// The camera has shown something for this video.
-  var faceCame = false
+  @Published var faceCame = false
+  /// The button in the recording bar, for the recording it was clicked in.
+  @Published var faceKept: (recording: Int, on: Bool)?
+  /// Cameras that stopped giving pictures in this video. Another one is used.
+  var faceLost = Set<String>()
+  /// Counts what was asked, so an answer to an earlier click changes nothing.
+  var faceChange = 0
+  /// The recording is being told that you joined or left, and what it was last told.
+  var faceJoin: Task<Bool, Never>?, faceGiven = false
   /// Why this video has no face, although one was asked for.
   @Published var faceNote: String?
   var snapSound: Bool { (library.preferences.snapSound ?? true) && mic }

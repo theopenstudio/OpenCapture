@@ -13,25 +13,31 @@ import ScreenCaptureKit
 
   /// For a video everything of OpenCapture is left out, also what opens later, such as the bubble
   /// with your face. Only its ordinary windows and the line stay in. `widget` keeps all of it in, for a demo.
+  /// `alone` says that what opens later is left out too.
   static func film(
     _ target: SnapTarget, hidden: [CGWindowID], face: Bool, widget: Bool, content known: ScreenContent
-  ) async throws -> (SCContentFilter, SCStreamConfiguration) {
-    if case .window = target { return try await source(target, hidden: hidden, video: true) }
-    if widget { return try await source(target, hidden: hidden, video: true) }
+  ) async throws -> (SCContentFilter, SCStreamConfiguration, alone: Bool) {
+    func plain(_ alone: Bool) async throws -> (SCContentFilter, SCStreamConfiguration, alone: Bool) {
+      let (filter, options) = try await source(target, hidden: hidden, video: true)
+      return (filter, options, alone)
+    }
+    if case .window = target { return try await plain(true) }
+    if widget { return try await plain(false) }
     let showing = ScreenContent.filmed.subtracting(hidden)
     let content = try await known.content(for: target.screen)
     guard let us = content.applications.first(where: { $0.processID == getpid() }) else {
       // Without a window of ours on screen there is nothing to leave out, but a bubble may come.
       guard !face else { throw Issue("The camera bubble could not be left out of the video.") }
-      return try await source(target, hidden: hidden, video: true)
+      return try await plain(false)
     }
-    return try source(target, video: true, in: content) { display in
+    let (filter, options) = try source(target, video: true, in: content) { display in
       SCContentFilter(
         display: display, excludingApplications: [us],
         exceptingWindows: content.windows.filter {
           $0.owningApplication?.processID == us.processID && showing.contains($0.windowID)
         })
     }
+    return (filter, options, true)
   }
   static func source(_ target: SnapTarget, hidden: [CGWindowID], video: Bool) async throws -> (
     SCContentFilter, SCStreamConfiguration
@@ -102,6 +108,21 @@ import ScreenCaptureKit
 
   /// The next recording has you in it.
   func use(_ face: FaceOverlay?) { self.face = face }
+  func mayShowFace(_ feed: FaceFeed) { later = feed }
+  private var later: FaceFeed?
+  /// The running recording leaves out whatever of ours opens later, such as the bubble.
+  private var leavesUsOut = false
+  func showFace(_ on: Bool) async throws {
+    // macOS's own recorder cannot draw you in.
+    guard let take, take.writesItself else { throw Issue("This recording stays without your camera.") }
+    take.hasFace = on
+    take.followScreen(!on)
+    guard on, !leavesUsOut, !narrowing, let showing else { return }
+    do { try await point(take, at: showing.target, hidden: showing.hidden) } catch {
+      take.hasFace = false
+      throw error
+    }
+  }
   func writeSafely() { safely = true }
   func mayMove() { moves = true }
   func mayNarrow() { narrows = true }
@@ -129,12 +150,13 @@ import ScreenCaptureKit
   /// The size of the video and everything else about it stay as they are.
   private func point(_ take: FilmTake, at target: SnapTarget, hidden: [CGWindowID]) async throws {
     let windows = ScreenContent.filmed
-    let (filter, _) = try await screenAnswer(within: 3) { [showsWidget] in
+    let (filter, _, alone) = try await screenAnswer(within: 3) { [showsWidget] in
       try await SnapCapture.film(
         target, hidden: hidden, face: take.hasFace, widget: showsWidget, content: .shared)
     }
     guard self.take === take else { throw Issue("The recording has ended.") }
     try await take.show(filter)
+    leavesUsOut = alone
     showing = (target, hidden, windows)
   }
 
@@ -153,7 +175,7 @@ import ScreenCaptureKit
       }
     }
     let windows = ScreenContent.filmed
-    let (filter, options) = try await screenAnswer(within: 3) { [showsWidget] in
+    let (filter, options, alone) = try await screenAnswer(within: 3) { [showsWidget] in
       try await SnapCapture.film(
         target, hidden: hidden, face: take.hasFace, widget: showsWidget, content: .shared)
     }
@@ -165,6 +187,7 @@ import ScreenCaptureKit
     guard let picture = sample.imageBuffer else { throw Issue("macOS gave no picture of it.") }
     guard self.take === take else { throw Issue("The recording has ended.") }
     try await take.narrow(to: filter, options, picture, in: url)
+    leavesUsOut = alone
     showing = (target, hidden, windows)
   }
   /// It is chosen, or never will be, so nothing is kept for a choice any more.
@@ -199,8 +222,9 @@ import ScreenCaptureKit
     take?.end()
     take?.detach()
     take = nil
-    let face = self.face, safely = self.safely, moves = self.moves
+    let face = self.face, safely = self.safely, moves = self.moves, later = self.later
     self.face = nil
+    self.later = nil
     self.safely = false
     self.moves = false
     choosing = narrows
@@ -211,15 +235,15 @@ import ScreenCaptureKit
       let began = ProcessInfo.processInfo.systemUptime, guessed = ScreenContent.shared.isKnown
       do {
         try await self.record(
-          target, to: url, sound: sound, hidden: hidden, face: face, own: own, level: level,
-          failed: failed)
+          target, to: url, sound: sound, hidden: hidden, face: face, later: later, own: own,
+          level: level, failed: failed)
       } catch {
         // It may be because what macOS had told us before was out of date. Ask again, once.
         ScreenContent.shared.forget()
         guard guessed, ProcessInfo.processInfo.systemUptime - began < 2 else { throw error }
         try await self.record(
-          target, to: url, sound: sound, hidden: hidden, face: face, own: own, level: level,
-          failed: failed)
+          target, to: url, sound: sound, hidden: hidden, face: face, later: later, own: own,
+          level: level, failed: failed)
       }
     }
     if let face {
@@ -228,7 +252,7 @@ import ScreenCaptureKit
         face.lost()
       }
     }
-    if safely || moves || choosing {
+    if safely || moves || choosing || later != nil {
       do { return try await record(own: true) } catch {
         // macOS's own recorder may still manage it.
       }
@@ -238,11 +262,11 @@ import ScreenCaptureKit
 
   private func record(
     _ target: SnapTarget, to url: URL, sound: Bool, hidden: [CGWindowID], face: FaceOverlay?,
-    own: Bool, level: @escaping @MainActor (Double) -> Void,
+    later: FaceFeed?, own: Bool, level: @escaping @MainActor (Double) -> Void,
     failed: @escaping @MainActor (Error) -> Void
   ) async throws {
     var timing = FilmTiming(asked: ProcessInfo.processInfo.systemUptime)
-    let (filter, options) = try await screenAnswer { [showsWidget] in
+    let (filter, options, alone) = try await screenAnswer { [showsWidget] in
       try await SnapCapture.film(
         target, hidden: hidden, face: face != nil, widget: showsWidget, content: .shared)
     }
@@ -260,7 +284,7 @@ import ScreenCaptureKit
     if own || face != nil {
       take.setting = (filter, options)
       try take.draw(
-        face?.feed ?? FaceFeed(), alone: face == nil, width: options.width, height: options.height,
+        face?.feed ?? later ?? FaceFeed(), alone: face == nil, width: options.width, height: options.height,
         choosing: choosing)
     }
     let stream = SCStream(filter: filter, configuration: options, delegate: take)
@@ -283,6 +307,7 @@ import ScreenCaptureKit
       }
       try await take.begin()
       showing = (target, hidden, windows)
+      leavesUsOut = alone
     } catch {
       take.end()
       take.detach()
@@ -386,6 +411,8 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
     pace.resume()
     self.pace = pace
   }
+  /// Without you the screen sets the pace of the video, with you the camera does.
+  func followScreen(_ on: Bool) { queue.async { self.movie?.followsScreen = on } }
   private func listen(to movie: FaceMovie) {
     movie.drawn = { [weak self] in self?.look?.offer($0) }
     movie.broke = { [weak self, weak movie] error in

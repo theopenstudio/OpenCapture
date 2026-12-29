@@ -334,6 +334,50 @@ import Testing
     try await b.until { s.snapState == .off }
   }
 
+  @Test func theFaceButtonHoldsForTheNextPartOfTheSameRecording() async throws {
+    let b = try bench(), s = b.s, camera = FakeCamera()
+    defer { b.end() }
+    s.faceSource = camera
+    s.cameraAccess = { .authorized }
+    s.onFace = { $0 == nil ? nil : 4242 }
+    try await speak(b)
+    s.toggleEyes()
+    try await run(b) { s.snapFilmRunning }
+    s.toggleFace()
+    try await run(b) { s.faceCame }
+    age(s)
+    s.toggleEyes()
+    try await run(b) { s.snapState == .off }
+    #expect(!camera.on)
+    s.toggleEyes()
+    try await run(b) { s.snapFilmRunning && s.faceCame }
+    #expect(s.filmsFace && camera.on && b.film.face != nil)
+    // Taken out again it stays out, also after a pause and although the shortcut had asked for you.
+    s.toggleFace()
+    age(s)
+    s.act(.pause)
+    try await run(b) { s.snapState == .off }
+    s.act(.pause)
+    try await run(b) { s.snapFilmRunning }
+    #expect(!s.filmsFace && !camera.on)
+    // The key that asks for your face still does.
+    age(s)
+    s.toggleEyes()
+    try await run(b) { s.snapState == .off }
+    s.record(face: true)
+    try await run(b) { s.snapFilmRunning && s.faceCame }
+    #expect(s.filmsFace && s.library.preferences.snapFace == nil)
+    s.discard()
+    try await b.until { s.snapState == .off }
+    // The next recording starts as the setting says.
+    try await speak(b)
+    s.toggleEyes()
+    try await run(b) { s.snapFilmRunning }
+    #expect(!s.filmsFace && !camera.on && s.keptFace == nil)
+    s.discard()
+    try await b.until { s.snapState == .off }
+  }
+
   // MARK: When something fails
 
   @Test func aScreenThatDoesNotStartLeavesTheVoiceAlone() async throws {

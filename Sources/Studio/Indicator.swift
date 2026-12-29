@@ -358,6 +358,8 @@ struct RecordingPill: View {
   @ObservedObject var s: Studio
   @Environment(\.accessibilityReduceMotion) private var still
   static let spacing: CGFloat = 10, leading: CGFloat = 14, trailing: CGFloat = 7, button: CGFloat = 28
+  /// Your face and the arrow to the cameras, while the screen is recorded.
+  static let faceWide = button + CameraArrow.width
   /// The button of the eyes is wider than the others, as its drawing is.
   static let eyesWide: CGFloat = 34
   private static let wave: CGFloat = 56, time: CGFloat = 38
@@ -374,18 +376,17 @@ struct RecordingPill: View {
   /// The room it takes at most. It grows to the left when the screen is added, so that its buttons
   /// stay where they are and a second tap lands on the same one.
   static func room(_ s: Studio) -> CGFloat {
-    width(s) + (s.canMoveEyes && !s.eyesOpen ? RecordingIcon.pair + RecordingIcon.gap : 0)
+    width(s) + (s.canMoveEyes && !s.eyesOpen ? RecordingIcon.pair + RecordingIcon.gap + faceWide : 0)
   }
   /// Each part has a set width, so the panel can be sized before it is drawn.
   static func width(_ s: Studio) -> CGFloat {
     let video = isVideo(s), full = video || s.recordingLocked
     var parts = [RecordingIcon.width(voice: hasVoice(s), eyes: s.eyesOpen), wave, time]
-    if s.snapState == .filming, s.filmsFace { parts.append(16) }
     // What a session captured is in the stack beside it.
     if !s.inSession, !video, s.agentTake, s.circles > 0 { parts.append(chip(s.circles)) }
     // A dictation has a camera of its own, except for a note.
     let camera: CGFloat = !video && !s.takesNote ? 1 : 0
-    let buttons = ((full ? 4 : 1) + camera) * button + (s.canMoveEyes ? eyesWide : 0)
+    let buttons = ((full ? 4 : 1) + camera) * button + (s.canMoveEyes ? eyesWide : 0) + (s.eyesOpen ? faceWide : 0)
     return parts.reduce(leading + trailing, +) + CGFloat(parts.count - 1) * spacing + 6
       + buttons
   }
@@ -400,11 +401,6 @@ struct RecordingPill: View {
     HStack(spacing: 6) {
       HStack(spacing: Self.spacing) {
         RecordingIcon(voice: Self.hasVoice(s), eyes: eyes)
-        if s.snapState == .filming, s.filmsFace {
-          Image(systemName: "person.crop.circle").font(.system(size: 13, weight: .medium))
-            .frame(width: 16).tip("Your camera is on")
-            .accessibilityElement().accessibilityLabel("Your camera is on")
-        }
         if !video, s.openingMicrophone, s.phase != .paused {
           // Words are lost until sound arrives, so there is no line and no time yet.
           MicrophoneStarting().frame(width: Self.wave + Self.spacing + Self.time, height: 22)
@@ -428,7 +424,8 @@ struct RecordingPill: View {
         if full {
           button("Add a prompt", "wand.and.stars") { wand(video: video) }
           if video {
-            button(s.cameraTip.name, "camera", keys: s.cameraTip.keys) { s.quickPicture() }
+            myCamera(eyes)
+            button(s.cameraTip.name, "photo", keys: s.cameraTip.keys) { s.quickPicture() }
           } else {
             let paused = s.phase == .paused
             button(
@@ -437,7 +434,10 @@ struct RecordingPill: View {
             ) { s.act(.pause) }
           }
         }
-        if !video, !s.takesNote { button(s.cameraTip.name, "camera", keys: s.cameraTip.keys) { s.quickPicture() } }
+        if !video, !s.takesNote {
+          myCamera(eyes)
+          button(s.cameraTip.name, "photo", keys: s.cameraTip.keys) { s.quickPicture() }
+        }
         if video { button("Cancel the video", "xmark") { s.cancelSnap() } } else { CancelButton(s: s) }
         if full {
           button(
@@ -465,6 +465,31 @@ struct RecordingPill: View {
         on ? "Stop the screen. Your voice goes on." : "Add the screen",
         keys: s.pressShortcuts[.record]?.label))
       .accessibilityLabel("Screen").accessibilityValue(on ? "On" : "Off").accessibilityAddTraits(.isToggle)
+  }
+  /// Your face in the video, and the arrow to the cameras, while the screen is recorded.
+  @ViewBuilder private func myCamera(_ eyes: Bool) -> some View {
+    if eyes {
+      faceButton
+      CameraArrow(s: s)
+    }
+  }
+  private var faceButton: some View {
+    let on = s.faceOn, starting = s.faceStarting
+    return Button {
+      s.toggleFace()
+    } label: {
+      Group {
+        if starting {
+          ProgressView().controlSize(.small).scaleEffect(0.65)
+        } else {
+          Image(systemName: "person.crop.square").font(.system(size: 14, weight: .medium))
+        }
+      }.frame(width: Self.button - 3, height: 26)
+        .background(.white.opacity(on ? 0.2 : 0), in: RoundedRectangle(cornerRadius: 8))
+        .frame(width: Self.button, height: 34).contentShape(Rectangle())
+    }.tip(Tip(starting ? "Starting your camera" : on ? "Hide my camera" : "Show my camera"))
+      .accessibilityLabel("My camera").accessibilityValue(starting ? "Starting" : on ? "On" : "Off")
+      .accessibilityAddTraits(.isToggle)
   }
   @ViewBuilder private func wave(eyes: Bool) -> some View {
     if s.phase == .paused {
