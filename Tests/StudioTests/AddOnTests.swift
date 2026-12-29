@@ -5,7 +5,7 @@ import Testing
 @testable import Studio
 
 /// Stands in for macOS: no app is ever started.
-@MainActor private final class FakeSystem: AddOnSystem {
+@MainActor final class FakeSystem: AddOnSystem {
   final class Copy: AddOnProcess {
     let bundleURL: URL?
     var isTerminated = false, asked = false
@@ -19,6 +19,8 @@ import Testing
   var opened: [(app: URL, arguments: [String], new: Bool)] = []
   /// Held back, as macOS takes a moment to start an app.
   var holds = false
+  /// What the started app does, as a test sees fit.
+  var onOpen: ([String]) -> Void = { _ in }
   var apps: [any AddOnProcess] { copies }
   func open(_ app: URL, arguments: [String], newInstance: Bool) async {
     opened.append((app, arguments, newInstance))
@@ -26,6 +28,7 @@ import Testing
     if newInstance || !copies.contains(where: { $0.bundleURL == app && !$0.isTerminated }) {
       copies.append(Copy(app))
     }
+    onOpen(arguments)
   }
 }
 
@@ -37,7 +40,12 @@ import Testing
   @discardableResult private func bundle(
     _ name: String = "Sample", in place: URL? = nil, changes: [String: Any?] = [:]
   ) throws -> URL {
-    let app = (place ?? folder).appendingPathComponent(name + ".app")
+    try Self.bundle(name, in: place ?? folder, changes: changes)
+  }
+  @discardableResult static func bundle(
+    _ name: String, in folder: URL, changes: [String: Any?] = [:]
+  ) throws -> URL {
+    let app = folder.appendingPathComponent(name + ".app")
     let contents = app.appendingPathComponent("Contents")
     try FileManager.default.createDirectory(
       at: contents.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
@@ -69,8 +77,12 @@ import Testing
     #expect(AddOn.read(plain)?.symbol == "puzzlepiece.extension" && AddOn.read(plain)?.detail == "")
     let odd = try bundle("Odd", changes: ["OpenCaptureAddOnSymbol": "no.such.symbol"])
     #expect(AddOn.read(odd)?.symbol == "puzzlepiece.extension")
+    #expect(!addOn.takesJobs)
+    let second = try bundle("Helper", changes: ["OpenCaptureAddOn": 2])
+    #expect(AddOn.read(second)?.takesJobs == true)
     let refused: [[String: Any?]] = [
-      ["OpenCaptureAddOn": nil], ["OpenCaptureAddOn": 2], ["OpenCaptureAddOn": "1"],
+      ["OpenCaptureAddOn": nil], ["OpenCaptureAddOn": 3], ["OpenCaptureAddOn": 0],
+      ["OpenCaptureAddOn": "1"], ["OpenCaptureAddOn": 2.0], ["OpenCaptureAddOn": "2"],
       ["OpenCaptureAddOn": true], ["OpenCaptureAddOn": 1.0], ["CFBundleName": nil],
       ["CFBundleExecutable": nil], ["CFBundleExecutable": "../run"],
     ]
@@ -196,6 +208,23 @@ import Testing
     #expect(system.opened.map(\.new) == [true] && system.copies.count == 3)
     addOns.stop()
     #expect(old.asked && system.copies[2].asked && !other.asked)
+  }
+
+  @Test func oneThatTakesJobsIsListedAndNotStarted() async throws {
+    try bundle("Helper", changes: ["OpenCaptureAddOn": 2])
+    try bundle()
+    let system = FakeSystem(), addOns = addOns(system)
+    await addOns.start()
+    #expect(addOns.list.map(\.name) == ["Helper", "Sample"] && addOns.helper?.name == "Helper")
+    #expect(system.opened.map(\.app.lastPathComponent) == ["Sample.app"])
+    addOns.stop()
+  }
+
+  @Test func oneThatTakesJobsAndDoesNotPassIsNotListed() async throws {
+    try bundle("Helper", changes: ["OpenCaptureAddOn": 2])
+    let system = FakeSystem(), addOns = addOns(system) { _ in false }
+    await addOns.start()
+    #expect(addOns.list.isEmpty && addOns.helper == nil && system.opened.isEmpty)
   }
 
   private func until(_ ready: () -> Bool) async throws {
