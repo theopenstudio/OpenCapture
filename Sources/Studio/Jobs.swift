@@ -13,6 +13,8 @@ protocol Ear: AnyObject {
   func stop()
   func roll(to path: URL) throws
   func takeLevel() -> Double?
+  /// The sound of the current file from `seconds` into it, while it goes on being written.
+  func heard(from seconds: Double) -> AVAudioPCMBuffer?
 }
 extension Recorder: Ear {}
 
@@ -32,6 +34,17 @@ extension Recorder: Ear {}
   var turn = 0
   /// Words go to the add-on one after another, in the order they were said.
   var sending: Task<Void, Never>?
+  /// The takes whose words are on their way to it.
+  var unsent = 0
+  /// Counts the sentences, so that words heard for one are never sent as another's.
+  var sentence = 0
+  /// The words of the sentence being said, as far as they were sent. `settled` are those before
+  /// `from`, seconds into the file, which are not listened to again.
+  var said = "", settled = "", from = 0.0
+  /// The one listening to the sentence so far, and when the next may start.
+  var part: Task<Void, Never>?, nextPart = 0.0
+  /// The cleanup of the takes in History, one after another.
+  var polishing: Task<Void, Never>?
 }
 
 /// What becomes of words heard while taking jobs.
@@ -41,13 +54,21 @@ struct Listened {
   var turn: Int?
   /// Said once the words are in History.
   var said: String?
+  /// The add-on was told that it is being heard, so it is told what became of it.
+  var hearing = false
 }
 
 /// While jobs are on, OpenCapture listens until it is turned off. Each pause in speech makes the
-/// words since the last one a job. A dictation or a video has the microphone to itself.
+/// words since the last one a job, and while they are said the add-on is told what is heard so far.
+/// A dictation or a video has the microphone to itself.
 extension Studio {
   static let silentLimit = 180.0, silentTake = 60.0, longestJob = 300.0
   static let keptInHistory = "Turned off · words are in History"
+  /// The words so far are heard at most this often, and after twice as long as the last time took.
+  static let partEvery = 0.3
+  /// A longer sentence is heard from a later word on, keeping at least `partKeeps` seconds. The
+  /// speech model takes up to 15 seconds in one go.
+  static let partLongest = 14.0, partKeeps = 5.0
 
   /// The add-on that takes jobs. There is none during the tour.
   var helper: AddOn? { tourShowing ? nil : addOns?.helper }
@@ -137,7 +158,9 @@ extension Studio {
     let path = earFile()
     ear.path = path
     (ear.since, ear.last, ear.speech) = (0, 0, SpeechEnd())
-    ear.mic.keepsTail = 1
+    ear.sentence += 1
+    // Less than the pause that ends a sentence, so no word is in two jobs.
+    ear.mic.keepsTail = 0.7
     ear.mic.choose(library.preferences.microphone?.id)
     ear.mic.start(path) { [weak self] error in
       guard error != nil else { return }
@@ -155,6 +178,8 @@ extension Studio {
     ear.path = nil
     let seconds = ear.mic.elapsed - ear.since
     ear.mic.stop()
+    ear.sentence += 1
+    if ear.speech.speaking { addOns?.tell("heard nothing", helper) }
     addOns?.tell("quiet", helper)
     if ear.speech.speaking || CancelCountdown.applies(to: seconds) {
       write(path, seconds, Listened(helper: helper, turn: nil, said: said))
@@ -165,6 +190,8 @@ extension Studio {
   /// OpenCapture quits. A sentence that was not finished waits in Drafts.
   func dropEar() {
     let speaking = ear.speech.speaking
+    ear.sentence += 1
+    if speaking, let helper = jobsOn { addOns?.tell("heard nothing", helper) }
     if let path = ear.path {
       let seconds = ear.mic.elapsed - ear.since
       ear.mic.stop()
@@ -186,13 +213,22 @@ extension Studio {
     // Every sentence and every change starts the three minutes again.
     if event == .ended || jobState != ear.state { ear.silent = 0 }
     ear.state = jobState
+    if event == .began {
+      ear.sentence += 1
+      (ear.said, ear.settled) = ("", "")
+      ear.from = max(0, now - ear.since - ear.mic.keepsTail)
+      addOns?.tell("hearing", helper)
+    } else if event == .noise {
+      ear.sentence += 1
+      addOns?.tell("heard nothing", helper)
+    }
     if event == .ended {
-      cut(Listened(helper: helper, turn: ear.turn))
+      cut(Listened(helper: helper, turn: ear.turn, hearing: true))
     } else if !ear.speech.speaking, now - ear.since >= Self.silentTake {
       cut(Listened(helper: helper, turn: nil))
     } else if ear.speech.speaking, now - ear.since >= Self.longestJob {
       // Something that never stops talking, such as a television.
-      cut(Listened(helper: helper, turn: ear.turn))
+      cut(Listened(helper: helper, turn: ear.turn, hearing: true))
       ear.speech = SpeechEnd()
     }
     // While it works, or waits, they do not run at all.
@@ -202,6 +238,50 @@ extension Studio {
         stopJobs(saying: "\(helper.name) is off · nothing was said")
       }
     }
+    hearSoFar()
+  }
+  /// Listens to the sentence that is still being said, and tells the add-on its words. A finished
+  /// take always comes first. Nothing is written or said when this does not work out.
+  private func hearSoFar() {
+    guard let helper = jobsOn, ear.speech.speaking, ear.speech.quiet < 0.4, ear.part == nil,
+      ear.unsent == 0, uptime >= ear.nextPart, !jobs.contains(where: { !$0.recognized }),
+      let sound = ear.mic.heard(from: ear.from)
+    else { return }
+    let started = uptime, sentence = ear.sentence, from = ear.from, terms = library.terms
+    let seconds = Double(sound.frameLength) / sound.format.sampleRate
+    ear.part = Task {
+      let heard = try? await hearPart(sound)
+      let ended = uptime
+      ear.part = nil
+      ear.nextPart = max(started + Self.partEvery, ended + 2 * (ended - started))
+      // Its sentence may be over, and then its words would follow the job.
+      guard let heard, sentence == ear.sentence else { return }
+      func joined(_ parts: [String]) -> String { parts.filter { !$0.isEmpty }.joined(separator: " ") }
+      let words = FormatterEngine.dictionary(joined([ear.settled, heard.text]), terms)
+      if seconds > Self.partLongest {
+        let done = heard.words.prefix { $0.end <= seconds - Self.partKeeps }.count
+        if done > 0 {
+          let end = heard.words[done - 1].end
+          ear.from = from + (done < heard.words.count ? (end + heard.words[done].start) / 2 : end)
+          ear.settled = joined([ear.settled] + heard.words.prefix(done).map(\.text))
+        }
+      }
+      guard words != ear.said, !AddOnLine.plain(words).isEmpty else { return }
+      ear.said = words
+      addOns?.tell(AddOnLine.hearing(words), helper)
+    }
+  }
+  /// The line that ends what was heard of a take has gone. A sentence that began meanwhile is
+  /// still being heard.
+  private func stillHearing(_ helper: AddOn) {
+    guard jobsOn != nil, ear.speech.speaking else { return }
+    addOns?.tell(AddOnLine.hearing(ear.said), helper)
+  }
+  /// No job will come of a take that the add-on was told about.
+  func unheard(_ listened: Listened) {
+    guard listened.hearing else { return }
+    addOns?.tell("heard nothing", listened.helper)
+    stillHearing(listened.helper)
   }
   /// Goes on in a new file, and has the one before written down.
   private func cut(_ listened: Listened) {
@@ -209,6 +289,7 @@ extension Studio {
     let next = earFile(), now = ear.mic.elapsed, seconds = now - ear.since
     guard (try? ear.mic.roll(to: next)) != nil else { return }
     ear.path = next
+    ear.sentence += 1
     ear.since = now - min(ear.mic.keepsTail, seconds)
     write(path, seconds, listened)
   }
@@ -222,11 +303,70 @@ extension Studio {
     job.listened = listened
     process(job)
   }
-  /// The words are in History by now, so nothing is lost if the add-on does not take them.
-  func handOver(_ words: String, _ listened: Listened, take: UUID, seconds: Double, model: String) {
-    let earlier = ear.sending
+  /// Words heard for an add-on go to History as recognized, with the person's dictionary, and to
+  /// the add-on at once. The cleanup model rewrites only what History shows, afterwards: its
+  /// rewrite can change what was meant.
+  func keepHeard(_ job: TakeJob, _ listened: Listened, raw: String, asrSeconds: Double, model: String) {
+    let prefs = job.prefs, terms = job.terms, path = job.path
+    let clean = FormatterEngine.baseline(raw, mode: prefs.mode, terms: terms)
+    guard !clean.isEmpty else { return unheard(listened) }
+    let instruction = FormatterEngine.prompt(prefs.mode, .standard, terms: terms, examples: job.examples)
+    var entry = Entry(
+      raw: raw, clean: clean, model: model, mode: prefs.mode, profile: .standard,
+      application: listened.helper.name, seconds: job.seconds, asrSeconds: asrSeconds,
+      cleanSeconds: 0, dictionary: terms, instruction: instruction)
+    entry.id = job.id
+    if prefs.keepAudio {
+      let name = entry.id.uuidString + ".wav"
+      do {
+        try Files.fm.moveItem(at: path, to: root.appendingPathComponent("Recordings/" + name))
+        entry.audioFile = name
+      } catch { message = "Recording could not be archived." }
+    }
+    library.entries.insert(entry, at: 0)
+    if !lockedLibrary {
+      // Until the words are on disk the recording stays, so a crash in between loses nothing.
+      job.ownsFile = false
+      save { try? Files.fm.removeItem(at: path) }
+    }
+    handOver(FormatterEngine.dictionary(raw, terms), listened, take: job.id, model: model)
+    if prefs.mode != .verbatim { polish(entry, prefs: prefs, terms: terms) }
+  }
+  private func polish(_ entry: Entry, prefs: Preferences, terms: [Term]) {
+    let earlier = ear.polishing
+    ear.polishing = Task {
+      await earlier?.value
+      // Quitting, History keeps what the rules made of them.
+      guard !quitting else { return }
+      let started = uptime
+      var output = entry.clean, detail: String?
+      do {
+        guard let selected, let path = Files.model(selected, resources: resources) else {
+          throw Issue("Cleanup model unavailable.")
+        }
+        try await cleanup.prepare(model: path, runtime: runtime)
+        (output, detail) = try await cleanup.edit(
+          entry.raw, mode: prefs.mode, terms: terms, instruction: entry.instruction)
+      } catch { detail = CleanupEngine.unavailable }
+      if let detail { log(.cleanupFallback, session: entry.id, outcome: detail) }
+      // Deleted or changed meanwhile, it is left as it is.
+      guard !quitting, let i = library.entries.firstIndex(where: { $0.id == entry.id }),
+        library.entries[i].clean == entry.clean
+      else { return }
+      if !output.isEmpty { library.entries[i].clean = output }
+      if let detail { library.entries[i].model = entry.model + " · " + CleanupEngine.says(detail) }
+      library.entries[i].cleanSeconds = uptime - started
+      save()
+    }
+  }
+  /// The words are on their way to History by now, so nothing is lost if the add-on does not take
+  /// them.
+  private func handOver(_ words: String, _ listened: Listened, take: UUID, model: String) {
+    let earlier = ear.sending, recognized = uptime
+    ear.unsent += 1
     ear.sending = Task {
       await earlier?.value
+      defer { ear.unsent -= 1 }
       @MainActor func note(_ text: String, _ icon: String) {
         held.append(HeldReceipt(text: text, icon: icon))
       }
@@ -234,15 +374,20 @@ extension Studio {
         if let said = listened.said { note(said, "clock") }
         return
       }
-      guard turn == ear.turn, jobsOn != nil else { return note(Self.keptInHistory, "clock") }
+      guard turn == ear.turn, jobsOn != nil else {
+        unheard(listened)
+        return note(Self.keptInHistory, "clock")
+      }
       let helper = listened.helper
       let result = await addOns?.job(words, helper) ?? .unreachable
       log(
-        .delivery, session: take, seconds: seconds, model: model,
+        .delivery, session: take, seconds: uptime - recognized, model: model,
         outcome: result == .sent ? "job" : result == .tooLong ? "jobTooLong" : "jobUnreachable")
       switch result {
-      case .sent: break
-      case .tooLong: note("That job is too long · words are in History", "text.badge.xmark")
+      case .sent: stillHearing(helper)
+      case .tooLong:
+        unheard(listened)
+        note("That job is too long · words are in History", "text.badge.xmark")
       case .unreachable:
         note("\(helper.name) did not answer · words are in History", "exclamationmark.circle")
         stopJobs()

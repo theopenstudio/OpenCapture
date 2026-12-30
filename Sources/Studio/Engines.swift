@@ -1,3 +1,4 @@
+import AVFoundation
 import CryptoKit
 import DictationCore
 import FluidAudio
@@ -77,10 +78,18 @@ actor SpeechEngine {
   func transcribe(_ file: URL) async throws -> (text: String, words: [SpokenWord]) {
     guard let manager else { throw Issue("Speech recognition is still warming up.") }
     var state = try TdtDecoderState(decoderLayers: await manager.decoderLayerCount)
-    let result = try await manager.transcribe(file, decoderState: &state)
+    return try Self.heard(await manager.transcribe(file, decoderState: &state))
+  }
+  /// The sound of a take that is still being said.
+  func transcribe(_ sound: AVAudioPCMBuffer) async throws -> (text: String, words: [SpokenWord]) {
+    guard let manager else { throw Issue("Speech recognition is still warming up.") }
+    var state = try TdtDecoderState(decoderLayers: await manager.decoderLayerCount)
+    return try Self.heard(await manager.transcribe(sound, decoderState: &state))
+  }
+  private static func heard(_ result: ASRResult) throws -> (text: String, words: [SpokenWord]) {
     let text = result.text.trimmingCharacters(in: .whitespaces)
     guard !text.isEmpty else { throw NoSpeech() }
-    return (text, Self.words(result.tokenTimings ?? []))
+    return (text, words(result.tokenTimings ?? []))
   }
   /// Tokens are word pieces. A leading space or "▁" starts a new word.
   static func words(_ tokens: [TokenTiming]) -> [SpokenWord] {

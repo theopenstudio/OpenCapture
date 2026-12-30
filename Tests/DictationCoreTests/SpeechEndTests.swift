@@ -26,9 +26,9 @@ private struct Room {
     room.quiet(2)
     room.speak(2)
     #expect(room.heard == [.began])
-    room.quiet(1)
+    room.quiet(0.6)
     #expect(room.heard == [.began])
-    room.quiet(0.5)
+    room.quiet(0.4)
     #expect(room.heard == [.began, .ended])
   }
   @Test func speakingRightAwayCounts() {
@@ -41,9 +41,18 @@ private struct Room {
     var room = Room()
     room.quiet(1)
     room.speak(1)
-    room.quiet(0.8)
+    room.quiet(0.6)
     room.speak(1)
     #expect(room.heard == [.began])
+  }
+  @Test func itSaysHowLongTheSentenceHasBeenQuiet() {
+    var room = Room()
+    room.quiet(1)
+    #expect(room.ear.quiet == 0)
+    room.speak(1)
+    #expect(room.ear.quiet < 0.2)
+    room.quiet(0.5)
+    #expect(room.ear.quiet >= 0.4 && room.ear.quiet < 0.8)
   }
   @Test func aClickOrAKeyPressIsNotSpeech() {
     var room = Room()

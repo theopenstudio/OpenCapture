@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.47.0
+
+- **Add-ons get your words while you say them.** While jobs are on, an add-on is told what is heard so far, and each sentence is handed over after a pause of 0.8 seconds instead of 1.2.
+- **Your words, not a rewrite.** An add-on now gets the words as recognized, with your dictionary, without waiting for the cleanup model. History still shows the cleaned text.
+- For add-on developers: new lines `hearing`, `hearing <words>` and `heard nothing`. <!-- developers -->
+
 ## 1.46.0
 
 - **New since you were last here.** After an update a small window lists what changed, once, the first time you bring OpenCapture to the front. It never opens while you record, during setup or in the tour.

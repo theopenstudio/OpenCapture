@@ -173,6 +173,16 @@ import Testing
     #expect(b.heard == ["job first second", "job " + most] && b.heard[1].utf8.count == 4000)
   }
 
+  @Test func whatIsBeingHeardKeepsItsLastPart() async throws {
+    #expect(AddOnLine.hearing("") == "hearing")
+    #expect(AddOnLine.hearing("one\ntwo") == "hearing one two")
+    let long = AddOnLine.hearing(String(repeating: "wörd ", count: 1000) + "end")
+    #expect(long.utf8.count <= 4000 && long.utf8.count > 3990)
+    #expect(long.hasPrefix("hearing wörd ") && long.hasSuffix(" wörd end"))
+    let solid = AddOnLine.hearing(String(repeating: "é", count: 4000))
+    #expect(solid.utf8.count == 4000 && solid.hasSuffix("é"))
+  }
+
   @Test func aJobThatIsTooLongStartsNothing() async throws {
     let b = try await AddOnBench()
     defer { b.end() }

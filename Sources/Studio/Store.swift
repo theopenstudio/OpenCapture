@@ -490,6 +490,8 @@ enum Page: String, CaseIterable {
   let writer: LibraryWriter
   /// Turns a recording into words.
   var listen: (URL) async throws -> (text: String, words: [SpokenWord])
+  /// The same for the sound of a sentence that is still being said.
+  var hearPart: (AVAudioPCMBuffer) async throws -> (text: String, words: [SpokenWord])
   /// Where words are put into text boxes. Nil is the main thread.
   var deliveries: DispatchQueue? = DeliveryQueue.standard
   var clipboard: ClipboardSink = Clipboard()
@@ -529,7 +531,8 @@ enum Page: String, CaseIterable {
   var receiptUntil: Double = 0
   private(set) var capturedApp = "", capturedBundle = ""
   private var undoUntil: Double = 0,
-    lastAccessCheck: Double = 0, lockedLibrary = false
+    lastAccessCheck: Double = 0
+  var lockedLibrary = false
   private var timer: Timer?
   var observers = [NSObjectProtocol]()
   private var activePrefs = Preferences(), activeTerms = [Term](), activeExamples = [Entry]()
@@ -563,6 +566,7 @@ enum Page: String, CaseIterable {
     writer = LibraryWriter(url: root.appendingPathComponent("Library.json"))
     let speech = speech
     listen = { try await speech.transcribe($0) }
+    hearPart = { try await speech.transcribe($0) }
     holdLedger = HoldLedger.read(root.appendingPathComponent("Hold.json"))
     writer.onWrite = { [weak self] error in
       guard let self else { return }
@@ -1348,7 +1352,7 @@ enum Page: String, CaseIterable {
   private func run(_ job: TakeJob, retry: Bool) async {
     let token = job.id, path = job.path, prefs = job.prefs, terms = job.terms, agent = job.agent
     let profile: Profile =
-      agent ? .prompt : prefs.useProfiles && job.listened == nil ? prefs.profiles[job.bundle] ?? .standard : .standard
+      agent ? .prompt : prefs.useProfiles ? prefs.profiles[job.bundle] ?? .standard : .standard
     let prompt = FormatterEngine.prompt(prefs.mode, profile, terms: terms, examples: job.examples)
     let model = prefs.mode == .verbatim ? "Verbatim" : selected?.name ?? "Local rules"
     // It can go aside at any wait. What the widget is asking is then about another take.
@@ -1368,7 +1372,11 @@ enum Page: String, CaseIterable {
       guard !Task.isCancelled, !isFront || state.recognized(token) else { return }
       if isFront { sync() }
       let recognized = uptime
+      job.recognized = true
       log(.transcribed, session: token, seconds: recognized - started)
+      if let listened = job.listened {
+        return keepHeard(job, listened, raw: raw, asrSeconds: recognized - started, model: model)
+      }
       var output = ""
       var detail: String?
       if !raw.isEmpty { do {
@@ -1391,7 +1399,7 @@ enum Page: String, CaseIterable {
       let shots = agent ? await collectPictures() : []
       while isFront, cancelling { try await Task.sleep(nanoseconds: 30_000_000) }
       guard !output.isEmpty || !shots.isEmpty else {
-        guard !Task.isCancelled, job.listened == nil else { return }
+        guard !Task.isCancelled else { return }
         guard isFront else {
           held.append(HeldReceipt(text: "No text to insert", icon: "text.badge.minus"))
           return
@@ -1424,8 +1432,7 @@ enum Page: String, CaseIterable {
       // Practice and words for the feedback box never go aside, so these stay true.
       let practice = job.practice
       let forNote = !practice && isFront && takesNote && noting
-      let listened = job.listened
-      let inserts = !agent && !practice && !forNote && listened == nil
+      let inserts = !agent && !practice && !forNote
       // A cancel pressed while the model was working still applies, and two pastes at once
       // would mix.
       func mustWait() -> Bool {
@@ -1467,7 +1474,7 @@ enum Page: String, CaseIterable {
           deliverPrompt()
           return
         }
-      } else if !practice, listened == nil {
+      } else if !practice {
         job.step = .delivering
         let (delivery, clipboard, now) = (delivery, clipboard, uptime)
         let countdown = isFront ? prefs.undoSeconds : 0
@@ -1484,7 +1491,7 @@ enum Page: String, CaseIterable {
       complete(job)
       var e = Entry(
         raw: raw, clean: final, model: detail.map { usedModel + " · " + CleanupEngine.says($0) } ?? usedModel,
-        mode: prefs.mode, profile: profile, application: listened?.helper.name ?? job.app, seconds: job.seconds,
+        mode: prefs.mode, profile: profile, application: job.app, seconds: job.seconds,
         asrSeconds: recognized - started, cleanSeconds: cleanSeconds, dictionary: terms,
         instruction: usedPrompt)
       e.id = token
@@ -1513,10 +1520,6 @@ enum Page: String, CaseIterable {
         toast("Saved in History", "clock")
         return
       }
-      if let listened {
-        handOver(final, listened, take: token, seconds: e.cleanSeconds, model: model)
-        return
-      }
       guard let result else {
         log(.delivery, session: token, seconds: e.cleanSeconds, model: model, outcome: "shelf")
         deliverPrompt()
@@ -1539,6 +1542,7 @@ enum Page: String, CaseIterable {
       }
     } catch {
       let empty = NoSpeech.matches(error)
+      if let listened = job.listened { unheard(listened) }
       // A cough or a door while listening for jobs is not worth a word.
       guard job.place != .dropped, !(empty && job.listened != nil) else { return }
       message = error.localizedDescription
