@@ -23,6 +23,7 @@ Then open http://localhost:4173. Add `?still` to see the page without motion.
 | `site.json` | Facts that change: address, release, PostHog key |
 | `css/`, `js/` | `base.css` and `motion.js` run the page, one pair of files per scene, `pill.*` draws the recording pill |
 | `js/count.js` | Counts visits and download clicks |
+| `film/` | The film in the hero |
 | `img/`, `fonts/` | Pictures and letters. [img/SOURCES.md](img/SOURCES.md) says where each came from |
 | `tools/` | Makes the pictures |
 | `tests/` | The checks |
@@ -54,6 +55,20 @@ The share picture is `tools/share.html`. After changing it, run `site/tools/shar
 `img/share.jpg` and `Resources/Brand/social-preview.png`. The second is the preview picture on GitHub,
 made from `tools/social.html`. Upload it by hand in the repository settings, under Social preview.
 
+## The film
+
+`film/evolution.mp4` plays in the hero. `js/scene-catch.js` starts it without sound, because browsers
+allow nothing else, and only while it is on screen. Its words are in the picture, so it works in
+silence. "Play with sound" starts it again from the beginning. With less motion asked for, or `?still`,
+it waits for a click.
+
+To put in another one (1280 wide, under 16 MB):
+
+    ffmpeg -i film.mp4 -vf "hqdn3d=3:2:5:5,scale=1280:720" -c:v libx264 -preset slow -crf 32 -g 96 \
+      -pix_fmt yuv420p -c:a aac -b:a 128k -map_metadata -1 -movflags +faststart site/film/evolution.mp4
+
+Then make `img/film-start.avif` from its opening picture, and check the length in the JSON-LD.
+
 ## Replace the recording pill
 
 The pill is one part: `js/pill.js` draws it and `css/pill.css` styles it. Keep what the top of
@@ -66,7 +81,8 @@ The key is in `site.json` and in the `count-key` meta tag. It can only send even
 in public. Cookieless mode has to stay on in the PostHog project: without it, every event is
 dropped. `vercel.json` forwards `/ingest/*` to PostHog.
 
-It sends `$pageview`, `scroll_depth`, `cta_click`, `download_click` and web vitals. No cookies,
+It sends `$pageview`, `scroll_depth`, `cta_click`, `download_click`, `film_watched` (a quarter, half,
+three quarters or all of the film, with or without sound) and web vitals. No cookies,
 no names, no email addresses.
 
 ## Put a change online
