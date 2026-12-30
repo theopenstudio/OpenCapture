@@ -461,6 +461,10 @@ enum Page: String, CaseIterable {
   var microphoneName = { AVCaptureDevice.default(for: .audio)?.localizedName ?? "" }
   var keysReleased: () async -> Void = { await FrontApp.keysReleased() }
   var defaults = UserDefaults.standard
+  /// The version that runs, empty outside the app. See WhatsNew.swift.
+  var appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+  /// Shows these versions. The flag is true when it came by itself.
+  var onWhatsNew: ([Release], Bool) -> Void = { _, _ in }
   private var lastShelfSweep: Double = 0
   @Published var message = ""
   @Published var notice = ""

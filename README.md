@@ -438,6 +438,10 @@ OpenCapture never looks for new versions online. To update a download, quit Open
 - The two versions change places in one step of the file system. If macOS refuses, nothing changes and OpenCapture says so.
 - The version before stays in that folder until the new one has loaded its models, and is then removed.
 
+### What is new
+
+After an update, a small window, **New since you were last here**, opens once, the first time you bring OpenCapture to the front. It lists what changed since the version you saw last, newest first. It does not open the first time you install, and never while you record, while words are on their way, during setup or in the guided tour: it waits for the next time. To read it again, right-click the menu bar icon and choose **What's New…**, or click **Show** next to **What's new** in **Settings → General**. The words come from [CHANGELOG.md](CHANGELOG.md), which is bundled with the app, so nothing is downloaded.
+
 ## Troubleshooting
 
 | Symptom | What to do |

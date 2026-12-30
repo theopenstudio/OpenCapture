@@ -41,6 +41,8 @@ with tempfile.TemporaryDirectory(dir=dest.parent,prefix=".opencapture-build-") a
     shutil.copytree(models/"Speech",resources/"Models/Speech")
     shutil.copy2(models/model,resources/"Models"/model)
     for name in ["Models.json","DefaultModel.txt"]: shutil.copy2(base/"Resources"/name,resources/name)
+    # What's new in the app is read from this.
+    shutil.copy2(base/"CHANGELOG.md",resources/"CHANGELOG.md")
     shutil.copytree(base/"Licenses",resources/"Licenses")
     shutil.copy2(base/"LICENSE",resources/"Licenses/OpenCapture-MIT.txt")
     shutil.copy2(engine/"LICENSE",resources/"Licenses/llama.cpp.txt")
@@ -63,7 +65,7 @@ with tempfile.TemporaryDirectory(dir=dest.parent,prefix=".opencapture-build-") a
     run("iconutil","-c","icns",iconset,"-o",resources/"OpenCapture.icns")
     with (contents/"Info.plist").open("wb") as f:
         plistlib.dump(dict(CFBundleName="OpenCapture",CFBundleDisplayName="OpenCapture",CFBundleExecutable="OpenCapture",
-            CFBundleIdentifier="local.stilltype.studio",CFBundleShortVersionString="1.45.1",CFBundleVersion="76",
+            CFBundleIdentifier="local.stilltype.studio",CFBundleShortVersionString="1.46.0",CFBundleVersion="77",
             CFBundlePackageType="APPL",CFBundleIconFile="OpenCapture",LSMinimumSystemVersion="15.0",LSUIElement=True,
             NSHighResolutionCapable=True,NSMicrophoneUsageDescription="Record your dictation locally while the recording indicator is visible.",
             NSCameraUsageDescription="Show your face in a screen video when you turn the camera on. The picture stays on this Mac.",

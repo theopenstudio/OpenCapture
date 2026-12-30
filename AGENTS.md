@@ -86,6 +86,7 @@ The desktop and microphone checks take over the keyboard and focus. Ask before r
 - **Fix the cause and add a test** that fails without the fix.
 - **Back up speed, memory and compatibility claims** with a measurement, and say which Mac it was made on.
 - **Update the README in the same change** when behavior, shortcuts, settings or requirements change. Add user-visible changes to [CHANGELOG.md](CHANGELOG.md).
+- **CHANGELOG.md is read inside the app.** **What's New…** shows it to the people who use OpenCapture, so write each line for them, under a `## 1.2.3` heading, as a `- ` bullet. End a line that is only for developers with `<!-- developers -->`: the app leaves it out, and GitHub does not show the mark.
 - **Update the feature catalog in the same change** when a feature is new or works differently, then write `FEATURES.md` again. Explain features there and nowhere else in the app.
 - **Check the license** before adding a model or library, and add its notice under `Licenses/`.
 - **Work on a branch** and open a pull request. Do not commit to `main` directly.

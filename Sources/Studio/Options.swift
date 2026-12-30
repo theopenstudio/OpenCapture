@@ -197,6 +197,9 @@ struct Options: View {
         Button("Start") { s.replaySetup() }.buttonStyle(.quiet).disabled(!s.mayStartTour)
           .accessibilityLabel("Show me how it works")
       }
+      SettingRow("What's new", "What changed in recent versions") {
+        Button("Show") { s.showWhatsNew() }.buttonStyle(.quiet).accessibilityLabel("Show what's new")
+      }
     }
   }
   private func input(_ kind: InputKind) -> some View {
