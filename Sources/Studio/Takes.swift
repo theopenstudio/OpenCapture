@@ -86,7 +86,7 @@ extension Studio {
   /// Shows what waits, one after the other, when nothing else is on show.
   func followHeld() {
     guard !held.isEmpty, phase == .idle, !pasting, snapState == .off, receipt.isEmpty, !showsResult,
-      !noting, !showsShelf, demo == nil, afterPaste == nil
+      !(noting && !noteAside), !showsShelf, demo == nil, afterPaste == nil
     else { return }
     let next = held.removeFirst()
     toast(next.text, next.icon)

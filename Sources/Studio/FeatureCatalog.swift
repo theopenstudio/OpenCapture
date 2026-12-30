@@ -735,8 +735,10 @@ enum FeatureCatalog {
     Feature(
       slug: "feedback", topic: .app, title: "Leave an idea or a problem",
       summary:
-        "Rest the pointer on the widget, click **Settings** and then **Feedback**, the one with the light bulb. Type a note, or click **Speak** and say it. Press Return to save.",
+        "Rest the pointer on the widget and click the light bulb, **Feedback**. Type a note, or click **Speak** and talk. Press Return to save.",
       highlights: [
+        "The light bulb is also in the menu bar panel, and **Give Feedback…** is in the list a right-click on the menu bar icon or the widget opens.",
+        "It works while you record too. The box sits above the recording bar, without **Speak**, and what you type does nothing to the recording.",
         "If you close the box, your words are kept until OpenCapture quits.",
         "The **Feedback** page lists every note. They stay on this Mac.",
       ],
@@ -899,6 +901,7 @@ extension WidgetTip {
     case .held: return "edit-prompt"
     case .speech: return "hands-free"
     case .snap: return "snap-record"
+    case .feedback: return "feedback"
     case .settings: return "quick-settings"
     case .highlight: return "circle-things"
     }

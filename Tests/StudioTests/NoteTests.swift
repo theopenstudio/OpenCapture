@@ -73,8 +73,179 @@ import Testing
     b.s.noteDraft = "Half an idea"
     b.s.snap()
     #expect(!b.s.noting && WidgetSize.shows(b.s) == .picking && b.s.noteDraft == "Half an idea")
-    b.s.openNote()  // Not while something else is going on.
-    #expect(!b.s.noting)
+    // Asked for over the picker, it waits and comes up in a box of its own afterwards.
+    let delegate = AppDelegate(studio: b.s)
+    delegate.hud = hidden(DockPanel(
+      contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
+      defer: false))
+    _ = hidden(delegate.notePanel)
+    b.s.onHUD = { delegate.presentHUD($0) }
+    defer { (delegate.hud.close(), delegate.notePanel.close()) }
+    b.s.openNote()
+    #expect(b.s.noting && b.s.noteAside && !delegate.noteShown && WidgetSize.shows(b.s) == .picking)
+    b.picker.choose(nil)
+    #expect(delegate.noteShown && b.s.noteAside && WidgetSize.shows(b.s) == .rest)
+    #expect(b.s.noteDraft == "Half an idea")
+    // The pill is free now, so asking again puts it back in there, and only there.
+    b.s.openNote()
+    #expect(!delegate.noteShown && !b.s.noteAside && WidgetSize.shows(b.s) == .note)
+  }
+
+  private func hidden(_ panel: NSPanel) -> NSPanel {
+    panel.isReleasedWhenClosed = false
+    panel.alphaValue = 0  // Keep the test box off the user's screen.
+    return panel
+  }
+  /// A take that records from a file, so nothing real is heard.
+  private func recording() throws -> SnapBench {
+    let b = try bench()
+    try Files.dir(b.folder.appendingPathComponent("Temporary"))
+    b.s.recorder.fixtureInput = DraftTests.speech
+    b.s.recorder.openLimit = 10
+    b.s.ready = true
+    b.s.gesture(.start)
+    b.s.gesture(.lock)
+    #expect(b.s.phase == .recording && b.s.recordingLocked)
+    return b
+  }
+
+  @Test func theMenuBarListHasItAboveSettings() throws {
+    let b = try bench()
+    defer { b.end() }
+    let delegate = AppDelegate(studio: b.s)
+    let menu = delegate.makeStatusMenu()
+    let row = try #require(menu.item(withTitle: "Give Feedback…"))
+    #expect(menu.index(of: row) == menu.indexOfItem(withTitle: "Settings…") - 1)
+    #expect(row.action == #selector(AppDelegate.giveFeedback) && row.target === delegate)
+    delegate.giveFeedback()
+    #expect(b.s.noting && WidgetSize.shows(b.s) == .note)
+  }
+
+  @Test func typingANoteLeavesTheRecordingAlone() throws {
+    let b = try recording()
+    let s = b.s
+    defer {
+      s.discard()
+      b.end()
+    }
+    let delegate = AppDelegate(studio: s)
+    delegate.hud = hidden(DockPanel(
+      contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
+      defer: false))
+    _ = hidden(delegate.notePanel)
+    s.onHUD = { delegate.presentHUD($0) }
+    defer { (delegate.hud.close(), delegate.notePanel.close()) }
+    s.onHUD(true)
+    let take = s.file, count = s.recordings, pill = WidgetSize.of(s)
+    s.openNote()
+    #expect(s.noteAside && delegate.noteShown && delegate.notePanel.canBecomeKey)
+    #expect(WidgetSize.shows(s) == .recording && WidgetSize.of(s) == pill)
+    #expect(delegate.notePanel.frame.minY >= delegate.hud.frame.maxY)
+    s.noteDraft = "While I talk."
+    s.putNoteAway()  // Going to another app.
+    #expect(s.noting && delegate.noteShown)
+    s.saveNote()
+    #expect(!s.noting && !delegate.noteShown && s.noteDraft.isEmpty && s.receipt.isEmpty)
+    #expect(s.library.feedback?.first?.text == "While I talk.")
+    s.openNote()
+    s.noteDraft = "Half"
+    s.closeNote()
+    #expect(!s.noting && !delegate.noteShown && s.noteDraft == "Half")
+    #expect(s.phase == .recording && s.recordingLocked && !s.cancelling)
+    #expect(s.file == take && s.recordings == count && s.snapState == .off)
+  }
+
+  @Test func typingANoteLeavesTheVideoAlone() async throws {
+    let b = try bench()
+    defer { b.end() }
+    b.s.pointerScreen = { NSScreen.screens[0] }
+    b.s.record()
+    try await b.until { b.s.snapFilmRunning }
+    b.s.openNote()
+    #expect(b.s.noteAside && WidgetSize.shows(b.s) == .filming)
+    b.s.noteDraft = "Seen while filming."
+    b.s.saveNote()
+    #expect(b.s.snapState == .filming && b.film.stopped == 0 && b.s.library.feedback?.count == 1)
+    b.s.finishSnap()
+    try await b.until { b.s.shownSnap != nil }
+  }
+
+  @Test func keysTypedInTheBoxDoNothingToTheTake() async throws {
+    let b = try recording()
+    let s = b.s
+    defer {
+      s.discard()
+      b.end()
+    }
+    let keys = s.keys
+    keys.phase = { s.phase }
+    keys.locked = { s.recordingLocked }
+    var actions = [Action]()
+    keys.onAction = { actions.append($0) }
+    keys.highlightKey = BindingKey(4)
+    var chose = 0
+    keys.choosing = { true }
+    keys.onChoosing = { chose += 1 }
+    var typing = true
+    s.noteAsideHasKeyboard = { typing }
+    // Escape, Return and a capital letter all reach the box, and nothing else.
+    for code in [53, 36] {
+      #expect(!keys.route(.down(code, 0, false)) && !keys.route(.up(code)))
+    }
+    _ = keys.route(.flags(4))
+    #expect(!keys.highlighting)
+    #expect(!keys.route(.down(0, 4, false)) && !keys.route(.up(0)))
+    _ = keys.route(.flags(0))
+    try await Task.sleep(nanoseconds: 50_000_000)
+    #expect(actions.isEmpty && chose == 0 && s.phase == .recording)
+    // Back in the app in front, they mean what they did.
+    typing = false
+    keys.choosing = { false }
+    _ = keys.route(.flags(4))
+    #expect(keys.highlighting)
+    _ = keys.route(.flags(0))
+    #expect(keys.route(.down(53, 0, false)) && keys.route(.up(53)))
+    try await b.until { actions == [.cancel] }
+  }
+
+  @Test func theWordsNeverGoIntoTheBox() async throws {
+    let b = try TakeBench(), s = b.s
+    var order = [String]()
+    let box = b.box
+    s.releaseNoteKeyboard = {
+      order.append("let go")
+      return true
+    }
+    s.destinationProvider = {
+      order.append("find")
+      return Destination(box)
+    }
+    s.act(.toggle)
+    s.openNote()
+    s.noteDraft = "Typed during the take."
+    try b.finish()
+    b.answers = [.success("Spoken.")]
+    try await b.until { box.text == "Spoken." }
+    #expect(order.first == "let go" && order.contains("find"))
+    // The box is still there with its words, and the take did not go into it.
+    #expect(s.noting && s.noteAside && s.noteDraft == "Typed during the take.")
+    await b.end()
+  }
+
+  @Test func wordsSpokenFromThePillStillGoIntoTheNoteWithTheBoxAside() async throws {
+    let b = try TakeBench(), s = b.s
+    s.openNote()
+    s.speakNote()
+    #expect(s.phase == .recording && !s.noteAside)
+    s.openNote()
+    #expect(s.noteAside)
+    s.closeNote()  // Back to the pill, which still waits for the words.
+    #expect(s.noting && !s.noteAside)
+    try b.finish()
+    b.answers = [.success("For the note.")]
+    try await b.until { s.phase == .idle }
+    #expect(s.noteDraft == "For the note." && b.box.text.isEmpty && WidgetSize.shows(s) == .note)
+    await b.end()
   }
 }
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.45.0
+
+- **A note is one click away.** A light bulb is now in the widget, between Screen and Settings, and at the bottom of the menu bar panel. A right-click on the menu bar icon lists **Give Feedback…** too.
+- **It opens while you record.** The box sits above the recording bar, and typing, Return and Escape there do nothing to the recording. When the words are ready they go to the app in front, not into the box.
+
 ## 1.44.2
 
 - The line beside the name is gone again. Only **OpenCapture** stands there.

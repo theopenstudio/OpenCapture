@@ -391,6 +391,9 @@ final class Keys {
   var sessionOn: () -> Bool = { false }
   /// Words on the result card are being changed, so the cancel keys are ours.
   var changing: () -> Bool = { false }
+  /// A box of our own has the keyboard while something records, so what is typed there is for
+  /// the box and not for the take.
+  var typing: () -> Bool = { false }
   var onSession: (SessionShortcut.Pick, Bool) -> Void = { _, _ in }
   /// The modifiers now held down, and other keys going down and up, so the tour can light up
   /// its key caps. Set only while the tour runs.
@@ -794,11 +797,31 @@ final class Keys {
   func route(
     _ input: KeyEvent, at time: Double? = nil, scroll: Bool = false, moved: Double? = nil
   ) -> Bool {
+    if typing() { return routeTyping(input, at: time) }
     if passChoice(input) { return true }
     let ours = passOn(input, at: time)
     if !scroll { watchHighlight(input, ours: ours) }
     watchTaps(input, at: moved ?? time ?? now())
     return ours
+  }
+  /// Typed keys, Escape and Return go to the box and do nothing to the take. Chords with ⌃ or ⌘,
+  /// and the modifiers on their own, still work, so a held or running take can be ended. ⇧ for a
+  /// capital never highlights.
+  private func routeTyping(_ input: KeyEvent, at time: Double?) -> Bool {
+    highlightTaps.reset()
+    if highlightHold.reset() { DispatchQueue.main.async { self.onHighlight() } }
+    guard case .down(let key, let mods, _) = input, learn == nil,
+      mods & 9 == 0 || [53, 36, 76].contains(key)
+    else { return passOn(input, at: time) }
+    // Letting go of the modifiers afterwards is not a tap, and no hold is about to begin.
+    if !hold.isHeld, !agentHold.isHeld {
+      hold.spend()
+      agentHold.spend()
+      pending?.cancel()
+      agentPending?.cancel()
+    }
+    _ = router.handle(input, time: now(), phase: .idle, bindings: [:])
+    return false
   }
   private func passChoice(_ input: KeyEvent) -> Bool {
     switch input {
@@ -873,7 +896,7 @@ final class Keys {
   /// Password prompts in any app, even in the background, hide Space and Escape
   /// from the tap. Registered system chords still arrive, so use those meanwhile.
   func followSecureInput() {
-    guard active, learn == nil, IsSecureEventInputEnabled() else {
+    guard active, learn == nil, IsSecureEventInputEnabled(), !typing() else {
       systemChords.register([])
       return
     }

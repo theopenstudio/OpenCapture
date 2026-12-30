@@ -286,6 +286,14 @@ enum Page: String, CaseIterable {
   var quitting = false
   /// The feedback box. See NoteBox.swift.
   @Published var noting = false
+  /// The pill was busy when the box was asked for, so it has a panel of its own above the pill.
+  /// It stays there until it is saved or closed.
+  @Published var noteAside = false
+  /// The next time that panel shows, it takes the keyboard.
+  var noteWantsKeyboard = false
+  var noteAsideHasKeyboard: () -> Bool = { false }
+  /// Gives the keyboard from the box back to the app in front. True when the box had it.
+  var releaseNoteKeyboard: () -> Bool = { false }
   @Published var noteDraft = "" {
     didSet {
       if noteDraft.count > NoteBox.limit { noteDraft = String(noteDraft.prefix(NoteBox.limit)) }
@@ -562,6 +570,7 @@ enum Page: String, CaseIterable {
       guard let self else { return true }
       return self.phase != .idle || !self.jobs.isEmpty || self.snapState != .off || self.demo != nil || self.openingMicrophone
     }
+    keys.typing = { [weak self] in self?.noteAsideHasKeyboard() ?? false }
     filmWords.busy = names.busy
     filmWords.ready = { [weak self] in self?.ready == true }
     filmWords.hear = { try await speech.transcribe($0).words }
@@ -667,7 +676,7 @@ enum Page: String, CaseIterable {
             if app?.processIdentifier != ProcessInfo.processInfo.processIdentifier {
               self.stopLearning()
               self.foldShelf()
-              self.closeNote()
+              self.putNoteAway()
             }
           }
         })
@@ -964,6 +973,10 @@ enum Page: String, CaseIterable {
         pasteShelf()
         return
       }
+      // The keyboard needs a moment to be back with the app in front.
+      if releaseNoteKeyboard() {
+        return DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in self?.act(.recall) }
+      }
       guard let latest = library.entries.first else {
         toast("Nothing to paste yet", "text.badge.minus")
         return
@@ -1124,8 +1137,8 @@ enum Page: String, CaseIterable {
     // The recording takes over the widget. An older prompt stays folded afterwards.
     shelfOpen = false
     // Speaking somewhere else puts the feedback box away. Its words are kept.
-    takesNote = noting && !agent && (noteListens || noteHasKeyboard())
-    if !takesNote { noting = false }
+    takesNote = noting && !noteAside && !agent && (noteListens || noteHasKeyboard())
+    if !takesNote, !noteAside { noting = false }
     _ = state.apply(.toggle)
     let token = state.id, started = uptime
     openingMicrophone = true
@@ -1142,7 +1155,7 @@ enum Page: String, CaseIterable {
     captureContext(keepingWave: true)
     practiceTake = tourShowing
     takesNote = false
-    noting = false
+    if !noteAside { noting = false }
     shelfOpen = false
     file = voice.file
     recordingLocked = true
@@ -1208,6 +1221,8 @@ enum Page: String, CaseIterable {
   // Focus can briefly be unavailable while an app switches pages or renders an
   // editor. Resolve it at delivery time and let those transitions settle.
   private func currentDestination() async throws -> Destination? {
+    // The words are for the app in front, never for our own box.
+    if releaseNoteKeyboard() { try await Task.sleep(nanoseconds: 50_000_000) }
     for attempt in 0..<4 {
       try Task.checkCancellation()
       let find = destinationProvider

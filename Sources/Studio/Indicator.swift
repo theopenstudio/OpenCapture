@@ -609,7 +609,7 @@ struct QuietPill: View {
   }
 }
 
-enum WidgetTip: CaseIterable { case held, speech, snap, settings, highlight }
+enum WidgetTip: CaseIterable { case held, speech, snap, feedback, settings, highlight }
 
 /// Icons only. The name and shortcut of the one under the pointer show above it.
 private struct OpenWidget: View {
@@ -621,7 +621,7 @@ private struct OpenWidget: View {
   private static func items(_ s: Studio) -> [WidgetTip] {
     var items: [WidgetTip] = s.shelf == nil ? [.speech] : [.held, .speech]
     if s.library.preferences.snapOff != true { items.append(.snap) }
-    return items + [.settings]
+    return items + [.feedback, .settings]
   }
   private static func width(_ s: Studio) -> CGFloat { CGFloat(items(s).count) * button + 11 }
   /// While a prompt is held its tray stays in the middle, so the other icons sit to the right.
@@ -639,7 +639,7 @@ private struct OpenWidget: View {
   private func center(_ item: WidgetTip) -> CGFloat {
     if item == .highlight { return width / 2 + HighlightCircle.gap + HighlightCircle.small / 2 }
     let index = CGFloat(items.firstIndex(of: item) ?? 0)
-    return -width / 2 + 5 + index * Self.button + Self.button / 2 + (item == .settings ? 1 : 0)
+    return -width / 2 + 5 + index * Self.button + Self.button / 2 + (item == .feedback || item == .settings ? 1 : 0)
   }
   var body: some View {
     let shift = Self.shift(s)
@@ -653,7 +653,7 @@ private struct OpenWidget: View {
       }
       HStack(spacing: 0) {
         ForEach(items, id: \.self) { item in
-          if item == .settings {
+          if item == .feedback {
             Rectangle().fill(.white.opacity(0.18)).frame(width: 1, height: 14)
               .accessibilityHidden(true)
           }
@@ -677,6 +677,7 @@ private struct OpenWidget: View {
     case .held: return Tip("Prompt held", keys: s.pasteLabel)
     case .speech: return Tip("Speech", keys: s.keys.bindings[.toggle]?.label)
     case .snap: return Tip("Screen", keys: s.pressShortcuts[.record]?.label)
+    case .feedback: return Tip("Feedback")
     case .settings: return Tip("Settings")
     case .highlight:
       return s.highlightTip
@@ -695,6 +696,7 @@ private struct OpenWidget: View {
       case .held: s.openShelf()
       case .speech: s.act(.lock)
       case .snap: s.record()
+      case .feedback: s.openNote()
       case .settings:
         if s.showsQuickSettings { s.stopLearning() }
         s.showsQuickSettings.toggle()
@@ -706,6 +708,9 @@ private struct OpenWidget: View {
         case .held: TrayIcon().heldDot()
         case .speech: ModeIcon(mode: .speech)
         case .snap: ModeIcon(mode: .snap)
+        case .feedback:
+          Image(systemName: "lightbulb").font(.system(size: 15, weight: .medium))
+            .foregroundStyle(.white.opacity(0.85))
         case .settings: SettingsIcon().foregroundStyle(.white.opacity(0.85))
         case .highlight: EmptyView()
         }

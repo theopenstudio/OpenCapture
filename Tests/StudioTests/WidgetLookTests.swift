@@ -106,11 +106,11 @@ import Testing
     size(s, 44, 30)
     try capture(s, "05-held")
     s.widgetHovered = true
-    size(s, 380, 74)
+    size(s, 460, 74)
     try capture(s, "06-held-open")
     try capture(s, "06-held-open-highlight-tip", tip: .highlight)
     s.showsQuickSettings = true
-    size(s, 380, QuickSettings.height + 48)
+    size(s, 460, QuickSettings.height + 48)
     try capture(s, "22-held-settings")
     s.receipt = ""
     s.showsQuickSettings = false
@@ -131,6 +131,27 @@ import Testing
     b.s.noteDraft = String(repeating: "Let me drag the pill to another side of the screen. ", count: 20)
     size(b.s, 340, 198)
     try capture(b.s, "29-feedback-longest")
+    // In its own panel above a busy pill there is nothing to speak into.
+    guard let folder = ProcessInfo.processInfo.environment["OPENCAPTURE_VIEW_CAPTURES"] else { return }
+    b.s.noteDraft = "The pill could be a little smaller."
+    let size = NoteBox.size(b.s.noteDraft)
+    let host = NSHostingView(
+      rootView: ZStack {
+        Color(white: 0.55)
+        NoteAside(s: b.s)
+      }.environment(\.controlActiveState, .key))
+    host.frame = NSRect(origin: .zero, size: size)
+    let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.contentView = host
+    defer { window.close() }
+    host.layoutSubtreeIfNeeded()
+    RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+    let image = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+    host.cacheDisplay(in: host.bounds, to: image)
+    try image.representation(using: .png, properties: [:])?.write(
+      to: URL(fileURLWithPath: folder).appendingPathComponent("30-feedback-busy.png"))
   }
 
   @Test func recordingLooksTheSameInEveryMode() throws {
@@ -414,13 +435,18 @@ import Testing
       }
       try await Task.sleep(nanoseconds: 80_000_000)
     }
-    // Three icons of 40 points and the divider: Speech, Screen, and the gear is last.
-    try await click(fromMiddle: 40, up: 21)
+    // Four icons of 40 points and the divider: Speech, Screen, Feedback, and the gear is last.
+    try await click(fromMiddle: 20, up: 21)
+    #expect(s.noting && WidgetSize.shows(s) == .note)
+    s.closeNote()
+    s.widgetHovered = true
+    s.onHUD(true)
+    try await click(fromMiddle: 60, up: 21)
     #expect(s.showsQuickSettings)
-    try await click(fromMiddle: 40, up: 21)
+    try await click(fromMiddle: 60, up: 21)
     #expect(!s.showsQuickSettings)
     // Screen records the display under the pointer at once, without asking what.
-    try await click(fromMiddle: 0, up: 21)
+    try await click(fromMiddle: -20, up: 21)
     try await b.until { s.snapFilmRunning }
     #expect(s.snapState == .filming && b.picker.done == nil && !s.highlightOn)
     if case .screen = try #require(b.film.target) {} else { Issue.record("Not a whole display") }
@@ -437,6 +463,53 @@ import Testing
     try await click(
       fromMiddle: panel.frame.width / 2 - 26, up: panel.frame.height - 26)
     #expect(!s.showsResult)
+  }
+
+  /// With a held prompt the icons sit to the right, and the last of them and the circle still fit.
+  @Test func thePillWithAHeldPromptFits() async throws {
+    let b = SnapBench()
+    defer { b.end() }
+    let s = b.s
+    s.shelf = Shelf(text: "Waiting")
+    s.widgetHovered = true
+    let panel = DockPanel(
+      contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
+      defer: false)
+    panel.isReleasedWhenClosed = false
+    panel.isOpaque = false
+    panel.backgroundColor = .clear
+    panel.alphaValue = 0
+    panel.contentView = WidgetHost(rootView: Indicator(s: s))
+    s.onHUD = { _ in
+      panel.setFrame(NSRect(origin: NSPoint(x: -4000, y: -4000), size: WidgetSize.of(s)), display: true)
+    }
+    s.onHUD(true)
+    panel.orderFrontRegardless()
+    defer { panel.close() }
+    func click(fromMiddle x: CGFloat) async throws {
+      panel.contentView?.layoutSubtreeIfNeeded()
+      try await Task.sleep(nanoseconds: 80_000_000)
+      for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        let event = try #require(NSEvent.mouseEvent(
+          with: type, location: NSPoint(x: panel.frame.width / 2 + x, y: 21), modifierFlags: [],
+          timestamp: s.uptime, windowNumber: panel.windowNumber, context: nil, eventNumber: 0,
+          clickCount: 1, pressure: 1))
+        panel.sendEvent(event)
+      }
+      try await Task.sleep(nanoseconds: 80_000_000)
+    }
+    // The circle, the last thing on the right. Without models it only says so.
+    try await click(fromMiddle: 208)
+    #expect(s.receipt == "Open Settings to prepare models")
+    s.receipt = ""
+    s.widgetHovered = true
+    s.onHUD(true)
+    try await click(fromMiddle: 161)
+    #expect(s.showsQuickSettings)
+    s.showsQuickSettings = false
+    s.onHUD(true)
+    try await click(fromMiddle: 121)
+    #expect(s.noting && WidgetSize.shows(s) == .note)
   }
 
   /// A real click where the pill puts Cancel, held, hands-free and paused.

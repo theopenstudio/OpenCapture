@@ -177,7 +177,7 @@ struct FeedbackPage: View {
       VStack(alignment: .leading, spacing: 22) {
         PageHead(s: s)
         Card {
-          Text("Leave a note about OpenCapture, here or with the light bulb next to the widget. Notes are saved on this Mac.")
+          Text("Leave a note about OpenCapture, here, or with the light bulb in the widget or the menu bar. Notes are saved on this Mac.")
             .font(.words).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
           Choices("Category", selection: $category, ["Idea", "Problem", "Other"].map { ($0, $0) })
           TextEditor(text: $draft).font(.words).scrollContentBackground(.hidden)
