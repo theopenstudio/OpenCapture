@@ -66,6 +66,20 @@
    }
   },
   {
+   "@type": "VideoObject",
+   "name": "The evolution of capturing an idea",
+   "description": "A paper cut-out film about how people have caught their ideas, from a cave wall to OpenCapture.",
+   "thumbnailUrl": "https://opencapture.io/img/film-share.jpg",
+   "contentUrl": "https://opencapture.io/film/evolution.mp4",
+   "uploadDate": "2026-12-29T23:00:00-05:00",
+   "duration": "PT2M57S",
+   "publisher": {
+    "@type": "Organization",
+    "name": "Open Studio",
+    "url": "https://github.com/theopenstudio"
+   }
+  },
+  {
    "@type": "FAQPage",
    "mainEntity": [
     {
@@ -147,7 +161,7 @@
 
 <main>
 
-<!-- 1. The drop hops from age to age and lands in today's hands -->
+<!-- 1. The film, with the drop on its corner -->
 <section id="catch" class="forest" data-scene="flow">
   <div class="stage">
     <div class="words">
@@ -160,23 +174,15 @@
         <a class="needs" href="#needs">1.98 GB, for Apple Silicon Macs</a>
       </p>
     </div>
-    <div class="parade" aria-hidden="true">
-      <img class="old o-cave" src="img/wall.avif" alt="" width="967" height="718">
-      <img class="old o-papyrus" src="img/photo-papyrus.avif" alt="" width="965" height="368">
-      <img class="old o-tablet" src="img/photo-tablet.avif" alt="" width="930" height="932">
-      <img class="old o-manuscript" src="img/photo-manuscript.avif" alt="" width="746" height="965">
-      <img class="old o-notes" src="img/photo-notes.avif" alt="" width="694" height="973">
-      <img class="old o-plans" src="img/photo-plans.avif" alt="" width="962" height="763">
-      <img class="old o-flight" src="img/photo-flight.avif" alt="" width="960" height="593">
-      <img class="old o-reporters" src="img/photo-reporters.avif" alt="" width="659" height="481">
-      <img class="man m-cave1" src="img/man-cave1.avif" alt="" width="301" height="812">
-      <img class="man m-scribe3" src="img/man-scribe3.avif" alt="" width="479" height="812">
-      <img class="man m-monk1" src="img/man-monk1.avif" alt="" width="420" height="812">
-      <img class="man m-printer" src="img/man-printer.avif" alt="" width="576" height="832">
-      <img class="man m-typist" src="img/man-typist.avif" alt="" width="464" height="687">
-      <img class="man m-eighties" src="img/man-eighties.avif" alt="" width="538" height="688">
-      <img class="man m-hold" src="img/man-hold.avif" alt="" width="326" height="1000">
-      <span class="perch" data-from=".5" data-to=".62" data-bob="5" data-lift=".7"><img src="img/drop.avif" alt=""></span>
+    <div class="film">
+      <video id="film" src="film/evolution.mp4" poster="img/film-start.avif" width="1280" height="720" muted playsinline preload="none" aria-label="A paper cut-out film, about three minutes, with every word in the picture: how people have caught their ideas, from a cave wall to OpenCapture."></video>
+      <img class="tape t1" src="img/tape-l.avif" alt=""><img class="tape t2" src="img/tape-s.avif" alt="">
+      <p class="poem">A video poem on the evolution of capturing ideas.</p>
+      <p class="film-keys">
+        <button class="film-key" type="button" data-film="play" data-cta="hero_film_pause" aria-label="Play the film" title="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 4.5v15l12.5-7.5z"/><path class="i-pause" d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg></button>
+        <button class="film-key wide" type="button" data-film="sound" data-cta="hero_film_sound" title="Play it from the start, with sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z"/><path class="i-waves" d="M15 8.5a5 5 0 0 1 0 7M17.6 6a8.6 8.6 0 0 1 0 12"/></svg><span>Play with sound</span></button>
+      </p>
+      <span class="perch" data-from=".5" data-to=".62" data-bob="5" data-lift=".5" aria-hidden="true"><img src="img/drop.avif" alt=""></span>
     </div>
   </div>
 </section>
@@ -579,9 +585,8 @@
   <p>GitHub and its mark belong to GitHub, Inc. GitHub did not make OpenCapture and does not back it.</p>
   <details class="credits">
     <summary>Pictures on this page</summary>
-    <p>The man on the paper was made with AI. He never lived in a cave, and we drew the cave wall ourselves. The lamp shop, the messages and the notes are made up for this page. The OpenCapture windows are pictures of the real app.</p>
+    <p>The man on the paper was made with AI. He never lived in a cave, and we drew the cave wall ourselves. The lamp shop, the messages and the notes are made up for this page. The OpenCapture windows are pictures of the real app. In the film, the man, the voice and the music were made with AI too, and its old pictures come from public archives that have nothing to do with the app.</p>
     <ul><!-- credits -->
-      <li data-picture="photo-papyrus"><a href="https://www.metmuseum.org/art/collection/search/553673">Book of the Dead Papyrus with Chapters 100 and 129</a>, 664 to 30 BCE. The Metropolitan Museum of Art, CC0.</li>
       <li data-picture="photo-tablet"><a href="https://www.metmuseum.org/art/collection/search/321878">Cuneiform tablet: student exercise tablet</a>, about 20th to 16th century BCE. The Metropolitan Museum of Art, CC0.</li>
       <li data-picture="photo-manuscript"><a href="https://clevelandart.org/art/1942.1511">Leaf from a Lectionary with St. Luke</a>, 1057 to 1063. The Cleveland Museum of Art, CC0.</li>
       <li data-picture="photo-notes"><a href="https://wellcomecollection.org/works/beqmn9mf/images?id=prqpkzja">Leonardo da Vinci manuscript notebooks</a>, undated. Wellcome Collection, Public Domain Mark.</li>

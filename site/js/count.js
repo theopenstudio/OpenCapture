@@ -52,6 +52,9 @@ function count(host) {
   document.addEventListener('click', click, true);
   document.addEventListener('auxclick', click, true);
 
+  // scene-catch.js says how far the film was watched
+  document.addEventListener('film', e => send('film_watched', e.detail));
+
   const depths = [25, 50, 75, 100];
   window.addEventListener('scroll', () => {
     const seen = (window.scrollY + window.innerHeight) / document.documentElement.scrollHeight * 100;

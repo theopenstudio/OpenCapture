@@ -27,6 +27,7 @@ Every picture in this folder, and where it came from. A new picture gets a row h
 | tear-top.avif, tear-bottom.avif, tile-cream.avif, tile-forest.avif | Torn edges and paper grounds | Made by tools/make-pictures.py | Own work |
 | tray.avif, picker.avif, screen.avif, snap-lamp.avif, snap-window.avif, circled.avif, circled-2.avif, drive-window.avif, drive-title.avif, drive-rail.avif, drive-list-1.avif, drive-list-2.avif | Picture of the OpenCapture app; what is on the screen is made up for this page | The app itself | Own app screen |
 | icon.avif, icon-180.png, icon-512.png, favicon-32.png | The app icon | OpenCapture brand | Own work |
+| film-start.avif, film-share.jpg | The first picture of the film, and its cover | From our own film, `film/evolution.mp4`; the man in it was made with AI | Own work; the old pictures in the film are free to use |
 | share.jpg | The share picture | tools/share.html, made from pictures in this table | Own layout; the old pictures in it are free to use |
 | photo-papyrus.avif | Book of the Dead Papyrus, 664 to 30 BCE | [The Metropolitan Museum of Art](https://www.metmuseum.org/art/collection/search/553673) | CC0 (Met Open Access) |
 | photo-tablet.avif | Cuneiform student exercise tablet, about 20th to 16th century BCE | [The Metropolitan Museum of Art](https://www.metmuseum.org/art/collection/search/321878) | CC0 (Met Open Access) |
