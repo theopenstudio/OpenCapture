@@ -1,89 +1,47 @@
-/* The hero: a line of men through the ages, old photographs behind them, the drop in today's hands. */
-#catch { --H: min(49svh, 31.5vw); }
-#catch > .stage { height: 100vh; height: 100svh; min-height: 680px; overflow: clip; padding-bottom: 0; padding-top: clamp(80px, 10svh, 130px); }
-#catch .words { position: relative; z-index: 3; display: grid; grid-template-columns: minmax(0, 27em) auto 1fr; align-items: center; column-gap: clamp(24px, 3vw, 48px); row-gap: clamp(20px, 3.4svh, 40px); }
-#catch h1 { grid-column: 1 / -1; font-size: min(13vw, 13svh, 11rem); }
-#catch .lead { font-size: min(var(--body), max(1.0625rem, 2.6svh)); line-height: 1.45; }
+/* The hero: the words, and beside them the film, taped to the paper. */
+#catch > .stage { min-height: 100vh; min-height: 100svh; display: grid; grid-template-columns: minmax(0, .66fr) minmax(0, 1fr); align-items: center; column-gap: clamp(32px, 4vw, 72px); padding-top: 96px; padding-bottom: 72px; }
+#catch .words { position: relative; z-index: 3; display: flex; flex-direction: column; align-items: flex-start; gap: clamp(20px, 3.4svh, 36px); }
+#catch h1 { --in: .2em; font-size: min(5.5vw, 7.2rem); }
+#catch h1 .s2 { font-size: 1.14em; }
+#catch .lead { line-height: 1.45; }
 #catch .act { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 #catch .repo, #catch .needs { font-size: var(--small); line-height: 1.4; }
-#catch .needs { margin-top: -7px; }
-/* the mark takes its room from the sides, so the button stays clear of the photographs */
-#catch .button { gap: .5em; padding: 0 1em; }
+#catch .repo { margin-top: 6px; }
+#catch .needs { margin-top: -5px; }
+#catch .button { gap: .5em; padding: 0 1.3em; }
 
-#catch .parade { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-#catch .parade img { position: absolute; max-width: none; user-select: none; }
-#catch .man { width: auto; bottom: 14px; z-index: 2; transform-origin: 50% 100%; }
-#catch .m-cave1 { height: calc(var(--H) * .8); left: 1%; }
-#catch .m-scribe3 { height: calc(var(--H) * .8); left: 10.5%; }
-#catch .m-monk1 { height: calc(var(--H) * .8); left: 23.5%; }
-#catch .m-printer { height: calc(var(--H) * .82); left: 35.5%; }
-#catch .m-typist { height: calc(var(--H) * .7); left: 52.5%; }
-#catch .m-eighties { height: calc(var(--H) * .72); left: 66%; }
-#catch .m-hold { height: var(--H); right: 3.5%; z-index: 3; }
-#catch .parade img.old { height: auto; rotate: var(--r); }
-#catch .o-cave { width: calc(var(--H) * .92); left: -2.5%; bottom: calc(var(--H) * .12); --r: -6deg; }
-#catch .o-papyrus { width: calc(var(--H) * 1.12); left: 12%; bottom: calc(var(--H) * .05); --r: 4deg; z-index: 1; }
-#catch .o-tablet { width: calc(var(--H) * .5); left: 29%; bottom: calc(var(--H) * .36); --r: -8deg; }
-#catch .o-manuscript { width: calc(var(--H) * .54); left: 45%; bottom: calc(var(--H) * .1); --r: -5deg; }
-#catch .o-plans { width: calc(var(--H) * .8); left: 56%; bottom: calc(var(--H) * .02); --r: 5deg; z-index: 1; }
-#catch .o-reporters { width: calc(var(--H) * .74); left: 71%; bottom: calc(var(--H) * .36); --r: -4deg; }
-#catch .o-flight { width: calc(var(--H) * 1.24); right: -6%; bottom: calc(var(--H) * .98); --r: 5deg; }
-#catch .o-notes { width: calc(var(--H) * .46); right: 18%; bottom: calc(var(--H) * .92); --r: -7deg; }
+/* the film is as wide as its half, and never taller than the window */
+#catch .film { position: relative; z-index: 2; width: 100%; max-width: calc((100svh - 190px) * 16 / 9); justify-self: center; background: #fbfaf6; padding: 1.5%; rotate: .7deg; box-shadow: 0 1px 2px #0004, 4px 14px 30px -6px #0008; }
+#catch video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #b98f57; object-fit: cover; cursor: pointer; }
+#catch .tape { position: absolute; width: 15%; max-width: none; pointer-events: none; }
+#catch .t1 { left: 42%; top: -4%; rotate: -2deg; }
+#catch .t2 { display: none; }
+#catch .perch { width: clamp(46px, 9%, 84px); right: 0; top: 0; translate: 46% -52%; }
 
-/* the drop's place in the cupped hands */
-#catch .perch { z-index: 4; width: calc(var(--H) * .15); right: calc(3.5% + var(--H) * .0815); bottom: calc(14px + var(--H) * .69); }
+#catch .poem { padding: 1.1% .4% 12px; color: var(--ink); font-size: clamp(.95rem, 1.35vw, 1.2rem); line-height: 1.3; text-wrap: balance; }
+.film-keys { position: absolute; right: 3.5%; bottom: -40px; display: flex; gap: 8px; }
+.film-key { display: inline-flex; align-items: center; justify-content: center; gap: .5em; min-width: 48px; height: 48px; padding: 0; border: 0; border-radius: 99px; background: var(--pill); color: #f1f5f1; font: 600 1.0625rem/1 var(--type); white-space: nowrap; cursor: pointer; box-shadow: 0 0 0 1px #fff2, 0 8px 18px -8px #000a; transition: background-color .16s, transform .16s cubic-bezier(.23,1,.32,1); }
+.film-key.wide { padding: 0 20px 0 15px; }
+.film-key:active { transform: scale(.97); }
+@media (hover: hover) { .film-key:hover { background: #000; } }
+.film-key svg { width: 22px; height: 22px; fill: currentColor; }
+.film-key .i-waves { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+.film-key .i-pause, .playing .film-key .i-play { display: none; }
+.playing .film-key .i-pause { display: inline; }
+.loud .film-key .i-waves { opacity: .35; }
 
-/* on load: photographs slap down, then the men pop up, left to right */
-.moves #catch:not(.done) .old { animation: catch-slap .34s steps(2) both; }
-.moves #catch:not(.done) .man { animation: catch-pop .46s steps(2) both; }
-/* the photographs start below their place, so they never pass behind the text */
-@keyframes catch-slap { 0% { opacity: 0; transform: translateY(26px) scale(.94) rotate(4deg); } 1% { opacity: 1; } 65% { transform: translateY(3px) scale(.97) rotate(-1deg); } 100% { opacity: 1; transform: none; } }
-@keyframes catch-pop { 0% { opacity: 0; transform: translateY(42%); } 1% { opacity: 1; } 50% { transform: translateY(-5%) rotate(-1.5deg); } 75% { transform: translateY(2%) rotate(1deg); } 100% { opacity: 1; transform: none; } }
-.moves #catch .o-cave { animation-delay: 0s; } .moves #catch .o-flight { animation-delay: .05s; } .moves #catch .o-papyrus { animation-delay: .1s; }
-.moves #catch .o-notes { animation-delay: .15s; } .moves #catch .o-manuscript { animation-delay: .2s; } .moves #catch .o-reporters { animation-delay: .25s; }
-.moves #catch .o-tablet { animation-delay: .3s; } .moves #catch .o-plans { animation-delay: .35s; }
-.moves #catch .man.m-cave1 { animation-delay: .35s; } .moves #catch .man.m-scribe3 { animation-delay: .46s; } .moves #catch .man.m-monk1 { animation-delay: .57s; }
-.moves #catch .man.m-printer { animation-delay: .68s; } .moves #catch .man.m-typist { animation-delay: .79s; } .moves #catch .man.m-eighties { animation-delay: .9s; }
-.moves #catch .man.m-hold { animation-delay: 1.01s; }
+/* on load the print is slapped onto the page */
+.moves #catch .film { animation: catch-slap .34s steps(3) .1s both; }
+@keyframes catch-slap { 0% { opacity: 0; transform: translateY(26px) scale(.95) rotate(3deg); } 1% { opacity: 1; } 65% { transform: translateY(3px) scale(.985) rotate(-.6deg); } 100% { opacity: 1; transform: none; } }
 
-/* a short window: smaller figures, so the text keeps its own ground */
-@media (min-width: 801px) and (max-height: 840px) { #catch { --H: min(45svh, 31.5vw); } }
-
-/* a narrower window keeps the right photographs under the button */
-@media (min-width: 801px) and (max-width: 1200px) {
-  #catch .o-flight { width: calc(var(--H) * .8); right: -5%; bottom: calc(var(--H) * .46); }
-  #catch .o-notes { display: none; }
-  #catch .o-reporters { left: 75%; }
-}
-
-/* the two lines under the button are wider than the old block: the lead gives way */
-@media (min-width: 801px) and (max-width: 1320px) { #catch .words { grid-template-columns: minmax(0, 24.5em) auto 1fr; } }
-
-/* and in a short window they sit a little higher, clear of the heads */
-@media (min-width: 801px) and (max-height: 760px) { #catch .act { margin-top: -18px; } }
-
-/* portrait and phone: words on top, three big figures that run off both edges */
-@media (max-width: 800px) {
-  #catch { --H: clamp(270px, 39svh, 460px); }
-  #catch > .stage { height: auto; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; gap: 14px; padding-top: 90px; }
-  #catch .words { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+/* a narrow or upright window, and phones: the words, then the film from edge to edge */
+@media (max-width: 960px) {
+  #catch > .stage { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 34px; padding-top: 90px; padding-bottom: 84px; }
+  #catch .words { gap: 16px; }
   #catch h1 { --in: .15em; font-size: min(13.6vw, 11svh, 6.8rem); }
   #catch h1 .s2 { font-size: 1.2em; }
-  #catch .lead { font-size: 1.0625rem; line-height: 1.45; }
+  #catch .lead { font-size: 1.0625rem; }
   #catch .act { gap: 6px; }
-  #catch .needs { margin-top: -5px; }
-  #catch .parade { position: relative; inset: auto; height: var(--H); margin: auto calc(var(--side) * -1) 0; }
-  #catch .old, #catch .m-scribe3, #catch .m-printer, #catch .m-typist, #catch .m-eighties { display: none; }
-  #catch .o-cave, #catch .o-flight, #catch .o-papyrus { display: block; }
-  #catch .o-cave { width: calc(var(--H) * .9); left: -10%; bottom: 24%; }
-  #catch .o-flight { width: calc(var(--H) * .9); right: -14%; bottom: 37%; }
-  #catch .o-papyrus { width: 80%; left: 14%; bottom: 8%; }
-  #catch .m-cave1 { height: calc(var(--H) * .88); left: -3%; }
-  #catch .m-monk1 { height: calc(var(--H) * .86); left: 26%; }
-  #catch .m-hold { right: -1%; }
-  #catch .perch { right: calc(-1% + var(--H) * .0815); }
-}
-@media (min-width: 600px) and (max-width: 800px) {
-  #catch .m-monk1 { left: 21%; }
-  #catch .m-typist { display: block; height: calc(var(--H) * .74); left: 49%; }
+  #catch .film { max-width: none; width: auto; margin-inline: calc(var(--side) * -.5); }
+  #catch .perch { right: 7%; }
 }

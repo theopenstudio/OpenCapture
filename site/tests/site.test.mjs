@@ -219,11 +219,26 @@ test('the page stays light', () => {
   for (const f of load) if (/\.(html|css|js)$/.test(f)) for (const r of refs(f)) if (r.loaded) load.add(r.to);
   let total = 0;
   for (const f of load) {
+    if (f.endsWith('.mp4')) continue; // streams while it plays, see the test below
     const { size } = fs.statSync(path.join(root, f));
     assert.ok(size < 260_000, `${f} is ${size} bytes, over 260 KB`);
     total += size;
   }
   assert.ok(total < 1_800_000, `the page loads ${total} bytes, over 1.8 MB`);
+});
+
+test('the film starts by itself without sound, waits for the page, and stays small enough to stream', () => {
+  const film = tags(index, 'video').find(t => attr(t, 'id') === 'film');
+  for (const a of ['muted', 'playsinline', 'preload="none"', 'poster=']) assert.ok(film.includes(a), `the film has no ${a}`);
+  assert.doesNotMatch(film, /\sautoplay/, 'js/scene-catch.js starts it, so people who ask for less motion are left in peace');
+  assert.ok(attr(film, 'aria-label')?.length > 40);
+  for (const k of ['play', 'sound']) assert.match(index, new RegExp(`<button[^>]*data-film="${k}"`), `no ${k} button`);
+  const file = fs.readFileSync(path.join(root, attr(film, 'src')));
+  assert.ok(file.length < 16_000_000, `the film is ${file.length} bytes, over 16 MB`);
+  assert.ok(file.indexOf('moov') < file.indexOf('mdat'), 'the film cannot start before it is all there: use -movflags +faststart');
+  const video = ld().find(n => n['@type'] === 'VideoObject');
+  assert.equal(video.contentUrl, `${site.address}/${attr(film, 'src')}`);
+  assert.ok(fs.existsSync(path.join(root, video.thumbnailUrl.slice(site.address.length + 1))));
 });
 
 // count.js, run against a small pretend browser.

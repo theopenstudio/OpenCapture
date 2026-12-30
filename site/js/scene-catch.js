@@ -1,88 +1,75 @@
-// The hero. On load the drop hops from head to head and lands in the hands of the man of today.
-// Later it shies from the mouse, and the photographs shift a little.
-import { scene, push, part, clamp } from './motion.js';
+// The hero. The film plays without sound while it is on screen; one button gives it its voice.
+// On load the drop falls onto the corner of the film. Later it shies from the mouse.
+import { scene, push, part, clamp, still } from './motion.js';
 
 const section = document.getElementById('catch');
-const parade = section.querySelector('.parade');
-const perch = parade.querySelector('.perch');
-const olds = [...parade.querySelectorAll('.old')];
-// where the top of each head is inside its picture
-const HEADS = { cave1: [.43, .02], scribe3: [.43, .02], monk1: [.56, .03], printer: [.22, .04], typist: [.44, .04], eighties: [.41, .02] };
-const men = Object.keys(HEADS).map(n => ({ el: parade.querySelector('.m-' + n), at: HEADS[n] }));
+const film = section.querySelector('#film');
+const perch = section.querySelector('.perch');
+const play = section.querySelector('[data-film=play]'), sound = section.querySelector('[data-film=sound]');
 
-const START = .95, FALL = .25, HOP = .17; // seconds
-let stops = [], home = { x: 0, y: 0 }, origin = { x: 0, y: 0 }, size = 0;
-let t0 = null, done = false, nod = null, landed = -1, stale = true;
-const mouse = { x: -999, y: -999, fx: 0, fy: 0 }, ease = { x: 0, y: 0, px: 0, py: 0 };
+// The film
+let wanted = !still, near = false, told = 0;
+film.muted = true;
+
+const go = () => { if (wanted && near && !document.hidden) film.play().catch(() => {}); else film.pause(); };
+new IntersectionObserver(([e]) => { near = e.intersectionRatio >= .25; go(); }, { threshold: [0, .25, .5] }).observe(film);
+document.addEventListener('visibilitychange', go);
+
+function label() {
+  const on = !film.paused, loud = !film.muted;
+  section.classList.toggle('playing', on);
+  section.classList.toggle('loud', loud);
+  play.setAttribute('aria-label', on ? 'Pause the film' : 'Play the film');
+  play.title = on ? 'Pause' : 'Play';
+  sound.querySelector('span').textContent = loud ? 'Sound off' : 'Play with sound';
+  sound.title = loud ? 'Turn the sound off' : 'Play it from the start, with sound';
+}
+for (const type of ['play', 'pause', 'volumechange']) film.addEventListener(type, label);
+
+const toggle = () => { wanted = film.paused; near = true; go(); };
+play.addEventListener('click', toggle);
+film.addEventListener('click', toggle);
+sound.addEventListener('click', () => {
+  if (film.muted) { film.muted = false; film.currentTime = 0; told = 0; wanted = near = true; go(); }
+  else film.muted = true;
+});
+// at the end it goes round again, in silence
+film.addEventListener('ended', () => { film.muted = true; film.currentTime = 0; go(); });
+film.addEventListener('timeupdate', () => {
+  const seen = film.currentTime / film.duration * 100;
+  while (told < 100 && seen >= Math.min(told + 25, 99)) {
+    told += 25;
+    document.dispatchEvent(new CustomEvent('film', { detail: { percent: told, sound: !film.muted } }));
+  }
+});
+label();
+
+// The drop
+const START = .5, FALL = .3; // seconds
+let home = { x: 0, y: 0 }, size = 0, t0 = null, stale = true;
+const mouse = { x: -999, y: -999 }, ease = { x: 0, y: 0 };
 
 function measure() {
   stale = false;
   size = perch.offsetWidth;
-  home = { x: perch.offsetLeft + size / 2, y: perch.offsetTop + size / 2 };
-  const r = parade.getBoundingClientRect();
-  origin = { x: r.left, y: r.top + scrollY };
-  stops = men.filter(m => m.el.offsetWidth).map(m => ({
-    el: m.el, x: m.el.offsetLeft + m.at[0] * m.el.offsetWidth, y: m.el.offsetTop + m.at[1] * m.el.offsetHeight - size * .36,
-  }));
-  if (stops[0]) stops.unshift({ x: stops[0].x - 60, y: -origin.y - 120 });
-  stops.push(home);
+  const r = perch.getBoundingClientRect();
+  home = { x: r.left + r.width / 2, y: r.top + scrollY + r.height / 2 };
 }
 const again = () => { stale = true; };
 addEventListener('resize', again);
-new ResizeObserver(again).observe(parade);
-for (const img of parade.querySelectorAll('.man')) img.addEventListener('load', again);
+new ResizeObserver(again).observe(section);
 
-if (matchMedia('(hover: hover) and (pointer: fine)').matches) addEventListener('pointermove', e => {
-  mouse.x = e.clientX; mouse.y = e.clientY;
-  mouse.fx = e.clientX / innerWidth - .5; mouse.fy = e.clientY / innerHeight - .5;
-}, { passive: true });
-
-function finish() {
-  done = true;
-  section.classList.add('done');
-  perch.style.transform = '';
-  if (nod) nod.style.translate = '';
-}
+if (matchMedia('(hover: hover) and (pointer: fine)').matches)
+  addEventListener('pointermove', e => { mouse.x = e.clientX; mouse.y = e.clientY; }, { passive: true });
 
 scene('catch', (p, { time, dt }) => {
   if (stale) measure();
   if (t0 === null) t0 = time;
-  const t = time - t0;
-  if (!done && (scrollY > 4 || t > START + FALL + HOP * (stops.length - 2) + .3)) {
-    if (scrollY > 4) finish();
-    else { done = true; perch.style.transform = ''; if (nod) nod.style.translate = ''; }
-  }
+  const k = scrollY > 4 ? 1 : clamp((time - t0 - START) / FALL);
+  push.y -= (1 - k * k) * (home.y + size) * (1 - part(p, .5, .55));
 
-  let x = home.x, y = home.y;
-  if (!done && stops.length > 2) {
-    const u = t - START;
-    const i = u < FALL ? 0 : Math.min(stops.length - 2, 1 + Math.floor((u - FALL) / HOP));
-    const k = i === 0 ? clamp(u / FALL) : clamp((u - FALL - (i - 1) * HOP) / HOP);
-    const a = stops[i], b = stops[i + 1] || home;
-    const last = i === stops.length - 2;
-    x = a.x + (b.x - a.x) * k;
-    y = i === 0 ? a.y + (b.y - a.y) * k * k : a.y + (b.y - a.y) * k - 4 * k * (1 - k) * (last ? 110 : 34);
-    if (i > 0) push.rot += Math.sin(k * Math.PI) * 14;
-    if (i !== landed) { // the head it lands on gives a little
-      if (nod) nod.style.translate = '';
-      nod = stops[i].el || null; landed = i;
-    }
-    if (nod) nod.style.translate = k < .5 ? `0 ${(1 - k * 2) * 9}px` : '';
-    perch.style.transform = `translate(${x - home.x}px, ${y - home.y}px)`;
-  }
-
-  const f = 1 - Math.exp(-dt * 8);
-  if (done) {
-    const dx = origin.x + home.x - mouse.x, dy = origin.y - scrollY + home.y - mouse.y, d = Math.hypot(dx, dy) || 1;
-    const k = 1 - part(d, size * .4, size * 1.6);
-    ease.x += (dx / d * k * 18 - ease.x) * f; ease.y += (dy / d * k * 18 - ease.y) * f;
-    push.x += ease.x * (1 - part(p, .62, .66)); push.y += ease.y * (1 - part(p, .62, .66));
-  }
-  if (Math.abs(mouse.fx - ease.px) + Math.abs(mouse.fy - ease.py) > .001) {
-    ease.px += (mouse.fx - ease.px) * f; ease.py += (mouse.fy - ease.py) * f;
-    olds.forEach((el, i) => {
-      const depth = 6 + (i * 5 % 8) * 2.4;
-      el.style.translate = `${(-ease.px * depth).toFixed(1)}px ${(-ease.py * depth * .7).toFixed(1)}px`;
-    });
-  }
+  const dx = home.x - mouse.x, dy = home.y - scrollY - mouse.y, d = Math.hypot(dx, dy) || 1;
+  const shy = 1 - part(d, size * .4, size * 1.6), f = 1 - Math.exp(-dt * 8), here = 1 - part(p, .62, .66);
+  ease.x += (dx / d * shy * 18 - ease.x) * f; ease.y += (dy / d * shy * 18 - ease.y) * f;
+  push.x += ease.x * here; push.y += ease.y * here;
 });
