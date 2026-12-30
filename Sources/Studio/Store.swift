@@ -455,6 +455,8 @@ enum Page: String, CaseIterable {
   var ownWindows: () -> [CGWindowID] = { [] }
   var promptTarget: () -> PromptTarget? = { FrontApp() }
   var promptBoard = NSPasteboard.general
+  /// The time an app gets to read a pasted snap before the clipboard is put back.
+  var snapRead: () async -> Void = { try? await Task.sleep(nanoseconds: 1_500_000_000) }
   /// The one macOS uses now.
   var microphoneName = { AVCaptureDevice.default(for: .audio)?.localizedName ?? "" }
   var keysReleased: () async -> Void = { await FrontApp.keysReleased() }

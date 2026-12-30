@@ -491,7 +491,10 @@ extension Studio {
     log(.snapTaken, outcome: snap.kind.rawValue)
     // Its session has it now, or the Drive when that ended without it.
     if sessionFilm != nil { return sessionFilmEnded(snap, seconds: seconds) }
-    let copied = put(snap)
+    let paste = library.preferences.snapPaste ?? .off
+    // One that is pasted by itself is on the clipboard only until it has arrived.
+    let mine = paste == .off ? nil : ClipboardLoan.before(promptBoard)
+    let copied = put(snap), ours = promptBoard.changeCount
     let title = missed ? (copied ? "Copied" : "Saved") + " · the whole screen" : copied ? "Copied to clipboard" : "Saved"
     let alone = (copied ? "Copied" : "Saved") + " · without your camera"
     show(snap, sayWhere(snap) ?? (faceless ? alone : title))
@@ -504,22 +507,26 @@ extension Studio {
       return
     }
     if tourShowing { return practiceSnapped(snaps.thumbnail(snap)) }
-    let paste = library.preferences.snapPaste ?? .off
     guard paste != .off, !quitting else { return }
     Task {
       await keysReleased()
       guard shownSnap?.id == snap.id, let target = await waitForTarget() else { return }
+      // Something copied since the snap is the person's, so that comes back.
+      let before = promptBoard.changeCount == ours ? mine : ClipboardSnapshot(promptBoard)
       if paste == .path || PasteStyle.of(target.bundle) == .paths {
         guard await PromptPaste.run(
-          [.text(snap.url.path)], style: .paths, files: [:], target: target, board: promptBoard)
+          [.text(snap.url.path)], style: .paths, files: [:], target: target, board: promptBoard, before: before)
         else { return }
-        // A very large picture is not kept during a paste, so put it back here.
-        if promptBoard.string(forType: .string) == snap.url.path { put(snap) }
+        if shownSnap?.id == snap.id { receipt = "Pasted" }
       } else {
         guard target.isCurrent() else { return }
+        if promptBoard.changeCount != ours { put(snap) }
+        let owned = promptBoard.changeCount
         target.paste()
+        if shownSnap?.id == snap.id { receipt = "Pasted" }
+        await snapRead()
+        if promptBoard.changeCount == owned { before?.restore(to: promptBoard) }
       }
-      if shownSnap?.id == snap.id { receipt = "Pasted" }
     }
   }
   /// Nil when it went where it was meant to. Otherwise the words for the card.

@@ -348,10 +348,10 @@ enum ScreenPicture {
   /// False when the window or clipboard changed on the way. Nothing is sent after that.
   static func run(
     _ steps: [PasteStyle.Step], style: PasteStyle, files: [Int: URL], target: PromptTarget,
-    board: NSPasteboard = .general,
+    board: NSPasteboard = .general, before: ClipboardSnapshot? = nil,
     wait: (Double) async -> Void = { try? await Task.sleep(nanoseconds: UInt64($0 * 1e9)) }
   ) async -> Bool {
-    let before = ClipboardSnapshot(board)
+    let before = before ?? ClipboardLoan.before(board)
     var owned: Int?
     func restore() {
       if let owned, board.changeCount == owned { before?.restore(to: board) }
@@ -375,6 +375,7 @@ enum ScreenPicture {
         }
         if let png { item.setData(png, forType: .png) }
       }
+      ClipboardLoan.mark(item)
       board.clearContents()
       guard board.writeObjects([item]) else { return false }
       owned = board.changeCount

@@ -445,7 +445,7 @@ enum FeatureCatalog {
       highlights: [
         "**Snap** pastes the picture or video. **Path** pastes where the file is.",
         "Terminals always get the path.",
-        "It starts **Off**, so a snap is only copied.",
+        "It starts **Off**, so a snap is only copied. One that is pasted does not stay on the clipboard.",
       ],
       intents: ["auto paste screenshot", "file path", "paste into terminal"],
       since: "1.10.0", icon: .symbol("arrow.down.doc"), destination: .settings,
@@ -458,6 +458,7 @@ enum FeatureCatalog {
         "When there is nowhere to paste, your words are copied and shown on a card above the Dock. Paste them yourself, or click a text box and press {paste}.",
       highlights: [
         "The card is small and closes after a few seconds. Rest the pointer on it to read everything and keep it open.",
+        "Words that were pasted are not copied, so what you had on the clipboard stays there.",
         "**Copy** copies the words again. They are also in **History**.",
       ],
       intents: ["where did my words go", "nothing was pasted", "copied to clipboard", "preview card"],
