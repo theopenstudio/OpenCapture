@@ -81,6 +81,7 @@ This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text th
 - [Leave an idea or a problem](#feedback)
 - [See and delete what is stored](#storage)
 - [Update with one click](#update)
+- [See what is new](#whats-new)
 - [See memory and processor use](#usage)
 - [Look up any feature](#features)
 - [Record a demo of a feature](#demos)
@@ -784,6 +785,17 @@ When a newer version is ready on this Mac, click **Update ready, restart** in th
 - OpenCapture never looks online. The new version is one that you, or someone who builds it for you, put on this Mac.
 
 *New in 1.19.0*
+
+<a id="whats-new"></a>
+### See what is new
+
+After an update, **New since you were last here** opens once, the first time you bring OpenCapture to the front. It lists what changed since the version you saw last.
+
+- To read it again, right-click the menu bar icon and choose **What's New…**, or click **Show** next to **What's new** in **Settings → General**.
+- It never opens while you record, while words are on their way, or during setup and the guided tour. It waits for the next time.
+- The words come with the app. Nothing is downloaded.
+
+*New in 1.46.0*
 
 <a id="usage"></a>
 ### See memory and processor use

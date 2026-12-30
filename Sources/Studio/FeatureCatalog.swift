@@ -769,6 +769,18 @@ enum FeatureCatalog {
       intents: ["new version", "restart", "update OpenCapture", "upgrade", "install"],
       since: "1.19.0", icon: .symbol("arrow.triangle.2.circlepath")),
     Feature(
+      slug: "whats-new", topic: .app, title: "See what is new",
+      summary:
+        "After an update, **New since you were last here** opens once, the first time you bring OpenCapture to the front. It lists what changed since the version you saw last.",
+      highlights: [
+        "To read it again, right-click the menu bar icon and choose **What's New…**, or click **Show** next to **What's new** in **Settings → General**.",
+        "It never opens while you record, while words are on their way, or during setup and the guided tour. It waits for the next time.",
+        "The words come with the app. Nothing is downloaded.",
+      ],
+      intents: ["changelog", "release notes", "what changed", "new version"],
+      since: "1.46.0", icon: .symbol("gift"), destination: .settings, section: "General",
+      inWindow: true),
+    Feature(
       slug: "usage", topic: .app, title: "See memory and processor use",
       summary:
         "Click the menu bar icon and look at **Usage** at the bottom. It shows what OpenCapture and its cleanup model use now.",

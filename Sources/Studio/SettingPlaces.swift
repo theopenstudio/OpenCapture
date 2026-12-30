@@ -54,6 +54,7 @@ struct SettingPlace: Identifiable {
     .init(title: "Show menu bar icon", section: .general, words: "tray hide"),
     .init(title: "Time to undo", section: .general, words: "undo window seconds take back"),
     .init(title: "Show me how it works", section: .general, words: "tour tutorial setup practice"),
+    .init(title: "What's new", section: .general, words: "changelog release notes version update changes"),
     .init(title: "Activation", section: .shortcuts, words: "hold to talk tap to toggle"),
     .init(title: "Record / finish", section: .shortcuts, words: "keys dictate speak hotkey"),
     .init(title: "Lock hands-free", section: .shortcuts, words: "keys hotkey"),

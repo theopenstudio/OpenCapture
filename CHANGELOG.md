@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.46.0
+
+- **New since you were last here.** After an update a small window lists what changed, once, the first time you bring OpenCapture to the front. It never opens while you record, during setup or in the tour.
+- To read it again, right-click the menu bar icon and choose **What's New…**, or click **Show** next to **What's new** in **Settings → General**.
+
 ## 1.45.1
 
 - **Your clipboard stays yours.** What OpenCapture pastes no longer stays on the clipboard, also in Terminal and other apps that cannot confirm a paste, and for a snap that is pasted by itself. What you had copied is back about a second and a half later. Only what was not pasted anywhere is copied.
@@ -36,7 +41,7 @@
 
 - Taking jobs for an add-on is now on or off. Click the round button at rest, or press ⌃⇧Space, and just talk: each pause makes the words since the last one a job, also while the add-on works on an earlier one. Click or press again to turn it off. A green button shows that it is on.
 - While it is on OpenCapture listens until it is turned off. It turns itself off after 3 minutes of silence, and when the Mac sleeps or locks. Dictation works as before.
-- For add-ons: new lines `on`, `off`, `listening` and `quiet`. `warm` is gone.
+- For add-ons: new lines `on`, `off`, `listening` and `quiet`. `warm` is gone. <!-- developers -->
 
 ## 1.41.0
 
@@ -250,12 +255,12 @@
 
 - OpenSpeech is now **OpenCapture**, because it does more than speech: say it, circle it, snap it or film it. Settings, history, captures, shortcuts and permissions stay as they are.
 - A new icon, a pill that circles a point. It is in the Dock, the menu bar, the window and the widget.
-- `Scripts/install.py` replaces OpenSpeech with OpenCapture. OpenSpeech has to be closed this once. Later versions wait for **Update ready, restart** again.
+- `Scripts/install.py` replaces OpenSpeech with OpenCapture. OpenSpeech has to be closed this once. Later versions wait for **Update ready, restart** again. <!-- developers -->
 
 ## 1.19.0
 
 - Show **Update ready, restart** when a newer version is ready on this Mac, in the menu bar panel, at the top of the window and in the right-click menu. OpenSpeech closes, changes to the new version in one step and opens again. Quitting changes to it too. Nothing is offered while you dictate, record, film or have words that are not saved. OpenSpeech checks that the new version is complete and signed like the one you have, so permissions stay. It downloads nothing.
-- Add `Scripts/install.py`, which builds and installs. When OpenSpeech is open it leaves the new version waiting for the button instead of asking you to quit. The version before is kept until the new one has started well.
+- Add `Scripts/install.py`, which builds and installs. When OpenSpeech is open it leaves the new version waiting for the button instead of asking you to quit. The version before is kept until the new one has started well. <!-- developers -->
 
 ## 1.18.0
 
@@ -306,7 +311,7 @@
 ## 1.11.0
 
 - Add a **feedback** circle next to the widget. Rest the pointer on the widget, choose the light bulb, and type or say an idea or a problem. Notes go to the Feedback page and stay on this Mac.
-- Add `Scripts/feedback.py`, which prints only your feedback notes, so a coding agent can work from them.
+- Add `Scripts/feedback.py`, which prints only your feedback notes, so a coding agent can work from them. <!-- developers -->
 
 ## 1.10.0
 

@@ -22,6 +22,9 @@ import SwiftUI
   private let recordingGlow = RecordingGlow(), areaLayer = AreaLayer()
   var tourLayer: TourLayer?
   private var tray: NSPopover?
+  private(set) var newsWindow: WhatsNewWindow?
+  /// The window was asked for during the tour. What is new waits until the app comes back.
+  private var newsWaits = false
   /// Who had the keyboard when the tray opened.
   private var previousApp: NSRunningApplication?
   private var outsideClicks: Any?
@@ -37,6 +40,7 @@ import SwiftUI
     "Bring Back Last Prompt": "Hold the last prompt again, to edit or paste it",
     "Show Snaps in Finder": "Open the folder your snaps are in",
     "Give Feedback…": "Leave an idea or a problem",
+    WhatsNew.menu: "What changed in recent versions",
     "Settings…": "Shortcuts, permissions and everything else",
     "Undo Last Paste": "Take the last pasted words out again",
     "Quit OpenCapture": "Shortcuts stop working until you open it again",
@@ -55,6 +59,7 @@ import SwiftUI
       ("Show Snaps in Finder", #selector(showSnaps), ""),
       ("Give Feedback…", #selector(giveFeedback), ""),
       ("Settings…", #selector(settings), ""),
+      (WhatsNew.menu, #selector(whatsNew), ""),
       ("Undo Last Paste", #selector(undoLastPaste), ""),
       ("Quit OpenCapture", #selector(quit), "q"),
     ] {
@@ -348,6 +353,9 @@ import SwiftUI
     }
     let returning = studio.defaults.bool(forKey: "hasOpenedStudio")
     studio.launch()
+    studio.onWhatsNew = { [weak self] in self?.showNews($0, news: $1) }
+    // Before anything marks this as someone who has been here.
+    studio.beginWhatsNew(returning: returning)
     ScreenContent.shared.changed = { [weak film] in film?.windowsChanged() }
     ScreenContent.shared.follow { [weak studio] in studio?.screenAllowed() == true }
     cameraShelf = CameraShelf(studio: studio)
@@ -551,11 +559,34 @@ import SwiftUI
   }
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
   @objc func openStudio() {
+    if studio.touring { newsWaits = true }
     // Asking for the window ends the tour, which would cover it.
     if studio.tour != nil { studio.endTour() }
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
+    // After the window, so what is new is in front of it.
+    DispatchQueue.main.async { [weak self] in self?.cameForward() }
   }
+  func applicationDidBecomeActive(_ notification: Notification) {
+    // A click in the menu bar panel is for the panel, not for reading.
+    DispatchQueue.main.async { [weak self] in
+      if self?.tray?.isShown != true { self?.cameForward() }
+    }
+  }
+  func applicationDidResignActive(_ notification: Notification) { newsWaits = false }
+  private func cameForward() {
+    if NSApp.isActive, !newsWaits { studio.showNewsIfDue() }
+  }
+  private func showNews(_ releases: [Release], news: Bool) {
+    newsWindow?.close()
+    let next = WhatsNewWindow(studio: studio, releases: releases, news: news)
+    next.center()
+    newsWindow = next
+    // Somebody asked for it from the menu bar, so it comes forward.
+    if !news { NSApp.activate(ignoringOtherApps: true) }
+    next.makeKeyAndOrderFront(nil)
+  }
+  @objc func whatsNew() { studio.showWhatsNew() }
   @objc func bringBack() { studio.bringBack() }
   /// While filming this item reads Finish Video.
   @objc func recordScreen() { studio.record() }
