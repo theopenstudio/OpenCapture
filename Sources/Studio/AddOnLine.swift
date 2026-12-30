@@ -105,6 +105,20 @@ enum AddOnPeer {
     send(line, session)
     return current === session ? .sent : .unreachable
   }
+  /// What is heard of a sentence that is still being said. Longer than a line may be, it keeps the
+  /// last part, from the start of a word.
+  static func hearing(_ words: String) -> String {
+    var words = Substring(plain(words))
+    var over = "hearing ".utf8.count + words.utf8.count - longest
+    if over > 0 {
+      while over > 0, let first = words.first {
+        over -= first.utf8.count
+        words.removeFirst()
+      }
+      if let space = words.firstIndex(of: " ") { words = words[words.index(after: space)...] }
+    }
+    return words.isEmpty ? "hearing" : "hearing " + words
+  }
   /// Says goodbye and takes the line down. Never waits.
   func stop() {
     stopped = true
@@ -243,10 +257,14 @@ enum AddOnPeer {
     guard session.fd >= 0 else {
       // The last of on and off, and of listening and quiet, is what holds.
       let opposites = [["on", "off"], ["listening", "quiet"]].first { $0.contains(line) } ?? [line]
-      session.queued.removeAll(where: opposites.contains)
+      // Of what is being heard, only the newest.
+      let heard = { (other: String) in other.hasPrefix("hearing") || other == "heard nothing" }
+      session.queued.removeAll { heard(line) ? heard($0) : opposites.contains($0) }
       session.queued.append(line)
       return
     }
+    // Words so far are replaced by the next ones, so one that reads slowly misses some.
+    if line.hasPrefix("hearing "), !session.unsent.isEmpty { return }
     // One that no longer reads gets no more.
     guard session.unsent.count < 65_536 else { return }
     session.unsent += Array((line + "\n").utf8)

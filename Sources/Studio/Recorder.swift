@@ -82,6 +82,9 @@ final class Recorder {
   var keepsTail = 0.0
   private var tail = [AVAudioPCMBuffer]()
   private var energy: Float = 0, gathered = 0
+  /// The sound of the current file, kept beside it only while `keepsTail` is set, so that it can be
+  /// read while it is being written. `dropped` frames of its start are no longer held.
+  private var sound = [AVAudioPCMBuffer](), dropped = 0
 
   var fixtureInput: URL?
   /// Bluetooth needs a moment to switch modes. Anything longer is stuck.
@@ -127,6 +130,7 @@ final class Recorder {
       level = 0
       loudest = 0
       tail = []
+      (sound, dropped) = ([], 0)
       energy = 0
       gathered = 0
       heardUntil = 0
@@ -476,6 +480,7 @@ final class Recorder {
         frames += AVAudioFramePosition(output.frameLength)
         if keepsTail > 0, output.frameLength > 0, let copy = output.copy() as? AVAudioPCMBuffer {
           tail.append(copy)
+          sound.append(copy)
           var held = tail.reduce(0) { $0 + Int($1.frameLength) }
           while held - Int(tail[0].frameLength) >= Int(keepsTail * sampleRate) {
             held -= Int(tail.removeFirst().frameLength)
@@ -521,7 +526,44 @@ final class Recorder {
         interleaved: old.processingFormat.isInterleaved)
       for buffer in tail { try next.write(from: buffer) }
       writer = next
+      (sound, dropped) = (tail, 0)
     }
+  }
+  /// The sound of the current file from `seconds` into it, in one piece. What came before is let
+  /// go. Nil when there is none.
+  func heard(from seconds: Double) -> AVAudioPCMBuffer? {
+    let held: ([AVAudioPCMBuffer], Int) = lock.withLock {
+      var skip = max(0, Int(seconds * sampleRate) - dropped)
+      while let first = sound.first, skip >= Int(first.frameLength) {
+        skip -= Int(first.frameLength)
+        dropped += Int(first.frameLength)
+        sound.removeFirst()
+      }
+      return (sound, skip)
+    }
+    // Joined outside the lock, so the audio thread never waits. The pieces are never changed.
+    let pieces = held.0
+    var skip = held.1
+    guard let format = pieces.first?.format else { return nil }
+    let total = pieces.reduce(0) { $0 + Int($1.frameLength) } - skip
+    guard total > 0,
+      let whole = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(total))
+    else { return nil }
+    whole.frameLength = AVAudioFrameCount(total)
+    let width = Int(format.streamDescription.pointee.mBytesPerFrame)
+    let target = UnsafeMutableAudioBufferListPointer(whole.mutableAudioBufferList)
+    var at = 0
+    for piece in pieces {
+      let source = UnsafeMutableAudioBufferListPointer(piece.mutableAudioBufferList)
+      let count = Int(piece.frameLength) - skip
+      for (to, from) in zip(target, source) {
+        guard let to = to.mData, let from = from.mData else { return nil }
+        memcpy(to + at * width, from + skip * width, count * width)
+      }
+      at += count
+      skip = 0
+    }
+    return whole
   }
   /// Writes what has arrived, before something changes what happens to it.
   private func flush() { lock.withLock { flowing }?.flush() }
@@ -554,6 +596,7 @@ final class Recorder {
       current = 0
       writer = nil
       converter = nil
+      (sound, dropped) = ([], 0)
       paused = true
     }
   }

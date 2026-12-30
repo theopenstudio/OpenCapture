@@ -1,3 +1,4 @@
+import AVFoundation
 import DictationCore
 import Foundation
 import Testing
@@ -15,11 +16,28 @@ private final class FakeEar: Ear {
   }
   func choose(_ id: String?) {}
   func start(_ path: URL, opened: @escaping (Error?) -> Void) {
-    (elapsed, running) = (0, true)
+    (elapsed, running, filed) = (0, true, 0)
     try? write(path)
   }
   func stop() { running = false }
-  func roll(to path: URL) throws { try write(path) }
+  func roll(to path: URL) throws {
+    filed = elapsed - min(keepsTail, elapsed - filed)
+    try write(path)
+  }
+  private var filed = 0.0
+  /// How much sound was asked for, each time.
+  private(set) var asked = [Double]()
+  /// Silence of the length that was asked for: the words are made up by the test.
+  func heard(from seconds: Double) -> AVAudioPCMBuffer? {
+    let length = elapsed - filed - seconds
+    guard length > 0,
+      let format = AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1),
+      let sound = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(length * 16000))
+    else { return nil }
+    asked.append(length)
+    sound.frameLength = sound.frameCapacity
+    return sound
+  }
   func takeLevel() -> Double? {
     defer { level = nil }
     return level
@@ -53,6 +71,8 @@ private final class FakeEar: Ear {
     try await a.until { a.addOns.states[a.helper.id] == .ready }
   }
   var jobs: [String] { a.heard.filter { $0.hasPrefix("job ") } }
+  /// Everything it was told about what was said, in order.
+  var told: [String] { a.heard.filter { $0.hasPrefix("hear") || $0.hasPrefix("job ") } }
   func end() async {
     a.end()
     await b.end()
@@ -272,6 +292,169 @@ private final class FakeEar: Ear {
     await t.end()
   }
 
+  @Test func theWordsGoOutWhileTheyAreSaid() async throws {
+    let t = try await JobBench(), s = t.s
+    var words = "tidy the", parts = 0
+    s.hearPart = { _ in
+      parts += 1
+      return (words, [])
+    }
+    try await t.on()
+    t.play(1)
+    t.speak(1)
+    try await t.a.until { t.told == ["hearing", "hearing tidy the"] }
+    // The same words are not sent again.
+    let before = parts
+    try await Task.sleep(nanoseconds: 400_000_000)
+    t.speak(0.2)
+    try await t.a.until { parts > before }
+    words = "tidy the desktop"
+    try await Task.sleep(nanoseconds: 400_000_000)
+    t.speak(0.2)
+    try await t.a.until { t.told.last == "hearing tidy the desktop" }
+    t.b.answers = [.success("tidy the desktop now")]
+    t.play(1)
+    try await t.a.until { t.jobs.count == 1 }
+    #expect(
+      t.told == ["hearing", "hearing tidy the", "hearing tidy the desktop", "job tidy the desktop now"])
+    await t.end()
+  }
+
+  @Test func noWordsSoFarFollowTheirJobAndASlowOneDoesNotHoldItUp() async throws {
+    let t = try await JobBench(), s = t.s
+    var release: CheckedContinuation<Void, Never>?, parts = 0
+    s.hearPart = { _ in
+      parts += 1
+      await withCheckedContinuation { release = $0 }
+      return ("too late", [])
+    }
+    try await t.on()
+    t.play(1)
+    t.speak()
+    try await t.a.until { release != nil }
+    // Only one at a time.
+    t.speak()
+    t.b.answers = [.success("In time.")]
+    t.play(1)
+    try await t.a.until { t.jobs == ["job In time."] }
+    release?.resume()
+    try await Task.sleep(nanoseconds: 200_000_000)
+    #expect(parts == 1, "\(parts)")
+    #expect(t.told == ["hearing", "job In time."], "\(t.told)")
+    await t.end()
+  }
+
+  @Test func noWordsSoFarWhileAFinishedTakeWaits() async throws {
+    let t = try await JobBench(), s = t.s
+    var parts = 0
+    s.hearPart = { _ in
+      parts += 1
+      return ("two", [])
+    }
+    try await t.on()
+    t.play(1)
+    t.speak(0.4)
+    try await t.a.until { parts == 1 }
+    t.play(1)
+    // The first is still with the engine, and the second begins.
+    try await Task.sleep(nanoseconds: 400_000_000)
+    t.speak()
+    #expect(parts == 1)
+    t.b.answers = [.success("One.")]
+    try await t.a.until { t.told.count >= 5 }
+    #expect(t.told == ["hearing", "hearing two", "hearing", "job One.", "hearing"])
+    t.speak(0.2)
+    try await t.a.until { t.told.last == "hearing two" }
+    await t.end()
+  }
+
+  @Test func theJobHasTheWordsAsSaidAndHistoryTheRewrite() async throws {
+    let t = try await JobBench(), s = t.s
+    s.library.preferences.mode = .polished
+    s.library.terms = [Term("cube", "Kube")]
+    s.hearPart = { _ in ("um the cube", []) }
+    try await t.on()
+    t.play(1)
+    t.speak()
+    try await t.a.until { t.told.last == "hearing um the Kube" }
+    t.b.answers = [.success("um delete the cube")]
+    t.play(1)
+    try await t.a.until { t.jobs == ["job um delete the Kube"] }
+    // Cleaned, as a take is. Without a model, by the rules alone.
+    try await t.b.until { s.library.entries.first?.model.contains(" · ") == true }
+    #expect(s.library.entries.map(\.raw) == ["um delete the cube"])
+    #expect(s.library.entries.map(\.clean) == ["Delete the Kube"])
+    await t.end()
+  }
+
+  @Test func aLongSentenceIsNotHeardFromItsStartEveryTime() async throws {
+    let t = try await JobBench(), s = t.s
+    var long = false
+    s.hearPart = { sound in
+      if Double(sound.frameLength) / sound.format.sampleRate > Studio.partLongest {
+        long = true
+        return (
+          "one two three", [.init("one", 1, 2), .init("two", 8, 9), .init("three", 15, 16)])
+      }
+      return (long ? "three four" : "one", [])
+    }
+    try await t.on()
+    t.play(1)
+    t.speak(1)
+    try await t.a.until { t.told.last == "hearing one" }
+    try await Task.sleep(nanoseconds: 400_000_000)
+    t.speak(15)
+    try await Task.sleep(nanoseconds: 400_000_000)
+    t.speak(0.2)
+    try await t.a.until { t.told.last == "hearing one two three" }
+    try await Task.sleep(nanoseconds: 400_000_000)
+    t.speak(0.2)
+    try await t.a.until { t.told.last == "hearing one two three four" }
+    #expect(t.ear.asked.last! < t.ear.asked.max()! - 8)
+    await t.end()
+  }
+
+  @Test func whatCameToNothingIsSaidToBeNothing() async throws {
+    let t = try await JobBench(), s = t.s
+    s.hearPart = { _ in throw NoSpeech() }
+    try await t.on()
+    // A cough.
+    t.sentence()
+    t.b.answers = [.failure(NoSpeech())]
+    try await t.a.until { t.told == ["hearing", "heard nothing"] }
+    #expect(s.message.isEmpty || s.receipt.isEmpty)
+    // A hum.
+    t.play(3) { _ in -35 }
+    try await t.a.until { t.told.suffix(2) == ["hearing", "heard nothing"] }
+    #expect(t.told.count == 4)
+    // A dictation takes the microphone.
+    t.play(2)
+    t.speak()
+    s.act(.toggle)
+    try await t.a.until { t.a.heard.suffix(2) == ["heard nothing", "quiet"] }
+    #expect(t.jobs.isEmpty && s.receipt.isEmpty)
+    s.discard()
+    await t.end()
+  }
+
+  @Test func nothingIsHeardSoFarWithoutJobs() async throws {
+    let t = try await JobBench(), s = t.s
+    var parts = 0
+    s.hearPart = { _ in
+      parts += 1
+      return ("words", [])
+    }
+    t.speak()
+    #expect(parts == 0 && !t.ear.running)
+    s.act(.toggle)
+    t.speak()
+    try t.b.finish()
+    t.b.answers = [.success("Plain words.")]
+    try await t.b.until { t.b.box.text == "Plain words." && s.phase == .idle }
+    #expect(parts == 0 && t.told.isEmpty && t.ear.asked.isEmpty)
+    await t.end()
+  }
+
   /// The real recorder, on the test player: it goes on in a new file that begins with the end of
   /// the one before, and says how loud it was.
   @Test func theRecorderRollsIntoANewFileWithTheLastSecond() async throws {
@@ -281,13 +464,22 @@ private final class FakeEar: Ear {
     let recorder = Recorder()
     recorder.fixtureInput = DraftTests.speech
     recorder.keepsTail = 1
+    #expect(recorder.heard(from: 0) == nil)
     defer { recorder.stop() }
     let first = folder.appendingPathComponent("1.wav"), next = folder.appendingPathComponent("2.wav")
     recorder.start(first) { #expect($0 == nil) }
     for _ in 0..<800 where recorder.elapsed < 1.5 { try await Task.sleep(nanoseconds: 10_000_000) }
     let level = try #require(recorder.takeLevel())
     #expect(level < 0 && level > -100)
+    // The sound so far, while it is written.
+    let whole = try #require(recorder.heard(from: 0))
+    #expect(Double(whole.frameLength) / whole.format.sampleRate >= 1.4)
+    let late = try #require(recorder.heard(from: 1))
+    let part = Double(late.frameLength) / late.format.sampleRate
+    #expect(part >= 0.4 && Double(whole.frameLength) / whole.format.sampleRate - part >= 0.9)
     try recorder.roll(to: next)
+    let rolled = try #require(recorder.heard(from: 0))
+    #expect(Double(rolled.frameLength) / rolled.format.sampleRate < 1.3)
     recorder.stop()
     #expect(DraftSound.seconds(first) >= 1.4)
     #expect(DraftSound.seconds(next) >= 0.9 && DraftSound.seconds(next) < 1.3)

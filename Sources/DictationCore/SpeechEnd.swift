@@ -13,7 +13,7 @@ public struct SpeechEnd {
   /// A room is not taken to be quieter than `lowest`, nor, at the start, louder than `first`: the
   /// person may speak right away.
   static let lowest = -75.0, first = -50.0
-  static let onset = 0.25, dip = 0.15, ending = 1.2
+  static let onset = 0.25, dip = 0.15, ending = 0.8
   /// A level that stays within `steady` dB this long is a fan or a hum.
   static let steadyFor = 1.5, steady = 4.0
 
@@ -23,6 +23,9 @@ public struct SpeechEnd {
   private var recent = [(time: Double, level: Double)]()
 
   public init() {}
+
+  /// Seconds since something was last heard of the sentence that is being said.
+  public var quiet: Double { speaking ? last - loud : 0 }
 
   /// `level` is in dBFS, and `time` is in seconds of sound, counted up.
   public mutating func hear(_ level: Double, at time: Double) -> Event? {

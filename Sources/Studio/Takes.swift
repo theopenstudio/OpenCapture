@@ -23,6 +23,8 @@ import Foundation
   /// Where the caret was when Talk and send finished the take. Nil means no Return.
   var sendFrom: Destination?
   var place = Place.front, step = Step.working
+  /// The speech engine is done with it.
+  var recognized = false
   /// It belongs to the tour, so its words go into no other app.
   var practice = false
   /// Heard for an add-on while it takes jobs. Such words go into no app.
