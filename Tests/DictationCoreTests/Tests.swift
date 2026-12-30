@@ -357,6 +357,24 @@ struct DeliveryTests {
     }
     #expect(editor.pasted == ["Hi"] && delivery.lastReason == .editUnconfirmed)
   }
+  @Test func wordsTheEditorReformattedAreNotCopied() throws {
+    final class Reformatting: FieldAccess {
+      var state = FieldState("Say Hi there", NSRange(location: 12, length: 0))
+      func read() -> FieldState? { state }
+      func select(_ range: NSRange) -> Bool { false }
+      func replaceSelected(_ text: String) -> Bool {
+        state = FieldState("- Say Hi there\n- Hi\u{00a0}you", NSRange(location: 0, length: 0))
+        return true
+      }
+    }
+    let board = Board(), delivery = Delivery()
+    guard case .inserted(let undo) = delivery.send("Hi you", id: UUID(),
+      to: try #require(Destination(Reformatting())), clipboard: board, now: 0, countdown: 5) else {
+      Issue.record("Words that are in the field were pasted")
+      return
+    }
+    #expect(undo == nil && board.value == "previous" && delivery.lastReason == .confirmed)
+  }
   @Test func originalUnchangedFieldCanReceivePasteAfterFocusReturns() throws {
     let field = FakeField()
     let board = Board()

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.45.1
+
+- **Your clipboard stays yours.** What OpenCapture pastes no longer stays on the clipboard, also in Terminal and other apps that cannot confirm a paste, and for a snap that is pasted by itself. What you had copied is back about a second and a half later. Only what was not pasted anywhere is copied.
+- Clipboard history apps that follow the usual marks skip what is only there for a paste.
+
 ## 1.45.0
 
 - **A note is one click away.** A light bulb is now in the widget, between Screen and Settings, and at the bottom of the menu bar panel. A right-click on the menu bar icon lists **Give Feedback…** too.

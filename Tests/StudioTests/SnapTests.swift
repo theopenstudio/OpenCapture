@@ -376,6 +376,9 @@ func snapImage(_ width: Int = 60, _ height: Int = 40) -> CGImage {
       let b = SnapBench()
       defer { b.end() }
       b.s.library.preferences.snapPaste = choice
+      b.s.snapRead = {}
+      b.board.clearContents()
+      b.board.setString("mine", forType: .string)
       let target = FakeTarget(bundle, b.board)
       b.s.promptTarget = { target }
       let snap = try await b.snapPicture()
@@ -383,8 +386,26 @@ func snapImage(_ width: Int = 60, _ height: Int = 40) -> CGImage {
         try await b.until { b.s.receipt == "Pasted" }
       }
       #expect(target.got == (wants == nil ? [] : wants == "file" ? ["file " + snap.name] : [snap.url.path]))
-      #expect(b.board.string(forType: .fileURL) == snap.url.absoluteString)
+      // Only one that was not pasted stays on the clipboard.
+      if wants == nil {
+        #expect(b.board.string(forType: .fileURL) == snap.url.absoluteString)
+      } else {
+        try await b.until { b.board.string(forType: .string) == "mine" }
+        #expect(b.board.string(forType: .fileURL) == nil)
+      }
     }
+  }
+  @Test func aSnapWithNowhereToGoStaysOnTheClipboard() async throws {
+    let b = SnapBench()
+    defer { b.end() }
+    b.s.library.preferences.snapPaste = .snap
+    b.s.snapRead = {}
+    b.board.clearContents()
+    b.board.setString("mine", forType: .string)
+    b.s.promptTarget = { nil }
+    let snap = try await b.snapPicture()
+    try await Task.sleep(nanoseconds: 600_000_000)
+    #expect(b.board.string(forType: .fileURL) == snap.url.absoluteString && b.s.receipt != "Pasted")
   }
   @Test func wordsTurnASnapIntoAPrompt() async throws {
     let b = SnapBench()

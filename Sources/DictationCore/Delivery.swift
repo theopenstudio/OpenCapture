@@ -111,6 +111,16 @@ public final class Delivery {
   public private(set) var lastReason: DeliveryReason = .missingField
   private var lastID: UUID?
   public init() {}
+  /// More often in the field than before, whatever the editor did to the spaces.
+  private static func shows(_ text: String, in field: FieldState?, since before: FieldState) -> Bool {
+    func compact(_ string: String) -> String {
+      string.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+    let words = compact(text)
+    guard !words.isEmpty, let field else { return false }
+    func count(_ value: String) -> Int { compact(value).components(separatedBy: words).count }
+    return count(field.value) > count(before.value)
+  }
   public func send(
     _ text: String, id: UUID, to destination: Destination?, clipboard: ClipboardSink,
     now: TimeInterval, countdown: Int
@@ -167,6 +177,10 @@ public final class Delivery {
             lastReason = .editUnconfirmed
             return fallback()
           }
+        } else if Self.shows(text, in: d.target.read(), since: before) {
+          // The editor changed the text around the words, but they are there.
+          lastReason = .confirmed
+          return .inserted(nil)
         } else {
           lastReason = .editUnconfirmed
           return fallback()
