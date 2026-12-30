@@ -2,7 +2,9 @@
 
 <img src="Resources/Brand/logo.png" width="100" alt="OpenCapture logo">
 
-**Say it, circle it, snap it or film it. Then use it anywhere. For Apple Silicon Macs, open source, and all of it on your Mac.**
+**OpenCapture is the open source capture tool that helps you capture your ideas and thoughts as they come (and actions, coming soon).**
+
+Start by transcribing the way you always do: hold the shortcut, talk, and the pill turns your words into text. If you want more, add your face, screenshots, or a recording of your screen and where you're pointing. Shortcuts turn each one on and off, so it all happens at the speed of your thoughts. You get the raw transcript, the screenshots and the video, each one on its own and transcribed, ready to paste into the app of your choice or send to your agent to get it done. For Apple Silicon Macs, and all of it on your Mac.
 
 **Free and open source for anybody ([MIT](LICENSE)). [opencapture.io](https://opencapture.io)**
 
@@ -483,7 +485,7 @@ CPU is measured like Activity Monitor: 100% is one full core. On Macs with less 
 
 ## Feedback, storage and deletion
 
-Click the light bulb to leave an idea or a problem: in the widget (rest the pointer on it), or at the bottom of the menu bar panel. It is also in the widget's Settings box, and as **Give Feedback…** when you right-click the widget or the menu bar icon. Type it, or choose **Speak** and say it. Return saves and Escape closes. If you close it or start something else, the words are kept until OpenCapture quits.
+Click the light bulb to leave an idea or a problem: in the widget (rest the pointer on it), or at the bottom of the menu bar panel. It is also in the widget's Settings box, and as **Give Feedback…** when you right-click the widget or the menu bar icon. Type it, or choose **Speak** and talk. Return saves and Escape closes. If you close it or start something else, the words are kept until OpenCapture quits.
 
 It also opens while something is being recorded, turned into words or pasted. Then the box has its own place just above the recording bar, without **Speak**. The app in front stays in front, and the recording goes on. What you type there, Return and Escape included, does nothing to the recording, and ⇧ for a capital does not highlight. Your shortcuts with ⌃ or ⌘ still work. When the words are ready, the box lets go of the keyboard so they reach your app, and it stays until you save or close it. It is never in your pictures or videos.
 

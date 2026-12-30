@@ -55,7 +55,7 @@ struct NoteView: View {
               ModeIcon(mode: .speech, size: 15)
               Text("Speak")
             }.foregroundStyle(.white.opacity(0.88)).contentShape(Rectangle())
-          }.tip("Say it instead of typing")
+          }.tip("Talk instead of typing")
         }
         Spacer()
         Text("↩ save · esc close").font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.5))

@@ -735,7 +735,7 @@ enum FeatureCatalog {
     Feature(
       slug: "feedback", topic: .app, title: "Leave an idea or a problem",
       summary:
-        "Rest the pointer on the widget and click the light bulb, **Feedback**. Type a note, or click **Speak** and say it. Press Return to save.",
+        "Rest the pointer on the widget and click the light bulb, **Feedback**. Type a note, or click **Speak** and talk. Press Return to save.",
       highlights: [
         "The light bulb is also in the menu bar panel, and **Give Feedback…** is in the list a right-click on the menu bar icon or the widget opens.",
         "It works while you record too. The box sits above the recording bar, without **Speak**, and what you type does nothing to the recording.",
