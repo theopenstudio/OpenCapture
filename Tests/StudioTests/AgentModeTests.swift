@@ -285,6 +285,30 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
     #expect(!done && target.types == [[text], [png]])
     #expect(board.string(forType: .string) == "mine")
   }
+  @Test func historyPastesPicturesWithoutReplacingWaitingPrompts() async throws {
+    let root = temporaryFolder(), board = board()
+    defer { try? FileManager.default.removeItem(at: root); board.releaseGlobally() }
+    let s = studio(root)
+    s.promptBoard = board
+    let folder = try s.shelfFolder.make()
+    let old = Shelf(text: "Move this [image 1] beside this [image 2]",
+                    shots: try [shot(1, in: folder), shot(2, in: folder)])
+    let copy = MenuTests.Board()
+    s.clipboard = copy
+    #expect(s.copyPrompt(old))
+    #expect(copy.text == old.text + "\n\n[image 1] " + old.shots[0].url.path
+      + "\n[image 2] " + old.shots[1].url.path)
+    let waiting = Shelf(text: "Still editing"), previous = Shelf(text: "Previous")
+    s.shelf = waiting
+    s.pastedShelf = previous
+    let target = Reader("com.t3tools.t3code", board)
+    s.promptTarget = { target }
+    s.pasteShelf(history: old)
+    try await settle(s)
+    #expect(target.typed.first == old.text)
+    #expect(target.types == [[text], [file, png], [file, png]])
+    #expect(s.shelf?.id == waiting.id && s.pastedShelf?.id == previous.id)
+  }
   @Test func linksChosenInSettingsSendNoPicture() async throws {
     let root = temporaryFolder(), board = board()
     defer { try? FileManager.default.removeItem(at: root); board.releaseGlobally() }
