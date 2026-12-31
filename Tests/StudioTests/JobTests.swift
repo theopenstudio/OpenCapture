@@ -80,6 +80,39 @@ private final class FakeEar: Ear {
 }
 
 @Suite(.serialized) @MainActor struct JobTests {
+  @Test func learnModifierCommandLockThenFinishOrCancel() async throws {
+    let t = try await JobBench(command: true), s = t.s
+    s.hearPart = { _ in ("Local", []) }
+    s.keysReady = true
+    s.keys.bindings[.toggle] = BindingKey(3)
+    s.keys.bindings[.lock] = BindingKey(3, 49)
+    s.learnJob()
+    let learn = try #require(s.keys.learn)
+    s.keys.endLearn()
+    learn(BindingKey(13))
+    #expect(s.keys.jobKey == BindingKey(13))
+    for cancel in [false, true] {
+      _ = s.keys.route(.flags(13))
+      #expect(s.keys.route(.down(49, 13, false)))
+      _ = s.keys.route(.up(49))
+      _ = s.keys.route(.flags(0))
+      try await t.a.until { t.ear.running && s.ear.heldTurn == nil }
+      t.speak(0.6)
+      if cancel {
+        #expect(s.keys.route(.down(53, 0, false)))
+        _ = s.keys.route(.up(53))
+      } else {
+        t.b.answers = [.success("Open Notes.")]
+        _ = s.keys.route(.flags(13))
+        _ = s.keys.route(.flags(0))
+        try await t.a.until { t.a.heard == ["command Open Notes."] }
+      }
+      try await t.a.until { !t.ear.running && s.jobsOn == nil }
+    }
+    #expect(t.a.heard == ["command Open Notes."])
+    await t.end()
+  }
+
   @Test func commandWaitsAcrossPausesAndSendsOnlyOnceOnRelease() async throws {
     let t = try await JobBench(command: true), s = t.s
     s.hearPart = { _ in ("Local only", []) }

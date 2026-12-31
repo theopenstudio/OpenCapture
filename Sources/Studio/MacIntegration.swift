@@ -378,7 +378,13 @@ final class Keys {
       ?? false
   }
   /// Turns jobs on and off. Nil without an add-on that takes them, so other apps keep the keys.
-  var jobKey: BindingKey?
+  var jobKey: BindingKey? { didSet { if jobKey != oldValue { resetJobHold() } } }
+  var onJobLock: () -> Void = {}
+  var onJobFinish: () -> Void = {}
+  var onJobCancel: () -> Void = {}
+  private var jobHold = HoldShortcut()
+  private var jobPending: DispatchWorkItem?
+  private var jobLockKey: Int?
   var onJob: () -> Void = {}
   var recordingCommand: () -> Bool = { false }
   var onJobRelease: () -> Void = {}
@@ -430,6 +436,7 @@ final class Keys {
         keys.hold = HoldShortcut()
         keys.pending?.cancel()
         keys.resetAgent()
+        keys.resetJobHold()
         keys.resetHighlight()
         keys.snapHeld = nil
         keys.checkSendHold()
@@ -664,8 +671,67 @@ final class Keys {
     }
     return consumed
   }
+  private func resetJobHold() {
+    jobPending?.cancel()
+    jobPending = nil
+    if jobHold.isHeld || jobDown != nil { DispatchQueue.main.async { [weak self] in self?.onJobCancel() } }
+    jobHold = HoldShortcut()
+    jobLockKey = nil
+    jobDown = nil
+  }
+  /// Like the dictation hold, wait briefly for the rest of a longer shortcut.
+  /// A locked command finishes only on a clean tap, never on a modifier prefix.
+  private func routeJobHold(_ input: KeyEvent, chord: BindingKey) -> Bool {
+    let held = jobHold.isHeld, active = recordingCommand()
+    let lock = held || jobPending != nil ? JobShortcut.lock(for: chord) : BindingKey(0)
+    let (effect, consumed) = jobHold.handle(
+      input, phase: active ? .recording : phase(), locked: active,
+      start: chord, lock: lock, cancel: bindings[.cancel] ?? .escape)
+    if let effect {
+      jobPending?.cancel()
+      jobPending = nil
+      switch effect {
+      case .arm:
+        let work = DispatchWorkItem { [weak self] in
+          guard let self, self.jobHold.fire() == .start else { return }
+          self.jobPending = nil
+          self.onJob()
+        }
+        jobPending = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: work)
+      case .lock: DispatchQueue.main.async { self.onJobLock() }
+      case .finish: DispatchQueue.main.async { if held { self.onJobRelease() } else { self.onJobFinish() } }
+      case .cancel: DispatchQueue.main.async { self.onAction(.cancel) }
+      case .disarm, .start: break
+      }
+    } else if held, case .down(_, _, false) = input {
+      // A slow longer shortcut also belongs to the other app. Do not submit its prefix.
+      jobHold.spend()
+      DispatchQueue.main.async { self.onJobCancel() }
+    }
+    return consumed
+  }
   private func routeSnap(_ input: KeyEvent, at time: Double) -> Bool {
+    if let chord = jobKey, chord.key == nil, learn == nil, routeJobHold(input, chord: chord) {
+      passBy(input)
+      return true
+    }
+    if let lock = jobLockKey {
+      switch input {
+      case .up(let key) where key == lock: jobLockKey = nil; return true
+      case .down(let key, _, true) where key == lock: return true
+      default: break
+      }
+    }
     if let chord = jobDown {
+      if case .down(let key, let mods, false) = input, recordingCommand(),
+        BindingKey(mods, key) == JobShortcut.lock(for: chord)
+      {
+        jobLockKey = key
+        jobDown = nil
+        DispatchQueue.main.async { self.onJobLock() }
+        return true
+      }
       if case .down(53, _, _) = input, recordingCommand() {
         jobDown = nil
         snapHeld = 53
@@ -961,6 +1027,7 @@ final class Keys {
     router = ShortcutRouter()
     hold = HoldShortcut()
     resetAgent()
+    resetJobHold()
     resetHighlight()
     releaseHeldTake()
   }
@@ -972,6 +1039,7 @@ final class Keys {
     hold = HoldShortcut()
     router = ShortcutRouter()
     resetAgent()
+    resetJobHold()
     resetHighlight()
   }
 }

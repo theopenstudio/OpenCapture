@@ -198,7 +198,9 @@ enum FeatureCatalog {
         "Record with {dictate} or {record}. While you do, hold {highlight} and draw a circle around something with the pointer. No clicking. Let go of {highlight} and the line is gone.",
       highlights: [
         "The circle beside the widget does it without holding a key. At rest, one click starts hands-free **Speech** with highlighting on, and a small line over the pill says to draw a circle until you do. During a recording it switches highlighting on or off. It is off again when the recording ends.",
-        "In **Command Mode**, hold ⌃⇧Space to see your words as you speak. They appear in the widget or in a compatible add-on. Release to run one command, even if you pause between steps. Or click the circle once to speak and again to run. Esc cancels. It stops after one minute.",
+        "In **Command Mode**, hold ⌃⇧Space to speak. For hands-free use, tap Return while holding it. If you assign a shortcut like ⌃⇧⌘ in **Settings → Shortcuts**, tap Space while holding it instead. Tap the shortcut again to finish. You can also click the circle to start and finish.",
+        "A streaming add-on can act while you speak. Other Command Mode add-ons wait until you finish. Esc stops pending work. It cannot undo completed actions. Listening stops after one minute.",
+        "When you finish a recording in T3 Code, automatic paste sends your words first and your pictures and videos together in one batch.",
         "With a continuous jobs add-on, a click on the circle at rest, or ⌃⇧Space, turns taking jobs on: it listens until you turn it off, tells the add-on your words while you say them, and hands each sentence over when you pause. Holding {highlight} still highlights.",
         "A green line follows the pointer, so you see what you draw. Come back near the start and the circle closes by itself. Circles, ovals and boxes count, however sloppy. A zigzag, an arrow or a wedge does not.",
         "Circle the same thing again and it stays one picture, with its number at both places in your words. If the screen there has changed, or you circle something small inside a large circle, that is a new picture.",

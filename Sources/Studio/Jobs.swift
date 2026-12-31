@@ -76,10 +76,14 @@ extension Studio {
 
   /// The add-on that takes jobs. There is none during the tour.
   var helper: AddOn? { tourShowing ? nil : addOns?.helper }
+  private var selectedJobKeys: BindingKey? {
+    let chosen = library.preferences.jobBinding
+    return chosen?.key != nil || addOns?.helper?.commandMode == true ? chosen : nil
+  }
   var jobShortcut: BindingKey? {
     guard addOns?.helper != nil else { return nil }
     return JobShortcut.resolve(
-      chosen: library.preferences.jobBinding, bindings: keys.bindings, agent: agentShortcut,
+      chosen: selectedJobKeys, bindings: keys.bindings, agent: agentShortcut,
       taken: Array(pressShortcuts.values) + [sendShortcut].compactMap { $0 })
   }
   /// The keys the person picked, while they are in use. Others may not take them.
@@ -92,7 +96,9 @@ extension Studio {
   private var jobState: AddOnState? { jobsOn.flatMap { addOns?.states[$0.id] } }
   /// Escape is the add-on's own while it works on something.
   var escapeStopsJobs: Bool {
-    jobsOn != nil && snapState == .off && (jobsOn?.commandMode == true || jobState == .ready)
+    guard snapState == .off else { return false }
+    if let helper, helper.commandStream, addOns?.streaming(helper) == true { return true }
+    return jobsOn != nil && (jobsOn?.commandMode == true || jobState == .ready)
   }
 
   func toggleJobs(heldKey: Bool = false) {
@@ -100,6 +106,12 @@ extension Studio {
     if jobsOn != nil { return stopJobs() }
     startJobs()
     if heldKey, jobsOn?.commandMode == true { ear.heldTurn = ear.turn }
+  }
+  func lockCommand() {
+    if jobsOn == nil, helper?.commandMode == true { startJobs() }
+    guard jobsOn?.commandMode == true else { return }
+    ear.heldTurn = nil
+    note("Hands-free · tap the shortcut to finish")
   }
   func releaseCommand() {
     guard ear.heldTurn == ear.turn else { return }
@@ -111,7 +123,7 @@ extension Studio {
     ear.part?.cancel()
     ear.part = nil
     commandWords = ""
-    if helper.commandPreview { addOns?.tell("preview-end", helper) }
+    if helper.commandPreview && !helper.commandStream { addOns?.tell("preview-end", helper) }
   }
   private func finishCommand() {
     guard let helper = jobsOn, helper.commandMode, let path = ear.path else { return }
@@ -122,6 +134,7 @@ extension Studio {
     jobsOn = nil
     onHUD(true)
     guard seconds > 0 else {
+      if helper.commandStream { addOns?.cancelStream(helper, turn: ear.turn) }
       try? Files.fm.removeItem(at: path)
       return
     }
@@ -149,7 +162,7 @@ extension Studio {
       ear.settled = ""
       ear.from = 0
       ear.nextPart = 0
-      addOns?.beginPreview(helper)
+      addOns?.beginCommand(helper, turn: ear.turn)
       // A missed key-up or second click must never leave a microphone open.
       let turn = ear.turn
       Task { [weak self] in
@@ -161,7 +174,15 @@ extension Studio {
     followEar()
     onHUD(true)
   }
-  func stopJobs(saying: String? = nil) {
+  /// A released stream can still be awaiting its final transcript. Esc also cancels that work.
+  private func cancelStreams(stopAll: Bool = false) {
+    guard let helper = jobsOn ?? addOns?.helper, helper.commandStream else { return }
+    ear.lastCancelled = ear.turn
+    addOns?.cancelStream(helper)
+    if stopAll { addOns?.tell("stop", helper) }
+  }
+  func stopJobs(saying: String? = nil, stopAll: Bool = false) {
+    cancelStreams(stopAll: stopAll)
     guard let helper = jobsOn else { return }
     endPreview(helper)
     putAwayEar(said: ear.speech.speaking ? Self.keptInHistory : nil)
@@ -173,7 +194,8 @@ extension Studio {
   /// Nobody is at the Mac, so nothing listens.
   func leftTheMac() {
     ear.lastCancelled = ear.turn
-    if let helper = jobsOn { stopJobs(saying: "\(helper.name) is off") }
+    if let helper = jobsOn { stopJobs(saying: "\(helper.name) is off", stopAll: true) }
+    else { cancelStreams(stopAll: true) }
   }
   func watchForAway() {
     let workspace = NSWorkspace.shared.notificationCenter
@@ -240,6 +262,7 @@ extension Studio {
   }
   /// OpenCapture quits. A sentence that was not finished waits in Drafts.
   func dropEar() {
+    cancelStreams()
     if let helper = jobsOn { endPreview(helper) }
     let speaking = ear.speech.speaking
     ear.sentence += 1
@@ -260,7 +283,7 @@ extension Studio {
   func hearJobs() {
     guard let helper = jobsOn, ear.path != nil, let level = ear.mic.takeLevel() else { return }
     if helper.commandMode {
-      // One file across every pause. Only the explicit release can submit it.
+      // One file across every pause. Streaming add-ons receive cumulative updates.
       if ear.mic.elapsed >= 0.25 { hearSoFar() }
       return
     }
@@ -329,6 +352,10 @@ extension Studio {
       ear.said = words
       if helper.commandMode {
         commandWords = AddOnLine.plain(words)
+        if helper.commandStream {
+          addOns?.partial(words, helper, turn: ear.turn)
+          return
+        }
         if !helper.commandPreview { return }
       }
       addOns?.tell(AddOnLine.hearing(words, preview: helper.commandMode), helper)
@@ -342,6 +369,9 @@ extension Studio {
   }
   /// No job will come of a take that the add-on was told about.
   func unheard(_ listened: Listened) {
+    if listened.helper.commandStream, let turn = listened.turn {
+      addOns?.cancelStream(listened.helper, turn: turn)
+    }
     guard listened.hearing else { return }
     addOns?.tell("heard nothing", listened.helper)
     stillHearing(listened.helper)
@@ -444,7 +474,7 @@ extension Studio {
         return note(Self.keptInHistory, "clock")
       }
       let helper = listened.helper
-      let result = await addOns?.job(words, helper) ?? .unreachable
+      let result = await addOns?.job(words, helper, turn: turn) ?? .unreachable
       log(
         .delivery, session: take, seconds: uptime - recognized, model: model,
         outcome: result == .sent ? "job" : result == .tooLong ? "jobTooLong" : "jobUnreachable")
@@ -470,12 +500,17 @@ extension Studio {
       guard let self else { return }
       self.jobLearning = false
       guard chord != .escape else { return }
-      guard chord.key != nil else {
+      guard chord.key != nil || self.helper?.commandMode == true else {
         self.message = "Add a letter or number to the modifiers."
         return
       }
-      guard !self.pressShortcuts.values.contains(chord), chord != self.sendShortcut,
-        SnapShortcut.isFree(chord, self.keys.bindings, agent: self.agentShortcut)
+      guard chord.key != nil || chord.mods.nonzeroBitCount >= 2 else {
+        self.message = "Hold at least two modifiers or add a letter or number."
+        return
+      }
+      guard JobShortcut.resolve(
+        chosen: chord, bindings: self.keys.bindings, agent: self.agentShortcut,
+        taken: Array(self.pressShortcuts.values) + [self.sendShortcut].compactMap { $0 }) == chord
       else {
         self.message =
           chord.mods == 0

@@ -47,6 +47,8 @@ enum AddOnPeer {
     var app: URL?, opened = false
     /// What it gets as soon as it is there.
     var queued = [String]()
+    /// A released command may still be transcribing when the next begins.
+    var streams = Set<Int>()
     var unsent = [UInt8](), waits = false
     var heard = [UInt8](), overlong = false
   }
@@ -93,6 +95,47 @@ enum AddOnPeer {
     guard let session = session() else { return }
     send("preview", session)
     Task { _ = await connected(by: deadline()) }
+  }
+  /// Streams belong to one connection. Never reconnect to replay a command after a failure.
+  var streaming: Bool { current?.streams.isEmpty == false }
+  func beginStream(_ turn: Int) {
+    guard turn > 0, let session = session(), session.streams.insert(turn).inserted else { return }
+    send("stream \(turn)", session)
+    Task { _ = await connected(by: deadline(), existing: session) }
+  }
+  func partial(_ words: String, turn: Int) {
+    guard let session = current, session.streams.contains(turn) else { return }
+    let words = Self.plain(words)
+    let line = "stream-part \(turn) \(words)"
+    // A tail alone could turn a negated request into a different command.
+    guard !words.isEmpty, line.utf8.count <= Self.longest else { return }
+    send(line, session)
+  }
+  func cancelStream(_ turn: Int? = nil) {
+    guard let session = current else { return }
+    for id in session.streams where turn == nil || turn == id {
+      session.streams.remove(id)
+      if session.fd < 0 {
+        session.queued.removeAll { $0 == "stream \(id)" || $0.hasPrefix("stream-part \(id) ") }
+      } else {
+        send("stream-cancel \(id)", session)
+      }
+    }
+  }
+  func finishStream(_ words: String, turn: Int) async -> JobResult {
+    guard let session = current, session.streams.contains(turn) else { return .unreachable }
+    let words = Self.plain(words)
+    let line = "stream-final \(turn) \(words)"
+    guard !words.isEmpty, line.utf8.count <= Self.longest else {
+      cancelStream(turn)
+      return words.isEmpty ? .unreachable : .tooLong
+    }
+    session.queued.removeAll { $0.hasPrefix("stream-part \(turn) ") }
+    guard await connected(by: deadline(), existing: session) != nil else { return .unreachable }
+    receive(session)
+    guard current === session, session.streams.remove(turn) != nil else { return .unreachable }
+    send(line, session)
+    return current === session ? .sent : .unreachable
   }
   /// Says something to the one that runs.
   func tell(_ line: String) {
@@ -168,8 +211,8 @@ enum AddOnPeer {
     Task { await start(session) }
     return session
   }
-  private func connected(by limit: Double) async -> Session? {
-    guard let session = session() else { return nil }
+  private func connected(by limit: Double, existing: Session? = nil) async -> Session? {
+    guard let session = existing ?? session() else { return nil }
     while current === session, session.fd < 0, Self.now < limit { await Self.pause() }
     guard current === session else { return nil }
     if session.fd >= 0 { return session }
@@ -262,6 +305,11 @@ enum AddOnPeer {
   }
   private func send(_ line: String, _ session: Session) {
     guard session.fd >= 0 else {
+      if line.hasPrefix("stream-part "), let turn = line.split(separator: " ").dropFirst().first {
+        session.queued.removeAll { $0.hasPrefix("stream-part \(turn) ") }
+        session.queued.append(line)
+        return
+      }
       if line == "preview" || line == "preview-end" || line.hasPrefix("preview ") {
         // A slow launch must not replay old words or close a newer preview.
         session.queued.removeAll { $0.hasPrefix("preview ") || (line == "preview" && $0.hasPrefix("preview")) }
@@ -277,9 +325,10 @@ enum AddOnPeer {
       return
     }
     // Words so far are replaced by the next ones, so one that reads slowly misses some.
-    if line.hasPrefix("hearing ") || line.hasPrefix("preview "), !session.unsent.isEmpty { return }
+    if line.hasPrefix("hearing ") || line.hasPrefix("preview ") || line.hasPrefix("stream-part "),
+      !session.unsent.isEmpty { return }
     // One that no longer reads gets no more.
-    guard session.unsent.count < 65_536 else { return }
+    guard session.unsent.count < 65_536 else { return drop(session) }
     session.unsent += Array((line + "\n").utf8)
     flush(session)
   }
@@ -350,7 +399,7 @@ enum AddOnPeer {
     let connected = session.fd >= 0
     session.fd = -1
     state = nil
-    if taking, !stopped {
+    if taking || !session.streams.isEmpty, !stopped {
       taking = false
       lost(connected)
     }

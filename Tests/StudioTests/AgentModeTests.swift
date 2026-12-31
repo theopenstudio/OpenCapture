@@ -211,6 +211,8 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
   private final class Reader: PromptTarget {
     let bundle: String?, board: NSPasteboard
     var types = [Set<String>](), typed = [String](), leaveAfter = Int.max
+    var fileLists = [[String]]()
+    var marked = [[Bool]]()
     init(_ bundle: String, _ board: NSPasteboard) {
       self.bundle = bundle
       self.board = board
@@ -218,8 +220,11 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
     func isCurrent() -> Bool { types.count < leaveAfter }
     func paste() {
       let own: [NSPasteboard.PasteboardType] = [.string, .fileURL, .png]
-      let item = board.pasteboardItems?.first
+      let items = board.pasteboardItems ?? []
+      let item = items.first
       types.append(Set(own.filter { item?.types.contains($0) == true }.map(\.rawValue)))
+      fileLists.append(items.compactMap { $0.string(forType: .fileURL) })
+      marked.append(items.map { item in ClipboardLoan.marks.allSatisfy(item.types.contains) })
       let box = NSTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 200))
       box.isRichText = false
       box.readSelection(from: board)
@@ -260,6 +265,38 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
     let terminal = try await pasted(into: "com.apple.Terminal", board, folder: root).0
     #expect(terminal.types == Array(repeating: [text], count: 5))
     #expect(board.string(forType: .string) == "mine")
+  }
+  @Test func automaticPasteSendsOrderedFileURLsTogetherToT3() async {
+    let board = board()
+    defer { board.releaseGlobally() }
+    board.clearContents()
+    board.setString("mine", forType: .string)
+    let image = URL(fileURLWithPath: "/a/1.png")
+    let video = URL(fileURLWithPath: "/a/2.mov")
+    let target = Reader("com.t3tools.t3code", board)
+    var pauses = [Double]()
+    let done = await PromptPaste.run(
+      [.text("Watch [image 2], then see [image 1]"), .picture(2), .picture(1)],
+      style: .pictures, files: [1: image, 2: video], target: target, board: board,
+      batchAttachments: true, wait: { pauses.append($0) })
+    #expect(done)
+    #expect(target.typed.first == "Watch [image 2], then see [image 1]")
+    #expect(target.types == [[text], [file]])
+    #expect(target.fileLists == [[], [video.absoluteString, image.absoluteString]])
+    #expect(target.marked == [[true], [true, true]])
+    #expect(pauses == [0.5, 1.0])
+    #expect(board.string(forType: .string) == "mine")
+  }
+  @Test func automaticPasteKeepsSeparatePastesForOtherPictureDestinations() async {
+    let board = board()
+    defer { board.releaseGlobally() }
+    let target = Reader("com.anthropic.claudefordesktop", board)
+    let image = URL(fileURLWithPath: "/a/1.png"), video = URL(fileURLWithPath: "/a/2.mov")
+    let done = await PromptPaste.run(
+      [.picture(1), .picture(2)], style: .pictures, files: [1: image, 2: video],
+      target: target, board: board, batchAttachments: true, wait: { _ in })
+    #expect(done)
+    #expect(target.fileLists == [[image.absoluteString], [video.absoluteString]])
   }
   @Test func aTextBoxInAnUnknownAppGetsNothingFromThePictures() async throws {
     let root = temporaryFolder(), board = board()

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.51.0
+
+- **Paste a whole capture into T3 Code.** Finish speaking and your words arrive first, followed by your screenshots and videos together.
+- **Hands-free commands.** Assign a shortcut like ⌃⇧⌘ and tap Space while holding it to lock. With the default ⌃⇧Space, tap Return instead. Tap the shortcut again to finish.
+- **Streaming commands.** Compatible add-ons can begin working while you speak. Esc stops pending work but cannot undo completed actions.
+- Batch delivery and the optional Command Mode streaming protocol (ARI-1441, ARI-1442). <!-- developers -->
+
 ## 1.50.0
 
 - **See your command as you speak.** Hold ⌃⇧Space and watch the words appear. Pause between steps, then release to run the whole command. Esc cancels.

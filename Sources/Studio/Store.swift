@@ -657,6 +657,15 @@ enum Page: String, CaseIterable {
     }
     keys.onJob = { [weak self] in self?.toggleJobs(heldKey: true) }
     keys.recordingCommand = { [weak self] in self?.jobsOn?.commandMode == true }
+    keys.onJobLock = { [weak self] in self?.lockCommand() }
+    keys.onJobFinish = { [weak self] in
+      guard self?.jobsOn?.commandMode == true else { return }
+      self?.toggleJobs()
+    }
+    keys.onJobCancel = { [weak self] in
+      guard self?.jobsOn?.commandMode == true else { return }
+      self?.stopJobs()
+    }
     keys.onJobRelease = { [weak self] in self?.releaseCommand() }
     keys.onSession = { [weak self] in self?.capture($0, video: $1) }
     updateAgentKey()
@@ -971,7 +980,7 @@ enum Page: String, CaseIterable {
     }
     if action == .cancel { afterWriting = nil }
     if action == .cancel, working, phase == .idle { return stopChange() }
-    if action == .cancel, phase == .idle, escapeStopsJobs { return stopJobs() }
+    if action == .cancel, phase == .idle, escapeStopsJobs { return stopJobs(stopAll: true) }
     if cancelling {
       switch action {
       case .cancel: saveDraft()
