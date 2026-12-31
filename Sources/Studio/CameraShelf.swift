@@ -628,10 +628,9 @@ struct ShelfDrop: View {
             }.buttonStyle(.plain).accessibilityLabel(saved.pinned ? "Unpin capture" : "Pin capture")
           }
         }
-        if selected.items.count > 1 {
-          horizontal(height: 86) {
-            HStack(spacing: 6) { ForEach(selected.items) { item($0, in: selected.items) } }
-          }
+        // Keep the controls in place as a recording goes from two attachments to one.
+        horizontal(height: 86) {
+          HStack(spacing: 6) { ForEach(selected.items) { item($0, in: snaps) } }
         }
       }
       if let snap = focus {
