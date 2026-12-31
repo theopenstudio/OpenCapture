@@ -48,24 +48,27 @@ with tempfile.TemporaryDirectory(dir=dest.parent,prefix=".opencapture-build-") a
     shutil.copy2(engine/"LICENSE",resources/"Licenses/llama.cpp.txt")
     # Install only libraries reachable from the inference executable. Preserve the
     # exact sonames referenced by Mach-O load commands; flatten release symlinks.
-    queue,seen = ["llama-server"],set()
+    upstream_server = "llama-server"
+    queue,seen = [upstream_server],set()
     while queue:
         name=queue.pop()
         if name in seen: continue
         seen.add(name)
-        shutil.copy2(engine/name,helper/name)
+        installed_name = "OpenCapture Dictation Cleanup" if name == upstream_server else name
+        shutil.copy2(engine/name,helper/installed_name)
         linked=subprocess.check_output(["otool","-L",str(engine/name)],text=True)
         for line in linked.splitlines()[1:]:
             dep=line.strip().split(" (")[0]
             if dep.startswith("@rpath/"): queue.append(dep.split("/")[-1])
-    run("clang","-O2","-arch","arm64","-mmacosx-version-min=15.0",base/"Scripts/worker.c","-o",helper/"opencapture-worker")
+    run("clang","-O2","-arch","arm64","-mmacosx-version-min=15.0",
+        base/"Scripts/worker.c","-o",helper/"OpenCapture Model Supervisor")
     for binary in helper.iterdir(): run(*sign,binary)
     iconset=pathlib.Path(staging)/"Icon.iconset"
     run("swift",base/"Scripts/icon.swift",iconset)
     run("iconutil","-c","icns",iconset,"-o",resources/"OpenCapture.icns")
     with (contents/"Info.plist").open("wb") as f:
         plistlib.dump(dict(CFBundleName="OpenCapture",CFBundleDisplayName="OpenCapture",CFBundleExecutable="OpenCapture",
-            CFBundleIdentifier="local.stilltype.studio",CFBundleShortVersionString="1.52.1",CFBundleVersion="84",
+            CFBundleIdentifier="local.stilltype.studio",CFBundleShortVersionString="1.52.2",CFBundleVersion="85",
             CFBundlePackageType="APPL",CFBundleIconFile="OpenCapture",LSMinimumSystemVersion="15.0",LSUIElement=True,
             NSHighResolutionCapable=True,NSMicrophoneUsageDescription="Record your dictation locally while the recording indicator is visible.",
             NSCameraUsageDescription="Show your face in a screen video when you turn the camera on. The picture stays on this Mac.",

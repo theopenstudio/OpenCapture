@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.52.2
+
+- Activity Monitor shows **OpenCapture Dictation Cleanup** and **OpenCapture Model Supervisor**, so you can see which app runs each process.
+- Name the bundled inference helpers (ARI-1460). <!-- developers -->
+
 ## 1.52.1
 
 - **Paste Back** (⌃⌘V) now includes the screenshots and videos from your last capture even after you’ve pasted it once.

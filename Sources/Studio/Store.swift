@@ -567,7 +567,7 @@ enum Page: String, CaseIterable {
     self.resources = resources
     self.runtime =
       runtime
-      ?? resources.appendingPathComponent("../Helpers/Inference/llama-server").standardizedFileURL
+      ?? resources.appendingPathComponent("../Helpers/Inference/OpenCapture Dictation Cleanup").standardizedFileURL
     writer = LibraryWriter(url: root.appendingPathComponent("Library.json"))
     let speech = speech
     listen = { try await speech.transcribe($0) }

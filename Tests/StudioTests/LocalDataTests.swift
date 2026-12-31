@@ -4,6 +4,27 @@ import Testing
 @testable import Studio
 
 @MainActor struct LocalDataTests {
+  @Test func cleanupUsesTheNamedBundledHelpers() async throws {
+    let root = Files.fm.temporaryDirectory.appendingPathComponent("OpenCapture-helper-test-" + UUID().uuidString)
+    defer { try? Files.fm.removeItem(at: root) }
+    let contents = root.appendingPathComponent("Contents")
+    let helpers = contents.appendingPathComponent("Helpers/Inference")
+    try Files.dir(helpers)
+    let studio = Studio(root: root, resources: contents.appendingPathComponent("Resources"))
+    #expect(studio.runtime.path == helpers.appendingPathComponent("OpenCapture Dictation Cleanup").path)
+
+    let supervisor = helpers.appendingPathComponent("OpenCapture Model Supervisor")
+    let script = "#!/bin/sh\nprintf '%s' \"$1\" > \"$0.started\"\n"
+    try Data(script.utf8).write(to: supervisor)
+    try Files.fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: supervisor.path)
+    let engine = CleanupEngine()
+    await #expect(throws: Issue.self) {
+      try await engine.prepare(model: root.appendingPathComponent("test.gguf"), runtime: studio.runtime)
+    }
+    let started = URL(fileURLWithPath: supervisor.path + ".started")
+    #expect(try String(contentsOf: started, encoding: .utf8) == studio.runtime.path)
+  }
+
   @Test func independentDeletionStorageFeedbackAndOldPreferences() throws {
     let root = Files.fm.temporaryDirectory.appendingPathComponent("OpenCapture-data-test-" + UUID().uuidString)
     defer { try? Files.fm.removeItem(at: root) }

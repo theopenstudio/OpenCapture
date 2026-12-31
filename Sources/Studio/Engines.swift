@@ -142,7 +142,7 @@ actor CleanupEngine {
       "--model", model.path, "--host", socket, "--offline", "--no-webui", "--log-disable",
       "--reasoning", "off", "--ctx-size", "8192", "--parallel", "1", "--n-gpu-layers", "99",
     ]
-    let supervisor = runtime.deletingLastPathComponent().appendingPathComponent("opencapture-worker")
+    let supervisor = runtime.deletingLastPathComponent().appendingPathComponent("OpenCapture Model Supervisor")
     if Files.fm.isExecutableFile(atPath: supervisor.path) {
       let pipe = Pipe()
       p.executableURL = supervisor

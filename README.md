@@ -538,7 +538,7 @@ For a repeatable, silent capture-to-insertion check, set APP to the built app. T
 ```sh
 APP="$PWD/dist/OpenCapture.app"
 "$APP/Contents/MacOS/OpenCapture" --verify-workflow \
-  "$APP/Contents/Resources" "$APP/Contents/Helpers/Inference/llama-server" \
+  "$APP/Contents/Resources" "$APP/Contents/Helpers/Inference/OpenCapture Dictation Cleanup" \
   "$PWD/Verification/Audio/dictation-1.wav" "$PWD/workflow.json"
 ```
 
@@ -578,7 +578,7 @@ mkdir -p "$BENCH/Models" "$BENCH/Results"
 cp Resources/Models.json Resources/DefaultModel.txt "$BENCH/"
 python3 Scripts/assets.py "$BENCH/Models" speech 0.8B 2B 4B Utter
 "$APP/Contents/MacOS/OpenCapture" --benchmark "$BENCH" \
-  "$APP/Contents/Helpers/Inference/llama-server" "$PWD/Verification" "$BENCH/Results"
+  "$APP/Contents/Helpers/Inference/OpenCapture Dictation Cleanup" "$PWD/Verification" "$BENCH/Results"
 python3 Scripts/assets.py "$BENCH" Cohere2 CohereNano
 "$APP/Contents/MacOS/OpenCapture" --compare-speech CohereNano "$BENCH/CohereNano" \
   "$PWD/Verification" "$BENCH/Results/cohere-nano.json"
