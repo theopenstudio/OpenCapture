@@ -687,7 +687,7 @@ struct ShelfDrop: View {
     if scrolls {
       ScrollView(.horizontal, showsIndicators: false) { content() }.frame(height: height)
     } else {
-      content().frame(width: CameraPlace.width - 28, alignment: .leading).clipped()
+      content().frame(width: CameraPlace.width - 28, height: height, alignment: .leading).clipped()
     }
   }
 
@@ -695,7 +695,7 @@ struct ShelfDrop: View {
     _ groups: [ShelfCapture], selected: ShelfCapture, compact: Bool
   ) -> some View {
     if !groups.isEmpty {
-      horizontal(height: compact ? 58 : 92) {
+      horizontal(height: compact ? 60 : 94) {
         LazyHStack(spacing: 8) {
           ForEach(groups) { group in
             let width: CGFloat = compact ? 96 : 124
@@ -710,9 +710,10 @@ struct ShelfDrop: View {
                 }.font(.system(size: compact ? 9 : 10, weight: .medium)).monospacedDigit()
                   .lineLimit(1).minimumScaleFactor(0.8)
               }
-              SnapThumb(snap: group.cover, size: CGSize(width: width, height: compact ? 40 : 72))
+              SnapThumb(snap: group.cover, size: CGSize(width: width, height: compact ? 40 : 72), badges: false)
                 .overlay(alignment: .bottomLeading) {
                   HStack(spacing: 4) {
+                    if group.cover.kind == .video { Image(systemName: "play.fill") }
                     Text(group.transcript).lineLimit(compact ? 1 : 2)
                     Spacer(minLength: 0)
                     Text("\(group.items.count)").monospacedDigit()
@@ -877,8 +878,10 @@ struct SnapThumb: View {
   let size: CGSize
   /// The whole picture, where there is room for it.
   var fit: Bool
+  let badges: Bool
   @ViewState private var image: NSImage?
-  init(snap: Snap, size: CGSize, fit: Bool = false) {
+  init(snap: Snap, size: CGSize, fit: Bool = false, badges: Bool = true) {
+    self.badges = badges
     (self.snap, self.size, self.fit) = (snap, size, fit)
     _image = ViewState(initialValue: SnapPictures.ready(snap))
   }
@@ -896,10 +899,10 @@ struct SnapThumb: View {
     .frame(width: size.width, height: size.height)
     .clipShape(RoundedRectangle(cornerRadius: 7))
     .overlay(alignment: .bottomLeading) {
-      if snap.kind == .video { mark("play.fill") }
+      if badges, snap.kind == .video { mark("play.fill") }
     }
     .overlay(alignment: .bottomTrailing) {
-      if snap.pinned { mark("pin.fill") }
+      if badges, snap.pinned { mark("pin.fill") }
     }
     .contentShape(Rectangle())
     // Read off the main thread, so a shelf full of videos opens at once.
