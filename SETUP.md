@@ -151,10 +151,10 @@ See that it runs and that the model that tidies your words is loaded:
 
 ```sh
 pgrep -lf '/Applications/OpenCapture.app/Contents/MacOS/OpenCapture$'
-pgrep -lf '/Applications/OpenCapture.app/Contents/Helpers/Inference/llama-server' >/dev/null && echo "tidying model loaded"
+pgrep -lf '^/Applications/OpenCapture.app/Contents/Helpers/Inference/(OpenCapture Dictation Cleanup|llama-server) ' >/dev/null && echo "tidying model loaded"
 ```
 
-The first prints a number and the app's path, the second `tidying model loaded`. With **Verbatim** the second prints nothing, which is right: there is no `llama-server`. The models can take a moment to load. The speech model has no process of its own: in the app, **Home** says **Ready to dictate.** when it is loaded.
+The first prints a number and the app's path. The second prints `tidying model loaded` when the cleanup process is running. In Activity Monitor, look for **OpenCapture Dictation Cleanup** and **OpenCapture Model Supervisor** (1.52.2 or newer). With **Verbatim**, the cleanup process does not run. The models can take a moment to load. The speech model runs inside OpenCapture. In the app, **Home** says **Ready to dictate.** when it is loaded.
 
 Then the person tries it:
 
