@@ -313,9 +313,11 @@ private struct SilentVideo: NSViewRepresentable {
 struct CaptureGrip: NSViewRepresentable {
   let s: Studio
   let files: () -> [URL]
+  var transcript = ""
   var clicked: () -> Void = {}
   func makeNSView(context: Context) -> GripView { GripView() }
   func updateNSView(_ view: GripView, context: Context) {
+    view.transcript = transcript
     (view.files, view.clicked) = (files, clicked)
     // The large one goes, so it is not in the way of where the files are going.
     view.began = { [weak s] in s?.largeCapture = nil }
@@ -323,6 +325,7 @@ struct CaptureGrip: NSViewRepresentable {
 }
 final class GripView: NSView, NSDraggingSource {
   var files: () -> [URL] = { [] }, began: () -> Void = {}, clicked: () -> Void = {}
+  var transcript = ""
   private var from: NSPoint?
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
   override func mouseDown(with event: NSEvent) { from = event.locationInWindow }
@@ -335,14 +338,14 @@ final class GripView: NSView, NSDraggingSource {
       hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y) > 4
     else { return }
     from = nil
-    let items = Self.items(files(), at: convert(event.locationInWindow, from: nil))
+    let items = Self.items(files(), transcript: transcript, at: convert(event.locationInWindow, from: nil))
     guard !items.isEmpty else { return }
     began()
     beginDraggingSession(with: items, event: event, source: self).draggingFormation = .stack
   }
   /// One item for each file, in the order they were made.
-  static func items(_ files: [URL], at point: NSPoint) -> [NSDraggingItem] {
-    files.enumerated().map { index, file in
+  static func items(_ files: [URL], transcript: String = "", at point: NSPoint) -> [NSDraggingItem] {
+    var items = files.enumerated().map { index, file in
       let item = NSDraggingItem(pasteboardWriter: file as NSURL)
       let picture = SnapPictures.now(file) ?? NSWorkspace.shared.icon(forFile: file.path)
       let size = picture.size, fit = min(96 / max(size.width, 1), 72 / max(size.height, 1))
@@ -353,6 +356,27 @@ final class GripView: NSView, NSDraggingSource {
           height: size.height * fit), contents: picture)
       return item
     }
+    if !transcript.isEmpty {
+      // File-only drop targets ignore a plain string. Offer both forms on the same item.
+      let writer = NSPasteboardItem()
+      writer.setString(transcript, forType: .string)
+      let folder = Files.fm.temporaryDirectory.appendingPathComponent("OpenCapture-" + UUID().uuidString)
+      let url = folder.appendingPathComponent("Transcript.txt")
+      do {
+        try Files.dir(folder)
+        try transcript.write(to: url, atomically: true, encoding: .utf8)
+        writer.setString(url.absoluteString, forType: .fileURL)
+        // Give the receiving app time to import its copy.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 600) { try? Files.fm.removeItem(at: folder) }
+      } catch {
+        try? Files.fm.removeItem(at: folder)
+      }
+      let words = NSDraggingItem(pasteboardWriter: writer)
+      words.setDraggingFrame(NSRect(x: point.x, y: point.y, width: 28, height: 28),
+                             contents: NSImage(systemSymbolName: "text.alignleft", accessibilityDescription: nil))
+      items.insert(words, at: 0)
+    }
+    return items
   }
   func draggingSession(
     _ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext

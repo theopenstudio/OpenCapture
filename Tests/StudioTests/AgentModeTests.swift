@@ -454,6 +454,50 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
     for _ in 0..<400 where s.pasting { try await Task.sleep(nanoseconds: 10_000_000) }
     #expect(!s.pasting)
   }
+  @Test func pasteBackRepeatsCompletedCaptureUntilNewDictation() async throws {
+    let root = temporaryFolder().resolvingSymlinksInPath(), board = board()
+    defer { try? FileManager.default.removeItem(at: root); board.releaseGlobally() }
+    let s = studio(root)
+    s.promptBoard = board
+    s.destinationProvider = { nil }
+    let folder = try s.shelfFolder.make()
+    var entry = Entry(raw: "Compare", clean: "Compare", model: "fixture", mode: .light,
+                      profile: .standard, application: "Notes", seconds: 2, asrSeconds: 0.1,
+                      cleanSeconds: 0.1, dictionary: [], instruction: "")
+    let capture = Shelf(take: entry.id, text: "Compare [image 1] and [image 2]",
+                        shots: try [shot(1, in: folder), shot(2, in: folder)], folder: folder)
+    entry.date = capture.made.addingTimeInterval(1)
+    s.library.entries = [entry]
+    s.shelf = capture
+    let target = Reader("com.t3tools.t3code", board)
+    s.promptTarget = { target }
+    s.pasteShelf()
+    try await settle(s)
+    #expect(s.shelf == nil)
+    s.act(.recall)
+    try await settle(s)
+    let files = capture.shots.map { $0.url.absoluteString }
+    #expect(target.fileLists == [[], files, [], files])
+    #expect(target.typed.filter { $0 == capture.text }.count == 2)
+
+    s.pastedShelf = nil
+    s.prompts.reload()
+    s.library.entries[0].correction = "Updated"
+    s.act(.recall)
+    try await settle(s)
+    let replay = target.fileLists.suffix(2).map { batch in
+      batch.compactMap { URL(string: $0)?.resolvingSymlinksInPath().path }
+    }
+    #expect(replay == [[], capture.shots.map { $0.url.resolvingSymlinksInPath().path }])
+    #expect(target.typed.contains { $0.contains("Updated") })
+    entry.id = UUID()
+    entry.clean = "New words"
+    s.library.entries.insert(entry, at: 0)
+    s.act(.recall)
+    try await settle(s)
+    #expect(s.clipboard.contains("New words"))
+    #expect(target.fileLists.count == 6)
+  }
   @Test func pasteBackBatchesManualRetryAfterMissingFocus() async throws {
     let root = temporaryFolder(), board = board()
     defer { try? FileManager.default.removeItem(at: root); board.releaseGlobally() }

@@ -502,7 +502,7 @@ enum FeatureCatalog {
     Feature(
       slug: "paste-back", topic: .after, title: "Paste the last thing again",
       summary:
-        "Click in a text box and press {paste}. The last thing you said is pasted again, in any app.",
+        "Click in a text box and press {paste}. Paste your last capture again, including its pictures and videos.",
       highlights: [
         "A prompt with pictures that is waiting is pasted first.",
         "If you corrected the words in **History**, you get the corrected ones.",
@@ -592,7 +592,7 @@ enum FeatureCatalog {
         "Rest the pointer on the camera at the top of your screen. Pinned and recent snaps drop down. Drag one into any app.",
       highlights: [
         "The number of captures shows at the top: a small pill on a display without a camera housing, or just under the camera. With nothing on the shelf there is no number.",
-        "Choose **All** to find attachments grouped by recording date and time. Snaps taken separately appear on their own.",
+        "Captures show their age and time, newest first. Pins sit in a smaller row above. Hover or click a capture to see its transcript and attachments below. Drag the top thumbnail for the transcript and files together, or drag one attachment below.",
         "**Remove Attachment** takes one item off the shelf. **Clear Capture** clears the selected recording or standalone snap. **Clear Shelf** clears across recordings. Clearing keeps pinned snaps and the attachments of pinned prompts.",
         "Your files and saved prompts stay intact. **Undo** puts items back on the shelf. **Toss** moves a file to the Trash.",
         "A video plays when the pointer rests on it, with buttons to mute it and open it large. It is silent while you record. With Reduce Motion, click **Play**.",

@@ -1004,7 +1004,21 @@ enum Page: String, CaseIterable {
       if releaseNoteKeyboard() {
         return DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in self?.act(.recall) }
       }
-      guard let latest = library.entries.first else {
+      // The transcript is saved just after its prompt. Match by take so that small
+      // timestamp difference doesn't turn a capture into a text-only paste.
+      let latest = library.entries.first
+      let last = CaptureList.make(entries: [], snaps: [], held: nil, last: pastedShelf,
+                                  kept: Array(prompts.prompts.prefix(1)), limit: 1).first
+      if case .prompt(var capture, _) = last, !capture.shots.isEmpty,
+        latest.map({ capture.take == $0.id || capture.made > $0.date }) ?? true
+      {
+        if let latest, capture.take == latest.id, let correction = latest.correction {
+          capture.text = PromptText.edit(capture.text, to: correction, pictures: capture.shots.map(\.number))
+        }
+        pasteShelf(history: capture)
+        return
+      }
+      guard let latest else {
         toast("Nothing to paste yet", "text.badge.minus")
         return
       }
