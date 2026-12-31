@@ -6,7 +6,7 @@ import SwiftUI
 struct AddOn: Identifiable, Equatable, Sendable {
   let app: URL, name: String, executable: String, symbol: String, detail: String
   /// Version 2. It takes the words said for it, and starts only when it is needed.
-  var takesJobs = false, commandMode = false
+  var takesJobs = false, commandMode = false, commandPreview = false
   var id: URL { app }
 
   static func read(_ app: URL) -> AddOn? {
@@ -20,12 +20,15 @@ struct AddOn: Identifiable, Equatable, Sendable {
     let symbol = (info["OpenCaptureAddOnSymbol"] as? String).flatMap {
       NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil ? nil : $0
     }
+    func enabled(_ name: String) -> Bool {
+      guard let flag = info[name] as? NSNumber else { return false }
+      return CFGetTypeID(flag) == CFBooleanGetTypeID() && flag.boolValue
+    }
+    let command = version == 2 && enabled("OpenCaptureCommandMode")
     return AddOn(
       app: app, name: name, executable: executable, symbol: symbol ?? "puzzlepiece.extension",
       detail: info["OpenCaptureAddOnDetail"] as? String ?? "", takesJobs: version == 2,
-      commandMode: version == 2 && (info["OpenCaptureCommandMode"] as? NSNumber).map {
-        CFGetTypeID($0) == CFBooleanGetTypeID() && $0.boolValue
-      } == true)
+      commandMode: command, commandPreview: command && enabled("OpenCaptureCommandPreview"))
   }
   /// Where a link really leads. Nil when that is outside the folder.
   static func resolved(_ url: URL, in folder: URL) -> URL? {
@@ -156,6 +159,9 @@ struct AddOnWorkspace: AddOnSystem {
   /// It was gone while jobs were being taken. True when it had connected.
   var lost: (AddOn, Bool) -> Void = { _, _ in }
   func turn(_ on: Bool, _ addOn: AddOn) { line(addOn)?.turn(on) }
+  func beginPreview(_ addOn: AddOn) {
+    if addOn.commandPreview { line(addOn)?.beginPreview() }
+  }
   func tell(_ line: String, _ addOn: AddOn) { lines[addOn.id]?.tell(line) }
   func job(_ words: String, _ addOn: AddOn) async -> JobResult {
     await line(addOn)?.job(words, command: addOn.commandMode) ?? .unreachable

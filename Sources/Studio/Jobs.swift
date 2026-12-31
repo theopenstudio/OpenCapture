@@ -105,10 +105,19 @@ extension Studio {
     guard ear.heldTurn == ear.turn else { return }
     finishCommand()
   }
+  private func endPreview(_ helper: AddOn) {
+    guard helper.commandMode else { return }
+    ear.sentence += 1
+    ear.part?.cancel()
+    ear.part = nil
+    commandWords = ""
+    if helper.commandPreview { addOns?.tell("preview-end", helper) }
+  }
   private func finishCommand() {
     guard let helper = jobsOn, helper.commandMode, let path = ear.path else { return }
     let seconds = ear.mic.elapsed
     ear.mic.stop()
+    endPreview(helper)
     ear.path = nil
     jobsOn = nil
     onHUD(true)
@@ -136,6 +145,11 @@ extension Studio {
     }
     jobsOn = helper
     if helper.commandMode {
+      ear.said = ""
+      ear.settled = ""
+      ear.from = 0
+      ear.nextPart = 0
+      addOns?.beginPreview(helper)
       // A missed key-up or second click must never leave a microphone open.
       let turn = ear.turn
       Task { [weak self] in
@@ -149,6 +163,7 @@ extension Studio {
   }
   func stopJobs(saying: String? = nil) {
     guard let helper = jobsOn else { return }
+    endPreview(helper)
     putAwayEar(said: ear.speech.speaking ? Self.keptInHistory : nil)
     jobsOn = nil
     if !helper.commandMode { addOns?.turn(false, helper) }
@@ -196,7 +211,7 @@ extension Studio {
     (ear.since, ear.last, ear.speech) = (0, 0, SpeechEnd())
     ear.sentence += 1
     // Less than the pause that ends a sentence, so no word is in two jobs.
-    ear.mic.keepsTail = helper.commandMode ? 0 : 0.7
+    ear.mic.keepsTail = 0.7
     ear.mic.choose(library.preferences.microphone?.id)
     ear.mic.start(path) { [weak self] error in
       guard error != nil else { return }
@@ -225,6 +240,7 @@ extension Studio {
   }
   /// OpenCapture quits. A sentence that was not finished waits in Drafts.
   func dropEar() {
+    if let helper = jobsOn { endPreview(helper) }
     let speaking = ear.speech.speaking
     ear.sentence += 1
     if speaking, let helper = jobsOn { addOns?.tell("heard nothing", helper) }
@@ -242,7 +258,12 @@ extension Studio {
   }
   /// What the microphone has to say, a few times a second.
   func hearJobs() {
-    guard let helper = jobsOn, !helper.commandMode, ear.path != nil, let level = ear.mic.takeLevel() else { return }
+    guard let helper = jobsOn, ear.path != nil, let level = ear.mic.takeLevel() else { return }
+    if helper.commandMode {
+      // One file across every pause. Only the explicit release can submit it.
+      if ear.mic.elapsed >= 0.25 { hearSoFar() }
+      return
+    }
     let now = ear.mic.elapsed, passed = max(0, now - ear.last)
     ear.last = now
     let event = ear.speech.hear(level, at: now)
@@ -279,7 +300,8 @@ extension Studio {
   /// Listens to the sentence that is still being said, and tells the add-on its words. A finished
   /// take always comes first. Nothing is written or said when this does not work out.
   private func hearSoFar() {
-    guard let helper = jobsOn, ear.speech.speaking, ear.speech.quiet < 0.4, ear.part == nil,
+    guard let helper = jobsOn, helper.commandMode || (ear.speech.speaking && ear.speech.quiet < 0.4),
+      ear.part == nil,
       ear.unsent == 0, uptime >= ear.nextPart, !jobs.contains(where: { !$0.recognized }),
       let sound = ear.mic.heard(from: ear.from)
     else { return }
@@ -287,6 +309,7 @@ extension Studio {
     let seconds = Double(sound.frameLength) / sound.format.sampleRate
     ear.part = Task {
       let heard = try? await hearPart(sound)
+      guard !Task.isCancelled else { return }
       let ended = uptime
       ear.part = nil
       ear.nextPart = max(started + Self.partEvery, ended + 2 * (ended - started))
@@ -304,7 +327,11 @@ extension Studio {
       }
       guard words != ear.said, !AddOnLine.plain(words).isEmpty else { return }
       ear.said = words
-      addOns?.tell(AddOnLine.hearing(words), helper)
+      if helper.commandMode {
+        commandWords = AddOnLine.plain(words)
+        if !helper.commandPreview { return }
+      }
+      addOns?.tell(AddOnLine.hearing(words, preview: helper.commandMode), helper)
     }
   }
   /// The line that ends what was heard of a take has gone. A sentence that began meanwhile is

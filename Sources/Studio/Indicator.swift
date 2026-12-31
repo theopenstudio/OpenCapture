@@ -217,6 +217,14 @@ struct Indicator: View {
     Group {
       switch shows {
       // Where the pill was, so a second tap on Cancel lands on it.
+      case .command:
+        pill {
+          Image(systemName: "mic.fill").foregroundStyle(highlightGreen)
+          Text(s.commandWords.isEmpty ? "Listening…" : s.commandWords)
+            .font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.head)
+            .frame(width: 247, alignment: .leading)
+          HighlightCircle(s: s, size: 28)
+        }.padding(.bottom, 3)
       case .cancelling: SavePill(s: s).padding(.bottom, s.keysLineRoom)
       case .asking: TransformField(s: s)
       case .picking: Color.clear.accessibilityHidden(true)
@@ -276,9 +284,13 @@ struct Indicator: View {
       case .busy:
         pill {
           ProgressView().controlSize(.small).scaleEffect(0.8).frame(width: 16, height: 16)
-          Text(s.phase == .transcribing ? "Transcribing" : "Cleaning up").font(
-            .system(size: 12, weight: .medium))
-          CancelButton(s: s)
+          if s.phase == .idle && s.transcribingCommands > 0 {
+            Text("Transcribing…").font(.system(size: 12, weight: .medium))
+          } else {
+            Text(s.phase == .transcribing ? "Transcribing" : "Cleaning up").font(
+              .system(size: 12, weight: .medium))
+            CancelButton(s: s)
+          }
         }.padding(.bottom, 3)
       case .receipt:
         pill(36) {
@@ -286,7 +298,7 @@ struct Indicator: View {
           Text(s.receipt).font(.system(size: 12, weight: .medium))
         }.padding(.bottom, 3)
       }
-    }.jobsDot(s.jobsShown && ![.rest, .open, .held].contains(shows))
+    }.jobsDot(s.jobsShown && ![.rest, .open, .held, .command].contains(shows))
     .foregroundStyle(.white).environment(\.colorScheme, .dark).preferredColorScheme(.dark).frame(
       maxWidth: .infinity, maxHeight: .infinity,
       // The panel grows upward, so the widget stays at its foot.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.50.0
+
+- **See your command as you speak.** Hold ⌃⇧Space and watch the words appear. Pause between steps, then release to run the whole command. Esc cancels.
+- ARI-1415 adds the optional version 2 `OpenCaptureCommandPreview` flag and preview messages. <!-- developers -->
+
 ## 1.49.0
 
 - **Command Mode.** With a compatible add-on, hold ⌃⇧Space to speak and release to run one command. Pause between steps as long as you need within a minute. Esc cancels before release.

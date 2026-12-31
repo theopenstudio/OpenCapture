@@ -306,6 +306,8 @@ enum Page: String, CaseIterable {
   private(set) var takesNote = false
   /// The add-on jobs are being taken for. Never remembered.
   @Published var jobsOn: AddOn?
+  @Published var commandWords = ""
+  @Published var transcribingCommands = 0
   let ear = JobEar()
   var addOns: AddOns? {
     didSet {
@@ -1331,11 +1333,20 @@ enum Page: String, CaseIterable {
   func process(_ job: TakeJob, retry: Bool = false) {
     let earlier = jobs.last { $0 !== job && $0.place != .dropped }?.task
     jobs.append(job)
+    let command = job.listened?.helper.commandMode == true && job.listened?.turn != nil
+    if command {
+      transcribingCommands += 1
+      onHUD(true)
+    }
     job.ownsFile = true
     job.task = Task {
       await earlier?.value
       await run(job, retry: retry)
       jobs.removeAll { $0 === job }
+      if command {
+        transcribingCommands -= 1
+        onHUD(true)
+      }
       // A press waits, so what the widget shows now would be gone at once. It comes back later.
       if afterPaste != nil, !receipt.isEmpty, offersDrafts || !previewText.isEmpty {
         held.append(
