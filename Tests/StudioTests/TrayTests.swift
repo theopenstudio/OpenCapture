@@ -299,7 +299,8 @@ import Testing
     let drop = ShelfDrop(s: b.s, store: b.s.snaps, lip: 0, close: {})
     let (sliver, _) = window(drop.measured { height = $0 }, NSSize(width: 420, height: 5))
     defer { sliver.close() }
-    try await b.until { height > 100 && height < 200 }
+    // The selected capture now opens with its attachment strip and large preview.
+    try await b.until { height > 400 && height < 500 }
 
     // A scrolling list has no height of its own.
     let usage = UsageMonitor()

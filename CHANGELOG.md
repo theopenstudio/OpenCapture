@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.52.1
+
+- **Paste Back** (⌃⌘V) now includes the screenshots and videos from your last capture even after you’ve pasted it once.
+- **Capture Shelf** shows one thumbnail per capture, newest first, with pins above. Hover to see the transcript and attachments. Drag the whole capture or just one file.
+- Restore attachments on repeat paste (ARI-1444). <!-- developers -->
+
 ## 1.52.0
 
 - **Change what you record.** Click the × on the top edge of a selected area or window, then drag a new area or click another window. Your camera and microphone stay on. Esc brings back your previous selection.

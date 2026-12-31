@@ -127,6 +127,42 @@ import Testing
       root: b.s.snaps.root, pins: b.folder.appendingPathComponent("SnapPins.json"))
     #expect(again.shelved.map(\.id) == [new.id] && again.lastArchived.isEmpty)
   }
+  @Test func savedCapturesKeepTranscriptAndHighlightsAcrossSessions() throws {
+    let b = SnapBench()
+    defer { b.end() }
+    let film = try snap(b, .video, ago: 60), newer = try snap(b)
+    let folder = b.folder.appendingPathComponent("highlight")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let image = folder.appendingPathComponent("1.png")
+    try Data().write(to: image)
+    let saved = Shelf(made: film.made, take: UUID(), text: "Move this [image 1]",
+                      shots: [Shot(number: 1, url: image, start: 0, end: 1),
+                              Shot(number: 2, url: film.url, start: 1, end: 2)],
+                      folder: folder, pinned: true)
+    let next = Shelf(made: newer.made, take: UUID(), text: "Next",
+                     shots: [Shot(number: 1, url: newer.url, start: 0, end: 1)])
+    let groups = ShelfCapture.groups(snaps: [newer, film], recent: [newer], held: nil,
+                                     last: next, kept: [next, saved])
+    #expect(groups.count == 2)
+    let first = try #require(groups.first)
+    #expect(first.pinned && first.cover.id == film.id)
+    #expect(first.files == [image, film.url])
+    #expect(first.transcript == "Move this")
+    #expect(first.age(at: film.made.addingTimeInterval(59)) == "59s ago")
+    #expect(first.age(at: film.made.addingTimeInterval(125)) == "2m ago")
+    let drag = GripView.items(first.files, transcript: first.transcript, at: .zero)
+    #expect(drag.count == 3)
+    let words = try #require(drag.first?.item as? NSPasteboardItem)
+    #expect(words.string(forType: .string) == "Move this")
+    let url = try #require(words.string(forType: .fileURL).flatMap { URL(string: $0) })
+    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    #expect(try String(contentsOf: url, encoding: .utf8) == "Move this")
+    #expect(groups.last?.transcript == "Next")
+    let cleared = ShelfCapture.groups(snaps: [newer, film], recent: [], held: nil, last: nil,
+                                      kept: [next, saved], archived: { $0 == image })
+    #expect(cleared.first?.files == [film.url])
+  }
+
   @Test func membershipBeatsCoincidentTimesAndRecentDoesNotRepeatAttachments() throws {
     let b = SnapBench()
     defer { b.end() }
@@ -386,13 +422,16 @@ import Testing
     }
     b.s.snaps.pin(made[2], true)
     // The second thumbnail, which is wholly in view.
-    let shown = b.s.snaps.shelved[1], video = made[1]
+    let shown = made[0], video = made[1]
     #expect(b.s.snaps.shelved.firstIndex { $0.id == video.id }.map { $0 < 4 } == true)
     func open(_ picked: String?, _ over: String?) -> some View {
       ShelfDrop(
         s: b.s, store: b.s.snaps, lip: 0, scrolls: false, picked: picked, over: over, close: {}
       ).padding([.horizontal, .bottom], 24).background(Color(red: 0.55, green: 0.65, blue: 0.66))
     }
+    b.s.pastedShelf = Shelf(text: "Compare this screen with the previous version",
+                            shots: [Shot(number: 1, url: video.url, start: 0, end: 1),
+                                    Shot(number: 2, url: shown.url, start: 1, end: 2)])
     try await save(open(shown.id, nil), "open-rest")
     try await save(open(shown.id, shown.id), "open-hover-picture")
     _ = clips(b)

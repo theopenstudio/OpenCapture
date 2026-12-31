@@ -523,8 +523,8 @@ import Testing
     #expect(ShelfDrop.opens(s, byItself: false) == .all)
     let mine = try s.snaps.add(snapImage())
     s.lastTake = [mine]
-    // Nothing newer than the last recording, so by hand it is the same.
-    #expect(ShelfDrop.opens(s, byItself: true) == .last && ShelfDrop.opens(s, byItself: false) == .last)
+    // Opening by hand always shows the other recordings too.
+    #expect(ShelfDrop.opens(s, byItself: true) == .last && ShelfDrop.opens(s, byItself: false) == .all)
     try await Task.sleep(nanoseconds: 20_000_000)
     let newer = try s.snaps.add(snapImage())
     #expect(ShelfDrop.opens(s, byItself: true) == .last && ShelfDrop.opens(s, byItself: false) == .all)

@@ -241,7 +241,7 @@ struct Options: View {
     .lock: ("Lock hands-free", "During a hold, or to start without one"),
     .pause: ("Pause / resume", "Use the widget, or choose keys with a modifier"),
     .cancel: ("Cancel", "While it records or works. Esc always works"),
-    .recall: ("Paste Back", "The prompt that is waiting, or else your last words"),
+    .recall: ("Paste Back", "The waiting prompt or your last capture, including its pictures and videos"),
   ]
   @ViewBuilder private var shortcuts: some View {
     SettingGroup(

@@ -112,7 +112,7 @@ struct ShelfLeave {
     studio.$snapState.map { _ in () }
       .merge(
         with: studio.snaps.$snaps.map { _ in () }, studio.snaps.$archived.map { _ in () },
-        studio.$library.map { _ in () })
+        studio.$library.map { _ in () }, studio.prompts.$prompts.map { _ in () })
       .receive(on: DispatchQueue.main)
       .sink { [weak self] in self?.shelves.forEach { $0.update() } }
       .store(in: &watching)
@@ -211,13 +211,13 @@ final class ShelfPanel: NSPanel {
     let snapping = studio.snapState != .off && studio.snapState != .filming
     giveWay()
     // An open shelf stays when its last snap is tossed, so Undo and the next one have a place.
-    let count = studio.snaps.shelved.count
+    let count = ShelfDrop.groups(studio).count
     let shows = CameraPlace.shows(
       enabled: enabled, snapping: snapping, housing: housing != nil, snaps: isOpen || count > 0)
     // The next one to arrive is one more than none.
     if count == 0, !isOpen { counted = 0 }
     if !shows { return hide() }
-    if !isOpen { rest() }
+    if !isOpen { rest(count: count) }
   }
   func remove() {
     hide()
@@ -251,8 +251,7 @@ final class ShelfPanel: NSPanel {
     moves.forEach(NSEvent.removeMonitor)
     moves = []
   }
-  private func rest() {
-    let count = studio.snaps.shelved.count
+  private func rest(count: Int) {
     if let counted, count > counted, !still() { bumps += 1 }
     counted = count
     host.rootView = AnyView(
@@ -440,6 +439,21 @@ struct ShelfCapture: Identifiable {
   let made: Date
   var items: [Snap]
   let protected: Set<String>
+  let prompt: Shelf?
+  var cover: Snap { items.first { $0.kind == .video } ?? items[0] }
+  var transcript: String { prompt?.words ?? "" }
+  var files: [URL] {
+    var pending = Set(items.map(\.id))
+    let ordered = prompt?.shots.map(\.url).filter { pending.remove($0.path) != nil } ?? []
+    return ordered + items.reversed().filter { pending.contains($0.id) }.map(\.url)
+  }
+  func age(at now: Date) -> String {
+    let seconds = max(0, Int(now.timeIntervalSince(made)))
+    if seconds < 60 { return "\(seconds)s ago" }
+    if seconds < 3600 { return "\(seconds / 60)m ago" }
+    if seconds < 86400 { return "\(seconds / 3600)h ago" }
+    return made.formatted(.dateTime.month(.abbreviated).day())
+  }
 
   var clearable: [Snap] { items.filter { !$0.pinned && !protected.contains($0.id) } }
   var pinned: Bool { items.contains { $0.pinned || protected.contains($0.id) } }
@@ -449,30 +463,39 @@ struct ShelfCapture: Identifiable {
   }
 
   static func groups(
-    snaps: [Snap], recent: [Snap], held: Shelf?, last: Shelf?, kept: [Shelf]
+    snaps: [Snap], recent: [Snap], held: Shelf?, last: Shelf?, kept: [Shelf], archived: (URL) -> Bool = { _ in false }
   ) -> [ShelfCapture] {
     let prompts = [held, last].compactMap { $0 } + kept
     let pins = Set(prompts.filter(\.pinned).map(\.id))
+    var source = [String: Shelf]()
+    var extra = [Snap]()
     var protected = Set<String>()
     var owner = [String: String](), dates = [String: Date]()
     for prompt in prompts {
       let id = (prompt.take ?? prompt.id).uuidString
       dates[id] = dates[id] ?? prompt.made
+      if source[id] == nil { source[id] = prompt }
       for shot in prompt.shots {
         let key = shot.url.path
         if pins.contains(prompt.id) { protected.insert(key) }
-        if owner[key] == nil { owner[key] = id }
+        if owner[key] == nil {
+          owner[key] = id
+          // Highlight pictures live in the prompt folder, outside the standalone snap list.
+          if shot.url.deletingLastPathComponent().path == prompt.folder?.path, !archived(shot.url) {
+            extra.append(Snap(url: shot.url, kind: shot.isVideo ? .video : .picture, made: prompt.made))
+          }
+        }
       }
     }
     // A video and its accompanying pictures may only be known to the last-take list.
     let current = recent.lazy.compactMap { owner[$0.id] }.first ?? "recent"
     var seen = Set<String>()
-    let all = (recent + snaps).filter { seen.insert($0.id).inserted }
+    let all = (recent + snaps + extra).filter { seen.insert($0.id).inserted }
     for item in recent where owner[item.id] == nil { owner[item.id] = current }
     let members = Dictionary(grouping: all) { owner[$0.id] ?? $0.id }
     return members.map { id, items in
       ShelfCapture(id: id, made: dates[id] ?? items.map(\.made).max()!, items: SnapList.shelf(items),
-                   protected: protected)
+                   protected: protected, prompt: source[id])
     }.sorted { left, right in
       if left.pinned != right.pinned { return left.pinned }
       return (left.made, left.id) > (right.made, right.id)
@@ -521,14 +544,12 @@ struct ShelfDrop: View {
       : s.lastTake.compactMap { s.snap(at: $0.url) })
       .filter { !s.snaps.isArchived($0.url) }
   }
-  /// The last recording when it dropped by itself or one is running. Opened by hand it is all of
-  /// them, unless nothing is newer than the last recording.
+  static func groups(_ s: Studio) -> [ShelfCapture] {
+    ShelfCapture.groups(snaps: s.snaps.shelved, recent: recent(s), held: s.shelf,
+                        last: s.pastedShelf, kept: s.prompts.prompts, archived: s.snaps.isArchived)
+  }
   static func opens(_ s: Studio, byItself: Bool) -> ShelfFilter {
-    let recent = recent(s)
-    guard let newest = recent.map(\.made).max() else { return .all }
-    if byItself || s.recordsNow { return .last }
-    let mine = Set(recent.map(\.id))
-    return s.snaps.shelved.contains { $0.made > newest && !mine.contains($0.id) } ? .all : .last
+    (byItself || s.recordsNow) && !recent(s).isEmpty ? .last : .all
   }
   /// Says how tall it wants to be, whatever the height of the panel is at that moment.
   func measured(_ report: @escaping (CGFloat) -> Void) -> some View {
@@ -541,10 +562,13 @@ struct ShelfDrop: View {
     // A recording whose captures are all cleared stays on show: falling through to older ones
     // would put them under a pointer that is still clicking.
     let last = filter == .last && (!recent.isEmpty || chose)
-    let groups = ShelfCapture.groups(
-      snaps: store.shelved, recent: recent, held: s.shelf, last: s.pastedShelf, kept: prompts.prompts)
-    let snaps = last ? recent : groups.flatMap(\.items)
-    let selected = groups.first { $0.items.contains { $0.id == picked } }
+    let groups = Self.groups(s)
+    let recentIDs = Set(recent.map(\.id))
+    let visible = last ? groups.filter { $0.items.contains { recentIDs.contains($0.id) } } : groups
+    let snaps = visible.flatMap(\.items)
+    let selected = visible.first { $0.items.contains { $0.id == picked } }
+      ?? visible.first { !$0.pinned } ?? visible.first
+    let focus = selected?.items.first { $0.id == picked } ?? selected?.cover
     VStack(alignment: .leading, spacing: 7) {
       HStack(spacing: 12) {
         // Undo takes the place of the heading, so nothing below moves.
@@ -558,7 +582,7 @@ struct ShelfDrop: View {
           Text(
             last
               ? "\(recent.count) saved"
-              : SnapList.heading(pinned: snaps.filter(\.pinned).count, snaps: snaps.count)
+              : "\(visible.count) capture\(visible.count == 1 ? "" : "s")"
           )
           .foregroundStyle(.white.opacity(last ? 0.95 : 0.62))
           .fontWeight(last ? .semibold : .regular)
@@ -591,15 +615,25 @@ struct ShelfDrop: View {
       if snaps.isEmpty {
         Text(last ? "Nothing left from this recording." : "Snaps you take appear here.").font(.system(size: 12))
           .foregroundStyle(.white.opacity(0.75)).frame(maxWidth: .infinity, minHeight: 56)
-      } else if scrolls {
-        ScrollView(.horizontal, showsIndicators: false) {
-          strip(groups, snaps: snaps, last: last)
-        }.frame(height: last ? 84 : 104)
-      } else {
-        strip(groups, snaps: snaps, last: last)
-          .frame(width: CameraPlace.width - 28, alignment: .leading).clipped()
+      } else if let selected {
+        captureRow(visible.filter(\.pinned), selected: selected, compact: true)
+        captureRow(visible.filter { !$0.pinned }, selected: selected, compact: false)
+        HStack {
+          Text(selected.transcript.isEmpty ? selected.title : selected.transcript)
+            .font(.system(size: 12, weight: .medium)).lineLimit(2).truncationMode(.middle)
+            .frame(maxWidth: .infinity, alignment: .leading)
+          if let prompt = selected.prompt, let saved = prompts.prompts.first(where: { $0.id == prompt.id }) {
+            Button { s.pinPrompt(saved.id, !saved.pinned) } label: {
+              Image(systemName: saved.pinned ? "pin.fill" : "pin")
+            }.buttonStyle(.plain).accessibilityLabel(saved.pinned ? "Unpin capture" : "Pin capture")
+          }
+        }
+        // Keep the controls in place as a recording goes from two attachments to one.
+        horizontal(height: 86) {
+          HStack(spacing: 6) { ForEach(selected.items) { item($0, in: snaps) } }
+        }
       }
-      if let snap = snaps.first(where: { $0.id == picked }) {
+      if let snap = focus {
         let spot = "big " + snap.id
         SnapThumb(snap: snap, size: CGSize(width: 392, height: 150), fit: true)
           .overlay { playing(spot) }
@@ -646,22 +680,58 @@ struct ShelfDrop: View {
     s.archiveSnaps(items)
   }
 
-  private func strip(_ groups: [ShelfCapture], snaps: [Snap], last: Bool) -> some View {
-    LazyHStack(alignment: .top, spacing: 9) {
-      if last {
-        ForEach(snaps) { item($0, in: snaps) }
-      } else {
-        ForEach(groups) { group in
-          VStack(alignment: .leading, spacing: 4) {
-            Label(group.made.formatted(.dateTime.month(.abbreviated).day().hour().minute()),
-                  systemImage: group.id.hasPrefix("/") ? "camera" : "waveform")
-              .font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.8))
-              .accessibilityLabel(group.title)
-            HStack(spacing: 6) { ForEach(group.items) { item($0, in: snaps) } }
+  @ViewBuilder private func horizontal<Content: View>(
+    height: CGFloat, @ViewBuilder content: () -> Content
+  ) -> some View {
+    if scrolls {
+      ScrollView(.horizontal, showsIndicators: false) { content() }.frame(height: height)
+    } else {
+      content().frame(width: CameraPlace.width - 28, height: height, alignment: .leading).clipped()
+    }
+  }
+
+  @ViewBuilder private func captureRow(
+    _ groups: [ShelfCapture], selected: ShelfCapture, compact: Bool
+  ) -> some View {
+    if !groups.isEmpty {
+      horizontal(height: compact ? 60 : 94) {
+        LazyHStack(spacing: 8) {
+          ForEach(groups) { group in
+            let width: CGFloat = compact ? 96 : 124
+            let choose = { picked = group.cover.id }
+            VStack(alignment: .leading, spacing: 4) {
+              TimelineView(.periodic(from: group.made, by: 1)) { tick in
+                HStack(spacing: 3) {
+                  if compact { Image(systemName: "pin.fill") }
+                  Text(group.age(at: tick.date))
+                  Spacer(minLength: 0)
+                  Text(group.made, style: .time)
+                }.font(.system(size: compact ? 9 : 10, weight: .medium)).monospacedDigit()
+                  .lineLimit(1).minimumScaleFactor(0.8)
+              }
+              SnapThumb(snap: group.cover, size: CGSize(width: width, height: compact ? 40 : 72), badges: false)
+                .overlay(alignment: .bottomLeading) {
+                  HStack(spacing: 4) {
+                    if group.cover.kind == .video { Image(systemName: "play.fill") }
+                    Text(group.transcript).lineLimit(compact ? 1 : 2)
+                    Spacer(minLength: 0)
+                    Text("\(group.items.count)").monospacedDigit()
+                  }.font(.system(size: 10, weight: .semibold)).padding(5)
+                    .background(.black.opacity(0.68))
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 7))
+                .overlay(RoundedRectangle(cornerRadius: 7)
+                  .strokeBorder(paleFill, lineWidth: selected.id == group.id ? 2 : 0))
+            }.frame(width: width)
+              .overlay { CaptureGrip(s: s, files: { group.files }, transcript: group.transcript, clicked: choose) }
+              .onHover { if $0 { choose() } }
+              .accessibilityElement(children: .ignore)
+              .accessibilityLabel(group.title + " " + group.transcript)
+              .accessibilityAction { choose() }
           }
         }
       }
-    }.padding(2)
+    }
   }
 
   private func choice(_ name: String, _ value: ShelfFilter, on: Bool) -> some View {
@@ -807,8 +877,10 @@ struct SnapThumb: View {
   let size: CGSize
   /// The whole picture, where there is room for it.
   var fit: Bool
+  let badges: Bool
   @ViewState private var image: NSImage?
-  init(snap: Snap, size: CGSize, fit: Bool = false) {
+  init(snap: Snap, size: CGSize, fit: Bool = false, badges: Bool = true) {
+    self.badges = badges
     (self.snap, self.size, self.fit) = (snap, size, fit)
     _image = ViewState(initialValue: SnapPictures.ready(snap))
   }
@@ -826,10 +898,10 @@ struct SnapThumb: View {
     .frame(width: size.width, height: size.height)
     .clipShape(RoundedRectangle(cornerRadius: 7))
     .overlay(alignment: .bottomLeading) {
-      if snap.kind == .video { mark("play.fill") }
+      if badges, snap.kind == .video { mark("play.fill") }
     }
     .overlay(alignment: .bottomTrailing) {
-      if snap.pinned { mark("pin.fill") }
+      if badges, snap.pinned { mark("pin.fill") }
     }
     .contentShape(Rectangle())
     // Read off the main thread, so a shelf full of videos opens at once.
