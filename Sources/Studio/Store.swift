@@ -343,6 +343,9 @@ enum Page: String, CaseIterable {
   /// The display that is being asked about, and until when.
   var areaScreen: NSScreen?, areaUntil: Double?
   var narrowing: Task<Void, Never>?, areaMissed = false
+  var replacingArea = false
+  var onAreaSwitch: (CGRect?) -> Void = { _ in }
+  var areaSwitchFrame: CGRect?
   /// The glow that is on show, and what shows it. See RecordingGlow.swift.
   var glow: GlowShows?, onGlow: (GlowShows?) -> Void = { _ in }
   var windowPlace: (CGWindowID) -> CGRect? = { SnapWindow.place($0) }
@@ -644,6 +647,7 @@ enum Page: String, CaseIterable {
     keys.offersKeep = { [weak self] in self.map { WidgetSize.shows($0) == .kept } ?? false }
     keys.onKeep = { [weak self] in self?.keepAll() }
     keys.choosing = { [weak self] in self?.asksArea ?? false }
+    keys.choiceOnlyEscape = { [weak self] in self?.replacingArea ?? false }
     keys.onChoosing = { [weak self] in self?.endArea() }
     keys.onPreview = { [weak self] in self?.togglePreview() }
     keys.sessionOn = { [weak self] in

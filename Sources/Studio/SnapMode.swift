@@ -295,6 +295,7 @@ extension Studio {
           failed: { [weak self] in self?.filmingStopped($0) })
         snapStarted = uptime
         snapFilmRunning = true
+        syncAreaSwitch()
         // Clicked while it was starting.
         if filmsFace != faceGiven, snapState == .filming { tellFilm(filmsFace) }
         followPointer()

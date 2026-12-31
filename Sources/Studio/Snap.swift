@@ -492,6 +492,10 @@ enum SnapState { case off, picking, taking, filming, saving }
   func move(to screen: NSScreen, hidden: [CGWindowID]) async throws
   /// The next recording may become an area or a window with `narrow`, until `settle` says it will not.
   func mayNarrow()
+  /// Hides the screen layer while the camera and microphone keep recording.
+  func hideSource(_ hidden: Bool)
+  /// Changes what is filmed from here on, in the same file.
+  func replaceSource(with target: SnapTarget, hidden: [CGWindowID]) async throws
   func settle()
   /// Goes on as only this part, from the first moment and with every word, in a new file that takes
   /// the place of the one before. When it throws, the recording goes on as it was.
@@ -502,6 +506,10 @@ extension SnapFilming {
   func mayMove() {}
   func move(to screen: NSScreen, hidden: [CGWindowID]) async throws {
     throw Issue("This recording stays on its display.")
+  }
+  func hideSource(_ hidden: Bool) {}
+  func replaceSource(with target: SnapTarget, hidden: [CGWindowID]) async throws {
+    throw Issue("This recording stays as it is.")
   }
   func mayNarrow() {}
   func settle() {}

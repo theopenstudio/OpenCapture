@@ -18,19 +18,23 @@ extension Studio {
     }
   }
   var asksArea: Bool { areaScreen != nil }
-  /// The whole display it is, unless something is being chosen right now.
+  /// Dismisses the picker, keeping the source it opened over.
   func endArea() {
     guard asksArea else { return }
     areaScreen = nil
     areaUntil = nil
     areaLayer?.close()
-    if narrowing == nil { snapFilm?.settle() }
+    if replacingArea {
+      if snapState == .filming { restoreArea() } else { replacingArea = false }
+    } else if narrowing == nil {
+      snapFilm?.settle()
+    }
   }
   /// The three seconds begin when the recording does. A drag that has begun may take its time.
   func followArea() {
     guard asksArea else { return }
     guard snapState == .filming, !snapAsks else { return endArea() }
-    guard snapFilmRunning, areaLayer?.isPressed != true else { return }
+    guard !replacingArea, snapFilmRunning, areaLayer?.isPressed != true else { return }
     let until = areaUntil ?? uptime + Self.areaTime
     areaUntil = until
     if uptime >= until { endArea() }
@@ -56,6 +60,7 @@ extension Studio {
       defer {
         narrowing = nil
         snapFilm?.settle()
+        syncAreaSwitch()
       }
       // The recording may still be starting.
       while goesOn(), !snapFilmRunning { try? await Task.sleep(nanoseconds: 10_000_000) }
@@ -77,17 +82,91 @@ extension Studio {
       }
     }
   }
-  private func narrowed(to target: SnapTarget) {
+  func syncAreaSwitch() {
+    var frame: CGRect?
+    if snapState == .filming, snapFilmRunning, !replacingArea, narrowing == nil, !snapAsks,
+      let target = filmed?.target
+    {
+      let area: CGRect?
+      switch target {
+      case .screen: area = nil
+      case .area(let rect, _): area = rect
+      case .window(let id, _): area = windowPlace(id)
+      }
+      if let area { frame = AreaSwitch.place(on: area, visible: screens().map(\.visibleFrame)) }
+    }
+    guard frame != areaSwitchFrame else { return }
+    areaSwitchFrame = frame
+    onAreaSwitch(frame)
+  }
+
+  func switchArea() {
+    guard areaSwitchFrame != nil, snapState == .filming, snapFilmRunning, !snapAsks,
+      !asksArea, !replacingArea, narrowing == nil,
+      let areaLayer, let snapFilm, let source = filmed?.target
+    else { return }
+    let displays = screens()
+    guard !displays.isEmpty else { return }
+    replacingArea = true
+    areaScreen = source.screen
+    snapFilm.hideSource(true)
+    syncGlow()
+    areaLayer.replace(on: displays) { [weak self] choice, screen in
+      self?.replacementChosen(choice, on: screen)
+    }
+  }
+
+  private func restoreArea() {
+    snapFilm?.hideSource(false)
+    replacingArea = false
+    syncGlow()
+  }
+
+  private func replacementChosen(_ choice: AreaChoice, on screen: NSScreen) {
+    guard replacingArea, asksArea, snapState == .filming, let snapFilm else { return }
+    let target: SnapTarget
+    switch choice {
+    case .area(let rect): target = .area(rect, screen)
+    case .window(let id): target = .window(id, screen)
+    case .whole: return
+    }
+    areaScreen = nil
+    areaLayer?.close()
+    let film = filmID
+    // Saving waits for the replacement, just as it waits for the opening selection.
+    narrowing = Task {
+      defer {
+        if filmID == film {
+          narrowing = nil
+          if snapState != .off { restoreArea() } else { replacingArea = false }
+        }
+      }
+      guard filmID == film, snapState != .off, snapFate != .toss else { return }
+      do {
+        try await snapFilm.replaceSource(with: target, hidden: hiddenInFilm)
+        guard filmID == film, snapState != .off else { return }
+        narrowed(to: target, fromStart: false)
+      } catch {
+        guard filmID == film, snapState == .filming else { return }
+        areaNote("Couldn’t switch. Still recording the previous source.", icon: "exclamationmark.circle")
+      }
+    }
+  }
+
+  private func narrowed(to target: SnapTarget, fromStart: Bool = true) {
     // What was chosen stays, wherever the pointer goes, and also after a pause.
     filmDisplay = nil
     filmed = Eyes(target: target, face: filmed?.face, follows: false, asks: false)
     if eyesWaiting?.asks == false { eyesWaiting = filmed }
-    if case .window = target { highlight.oneWindow = true }
+    switch target {
+    case .window: highlight.oneWindow = true
+    case .area, .screen: highlight.oneWindow = false
+    }
     if let film = sessionFilm, let at = captured.firstIndex(where: { $0.number == film.number }) {
       captured[at].kind = .init(target)
     }
     if speaking { keepRecord() }
-    notesFilmed(target)
+    if fromStart { notesFilmed(target) } else { notesFilm(target) }
     if filmsFace {
       faceArea = faceRect(target)
       showFace()

@@ -360,6 +360,8 @@ final class Keys {
   /// it always does. Only Escape does nothing else then.
   var choosing: () -> Bool = { false }
   var onChoosing: () -> Void = {}
+  /// A mid-recording switch stays open while ordinary keys and other shortcuts pass through.
+  var choiceOnlyEscape: () -> Bool = { false }
   private var choiceKey: Int?
   /// Talk and send, a press like Snap. A mouse button can post it.
   var sendKey: BindingKey?
@@ -928,15 +930,16 @@ final class Keys {
         }
       }
       guard learn == nil, choosing() else { return false }
-      DispatchQueue.main.async { self.onChoosing() }
       // With the record keys still down, their modifiers are too.
       let own = BindingKey(mods & ~(recordHold.held?.mods ?? 0), key)
-      guard own == .escape || own == bindings[.cancel] else { return false }
+      let cancels = own == .escape || own == bindings[.cancel]
+      if cancels || !choiceOnlyEscape() { DispatchQueue.main.async { self.onChoosing() } }
+      guard cancels else { return false }
       choiceKey = key
       return true
     case .flags(let mods):
       // Letting go of the keys that began the recording is not a key press.
-      if mods & ~reported != 0, learn == nil, choosing() {
+      if mods & ~reported != 0, learn == nil, choosing(), !choiceOnlyEscape() {
         DispatchQueue.main.async { self.onChoosing() }
       }
       return false

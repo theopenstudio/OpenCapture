@@ -106,7 +106,7 @@ How the pictures arrive depends on the app:
 | App | What it receives | Tried by hand |
 |---|---|---|
 | Claude, ChatGPT and Codex desktop apps | Your words with `[image 1]` markers, then each picture. Only the pictures if you said nothing. | Claude and ChatGPT, before 1.32.4, when the picture went as a file only. Not since. |
-| T3 Code | Automatic paste sends the words first, then all screenshots and videos together as files in capture order. A single picture still includes image data. | Not yet. |
+| T3 Code | Automatic paste, Paste Back and pasting a saved prompt send the words first, then all screenshots and videos together as files in capture order. **Paste all** sends the files together too. A single picture still includes image data. | Not yet. |
 | Slack | The same as Claude. | Not yet. |
 | Terminals, for Claude Code and Codex CLI | Words and picture paths in order. The agent attaches each picture inside the sentence. | Yes. |
 | Code editors, such as VS Code, Cursor, Zed, Xcode and the JetBrains apps | Your words, then a link to each file. No picture, because one pasted there can be written into your project. | Not yet. |
@@ -179,9 +179,11 @@ One recording can have your screen in it for as long as you want, and only then.
 
 It works while you hold ⌥⌘2 too. Every key still goes to the app you are in, and Esc only takes the layer away. Only the one press that chooses stays with OpenCapture. The layer is not in the video, and it goes away when the recording pauses or ends. You get one file in the shape of what you chose, without bars. The moment before you chose does not show the rest of your screen: it shows the first picture of what you chose. Your voice is in it from the start. If the choice cannot be recorded, OpenCapture says so and the whole screen goes on. Drag an area of at least 8 points a side. With only the keyboard, ⇧⌘2 has the whole screen on Return.
 
+**Change the area while recording (1.52).** Click the **×** on the top edge of the selected area or window. Drag a new rectangle or click another window. The screen portion goes dark while you choose, and your voice and camera keep going. Press **Esc** to return to the previous selection. The earlier footage stays in the same video. The new selection fits the original frame, with bars if the shape differs.
+
 **A glow around what is recorded.** While the screen is recorded, a soft red glow runs along the edges of the display, or around the area or the window, and moves along with the window. It is dim while the recording is paused and gone as soon as the screen stops, also when you close the eyes and keep talking. It is never in a video or a picture, and clicks go through it. Turn it off with **Glow around what is recorded** in **Settings → Screen Snap**.
 
-**It follows you to another display.** A recording you start with ⌥⌘2 or ⌥⇧⌘2 shows the display your pointer is on. Move to another one and rest there for about half a second, and the same video goes on with that display. Brushing past the edge changes nothing. The file keeps the size it started with, so a display with another shape gets bars at its sides. An area or a window you chose stays as you chose it.
+**It follows you to another display.** A recording you start with ⌥⌘2 or ⌥⇧⌘2 shows the display your pointer is on. Move to another one and rest there for about half a second, and the same video goes on with that display. Brushing past the edge changes nothing. The file keeps the size it started with, so a display with another shape gets bars at its sides. An area or window stays selected until you change it with **×**.
 
 **See what is being recorded.** While a video records, the top of a small live picture looks out over the recording pill. Rest the pointer on it or on the pill, or click it, and it grows; leave, and it goes back. Click the grown picture, or press **⌃⌥⌘2**, to pin it open, and do the same to let it go back. While only its top shows it is redrawn about once a second. It is not in the video.
 
