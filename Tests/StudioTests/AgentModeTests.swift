@@ -257,7 +257,7 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
     board.clearContents()
     board.setString("mine", forType: .string)
     let known = try await pasted(into: "com.t3tools.t3code", board, folder: root).0
-    #expect(known.types == [[text], [file, png], [file, png]])
+    #expect(known.types == [[text], [file]])
     let browser = try await pasted(into: "com.google.Chrome", board, folder: root).0
     #expect(browser.types == [[text], [png], [png]])
     let editor = try await pasted(into: "com.microsoft.VSCode", board, folder: root).0
@@ -266,7 +266,7 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
     #expect(terminal.types == Array(repeating: [text], count: 5))
     #expect(board.string(forType: .string) == "mine")
   }
-  @Test func automaticPasteSendsOrderedFileURLsTogetherToT3() async {
+  @Test func promptPasteSendsOrderedFileURLsTogetherToT3() async {
     let board = board()
     defer { board.releaseGlobally() }
     board.clearContents()
@@ -278,7 +278,7 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
     let done = await PromptPaste.run(
       [.text("Watch [image 2], then see [image 1]"), .picture(2), .picture(1)],
       style: .pictures, files: [1: image, 2: video], target: target, board: board,
-      batchAttachments: true, wait: { pauses.append($0) })
+      wait: { pauses.append($0) })
     #expect(done)
     #expect(target.typed.first == "Watch [image 2], then see [image 1]")
     #expect(target.types == [[text], [file]])
@@ -287,14 +287,47 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
     #expect(pauses == [0.5, 1.0])
     #expect(board.string(forType: .string) == "mine")
   }
-  @Test func automaticPasteKeepsSeparatePastesForOtherPictureDestinations() async {
+  @Test(arguments: [2, 40]) func pasteAllUsesOneWaitForMixedT3Attachments(count: Int) async {
+    let board = board()
+    defer { board.releaseGlobally() }
+    let files = (0..<count).map {
+      URL(fileURLWithPath: "/a/\($0).\($0.isMultiple(of: 2) ? "png" : "mov")")
+    }
+    let target = Reader("com.t3tools.t3code", board)
+    let style = PasteStyle.of(target.bundle)
+    var pauses = [Double]()
+    let done = await PromptPaste.run(
+      style.steps(files: files.map(\.path)), style: style,
+      files: Dictionary(uniqueKeysWithValues: files.enumerated().map { ($0, $1) }),
+      target: target, board: board, wait: { pauses.append($0) })
+    #expect(done)
+    #expect(target.types == [[file]])
+    #expect(target.fileLists == [files.map(\.absoluteString)])
+    #expect(pauses == [1.0])
+  }
+  @Test(arguments: ["com.t3tools.t3code", "com.anthropic.claudefordesktop"])
+  func manualPasteKeepsPngForASingleFile(bundle: String) async throws {
+    let root = temporaryFolder(), board = board()
+    defer { try? FileManager.default.removeItem(at: root); board.releaseGlobally() }
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    let image = try shot(1, in: root).url
+    let target = Reader(bundle, board)
+    let style = PasteStyle.of(target.bundle)
+    let done = await PromptPaste.run(
+      style.steps(files: [image.path]), style: style, files: [0: image], target: target,
+      board: board, wait: { _ in })
+    #expect(done)
+    #expect(target.types == [[file, png]])
+    #expect(target.fileLists == [[image.absoluteString]])
+  }
+  @Test func manualPasteKeepsSeparatePastesForOtherPictureDestinations() async {
     let board = board()
     defer { board.releaseGlobally() }
     let target = Reader("com.anthropic.claudefordesktop", board)
     let image = URL(fileURLWithPath: "/a/1.png"), video = URL(fileURLWithPath: "/a/2.mov")
     let done = await PromptPaste.run(
       [.picture(1), .picture(2)], style: .pictures, files: [1: image, 2: video],
-      target: target, board: board, batchAttachments: true, wait: { _ in })
+      target: target, board: board, wait: { _ in })
     #expect(done)
     #expect(target.fileLists == [[image.absoluteString], [video.absoluteString]])
   }
@@ -343,7 +376,8 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
     s.pasteShelf(history: old)
     try await settle(s)
     #expect(target.typed.first == old.text)
-    #expect(target.types == [[text], [file, png], [file, png]])
+    #expect(target.types == [[text], [file]])
+    #expect(target.fileLists == [[], old.shots.map { $0.url.absoluteString }])
     #expect(s.shelf?.id == waiting.id && s.pastedShelf?.id == previous.id)
   }
   @Test func linksChosenInSettingsSendNoPicture() async throws {
@@ -419,6 +453,29 @@ private func picture(_ width: Int = 640, _ height: Int = 400) -> CGImage {
   private func settle(_ s: Studio) async throws {
     for _ in 0..<400 where s.pasting { try await Task.sleep(nanoseconds: 10_000_000) }
     #expect(!s.pasting)
+  }
+  @Test func pasteBackBatchesManualRetryAfterMissingFocus() async throws {
+    let root = temporaryFolder(), board = board()
+    defer { try? FileManager.default.removeItem(at: root); board.releaseGlobally() }
+    let s = studio(root)
+    s.promptBoard = board
+    let folder = try s.shelfFolder.make()
+    let waiting = Shelf(text: "Compare [image 1] and [image 2]",
+                        shots: try [shot(1, in: folder), shot(2, in: folder)])
+    s.shelf = waiting
+    s.promptTarget = { nil }
+    s.act(.recall)
+    try await settle(s)
+    #expect(s.shelf?.id == waiting.id && s.receipt.hasPrefix("Click a text box"))
+
+    let target = Reader("com.t3tools.t3code", board)
+    s.promptTarget = { target }
+    s.act(.recall)
+    try await settle(s)
+    #expect(target.typed.first == waiting.text)
+    #expect(target.types == [[text], [file]])
+    #expect(target.fileLists == [[], waiting.shots.map { $0.url.absoluteString }])
+    #expect(s.shelf == nil && s.receipt == Studio.promptPasted)
   }
   @Test func pasteShortcutEmptiesTheShelfAndItCanComeBack() async throws {
     let root = temporaryFolder(), board = board()

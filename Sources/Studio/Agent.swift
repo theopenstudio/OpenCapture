@@ -348,7 +348,7 @@ enum ScreenPicture {
   /// False when the window or clipboard changed on the way. Nothing is sent after that.
   static func run(
     _ steps: [PasteStyle.Step], style: PasteStyle, files: [Int: URL], target: PromptTarget,
-    board: NSPasteboard = .general, before: ClipboardSnapshot? = nil, batchAttachments: Bool = false,
+    board: NSPasteboard = .general, before: ClipboardSnapshot? = nil,
     wait: (Double) async -> Void = { try? await Task.sleep(nanoseconds: UInt64($0 * 1e9)) }
   ) async -> Bool {
     let before = before ?? ClipboardLoan.before(board)
@@ -357,7 +357,7 @@ enum ScreenPicture {
       if let owned, board.changeCount == owned { before?.restore(to: board) }
     }
     // T3 Code reads the entire clipboard file list in its paste handler.
-    let canBatch = batchAttachments && style == .pictures && target.bundle == "com.t3tools.t3code"
+    let canBatch = style == .pictures && target.bundle == "com.t3tools.t3code"
     var remaining = steps[...]
     while let step = remaining.popFirst() {
       if let owned, board.changeCount != owned { return false }
@@ -737,12 +737,10 @@ extension Studio {
       // Undo takes back words from a text box. It cannot take back this, so it must not offer
       // to remove the dictation before it.
       forgetUndo()
-      // Release-to-paste opens the prompt if focus is missing. The snap prompt uses that
-      // same route with a single attachment, which still uses the usual clipboard formats.
       let done = await PromptPaste.run(
         style.steps(waiting.text, files: waiting.files), style: style,
         files: Dictionary(uniqueKeysWithValues: waiting.shots.map { ($0.number, $0.url) }),
-        target: target, board: promptBoard, batchAttachments: orOpen && history == nil)
+        target: target, board: promptBoard)
       log(.promptPasted, outcome: done ? "\(style)" : "stopped")
       // Replaying history must never displace an unfinished prompt or its predecessor.
       if history != nil {

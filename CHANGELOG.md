@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.52.0
+
+- **Change what you record.** Click the × on the top edge of a selected area or window, then drag a new area or click another window. Your camera and microphone stay on. Esc brings back your previous selection.
+- **Paste files together in T3 Code.** Paste all, Paste Back and saved prompts now send multiple pictures and videos together, just like automatic paste.
+- Recording source changes and batch paste coverage (ARI-1443, ARI-1441). <!-- developers -->
+
 ## 1.51.0
 
 - **Paste a whole capture into T3 Code.** Finish speaking and your words arrive first, followed by your screenshots and videos together.

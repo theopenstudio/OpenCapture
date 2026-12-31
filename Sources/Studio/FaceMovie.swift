@@ -17,10 +17,11 @@ final class FaceCompositor {
         to: CGRect(x: -radius - 1, y: -radius - 1, width: radius * 2 + 2, height: radius * 2 + 2))
   }
 
-  func draw(_ screen: CVPixelBuffer, face: CVPixelBuffer?, spot: FaceSpot, into out: CVPixelBuffer) {
+  func draw(_ screen: CVPixelBuffer?, face: CVPixelBuffer?, spot: FaceSpot, into out: CVPixelBuffer) {
     let size = CGSize(width: CVPixelBufferGetWidth(out), height: CVPixelBufferGetHeight(out))
     let full = CGRect(origin: .zero, size: size)
-    var image = CIImage(cvPixelBuffer: screen, options: [.colorSpace: NSNull()])
+    var image = screen.map { CIImage(cvPixelBuffer: $0, options: [.colorSpace: NSNull()]) }
+      ?? CIImage(color: .black).cropped(to: full)
     if image.extent.size != size {
       image = image.transformed(
         by: CGAffineTransform(
@@ -66,6 +67,8 @@ final class FaceMovie: @unchecked Sendable {
   private let feed: FaceFeed
   private let compositor = FaceCompositor()
   private var screen: CVPixelBuffer?
+  private var allowsBlankScreen = false
+  private var needsBlankFrame = false
   private var last = CMTime.invalid
   private var finished = false
   /// Nothing new comes in. What waits is still written.
@@ -147,12 +150,23 @@ final class FaceMovie: @unchecked Sendable {
     if first || followsScreen || feed.latest(at: now) == nil { frame(at: now) }
   }
 
+  /// Keep a snapshot for Escape. A static window may never send another frame.
+  @discardableResult func clearScreen() -> CVPixelBuffer? {
+    let previous = screen
+    allowsBlankScreen = true
+    screen = nil
+    needsBlankFrame = true
+    frame(at: FaceFeed.now, closing: true)
+    return previous
+  }
+
   /// A camera picture sets the pace and the time, so lips and voice stay together.
   func face(at time: CMTime) { frame(at: time) }
 
   /// Keeps the video moving when no camera picture has arrived for a moment.
   func tick(at now: CMTime) {
     flush()
+    if needsBlankFrame { return frame(at: now, closing: true) }
     guard last.isValid, CMTimeSubtract(now, last).seconds > 0.1 else { return }
     // A little behind, so a camera picture that is on its way is not too old to use.
     frame(at: CMTimeSubtract(now, CMTime(value: 1, timescale: 20)))
@@ -204,7 +218,7 @@ final class FaceMovie: @unchecked Sendable {
     draw(at: time)
   }
   private func draw(at time: CMTime) {
-    guard let screen, let pool = adaptor.pixelBufferPool else { return check() }
+    guard screen != nil || allowsBlankScreen, let pool = adaptor.pixelBufferPool else { return check() }
     var made: CVPixelBuffer?
     guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made) == kCVReturnSuccess, let made
     else { return }
@@ -216,6 +230,7 @@ final class FaceMovie: @unchecked Sendable {
     compositor.draw(screen, face: feed.latest(at: time), spot: feed.spot, into: made)
     guard adaptor.append(made, withPresentationTime: time) else { return check() }
     last = time
+    needsBlankFrame = false
     drawn(made)
     if start { began() }
   }

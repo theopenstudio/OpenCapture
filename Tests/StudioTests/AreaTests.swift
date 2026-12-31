@@ -13,6 +13,10 @@ import Testing
     asked.append(screen)
     self.done = done
   }
+  func replace(on screens: [NSScreen], done: @escaping @MainActor (AreaChoice, NSScreen) -> Void) {
+    guard let screen = screens.first else { return }
+    ask(on: screen, still: true) { done($0, screen) }
+  }
   func close() {
     closed += 1
     done = nil

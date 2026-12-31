@@ -8,6 +8,7 @@ enum AreaChoice { case area(CGRect), window(CGWindowID), whole }
 @MainActor protocol AreaChoosing: AnyObject {
   /// `done` is called once, for the first press. Not when `close` comes first.
   func ask(on screen: NSScreen, still: Bool, done: @escaping @MainActor (AreaChoice) -> Void)
+  func replace(on screens: [NSScreen], done: @escaping @MainActor (AreaChoice, NSScreen) -> Void)
   func close()
   /// The mouse is down, so a choice is being made.
   var isPressed: Bool { get }
@@ -21,8 +22,10 @@ enum AreaChoice { case area(CGRect), window(CGWindowID), whole }
   /// Tests keep it unseen.
   private let unseen: Bool
   var list: () -> [SnapWindow] = { SnapWindow.all() }
-  private(set) var panel: NSPanel?
+  private(set) var panels: [NSPanel] = []
+  var panel: NSPanel? { panels.first }
   var view: AreaView? { panel?.contentView as? AreaView }
+  private var replacement: (@MainActor (AreaChoice, NSScreen) -> Void)?
   private var done: (@MainActor (AreaChoice) -> Void)?
   private var outside: Any?, listed: (windows: [SnapWindow], at: Date) = ([], .distantPast)
   init(unseen: Bool = false) { self.unseen = unseen }
@@ -39,12 +42,26 @@ enum AreaChoice { case area(CGRect), window(CGWindowID), whole }
     return Date().timeIntervalSince(since) < 0.5
   }
   private var up: Date?
-  var windows: [CGWindowID] { [panel?.captureID].compactMap { $0 } }
+  var windows: [CGWindowID] { panels.compactMap(\.captureID) }
 
   func ask(on screen: NSScreen, still: Bool, done: @escaping @MainActor (AreaChoice) -> Void) {
     close()
     self.done = done
     listed = ([], .distantPast)
+    open(on: screen, still: still, replacing: false)
+    guard !unseen else { return }
+    // A press on something above the layer, such as the menu bar or the Dock, is work, not a choice.
+    outside = NSEvent.addGlobalMonitorForEvents(
+      matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+    ) { [weak self] _ in MainActor.assumeIsolated { self?.choose(.whole, on: screen) } }
+  }
+  func replace(on screens: [NSScreen], done: @escaping @MainActor (AreaChoice, NSScreen) -> Void) {
+    close()
+    replacement = done
+    listed = ([], .distantPast)
+    for screen in screens { open(on: screen, still: true, replacing: true) }
+  }
+  private func open(on screen: NSScreen, still: Bool, replacing: Bool) {
     let panel = AreaPanel(
       contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
       defer: false)
@@ -60,10 +77,11 @@ enum AreaChoice { case area(CGRect), window(CGWindowID), whole }
     panel.acceptsMouseMovedEvents = true
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
     panel.appearance = NSAppearance(named: .darkAqua)
-    let view = AreaView(screen: screen, layer: self)
+    panel.sharingType = .none
+    let view = AreaView(screen: screen, layer: self, replacing: replacing)
     panel.contentView = view
     panel.setFrame(screen.frame, display: false)
-    self.panel = panel
+    panels.append(panel)
     guard !unseen else {
       (panel.alphaValue, panel.ignoresMouseEvents) = (0, true)
       return
@@ -76,23 +94,28 @@ enum AreaChoice { case area(CGRect), window(CGWindowID), whole }
         panel.animator().alphaValue = 1
       }
     }
-    // A press on something above the layer, such as the menu bar or the Dock, is work, not a choice.
-    outside = NSEvent.addGlobalMonitorForEvents(
-      matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
-    ) { [weak self] _ in MainActor.assumeIsolated { self?.choose(.whole) } }
   }
   func close() {
     done = nil
+    replacement = nil
     if let outside { NSEvent.removeMonitor(outside) }
     outside = nil
-    panel?.orderOut(nil)
-    panel?.close()
-    panel = nil
+    for panel in panels {
+      panel.orderOut(nil)
+      panel.close()
+    }
+    panels.removeAll()
   }
-  func choose(_ choice: AreaChoice) {
-    guard let answer = done else { return }
-    close()
-    answer(choice)
+  func choose(_ choice: AreaChoice, on screen: NSScreen) {
+    if let replacement {
+      // A desktop click or an empty drag leaves the picker open.
+      if case .whole = choice { return }
+      close()
+      replacement(choice, screen)
+    } else if let done {
+      close()
+      done(choice)
+    }
   }
   func window(at point: CGPoint, fresh: Bool) -> SnapWindow? {
     if fresh || Date().timeIntervalSince(listed.at) > 0.3 { listed = (list(), Date()) }
@@ -110,6 +133,10 @@ private final class AreaPanel: NSPanel {
 final class AreaView: NSView {
   let screen: NSScreen
   private weak var chooser: AreaLayer?
+  private let replacing: Bool
+  private var instructions: String {
+    replacing ? "Drag a new area or click a window. Esc to go back." : AreaLayer.words
+  }
   /// Where the press began, and where the pointer is.
   private(set) var from: CGPoint?
   private(set) var pointer: CGPoint?
@@ -119,17 +146,20 @@ final class AreaView: NSView {
     return !SnapPlaces.isClick(from: from, to: pointer)
   }
 
-  @MainActor init(screen: NSScreen, layer: AreaLayer) {
+  @MainActor init(screen: NSScreen, layer: AreaLayer, replacing: Bool) {
     self.screen = screen
     chooser = layer
+    self.replacing = replacing
     super.init(frame: CGRect(origin: .zero, size: screen.frame.size))
     addTrackingArea(
       NSTrackingArea(
         rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
     setAccessibilityElement(true)
     setAccessibilityRole(.group)
-    setAccessibilityLabel(AreaLayer.words)
-    setAccessibilityHelp("It goes away by itself, and the whole screen goes on. Any key does that too.")
+    setAccessibilityLabel(instructions)
+    if !replacing {
+      setAccessibilityHelp("It goes away by itself, and the whole screen goes on. Any key does that too.")
+    }
   }
   required init?(coder: NSCoder) { nil }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -155,15 +185,17 @@ final class AreaView: NSView {
   func letGo(at end: CGPoint) {
     guard let start = from else { return }
     from = nil
+    point(at: end)
+    needsDisplay = true
     if SnapPlaces.isClick(from: start, to: end) {
       let window = chooser?.window(at: end, fresh: true)
-      chooser?.choose(window.map { .window($0.id) } ?? .whole)
+      chooser?.choose(window.map { .window($0.id) } ?? .whole, on: screen)
       return
     }
     let area = SnapPlaces.area(from: start, to: end, in: screen.frame)
     // A line has nothing in it to record.
     let real = area.width >= SnapPlaces.slip && area.height >= SnapPlaces.slip
-    chooser?.choose(real ? .area(area) : .whole)
+    chooser?.choose(real ? .area(area) : .whole, on: screen)
   }
 
   override func mouseEntered(with event: NSEvent) { point(at: place(event)) }
@@ -173,9 +205,9 @@ final class AreaView: NSView {
   override func mouseDragged(with event: NSEvent) { if from != nil { point(at: place(event)) } }
   override func mouseUp(with event: NSEvent) { letGo(at: place(event)) }
   // Scrolling and the other buttons are work, not a choice.
-  override func scrollWheel(with event: NSEvent) { if from == nil { chooser?.choose(.whole) } }
-  override func rightMouseDown(with event: NSEvent) { chooser?.choose(.whole) }
-  override func otherMouseDown(with event: NSEvent) { chooser?.choose(.whole) }
+  override func scrollWheel(with event: NSEvent) { if from == nil { chooser?.choose(.whole, on: screen) } }
+  override func rightMouseDown(with event: NSEvent) { chooser?.choose(.whole, on: screen) }
+  override func otherMouseDown(with event: NSEvent) { chooser?.choose(.whole, on: screen) }
 
   // MARK: Look
 
@@ -215,7 +247,7 @@ final class AreaView: NSView {
   }
   /// Near the top, away from the widget. Clear of the menu bar and the camera.
   private func note() {
-    let text = words(AreaLayer.words, .systemFont(ofSize: 13, weight: .medium)), size = text.size()
+    let text = words(instructions, .systemFont(ofSize: 13, weight: .medium)), size = text.size()
     let top = screen.frame.maxY - screen.visibleFrame.maxY + 18, height = size.height + 16
     let box = CGRect(
       x: ((bounds.width - size.width - 46) / 2).rounded(), y: (bounds.height - top - height).rounded(),

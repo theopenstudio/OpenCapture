@@ -19,7 +19,7 @@ import SwiftUI
   private var cameraShelf: CameraShelf?
   private var demoBar: DemoBar?
   private var faceBubble: FaceBubble?
-  private let recordingGlow = RecordingGlow(), areaLayer = AreaLayer()
+  private let recordingGlow = RecordingGlow(), areaLayer = AreaLayer(), areaSwitch = AreaSwitch()
   var tourLayer: TourLayer?
   private var tray: NSPopover?
   private(set) var newsWindow: WhatsNewWindow?
@@ -317,6 +317,8 @@ import SwiftUI
     faceBubble = bubble
     studio.onFace = { bubble.show($0) }
     studio.areaLayer = areaLayer
+    studio.onAreaSwitch = { [weak self] in self?.areaSwitch.show($0) }
+    areaSwitch.onSwitch = { [weak studio] in studio?.switchArea() }
     studio.onGlow = { [weak self] in self?.recordingGlow.show($0) }
     studio.snapPicture = SnapCapture.picture
     setUpDemos()
@@ -326,7 +328,7 @@ import SwiftUI
       if self.noteShown, let note = self.notePanel.captureID { windows.append(note) }
       windows += self.demoBar?.windows ?? []
       windows += self.faceBubble?.windows ?? []
-      windows += self.recordingGlow.windows + self.areaLayer.windows
+      windows += self.recordingGlow.windows + self.areaLayer.windows + self.areaSwitch.windows
       windows += self.studio.highlight.hint.windows
       if let tip = Tips.shared.window { windows.append(tip) }
       if let tray = self.tray?.contentViewController?.view.window?.captureID {

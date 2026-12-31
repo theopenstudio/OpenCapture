@@ -75,7 +75,9 @@ import ScreenCaptureKit
       let scale = screen.backingScaleFactor
       var points = screen.frame.size
       if case .area(let area, _) = target {
-        var rect = SnapPlaces.inDisplay(area, screen: screen.frame)
+        let clipped = area.intersection(screen.frame)
+        guard !clipped.isEmpty else { throw Issue("That area is outside its display.") }
+        var rect = SnapPlaces.inDisplay(clipped, screen: screen.frame)
         points = rect.size
         // An odd edge on a plain display would leave a black line in the video.
         let fitted = SnapPlaces.pixels(points, scale: scale, video: video)
@@ -93,7 +95,7 @@ import ScreenCaptureKit
   }
 }
 
-/// Records with macOS's own recorder.
+/// Records a screen, area or window and manages changes to the running capture.
 @MainActor final class SnapFilm: SnapFilming {
   private var take: FilmTake?
   private var face: FaceOverlay?, safely = false
@@ -132,8 +134,36 @@ import ScreenCaptureKit
     look.watch(show, every: every)
   }
   private var moves = false
+  private var replacing = false, pointing = false
   /// What is being filmed, and which of our own windows it shows.
   private var showing: (target: SnapTarget, hidden: [CGWindowID], windows: Set<CGWindowID>)?
+
+  func hideSource(_ hidden: Bool) { take?.hideSource(hidden) }
+
+  func replaceSource(with target: SnapTarget, hidden: [CGWindowID]) async throws {
+    guard let take, take.writesItself, !narrowing, !replacing, !pointing else {
+      throw Issue("The recording cannot change its source right now.")
+    }
+    replacing = true
+    defer {
+      replacing = false
+      if windowsCame {
+        windowsCame = false
+        windowsChanged()
+      }
+    }
+    let windows = ScreenContent.filmed
+    let (filter, options, alone) = try await screenAnswer(within: 3) { [showsWidget] in
+      try await SnapCapture.film(
+        target, hidden: hidden, face: take.hasFace, widget: showsWidget, content: .shared)
+    }
+    guard self.take === take else { throw Issue("The recording has ended.") }
+    prepare(options, sound: false, own: true)
+    try await take.replaceSource(filter, options)
+    guard self.take === take else { throw Issue("The recording has ended.") }
+    leavesUsOut = alone
+    showing = (target, hidden, windows)
+  }
 
   func move(to screen: NSScreen, hidden: [CGWindowID]) async throws {
     // macOS's own recorder cannot be trusted with another display. See `FaceMovie`.
@@ -144,13 +174,16 @@ import ScreenCaptureKit
   func windowsChanged() {
     guard let take, let showing, !showsWidget else { return }
     // Afterwards what is then filmed is pointed at anew.
-    guard !narrowing else { return windowsCame = true }
+    guard !narrowing, !replacing else { return windowsCame = true }
     if case .window = showing.target { return }
     guard !ScreenContent.filmed.isSubset(of: showing.windows) else { return }
     Task { try? await point(take, at: showing.target, hidden: showing.hidden) }
   }
   /// The size of the video and everything else about it stay as they are.
   private func point(_ take: FilmTake, at target: SnapTarget, hidden: [CGWindowID]) async throws {
+    guard !replacing, !pointing else { throw Issue("The recording is changing its source.") }
+    pointing = true
+    defer { pointing = false }
     let windows = ScreenContent.filmed
     let (filter, _, alone) = try await screenAnswer(within: 3) { [showsWidget] in
       try await SnapCapture.film(
@@ -167,7 +200,7 @@ import ScreenCaptureKit
   /// shape, in a file of its own, with everything that was said so far. The microphone is not touched,
   /// and the file before goes. When this throws, the recording goes on in it as it was.
   func narrow(to target: SnapTarget, in url: URL, hidden: [CGWindowID]) async throws {
-    guard let take, take.writesItself, !narrowing else { throw Issue("This recording stays as it is.") }
+    guard let take, take.writesItself, !narrowing, !replacing, !pointing else { throw Issue("This recording stays as it is.") }
     narrowing = true
     defer {
       narrowing = false
@@ -181,7 +214,7 @@ import ScreenCaptureKit
       try await SnapCapture.film(
         target, hidden: hidden, face: take.hasFace, widget: showsWidget, content: .shared)
     }
-    prepare(options, sound: take.hasSound, own: true)
+    prepare(options, sound: false, own: true)
     // A picture of it first. What macOS cannot take a picture of, it cannot film either.
     let sample = try await screenAnswer(within: 3) {
       try await SCScreenshotManager.captureSampleBuffer(contentFilter: filter, configuration: options)
@@ -254,7 +287,13 @@ import ScreenCaptureKit
         face.lost()
       }
     }
-    if safely || moves || choosing || later != nil {
+    // Picked recordings must be able to blank their screen layer before opening the picker again.
+    if choosing { return try await record(own: true) }
+    switch target {
+    case .area, .window: return try await record(own: true)
+    case .screen: break
+    }
+    if safely || moves || later != nil {
       do { return try await record(own: true) } catch {
         // macOS's own recorder may still manage it.
       }
@@ -274,7 +313,23 @@ import ScreenCaptureKit
     }
     timing.found = ProcessInfo.processInfo.systemUptime
     let windows = ScreenContent.filmed
-    prepare(options, sound: sound, own: own || face != nil)
+    let writesItself = own || face != nil
+    prepare(options, sound: sound && !writesItself, own: writesItself)
+    let microphoneSource: (SCContentFilter, SCStreamConfiguration)?
+    if sound, writesItself {
+      // A picked window may close after a switch. Keep the microphone on a display stream of its own.
+      let (filter, options, _) = try await screenAnswer(within: 3) { [showsWidget] in
+        try await SnapCapture.film(
+          .screen(target.screen), hidden: hidden, face: false, widget: showsWidget, content: .shared)
+      }
+      prepare(options, sound: true, own: false)
+      options.width = 64
+      options.height = 64
+      options.minimumFrameInterval = CMTime(value: 1, timescale: 1)
+      microphoneSource = (filter, options)
+    } else {
+      microphoneSource = nil
+    }
     let take = FilmTake(url: url, level: level, failed: failed)
     take.hasSound = sound
     take.hasFace = face != nil
@@ -283,20 +338,28 @@ import ScreenCaptureKit
       timing.picture = picture
       tell(timing)
     }
-    if own || face != nil {
+    if writesItself {
       take.setting = (filter, options)
       try take.draw(
         face?.feed ?? later ?? FaceFeed(), alone: face == nil, width: options.width, height: options.height,
         choosing: choosing)
     }
     let stream = SCStream(filter: filter, configuration: options, delegate: take)
-    take.stream = stream
+    let microphoneStream = microphoneSource.map { filter, options in
+      SCStream(filter: filter, configuration: options, delegate: take)
+    }
+    take.setInitialStream(stream, microphone: microphoneStream)
     self.take = take
     do {
       // Without a listener for the frames macOS logs every one as dropped.
       try stream.addStreamOutput(take, type: .screen, sampleHandlerQueue: take.queue)
       if sound {
-        try stream.addStreamOutput(take, type: .microphone, sampleHandlerQueue: take.queue)
+        let audio = microphoneStream ?? stream
+        try audio.addStreamOutput(take, type: .microphone, sampleHandlerQueue: take.queue)
+        if microphoneStream != nil {
+          try audio.addStreamOutput(take, type: .screen, sampleHandlerQueue: take.queue)
+          try await take.startMicrophone()
+        }
       }
       if face == nil, !own {
         let output = SCRecordingOutputConfiguration()
@@ -351,7 +414,20 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
   private var before: URL?
   let queue = DispatchQueue(label: "opencapture.snap.film")
   let started = Answer<Void>(), finished = Answer<Void>()
-  var stream: SCStream?
+  private var stream: SCStream?
+  private var microphoneStream: SCStream?
+  // The screen can change without interrupting the stream that supplies the microphone.
+  private var screenStream: SCStream?
+  private var pendingScreen: (stream: SCStream, ready: Answer<CVPixelBuffer>)?
+  private var replacementPicture: CVPixelBuffer?
+  private var sourceHidden = false
+  private var resumeAfter = CMTime.invalid
+
+  func setInitialStream(_ stream: SCStream, microphone: SCStream?) {
+    self.stream = stream
+    microphoneStream = microphone
+    screenStream = stream
+  }
   var hasFace = false, hasSound = false
   /// How the stream was last set up, to go back to when a change does not work out.
   var setting: (filter: SCContentFilter, options: SCStreamConfiguration)?
@@ -472,6 +548,70 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
       throw error
     }
   }
+  func hideSource(_ hidden: Bool) {
+    guard writesItself else { return }
+    queue.sync {
+      sourceHidden = hidden
+      resumeAfter = FaceFeed.now
+      if hidden {
+        replacementPicture = movie?.clearScreen()
+      } else if let picture = replacementPicture {
+        replacementPicture = nil
+        movie?.picture(picture)
+      }
+    }
+  }
+
+  /// Starts the new stream with the crop already installed. Its frames have a distinct identity
+  /// even when macOS delivers samples from the old stream after the change.
+  func replaceSource(_ filter: SCContentFilter, _ options: SCStreamConfiguration) async throws {
+    guard let previous = setting, !isStopping else { throw Issue("The recording has ended.") }
+    options.width = previous.options.width
+    options.height = previous.options.height
+    let next = SCStream(filter: filter, configuration: options, delegate: self)
+    let ready = Answer<CVPixelBuffer>()
+    try next.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
+    await onQueue { self.pendingScreen = (next, ready) }
+    next.startCapture { [self] error in
+      if let error { ready.fire(.failure(error)) }
+      queue.async {
+        if self.isStopping || (self.pendingScreen?.stream !== next && self.screenStream !== next) {
+          next.stopCapture { _ in }
+        }
+      }
+    }
+    do {
+      let picture = try await ready.wait(seconds: 3, late: Issue("The new source gave no picture."))
+      try Task.checkCancellation()
+      let previousStream = try queue.sync {
+        guard !isStopping, pendingScreen?.stream === next else {
+          throw Issue("The recording has ended.")
+        }
+        pendingScreen = nil
+        let old = screenStream
+        screenStream = next
+        resumeAfter = FaceFeed.now
+        movie?.clearScreen()
+        if sourceHidden {
+          replacementPicture = picture
+        } else {
+          movie?.picture(picture)
+        }
+        return old
+      }
+      setting = (filter, options)
+      if let previousStream {
+        try? previousStream.removeStreamOutput(self, type: .screen)
+        previousStream.stopCapture { _ in }
+      }
+    } catch {
+      await onQueue { self.pendingScreen = nil }
+      try? next.removeStreamOutput(self, type: .screen)
+      next.stopCapture { _ in }
+      throw error
+    }
+  }
+
   func settle() { queue.async { self.movie?.keepsVoice = false } }
   /// Everything said in it is in the file that took over.
   func dropBefore() {
@@ -482,7 +622,7 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
     try? FileManager.default.removeItem(at: old)
   }
   private func shape(_ options: SCStreamConfiguration) async throws {
-    guard let stream, !isStopping else { throw Issue("The recording has ended.") }
+    guard let stream = queue.sync(execute: { screenStream }), !isStopping else { throw Issue("The recording has ended.") }
     let answer = Answer<Void>()
     stream.updateConfiguration(options) { error in
       answer.fire(error.map { .failure($0) } ?? .success(()))
@@ -492,7 +632,7 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
 
   /// The same recording goes on with something else in front of it.
   func show(_ filter: SCContentFilter) async throws {
-    guard let stream, !isStopping else { throw Issue("The recording has ended.") }
+    guard let stream = queue.sync(execute: { screenStream }), !isStopping else { throw Issue("The recording has ended.") }
     let answer = Answer<Void>()
     stream.updateContentFilter(filter) { error in
       answer.fire(error.map { .failure($0) } ?? .success(()))
@@ -500,6 +640,16 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
     try await answer.wait(seconds: 3, late: Issue("macOS did not change the display."))
     // A narrowing that fails goes back to what was filmed last.
     if let setting { self.setting = (filter, setting.options) }
+  }
+
+  func startMicrophone() async throws {
+    guard let microphoneStream, !isStopping else { throw Issue("The recording has ended.") }
+    let answer = Answer<Void>()
+    microphoneStream.startCapture { [self] error in
+      if isStopping { microphoneStream.stopCapture { _ in } }
+      answer.fire(error.map { .failure($0) } ?? .success(()))
+    }
+    try await answer.wait(seconds: 3, late: Issue("The microphone did not start."))
   }
 
   /// Returns when frames are going into the file.
@@ -529,7 +679,12 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
       return (!stopping, stoppedItself)
     }
     if first {
+      let current = queue.sync { (screenStream, pendingScreen) }
+      current.1?.ready.fire(.failure(Issue("The recording has ended.")))
+      current.1?.stream.stopCapture { _ in }
+      if let screen = current.0, screen !== stream { screen.stopCapture { _ in } }
       stream?.stopCapture { _ in }
+      microphoneStream?.stopCapture { _ in }
       if writesItself {
         feed?.listen(nil)
         pace?.cancel()
@@ -548,7 +703,11 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
   func detach() {
     look?.forget()
     try? stream?.removeStreamOutput(self, type: .screen)
-    try? stream?.removeStreamOutput(self, type: .microphone)
+    try? (microphoneStream ?? stream)?.removeStreamOutput(self, type: .microphone)
+    try? microphoneStream?.removeStreamOutput(self, type: .screen)
+    if let screen = queue.sync(execute: { screenStream }), screen !== stream {
+      try? screen.removeStreamOutput(self, type: .screen)
+    }
   }
 
   /// macOS ended it, not us. Told once, and only about a recording that had begun.
@@ -577,7 +736,17 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
     finished.fire(.success(()))
     stopped(Issue("macOS ended the recording."))
   }
-  func stream(_ stream: SCStream, didStopWithError error: Error) { stopped(error) }
+  func stream(_ stream: SCStream, didStopWithError error: Error) {
+    queue.async { [self] in
+      if pendingScreen?.stream === stream {
+        let ready = pendingScreen?.ready
+        pendingScreen = nil
+        ready?.fire(.failure(error))
+      } else if screenStream === stream || microphoneStream === stream {
+        stopped(error)
+      }
+    }
+  }
 
   func stream(
     _ stream: SCStream, didOutputSampleBuffer buffer: CMSampleBuffer, of type: SCStreamOutputType
@@ -585,6 +754,20 @@ private final class FilmTake: NSObject, SCStreamDelegate, SCStreamOutput,
     guard !isStopping else { return }
     if type == .screen {
       guard let picture = buffer.imageBuffer else { return }
+      if let pendingScreen, pendingScreen.stream === stream {
+        let info = (CMSampleBufferGetSampleAttachmentsArray(buffer, createIfNecessary: false)
+          as? [[SCStreamFrameInfo: Any]])?.first
+        if info?[.status] as? Int == SCFrameStatus.complete.rawValue,
+          CVPixelBufferGetWidth(picture) == movie?.width,
+          CVPixelBufferGetHeight(picture) == movie?.height
+        {
+          pendingScreen.ready.fire(.success(picture))
+        }
+        return
+      }
+      guard screenStream === stream, !sourceHidden,
+        !resumeAfter.isValid || buffer.presentationTimeStamp >= resumeAfter
+      else { return }
       if let movie {
         // One that was on its way in the old shape. If no other comes, better that than none.
         let fits = CVPixelBufferGetWidth(picture) == movie.width && CVPixelBufferGetHeight(picture) == movie.height

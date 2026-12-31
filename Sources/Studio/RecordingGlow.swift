@@ -16,7 +16,7 @@ struct GlowShows: Equatable {
 extension Studio {
   var glows: Bool { library.preferences.filmGlow ?? true }
   private var wantedGlow: GlowShows? {
-    guard glows else { return nil }
+    guard glows, !replacingArea else { return nil }
     if snapState == .filming, let target = filmed?.target {
       switch target {
       case .screen(let screen): return GlowShows(frame: screen.frame, whole: true)
@@ -31,6 +31,7 @@ extension Studio {
     return shown
   }
   func syncGlow() {
+    syncAreaSwitch()
     let wanted = wantedGlow
     guard wanted != glow else { return }
     glow = wanted
