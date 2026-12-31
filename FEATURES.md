@@ -241,7 +241,8 @@ Open **Dictionary**. Type how you say it, then how it should be written, and cli
 Record with ⌥⌘ or ⌥⌘2. While you do, hold ⇧ and draw a circle around something with the pointer. No clicking. Let go of ⇧ and the line is gone.
 
 - The circle beside the widget does it without holding a key. At rest, one click starts hands-free **Speech** with highlighting on, and a small line over the pill says to draw a circle until you do. During a recording it switches highlighting on or off. It is off again when the recording ends.
-- With an add-on that takes jobs, a click on the circle at rest, or ⌃⇧Space, turns taking jobs on: it listens until you turn it off, tells the add-on your words while you say them, and hands each sentence over when you pause. Holding ⇧ still highlights.
+- In **Command Mode**, hold ⌃⇧Space and release to run a single command with a compatible add-on. Or click the circle once to speak and again to run. Esc cancels. It stops after one minute.
+- With a continuous jobs add-on, a click on the circle at rest, or ⌃⇧Space, turns taking jobs on: it listens until you turn it off, tells the add-on your words while you say them, and hands each sentence over when you pause. Holding ⇧ still highlights.
 - A green line follows the pointer, so you see what you draw. Come back near the start and the circle closes by itself. Circles, ovals and boxes count, however sloppy. A zigzag, an arrow or a wedge does not.
 - Circle the same thing again and it stays one picture, with its number at both places in your words. If the screen there has changed, or you circle something small inside a large circle, that is a new picture.
 - In a dictation each circle gets a number and becomes a picture next to the words you were saying. In a video of the screen the line is in the video. A video of one window cannot have it.

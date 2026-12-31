@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.49.0
+
+- **Command Mode.** With a compatible add-on, hold ⌃⇧Space to speak and release to run one command. Pause between steps as long as you need within a minute. Esc cancels before release.
+- ARI-1408 adds the version 2 `OpenCaptureCommandMode` flag and the `command <words>` line. <!-- developers -->
+
 ## 1.47.0
 
 - **Add-ons get your words while you say them.** While jobs are on, an add-on is told what is heard so far, and each sentence is handed over after a pause of 0.8 seconds instead of 1.2.

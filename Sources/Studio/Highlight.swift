@@ -110,6 +110,7 @@ extension Studio {
   var highlightClick: String {
     guard recordsNow else {
       guard let helper else { return "Speak and highlight" }
+      if helper.commandMode { return jobsOn == nil ? "Command Mode" : "Run command" }
       return jobsOn == nil ? helper.name : "Turn off \(helper.name)"
     }
     return highlightOn || highlightHeld ? "Stop highlighting" : "Highlight"

@@ -380,6 +380,9 @@ final class Keys {
   /// Turns jobs on and off. Nil without an add-on that takes them, so other apps keep the keys.
   var jobKey: BindingKey?
   var onJob: () -> Void = {}
+  var recordingCommand: () -> Bool = { false }
+  var onJobRelease: () -> Void = {}
+  private var jobDown: BindingKey?
   private var snapHeld: Int?
   private var pressKeys: [BindingKey] {
     [snapKey, recordKey, recordFaceKey, sendKey, previewKey, jobKey].compactMap { $0 }
@@ -662,6 +665,23 @@ final class Keys {
     return consumed
   }
   private func routeSnap(_ input: KeyEvent, at time: Double) -> Bool {
+    if let chord = jobDown {
+      if case .down(53, _, _) = input, recordingCommand() {
+        jobDown = nil
+        snapHeld = 53
+        DispatchQueue.main.async { self.onAction(.cancel) }
+        return true
+      }
+      switch input {
+      case .up(let key) where key == chord.key:
+        jobDown = nil
+        DispatchQueue.main.async { self.onJobRelease() }
+      case .flags(let mods) where mods & chord.mods != chord.mods:
+        jobDown = nil
+        DispatchQueue.main.async { self.onJobRelease() }
+      default: break
+      }
+    }
     // Letting go of the key, or of any of its modifiers, lets go of Talk and send.
     if let chord = sendDown?.chord ?? nil {
       switch input {
@@ -711,6 +731,7 @@ final class Keys {
         if key == snapHeld { snapHeld = nil }  // Its release was never seen.
         return false
       }
+      if chord == jobKey { jobDown = chord }
       snapHeld = key
       passBy(input)
       if inSession {
@@ -904,7 +925,7 @@ final class Keys {
       guard let self, let key = chord.key else { return }
       _ = self.route(.down(key, chord.mods, false))
       // Talk and send and the record keys may be held, so they wait for their release.
-      if self.sendDown?.chord?.key != key, self.recordHold.held?.key != key { _ = self.route(.up(key)) }
+      if self.jobDown?.key != key, self.sendDown?.chord?.key != key, self.recordHold.held?.key != key { _ = self.route(.up(key)) }
     }
     systemChords.onRelease = { [weak self] chord in
       guard let self, let key = chord.key, self.snapHeld == key else { return }

@@ -47,8 +47,8 @@ private final class FakeEar: Ear {
 @MainActor private struct JobBench {
   let b: TakeBench, a: AddOnBench, ear = FakeEar()
   var s: Studio { b.s }
-  init(wait: Double = 10) async throws {
-    (b, a) = (try TakeBench(), try await AddOnBench(wait: wait))
+  init(wait: Double = 10, command: Bool = false) async throws {
+    (b, a) = (try TakeBench(), try await AddOnBench(wait: wait, command: command))
     b.s.addOns = a.addOns
     b.s.ear.mic = ear
   }
@@ -80,6 +80,45 @@ private final class FakeEar: Ear {
 }
 
 @Suite(.serialized) @MainActor struct JobTests {
+  @Test func commandWaitsAcrossPausesAndSendsOnlyOnceOnRelease() async throws {
+    let t = try await JobBench(command: true), s = t.s
+    #expect(s.highlightClick == "Command Mode")
+    #expect(s.keys.route(.down(49, 5, false)))
+    try await t.a.until { t.ear.running }
+    t.sentence()
+    t.sentence()
+    #expect(t.ear.files.count == 1 && t.ear.asked.isEmpty && t.a.clients.isEmpty)
+    t.b.answers = [.success("Open Notes and Calendar.")]
+    _ = s.keys.route(.flags(1))
+    try await t.a.until { !t.ear.running }
+    _ = s.keys.route(.up(49))
+    try await t.a.until { t.a.heard == ["command Open Notes and Calendar."] }
+    #expect(s.jobsOn == nil && t.b.box.text.isEmpty && s.library.entries.count == 1)
+    t.a.client.say("state working\n")
+    try await t.a.until { t.a.addOns.states[t.a.helper.id] == .working }
+    s.clickHighlight()
+    t.speak(0.5)
+    t.b.answers.append(.success("Next."))
+    s.clickHighlight()
+    try await t.a.until { t.a.heard == ["command Open Notes and Calendar.", "command Next."] }
+    #expect(!t.ear.running)
+    await t.end()
+  }
+
+  @Test func escapeCancelsTheCommandEvenBeforeConnecting() async throws {
+    let t = try await JobBench(command: true), s = t.s
+    #expect(s.keys.route(.down(49, 5, false)))
+    try await t.a.until { t.ear.running }
+    t.speak(4)
+    t.b.answers = [.success("Cancelled.")]
+    #expect(s.keys.route(.down(53, 5, false)))
+    _ = s.keys.route(.up(49))
+    try await t.a.until { !t.ear.running }
+    try await t.b.until { s.jobs.isEmpty }
+    #expect(!t.ear.running && t.a.clients.isEmpty && s.library.entries.count == 1)
+    await t.end()
+  }
+
   @Test func aClickTurnsItOnAndEachPauseIsAJob() async throws {
     let t = try await JobBench(), s = t.s
     #expect(s.highlightClick == "Helper" && !s.jobsShown)

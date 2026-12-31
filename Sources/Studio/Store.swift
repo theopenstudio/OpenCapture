@@ -653,7 +653,9 @@ enum Page: String, CaseIterable {
       guard let self, self.phase == .idle else { return false }
       return self.working || self.escapeStopsJobs
     }
-    keys.onJob = { [weak self] in self?.toggleJobs() }
+    keys.onJob = { [weak self] in self?.toggleJobs(heldKey: true) }
+    keys.recordingCommand = { [weak self] in self?.jobsOn?.commandMode == true }
+    keys.onJobRelease = { [weak self] in self?.releaseCommand() }
     keys.onSession = { [weak self] in self?.capture($0, video: $1) }
     updateAgentKey()
     trail.onCircle = { [weak self] loop, screen in
@@ -1141,7 +1143,7 @@ enum Page: String, CaseIterable {
     let path = root.appendingPathComponent("Temporary/\(UUID().uuidString).wav")
     file = path
     // Theirs comes first, and none of its sound goes into a job.
-    putAwayEar()
+    if jobsOn?.commandMode == true { stopJobs() } else { putAwayEar() }
     beginHighlight(agent: agent)
     highlightOn = highlighted
     // The recording takes over the widget. An older prompt stays folded afterwards.
