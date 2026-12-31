@@ -92,11 +92,23 @@ public enum SendShortcut {
 public enum JobShortcut {
   /// ⌃⇧Space
   public static let standard = BindingKey(5, 49)
+  public static func lock(for chord: BindingKey) -> BindingKey {
+    BindingKey(chord.mods, chord.key == 49 ? 36 : 49)
+  }
+  public static func isFree(
+    _ chord: BindingKey, _ bindings: [Action: BindingKey], agent: BindingKey?
+  ) -> Bool {
+    if chord.key != nil { return SnapShortcut.isFree(chord, bindings, agent: agent) }
+    guard chord.mods.nonzeroBitCount >= 2, AgentShortcut.isFree(chord, bindings) else { return false }
+    if let agent, !AgentShortcut.isFree(chord, [.toggle: agent]) { return false }
+    return !bindings.values.contains(lock(for: chord))
+  }
   public static func resolve(
     chosen: BindingKey?, bindings: [Action: BindingKey], agent: BindingKey?, taken: [BindingKey]
   ) -> BindingKey? {
     [chosen, standard].compactMap { $0 }.first {
-      !taken.contains($0) && SnapShortcut.isFree($0, bindings, agent: agent)
+      !taken.contains($0) && isFree($0, bindings, agent: agent)
+        && ($0.key != nil || !taken.contains(lock(for: $0)))
     }
   }
 }

@@ -6,7 +6,7 @@ import SwiftUI
 struct AddOn: Identifiable, Equatable, Sendable {
   let app: URL, name: String, executable: String, symbol: String, detail: String
   /// Version 2. It takes the words said for it, and starts only when it is needed.
-  var takesJobs = false, commandMode = false, commandPreview = false
+  var takesJobs = false, commandMode = false, commandPreview = false, commandStream = false
   var id: URL { app }
 
   static func read(_ app: URL) -> AddOn? {
@@ -28,7 +28,8 @@ struct AddOn: Identifiable, Equatable, Sendable {
     return AddOn(
       app: app, name: name, executable: executable, symbol: symbol ?? "puzzlepiece.extension",
       detail: info["OpenCaptureAddOnDetail"] as? String ?? "", takesJobs: version == 2,
-      commandMode: command, commandPreview: command && enabled("OpenCaptureCommandPreview"))
+      commandMode: command, commandPreview: command && enabled("OpenCaptureCommandPreview"),
+      commandStream: command && enabled("OpenCaptureCommandStream"))
   }
   /// Where a link really leads. Nil when that is outside the folder.
   static func resolved(_ url: URL, in folder: URL) -> URL? {
@@ -159,12 +160,24 @@ struct AddOnWorkspace: AddOnSystem {
   /// It was gone while jobs were being taken. True when it had connected.
   var lost: (AddOn, Bool) -> Void = { _, _ in }
   func turn(_ on: Bool, _ addOn: AddOn) { line(addOn)?.turn(on) }
-  func beginPreview(_ addOn: AddOn) {
-    if addOn.commandPreview { line(addOn)?.beginPreview() }
+  func beginCommand(_ addOn: AddOn, turn: Int) {
+    if addOn.commandStream { line(addOn)?.beginStream(turn) }
+    else if addOn.commandPreview { line(addOn)?.beginPreview() }
   }
+  func partial(_ words: String, _ addOn: AddOn, turn: Int) {
+    lines[addOn.id]?.partial(words, turn: turn)
+  }
+  func cancelStream(_ addOn: AddOn, turn: Int? = nil) {
+    lines[addOn.id]?.cancelStream(turn)
+  }
+  func streaming(_ addOn: AddOn) -> Bool { lines[addOn.id]?.streaming == true }
   func tell(_ line: String, _ addOn: AddOn) { lines[addOn.id]?.tell(line) }
-  func job(_ words: String, _ addOn: AddOn) async -> JobResult {
-    await line(addOn)?.job(words, command: addOn.commandMode) ?? .unreachable
+  func job(_ words: String, _ addOn: AddOn, turn: Int? = nil) async -> JobResult {
+    if addOn.commandStream {
+      guard let turn, let line = lines[addOn.id] else { return .unreachable }
+      return await line.finishStream(words, turn: turn)
+    }
+    return await line(addOn)?.job(words, command: addOn.commandMode) ?? .unreachable
   }
   private func line(_ addOn: AddOn) -> AddOnLine? {
     guard !stopped else { return nil }

@@ -348,7 +348,7 @@ enum ScreenPicture {
   /// False when the window or clipboard changed on the way. Nothing is sent after that.
   static func run(
     _ steps: [PasteStyle.Step], style: PasteStyle, files: [Int: URL], target: PromptTarget,
-    board: NSPasteboard = .general, before: ClipboardSnapshot? = nil,
+    board: NSPasteboard = .general, before: ClipboardSnapshot? = nil, batchAttachments: Bool = false,
     wait: (Double) async -> Void = { try? await Task.sleep(nanoseconds: UInt64($0 * 1e9)) }
   ) async -> Bool {
     let before = before ?? ClipboardLoan.before(board)
@@ -356,17 +356,37 @@ enum ScreenPicture {
     func restore() {
       if let owned, board.changeCount == owned { before?.restore(to: board) }
     }
-    for step in steps {
+    // T3 Code reads the entire clipboard file list in its paste handler.
+    let canBatch = batchAttachments && style == .pictures && target.bundle == "com.t3tools.t3code"
+    var remaining = steps[...]
+    while let step = remaining.popFirst() {
       if let owned, board.changeCount != owned { return false }
       guard target.isCurrent() else {
         restore()
         return false
       }
       let item = NSPasteboardItem()
+      var items = [item]
       switch step {
       case .text(let words): item.setString(words, forType: .string)
       case .path(let number): item.setString(files[number]?.path ?? "", forType: .string)
       case .picture(let number):
+        if canBatch, let first = files[number], first.isFileURL {
+          let following = remaining.prefix { step in
+            guard case .picture(let number) = step else { return false }
+            return files[number]?.isFileURL == true
+          }
+          if !following.isEmpty {
+            item.setString(first.absoluteString, forType: .fileURL)
+            for case .picture(let number) in following {
+              let attachment = NSPasteboardItem()
+              attachment.setString(files[number]?.absoluteString ?? "", forType: .fileURL)
+              items.append(attachment)
+            }
+            remaining = remaining.dropFirst(following.count)
+            break
+          }
+        }
         let file = files[number]
         let png = file.flatMap { PasteStyle.isPicture($0.path) ? try? Data(contentsOf: $0) : nil }
         // An app we do not know gets no file link: a text box would type its path.
@@ -375,10 +395,14 @@ enum ScreenPicture {
         }
         if let png { item.setData(png, forType: .png) }
       }
-      ClipboardLoan.mark(item)
+      for item in items { ClipboardLoan.mark(item) }
       board.clearContents()
-      guard board.writeObjects([item]) else { return false }
+      let wrote = board.writeObjects(items)
       owned = board.changeCount
+      guard wrote else {
+        restore()
+        return false
+      }
       target.paste()
       await wait(pause(after: step, style))
     }
@@ -713,10 +737,12 @@ extension Studio {
       // Undo takes back words from a text box. It cannot take back this, so it must not offer
       // to remove the dictation before it.
       forgetUndo()
+      // Release-to-paste opens the prompt if focus is missing. The snap prompt uses that
+      // same route with a single attachment, which still uses the usual clipboard formats.
       let done = await PromptPaste.run(
         style.steps(waiting.text, files: waiting.files), style: style,
         files: Dictionary(uniqueKeysWithValues: waiting.shots.map { ($0.number, $0.url) }),
-        target: target, board: promptBoard)
+        target: target, board: promptBoard, batchAttachments: orOpen && history == nil)
       log(.promptPasted, outcome: done ? "\(style)" : "stopped")
       // Replaying history must never displace an unfinished prompt or its predecessor.
       if history != nil {

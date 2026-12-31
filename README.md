@@ -106,12 +106,13 @@ How the pictures arrive depends on the app:
 | App | What it receives | Tried by hand |
 |---|---|---|
 | Claude, ChatGPT and Codex desktop apps | Your words with `[image 1]` markers, then each picture. Only the pictures if you said nothing. | Claude and ChatGPT, before 1.32.4, when the picture went as a file only. Not since. |
-| T3 Code and Slack | The same. | Not yet. |
+| T3 Code | Automatic paste sends the words first, then all screenshots and videos together as files in capture order. A single picture still includes image data. | Not yet. |
+| Slack | The same as Claude. | Not yet. |
 | Terminals, for Claude Code and Codex CLI | Words and picture paths in order. The agent attaches each picture inside the sentence. | Yes. |
 | Code editors, such as VS Code, Cursor, Zed, Xcode and the JetBrains apps | Your words, then a link to each file. No picture, because one pasted there can be written into your project. | Not yet. |
 | Web browsers and every other app | Your words, then a link to each file, then each picture. A video is only linked. | Not yet. |
 
-A picture goes as image data, like a screenshot on the clipboard. In the apps of the first two rows it goes with its file too, so it keeps its name. Elsewhere it does not, because a plain text box types a file's path. A box that takes text only ignores the image data, so you keep the words and links. A website or an app that takes pictures attaches them, and the links are then left in your words. An agent running on this Mac can open a link. A website cannot.
+A picture goes as image data, like a screenshot on the clipboard. Outside the T3 Code batch, in the desktop apps above it goes with its file too, so it keeps its name. Elsewhere it does not, because a plain text box types a file's path. A box that takes text only ignores the image data, so you keep the words and links. A website or an app that takes pictures attaches them, and the links are then left in your words. An agent running on this Mac can open a link. A website cannot.
 
 The rows that say **Yes** and **Claude and ChatGPT** were checked by hand on 27 December 2026, with Claude Code 2.1.358 and Codex CLI 0.180.0. The rest rests on how each app reads the clipboard: the source of T3 Code, Chromium and WebKit, and a test with a Mac text box. Rather have links everywhere? Choose **Links** next to **Pictures arrive as** under **Settings → Highlight**. Terminals keep getting paths. **Copy** puts the words and links on the clipboard for any other case.
 
@@ -413,7 +414,9 @@ An add-on is a separate app that OpenCapture starts and lists in the menu bar. N
 - It gets `--add-on` and OpenCapture's process ID, and should quit when that process ends. Quitting OpenCapture asks it to quit.
 - A version 1 add-on starts with OpenCapture. It also gets `--open` when a click starts it, and **Open** sends a running one the reopen event.
 
-**Command Mode (1.49).** A version 2 add-on can set `OpenCaptureCommandMode` to the Boolean `true` in its Info.plist. Hold ⌃⇧Space to speak and let go to run one command, even if you pause between steps. Or click the round button once to start and again to run. The green indicator means the microphone is on. Esc, starting a recording or reaching one minute stops it without sending. Change the shortcut in **Settings → Shortcuts**.
+**Command Mode (1.51).** A version 2 add-on can set `OpenCaptureCommandMode` to the Boolean `true` in its Info.plist. Hold ⌃⇧Space to speak and release to finish. To lock hands-free, tap Return while holding the default shortcut. You can assign modifiers alone, such as ⌃⇧⌘, in **Settings → Shortcuts**. Tap Space while holding that combination to lock. Tap the shortcut again to finish. Or click the round button once to start and again to finish. Green means the microphone is on. Esc, starting a recording or reaching one minute cancels listening.
+
+**Streaming commands (1.51).** Command Mode add-ons with `OpenCaptureCommandStream` set to Boolean `true` can act before you let go. Esc can stop pending work but cannot undo actions already performed. Each turn starts with `stream <turn>`, followed by cumulative `stream-part <turn> <words>` updates and either `stream-final <turn> <words>` or `stream-cancel <turn>`. The turn is a positive integer. Updates can revise earlier words. Reconcile the final words with completed actions to avoid repeating them. These lines replace the preview and command messages below. Other Command Mode add-ons wait for you to finish.
 
 **Live preview (1.50).** While you hold the shortcut, OpenCapture transcribes on this Mac and shows your words in the widget. Pauses do not run anything. A Command Mode add-on can display its own preview instead by setting the Boolean `OpenCaptureCommandPreview` to `true`. Only then does it start at press and receive `preview`, followed by `preview <words>` for each changed draft. Each draft replaces the last one. `preview-end` closes the preview on release, cancellation or timeout. These messages are for display only and may arrive without a final command.
 

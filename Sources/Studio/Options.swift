@@ -291,7 +291,11 @@ struct Options: View {
         }
       }
       if let helper = s.addOns?.helper {
-        SettingRow(helper.name, helper.commandMode ? "Command Mode · Hold to speak, release to run" : "Press to turn it on or off", listed: false) {
+        let lockKey = s.jobShortcut?.key == 49 ? "Return" : "Space"
+        let action = helper.commandStream ? "Can act while you speak" : "Hold to speak"
+        SettingRow(helper.name, helper.commandMode
+          ? "\(action) · tap \(lockKey) while holding to lock · tap shortcut to finish"
+          : "Press to turn it on or off", listed: false) {
           KeyButton(name: helper.name, keys: s.jobShortcut?.label, learning: s.jobLearning) {
             if s.jobLearning { s.stopLearning() } else { s.learnJob() }
           }
