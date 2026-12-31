@@ -62,7 +62,7 @@ This file is made from `Sources/Studio/FeatureCatalog.swift`. Change the text th
 - [Every capture has a name](#capture-names)
 - [See everything you captured](#tray)
 - [Show only one kind of capture](#tray-filters)
-- [Find snaps under the camera](#camera-shelf)
+- [Capture Shelf](#camera-shelf)
 - [Rescue a lost recording](#drafts)
 - [Search everything you said](#history)
 - [Correct, approve and export dictations](#corrections)
@@ -608,13 +608,14 @@ Click the menu bar icon, then **Words**, **Pictures**, **Videos**, **Prompts** o
 *New in 1.12.0*
 
 <a id="camera-shelf"></a>
-### Find snaps under the camera
+### Capture Shelf
 
 Rest the pointer on the camera at the top of your screen. Pinned and recent snaps drop down. Drag one into any app.
 
 - The number of captures shows at the top: a small pill on a display without a camera housing, or just under the camera. With nothing on the shelf there is no number.
-- Rest the pointer on a capture and click **Archive** to take it off the shelf, or click **Clear** for everything. No file is moved or deleted.
-- Under the large preview, **Archive** and **Toss** go straight on to the next capture, so you can clear many with the pointer in one place. **Undo** at the top brings the whole run back.
+- Choose **All** to find attachments grouped by recording date and time. Snaps taken separately appear on their own.
+- **Remove Attachment** takes one item off the shelf. **Clear Capture** clears the selected recording or standalone snap. **Clear Shelf** clears across recordings. Clearing keeps pinned snaps and the attachments of pinned prompts.
+- Your files and saved prompts stay intact. **Undo** puts items back on the shelf. **Toss** moves a file to the Trash.
 - A video plays when the pointer rests on it, with buttons to mute it and open it large. It is silent while you record. With Reduce Motion, click **Play**.
 - After a recording that saved two or more captures, a small space over the pill says how many, with **Delete** and **Keep**. Doing nothing keeps them, and **Undo** brings deleted ones back.
 - After other recordings that captured something, it drops down by itself and shows what was saved. **Last recording** and **All** switch between the two. Turn that off with **Drop the shelf after a recording** in **Settings → Screen Snap**.
