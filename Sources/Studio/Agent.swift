@@ -685,10 +685,13 @@ extension Studio {
     onMenu()
   }
   /// `orOpen` shows the prompt when there is nowhere to paste it, instead of a hint.
-  func pasteShelf(orOpen: Bool = false) {
+  func pasteShelf(orOpen: Bool = false, history: Shelf? = nil) {
     if tourShowing { return tourPaste() }
-    guard phase == .idle, !pasting, let waiting = shelf else { return }
-    guard !waiting.isEmpty else { return clearShelf() }
+    guard phase == .idle, !pasting, let waiting = history ?? shelf else { return }
+    guard !waiting.isEmpty else {
+      if history == nil { clearShelf() }
+      return
+    }
     pasting = true
     receipt = ""
     clearResult()
@@ -700,6 +703,7 @@ extension Studio {
       guard let target = await waitForTarget() else {
         pasteEnded()
         guard phase == .idle else { return }
+        if history != nil { return toast("Click a text box and try again", "cursorarrow.click") }
         if orOpen { return openShelf() }
         shelfOpen = false
         toast("Click a text box, then \(pasteLabel)", "cursorarrow.click")
@@ -713,9 +717,16 @@ extension Studio {
         style.steps(waiting.text, files: waiting.files), style: style,
         files: Dictionary(uniqueKeysWithValues: waiting.shots.map { ($0.number, $0.url) }),
         target: target, board: promptBoard)
+      log(.promptPasted, outcome: done ? "\(style)" : "stopped")
+      // Replaying history must never displace an unfinished prompt or its predecessor.
+      if history != nil {
+        if pastedShelf?.id == waiting.id { pastedShelf?.shared = true }
+        toast(done ? Self.promptPasted : "Paste stopped", done ? "checkmark" : "tray")
+        pasteEnded()
+        return
+      }
       pasting = false
       shelfOpen = false
-      log(.promptPasted, outcome: done ? "\(style)" : "stopped")
       if done {
         // One that was already waiting goes on waiting.
         let older = pastedShelf.flatMap { $0.pasted ? nil : $0 }

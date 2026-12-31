@@ -5,6 +5,12 @@
 - **Command Mode.** With a compatible add-on, hold ⌃⇧Space to speak and release to run one command. Pause between steps as long as you need within a minute. Esc cancels before release.
 - ARI-1408 adds the version 2 `OpenCaptureCommandMode` flag and the `command <words>` line. <!-- developers -->
 
+## 1.48.0
+
+- **Find a recording in the menu bar.** Each recording has a date and time. Choose one to read every word and see the pictures and videos where they belong.
+- **Copy last prompt** copies the latest words and file links. Choose **Paste** on an older prompt to send the pictures to apps that accept them.
+- Recording history and paste tests (ARI-1407). <!-- developers -->
+
 ## 1.47.0
 
 - **Add-ons get your words while you say them.** While jobs are on, an add-on is told what is heard so far, and each sentence is handed over after a pause of 0.8 seconds instead of 1.2.

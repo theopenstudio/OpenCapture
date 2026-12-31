@@ -187,6 +187,35 @@ import Testing
     #expect(list(.prompts) == [all[3]])
     #expect(list(.pinned) == ["kept.png"])
   }
+  @Test func recordingHistoryGroupsFilesAndKeepsWordsOnlyTakes() throws {
+    let now = Date()
+    let photo = snap("point", ago: 5, pinned: true, now: now)
+    let film = Snap(url: URL(fileURLWithPath: "/tmp/film.mp4"), kind: .video, made: now)
+    let loose = snap("separate", now: now)
+    var words = entry("Just speech")
+    words.date = now.addingTimeInterval(-90)
+    let take = entry("Move this here")
+    var prompt = Shelf(take: take.id, text: "Move this [image 1] here [image 2]", shots: [
+      Shot(number: 1, url: photo.url, start: 1, end: 2),
+      Shot(number: 2, url: film.url, start: 3, end: 4),
+    ])
+    prompt.made = now.addingTimeInterval(-10)
+    func history(_ filter: CaptureFilter? = nil) -> [Capture] {
+      RecordingHistory.make(entries: [take, words], snaps: [loose, film, photo], held: prompt,
+                            last: nil, kept: [prompt], filter: filter)
+    }
+    #expect(history().map(\.id) == [loose.id, prompt.id.uuidString, words.id.uuidString])
+    #expect(RecordingHistory.lastPrompt(history())?.id == prompt.id.uuidString)
+    #expect(history(.videos).map(\.id) == [prompt.id.uuidString])
+    #expect(history(.pinned).map(\.id) == [prompt.id.uuidString])
+    #expect(history(.words).map(\.id) == [prompt.id.uuidString, words.id.uuidString])
+    #expect(history(.pictures).map(\.id) == [loose.id, prompt.id.uuidString])
+    let only = RecordingHistory.make(entries: [words], snaps: [], held: nil, last: nil, kept: [])
+    #expect(RecordingHistory.lastPrompt(only)?.id == words.id.uuidString)
+    let run = (0...CaptureList.limit).map { snap("snap-\($0)", now: now) }
+    let busy = RecordingHistory.make(entries: [words], snaps: run, held: nil, last: nil, kept: [])
+    #expect(RecordingHistory.lastPrompt(busy)?.id == words.id.uuidString)
+  }
   @Test func aFilterReachesPastTheNewestHundred() {
     let now = Date()
     let snaps = (0..<150).map { snap("new\($0)", ago: Double($0), now: now) }

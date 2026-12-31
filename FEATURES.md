@@ -587,8 +587,10 @@ Open **Drive**. Each card has a short name. Words and Magic Captures are named f
 <a id="tray"></a>
 ### See everything you captured
 
-Click the OpenCapture icon in the menu bar. Your words, pictures, videos and prompts are in one list, newest first. Click one to copy it.
+Click the OpenCapture icon in the menu bar. Choose a recording by date and time, newest first. See all its words, pictures and videos together.
 
+- **Copy last prompt** copies your latest dictation or prompt. **Copy entire prompt with photos** includes numbered file links.
+- Choose **Paste** to send pictures where supported. Hover or use the keyboard to copy a single item.
 - Drag a snap from the list into another app.
 - **Open the Drive…** shows the same things large, with a search.
 - Right-click the icon for a plain menu with your last three dictations.
