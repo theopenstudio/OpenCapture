@@ -88,6 +88,12 @@ enum AddOnPeer {
     send("on", session)
     Task { _ = await connected(by: deadline()) }
   }
+  /// Connect while the person speaks. Preview lines never count as jobs.
+  func beginPreview() {
+    guard let session = session() else { return }
+    send("preview", session)
+    Task { _ = await connected(by: deadline()) }
+  }
   /// Says something to the one that runs.
   func tell(_ line: String) {
     if let current { send(line, current) }
@@ -107,9 +113,10 @@ enum AddOnPeer {
   }
   /// What is heard of a sentence that is still being said. Longer than a line may be, it keeps the
   /// last part, from the start of a word.
-  static func hearing(_ words: String) -> String {
+  static func hearing(_ words: String, preview: Bool = false) -> String {
+    let prefix = preview ? "preview" : "hearing"
     var words = Substring(plain(words))
-    var over = "hearing ".utf8.count + words.utf8.count - longest
+    var over = prefix.utf8.count + 1 + words.utf8.count - longest
     if over > 0 {
       while over > 0, let first = words.first {
         over -= first.utf8.count
@@ -117,7 +124,7 @@ enum AddOnPeer {
       }
       if let space = words.firstIndex(of: " ") { words = words[words.index(after: space)...] }
     }
-    return words.isEmpty ? "hearing" : "hearing " + words
+    return words.isEmpty ? prefix : prefix + " " + words
   }
   /// Says goodbye and takes the line down. Never waits.
   func stop() {
@@ -255,6 +262,12 @@ enum AddOnPeer {
   }
   private func send(_ line: String, _ session: Session) {
     guard session.fd >= 0 else {
+      if line == "preview" || line == "preview-end" || line.hasPrefix("preview ") {
+        // A slow launch must not replay old words or close a newer preview.
+        session.queued.removeAll { $0.hasPrefix("preview ") || (line == "preview" && $0.hasPrefix("preview")) }
+        session.queued.append(line)
+        return
+      }
       // The last of on and off, and of listening and quiet, is what holds.
       let opposites = [["on", "off"], ["listening", "quiet"]].first { $0.contains(line) } ?? [line]
       // Of what is being heard, only the newest.
@@ -264,7 +277,7 @@ enum AddOnPeer {
       return
     }
     // Words so far are replaced by the next ones, so one that reads slowly misses some.
-    if line.hasPrefix("hearing "), !session.unsent.isEmpty { return }
+    if line.hasPrefix("hearing ") || line.hasPrefix("preview "), !session.unsent.isEmpty { return }
     // One that no longer reads gets no more.
     guard session.unsent.count < 65_536 else { return }
     session.unsent += Array((line + "\n").utf8)

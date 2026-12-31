@@ -3,7 +3,7 @@ import DictationCore
 
 /// What the widget shows. The views and the panel's size both follow this.
 enum WidgetShows {
-  case cancelling, asking, session, picking, filming, snapping, pasting, result, tossed, drafted, shelf, note, open, held,
+  case command, cancelling, asking, session, picking, filming, snapping, pasting, result, tossed, drafted, shelf, note, open, held,
     rest, receipt, recording, busy, kept
 }
 
@@ -20,6 +20,8 @@ enum WidgetShows {
     case .off: break
     }
     guard s.phase == .idle else { return .busy }
+    if s.jobsOn?.commandMode == true && s.jobsOn?.commandPreview == false { return .command }
+    if s.jobsOn == nil && s.transcribingCommands > 0 { return .busy }
     if s.pasting { return .pasting }
     // What just ended can be thrown away, over its card. A way to Drafts comes first.
     if s.kept?.recording == s.recordings, s.kept != nil, !s.adding, !s.working, !(s.noting && !s.noteAside), !s.offersDrafts {
@@ -74,6 +76,7 @@ enum WidgetShows {
   }
   static func of(_ s: Studio) -> NSSize {
     switch shows(s) {
+    case .command: return NSSize(width: 356, height: pill + 6)
     case .rest where s.jobsShown: return NSSize(width: 106, height: 28)
     case .picking, .rest: return NSSize(width: 50, height: 24)
     case .held: return NSSize(width: 44, height: 30)

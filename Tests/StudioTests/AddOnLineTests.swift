@@ -69,11 +69,12 @@ import Testing
   var greeting: String? = "state ready\n"
 
   init(
-    wait: Double = 10, command: Bool = false, peer: @escaping @Sendable (Int32, URL) -> Bool = { _, _ in true }
+    wait: Double = 10, command: Bool = false, preview: Bool = false, peer: @escaping @Sendable (Int32, URL) -> Bool = { _, _ in true }
   ) async throws {
     try Files.dir(sockets)
     try AddOnTests.bundle(
-      "Helper", in: root.appendingPathComponent("AddOns"), changes: ["OpenCaptureAddOn": 2, "OpenCaptureCommandMode": command])
+      "Helper", in: root.appendingPathComponent("AddOns"), changes: ["OpenCaptureAddOn": 2, "OpenCaptureCommandMode": command,
+        "OpenCaptureCommandPreview": preview])
     addOns = AddOns(
       root: root, system: system, trusted: { _ in true }, peer: peer, temporary: sockets,
       wait: wait)

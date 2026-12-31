@@ -47,8 +47,8 @@ private final class FakeEar: Ear {
 @MainActor private struct JobBench {
   let b: TakeBench, a: AddOnBench, ear = FakeEar()
   var s: Studio { b.s }
-  init(wait: Double = 10, command: Bool = false) async throws {
-    (b, a) = (try TakeBench(), try await AddOnBench(wait: wait, command: command))
+  init(wait: Double = 10, command: Bool = false, preview: Bool = false) async throws {
+    (b, a) = (try TakeBench(), try await AddOnBench(wait: wait, command: command, preview: preview))
     b.s.addOns = a.addOns
     b.s.ear.mic = ear
   }
@@ -82,12 +82,15 @@ private final class FakeEar: Ear {
 @Suite(.serialized) @MainActor struct JobTests {
   @Test func commandWaitsAcrossPausesAndSendsOnlyOnceOnRelease() async throws {
     let t = try await JobBench(command: true), s = t.s
+    s.hearPart = { _ in ("Local only", []) }
     #expect(s.highlightClick == "Command Mode")
     #expect(s.keys.route(.down(49, 5, false)))
     try await t.a.until { t.ear.running }
     t.sentence()
     t.sentence()
-    #expect(t.ear.files.count == 1 && t.ear.asked.isEmpty && t.a.clients.isEmpty)
+    try await t.a.until { s.commandWords == "Local only" }
+    #expect(WidgetSize.shows(s) == .command)
+    #expect(t.ear.files.count == 1 && !t.ear.asked.isEmpty && t.a.clients.isEmpty)
     t.b.answers = [.success("Open Notes and Calendar.")]
     _ = s.keys.route(.flags(1))
     try await t.a.until { !t.ear.running }
@@ -109,6 +112,7 @@ private final class FakeEar: Ear {
     let t = try await JobBench(command: true), s = t.s
     #expect(s.keys.route(.down(49, 5, false)))
     try await t.a.until { t.ear.running }
+    s.hearPart = { _ in ("Local", []) }
     t.speak(4)
     t.b.answers = [.success("Cancelled.")]
     #expect(s.keys.route(.down(53, 5, false)))
@@ -116,6 +120,58 @@ private final class FakeEar: Ear {
     try await t.a.until { !t.ear.running }
     try await t.b.until { s.jobs.isEmpty }
     #expect(!t.ear.running && t.a.clients.isEmpty && s.library.entries.count == 1)
+    await t.end()
+  }
+
+  @Test func commandPreviewUsesTheRealRecorderAndOnlyReleaseRunsIt() async throws {
+    let t = try await JobBench(command: true, preview: true), s = t.s
+    let recorder = Recorder()
+    recorder.fixtureInput = DraftTests.speech
+    s.ear.mic = recorder
+    defer { recorder.stop() }
+    s.library.terms = [Term("cube", "Kube")]
+    s.hearPart = { buffer in
+      #expect(buffer.frameLength > 0)
+      return ("find the cube", [])
+    }
+    s.clickHighlight()
+    try await t.a.until { t.a.heard == ["preview"] }
+    #expect(WidgetSize.shows(s) != .command)
+    try await t.a.until {
+      s.hearJobs()
+      return t.a.heard == ["preview", "preview find the Kube"]
+    }
+    #expect(s.library.entries.isEmpty && s.jobsOn != nil)
+    s.clickHighlight()
+    try await t.a.until { t.a.heard.last == "preview-end" }
+    #expect(s.commandWords.isEmpty && s.jobsOn == nil)
+    t.b.answers = [.success("find the cube folder")]
+    try await t.a.until { t.a.heard == ["preview", "preview find the Kube", "preview-end", "command find the Kube folder"] }
+    #expect(s.library.entries.count == 1 && t.b.box.text.isEmpty)
+    await t.end()
+  }
+
+  @Test func aCancelledPreviewCannotReachANewCommand() async throws {
+    let t = try await JobBench(command: true, preview: true), s = t.s
+    var release: CheckedContinuation<Void, Never>?
+    s.hearPart = { _ in
+      await withCheckedContinuation { release = $0 }
+      return ("old", [])
+    }
+    s.clickHighlight()
+    t.speak(1)
+    try await t.a.until { release != nil && t.a.heard == ["preview"] }
+    s.act(.cancel)
+    s.hearPart = { _ in ("new", []) }
+    s.clickHighlight()
+    t.speak(1)
+    try await t.a.until { t.a.heard == ["preview", "preview-end", "preview", "preview new"] }
+    release?.resume()
+    await Task.yield()
+    #expect(s.commandWords == "new")
+    s.stopJobs(saying: "Command timed out")
+    try await t.a.until { t.a.heard.last == "preview-end" }
+    #expect(!t.ear.running && s.commandWords.isEmpty && t.b.heard == 0 && t.a.heard.count == 5)
     await t.end()
   }
 
