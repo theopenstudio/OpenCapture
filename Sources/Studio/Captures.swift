@@ -66,3 +66,44 @@ enum CaptureList {
         .sorted { ($0.made, $0.id) > ($1.made, $1.id) }.prefix(limit))
   }
 }
+
+/// The Drive lists individual files. The tray keeps each recording together, even when
+/// a session saved its pictures to the snap folder as well as referencing them in a prompt.
+enum RecordingHistory {
+  static func make(entries: [Entry], snaps: [Snap], held: Shelf?, last: Shelf?, kept: [Shelf],
+                   filter: CaptureFilter? = nil) -> [Capture] {
+    let prompts = CaptureList.make(entries: [], snaps: [], held: held, last: last, kept: kept,
+                                   limit: .max)
+    let pins = Set(snaps.filter(\.pinned).map(\.id))
+    var included = Set<String>(), takes = Set<UUID>()
+    let matches = prompts.filter { item in
+      guard case .prompt(let shelf, _) = item else { return false }
+      included.formUnion(shelf.shots.map { $0.url.path })
+      if let take = shelf.take { takes.insert(take) }
+      switch filter {
+      case .pictures: return shelf.shots.contains { !$0.isVideo }
+      case .videos: return shelf.shots.contains(where: \.isVideo)
+      case .pinned: return shelf.pinned || shelf.shots.contains { pins.contains($0.url.path) }
+      case .words: return !shelf.words.isEmpty
+      default: return true
+      }
+    }
+    let words = entries.lazy.filter { !takes.contains($0.id) }.map(Capture.words)
+      .filter { filter.map($0.fits) ?? true }.prefix(CaptureList.limit)
+    let files = snaps.lazy.filter { !included.contains($0.id) }.map(Capture.snap)
+      .filter { filter.map($0.fits) ?? true }.prefix(CaptureList.limit)
+    let ordered = (matches + Array(words) + Array(files)).sorted {
+      ($0.made, $0.id) > ($1.made, $1.id)
+    }
+    // A run of standalone snaps must not push Copy last prompt out of reach.
+    var recent = Array(ordered.prefix(CaptureList.limit))
+    if filter == nil, lastPrompt(recent) == nil, let last = lastPrompt(ordered) {
+      recent.append(last)
+    }
+    return recent
+  }
+
+  static func lastPrompt(_ list: [Capture]) -> Capture? {
+    list.first { !$0.isSnap }
+  }
+}

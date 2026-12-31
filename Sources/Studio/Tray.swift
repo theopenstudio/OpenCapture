@@ -46,10 +46,10 @@ struct TrayView: View {
   var addOns: AddOns?
   /// Always starts off, so the tray opens on the last capture.
   @ViewState private var filter: CaptureFilter?
-  @ViewState private var picked: String?
+  @ViewState private var selected: String?
+  @ObservedObject private var filmWords: FilmWords
   @ViewState private var showsDrafts = false
-  /// The capture that was just copied, and what to say about it.
-  @ViewState private var copied: (id: String, text: String)?
+  @ViewState private var copied: String?
   @ViewState private var listHeight: CGFloat = 160
 
   init(
@@ -59,18 +59,19 @@ struct TrayView: View {
   ) {
     (self.s, store, self.usage, self.scrolls, self.close) = (s, s.snaps, usage, scrolls, close)
     self.addOns = addOns
+    filmWords = s.filmWords
     drafts = s.drafts
     prompts = s.prompts
     names = s.names
     _showsDrafts = ViewState(initialValue: showsDrafts)
     _filter = ViewState(initialValue: filter)
-    _picked = ViewState(initialValue: picked)
+    _selected = ViewState(initialValue: picked)
   }
   static let width: CGFloat = 340, inner: CGFloat = 318
   private static let tile = CGSize(width: 64, height: 42)
 
   var body: some View {
-    let list = CaptureList.make(
+    let list = RecordingHistory.make(
       entries: s.library.entries, snaps: store.snaps, held: s.shelf, last: s.pastedShelf,
       kept: prompts.prompts, filter: filter)
     VStack(alignment: .leading, spacing: 8) {
@@ -79,12 +80,22 @@ struct TrayView: View {
       if !showsDrafts {
         filters
         order
+        if filter == nil, let last = RecordingHistory.lastPrompt(list) {
+          link("Copy last prompt", "Copy the newest prompt or dictation with any file links") {
+            copy(last)
+          }
+        }
       }
       if scrolls {
-        ScrollView {
-          content(list)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
-        }.frame(height: min(listHeight, 350))
+        ScrollViewReader { proxy in
+          ScrollView {
+            content(list)
+              .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
+          }.frame(height: min(listHeight, 350))
+            .onChange(of: selected) { _, id in
+              if let id { proxy.scrollTo(id, anchor: .top) }
+            }
+        }
           // Another filter starts at its own newest capture.
           .id(showsDrafts ? "drafts" : filter?.rawValue ?? "")
       } else {
@@ -138,6 +149,7 @@ struct TrayView: View {
       ForEach(CaptureFilter.allCases, id: \.self) { item in
         let on = filter == item
         Button {
+          selected = nil
           filter = on ? nil : item
         } label: {
           Text(item.rawValue).font(.system(size: 11.5, weight: .semibold))
@@ -160,8 +172,9 @@ struct TrayView: View {
       Text(filter.map { "Only \(Self.name($0)), newest first" } ?? "Newest first")
         .foregroundStyle(.white.opacity(0.62))
       Spacer()
+      if let copied { Text(copied).foregroundStyle(paleFill) }
       if filter != nil {
-        Button("Clear filter") { filter = nil }.buttonStyle(.plain).fontWeight(.semibold)
+        Button("Clear filter") { selected = nil; filter = nil }.buttonStyle(.plain).fontWeight(.semibold)
           .foregroundStyle(paleFill).tip("Show everything again")
       }
     }.font(.system(size: 11.5)).frame(height: 14)
@@ -172,8 +185,13 @@ struct TrayView: View {
   @ViewBuilder private func captures(_ list: [Capture]) -> some View {
     LazyVStack(alignment: .leading, spacing: 4) {
       if let first = list.first {
-        latest(first)
-        ForEach(list.dropFirst()) { row($0) }
+        let current = list.first { $0.id == selected } ?? first
+        ForEach(list) { item in
+          VStack(alignment: .leading, spacing: 3) {
+            row(item, expanded: item.id == current.id).id(item.id)
+            if item.id == current.id { detail(item) }
+          }
+        }
         more
       } else {
         Text(filter.map { "No \(Self.name($0)) yet." } ?? "What you say and snap appears here.")
@@ -198,66 +216,81 @@ struct TrayView: View {
       }
     }.padding(.vertical, 5).padding(.horizontal, 6)
   }
-  /// The newest capture, large and with its commands in view.
-  private func latest(_ item: Capture) -> some View {
-    VStack(alignment: .leading, spacing: 7) {
+  private func detail(_ item: Capture) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      commands(item)
       switch item {
       case .snap(let snap):
         SnapThumb(snap: snap, size: CGSize(width: Self.inner - 16, height: 150), fit: true)
-          .id(snap.id)
-        if let name = names.addedName(item) {
-          Text(name).font(.system(size: 13, weight: .medium)).lineLimit(1)
-        }
-      case .words, .prompt:
-        if let name = names.givenName(item) {
-          Text(name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-        }
-        if case .prompt(let shelf, _) = item, !shelf.shots.isEmpty {
-          HStack(spacing: 6) {
-            ForEach(shelf.shots.prefix(4)) { shot in
-              Image(nsImage: shot.thumbnail).resizable().aspectRatio(contentMode: .fill)
-                .frame(width: 70, height: 46).clipShape(RoundedRectangle(cornerRadius: 6))
+          .id(snap.id).dragsSnap(snap)
+        if snap.kind == .video, let words = filmWords.text(snap.url), !words.isEmpty { passage(words) }
+      case .words(let entry):
+        passage(entry.text)
+      case .prompt(let shelf, _):
+        let parts = PromptText.parts(shelf.text, pictures: shelf.shots.map(\.number))
+        ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
+          switch part {
+          case .text(let words):
+            if !words.allSatisfy(\.isWhitespace) { passage(words) }
+          case .picture(let number):
+            if let shot = shelf.shots.first(where: { $0.number == number }) {
+              attachment(shot, in: shelf)
             }
-          }.accessibilityHidden(true)
+          }
         }
-        Text(text(item)).font(.system(size: 13)).lineSpacing(2).lineLimit(6)
-          .frame(maxWidth: .infinity, alignment: .leading)
       }
-      HStack(spacing: 10) {
-        Text(caption(item)).font(.system(size: 11.5)).lineLimit(1)
-          .foregroundStyle(.white.opacity(copied?.id == item.id ? 1 : 0.62))
-        Spacer(minLength: 0)
-        commands(item)
-      }.frame(height: 26)
     }
-    .padding(8).frame(width: Self.inner)
-    .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
-    .modifier(Grab(item: item, label: spoken(item)) { copy(item) })
+    .padding(8).frame(width: Self.inner, alignment: .leading)
+    .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10))
   }
-  private func row(_ item: Capture) -> some View {
-    HStack(spacing: 9) {
-      tile(item)
-      VStack(alignment: .leading, spacing: 2) {
-        // A name of its own goes above the words. A snap has no words, so the name stands alone.
-        if let name = names.addedName(item), !item.isSnap {
-          Text(name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-          Text(text(item)).font(.system(size: 12)).lineLimit(1)
-        } else {
-          Text(names.addedName(item) ?? text(item)).font(.system(size: 12)).lineLimit(2)
-        }
-        Text(caption(item)).font(.system(size: 11)).lineLimit(1)
-          .foregroundStyle(.white.opacity(copied?.id == item.id ? 1 : 0.62))
-      }.frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
-      // Words need none: a click copies them.
-      if picked == item.id, !item.fits(.words) { commands(item) }
+  private func passage(_ words: String) -> some View {
+    HistoryActions {
+      Text(words).font(.system(size: 13)).lineSpacing(2).textSelection(.enabled)
+        .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+    } actions: {
+      Button { copied = s.clipboard.put(words) ? "Copied" : "Could not copy" }
+        label: { Image(systemName: "doc.on.doc") }
+        .accessibilityLabel("Copy these words").tip("Copy these words")
+    }
+  }
+  private func attachment(_ shot: Shot, in shelf: Shelf) -> some View {
+    let snap = Snap(url: shot.url, kind: shot.isVideo ? .video : .picture, made: shelf.made)
+    return HistoryActions {
+      HStack {
+        SnapThumb(snap: snap, size: CGSize(width: 112, height: 74), fit: true)
+          .id(shot.url).dragsSnap(snap)
+        Text(shot.label).font(.caption)
+      }
+    } actions: {
+      SnapActions(s: s, snap: snap, compact: true, keeps: false) { result in
+        if s.shelf?.id == shelf.id { s.shelf?.shared = true }
+        copied = result
+      }
+    }
+  }
+  private func row(_ item: Capture, expanded: Bool) -> some View {
+    HistoryActions {
+      Button {
+        copied = nil
+        selected = item.id
+      } label: {
+        HStack(spacing: 8) {
+          tile(item)
+          VStack(alignment: .leading, spacing: 2) {
+            Text(caption(item)).font(.system(size: 11)).monospacedDigit()
+              .foregroundStyle(.white.opacity(0.78))
+            Text(names.addedName(item) ?? text(item)).font(.system(size: 12)).lineLimit(2)
+          }.frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
+          Image(systemName: expanded ? "chevron.down" : "chevron.right").font(.caption)
+        }.contentShape(Rectangle())
+      }.buttonStyle(.plain).accessibilityLabel(spoken(item))
+        .accessibilityAddTraits(expanded ? .isSelected : [])
+    } actions: {
+      Button { copy(item) } label: { Image(systemName: "doc.on.doc") }
+        .accessibilityLabel("Copy recording").tip("Copy recording")
     }
     .padding(.horizontal, 5).padding(.vertical, 4).frame(width: Self.inner)
-    .background(
-      .white.opacity(picked == item.id ? 0.09 : 0), in: RoundedRectangle(cornerRadius: 9))
-    .modifier(Grab(item: item, label: spoken(item)) { copy(item) })
-    .pointerWatched { inside in
-      if inside { picked = item.id } else if picked == item.id { picked = nil }
-    }
+    .background(.white.opacity(expanded ? 0.13 : 0), in: RoundedRectangle(cornerRadius: 9))
   }
   @ViewBuilder private func tile(_ item: Capture) -> some View {
     switch item {
@@ -290,19 +323,11 @@ struct TrayView: View {
     }
   }
   private func caption(_ item: Capture) -> String {
-    if let copied, copied.id == item.id { return copied.text }
-    let time = SnapList.caption(item.made)
-    switch item {
-    case .words, .snap: return time
-    case .prompt(let shelf, let held):
-      if shelf.kept, !held { return "Prompt · \(time)" }
-      let state = held ? "Prompt, waiting" : shelf.pasted ? "Prompt, pasted" : "Prompt, not pasted"
-      return "\(state) · \(time)"
-    }
+    item.made.formatted(date: .abbreviated, time: .standard)
   }
   private func spoken(_ item: Capture) -> String {
     let name = names.addedName(item).map { $0 + ", " } ?? ""
-    if case .snap(let snap) = item { return name + SnapList.label(snap) }
+    if case .snap(let snap) = item { return name + SnapList.label(snap) + ", " + caption(item) }
     return "\(name)\(text(item)), \(caption(item))"
   }
   private func copy(_ item: Capture) {
@@ -313,24 +338,29 @@ struct TrayView: View {
     case .prompt(let shelf, let held):
       done = held ? s.copyShelf() : s.copyPrompt(shelf)
     }
-    copied = (item.id, done ? "Copied" : "Could not copy")
+    copied = done ? "Copied" : "Could not copy"
   }
   @ViewBuilder private func commands(_ item: Capture) -> some View {
     switch item {
     case .snap(let snap):
-      SnapActions(s: s, snap: snap, compact: true) { copied = (item.id, $0) }
-    case .words: link("Copy", "Copy these words") { copy(item) }
+      SnapActions(s: s, snap: snap, compact: true) { copied = $0 }
+    case .words: link("Copy entire prompt", "Copy these words") { copy(item) }
     case .prompt(let shelf, let held):
+      link(shelf.shots.isEmpty ? "Copy entire prompt" : "Copy entire prompt with photos",
+           "Copy all words, numbered references and file links") { copy(item) }
       HStack(spacing: 12) {
-        if held {
-          link("Paste", "Paste it where you were typing") { leave { s.pasteShelf() } }
-        } else {
+        link("Paste", "Paste with pictures where supported") {
+          leave {
+            if held && s.shelf?.id != shelf.id { return }
+            s.pasteShelf(history: held ? nil : shelf)
+          }
+        }.disabled(s.phase != .idle || s.pasting || s.tourShowing)
+        if !held {
           link("Bring back", "Hold it again, to edit or paste it") {
             // Coming back to the other app would fold it again.
             leave { s.bringBack(shelf) }
           }
         }
-        link("Copy", "Copy the words with a link to each picture") { copy(item) }
         if prompts.prompts.contains(where: { $0.id == shelf.id }) {
           link(shelf.pinned ? "Unpin" : "Pin", shelf.pinned ? "Unpin" : "Pin it, so it stays") {
             s.pinPrompt(shelf.id, !shelf.pinned)
@@ -418,18 +448,20 @@ struct TrayView: View {
   }
 }
 
-/// A click copies the capture. A snap can also be dragged out as its file.
-private struct Grab: ViewModifier {
-  let item: Capture, label: String
-  let copy: () -> Void
-  func body(content: Content) -> some View {
-    let whole = content.contentShape(Rectangle()).onTapGesture(perform: copy)
-      .accessibilityElement(children: .contain).accessibilityLabel(label)
-      .accessibilityAction(named: "Copy", copy)
-    if case .snap(let snap) = item {
-      whole.dragsSnap(snap).tip("Click to copy, or drag it into another app")
-    } else {
-      whole.tip("Click to copy")
+/// Keep buttons in the focus chain with a quiet keyboard affordance at rest.
+private struct HistoryActions<Content: View, Actions: View>: View {
+  @ViewBuilder let content: () -> Content
+  @ViewBuilder let actions: () -> Actions
+  @ViewState private var hovering = false
+  @FocusState private var focused: Bool
+
+  var body: some View {
+    HStack(spacing: 6) {
+      content()
+      Spacer(minLength: 0)
+      actions().buttonStyle(.plain).foregroundStyle(paleFill)
+        .opacity(hovering || focused ? 1 : 0.45)
     }
+    .contentShape(Rectangle()).onHover { hovering = $0 }.focused($focused)
   }
 }
