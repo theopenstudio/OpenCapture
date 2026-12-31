@@ -127,6 +127,45 @@ import Testing
       root: b.s.snaps.root, pins: b.folder.appendingPathComponent("SnapPins.json"))
     #expect(again.shelved.map(\.id) == [new.id] && again.lastArchived.isEmpty)
   }
+  @Test func membershipBeatsCoincidentTimesAndRecentDoesNotRepeatAttachments() throws {
+    let b = SnapBench()
+    defer { b.end() }
+    let first = try snap(b, ago: 90), second = try snap(b, ago: 60), other = try snap(b)
+    let loose = Snap(url: b.folder.appendingPathComponent("loose.png"), kind: .picture, made: first.made)
+    let held = Shelf(made: first.made, shots: [Shot(number: 1, url: first.url, start: 0, end: 1)])
+    let last = Shelf(made: first.made, shots: [Shot(number: 1, url: other.url, start: 0, end: 1)])
+    let groups = ShelfCapture.groups(
+      snaps: [first, second, other, loose], recent: [second, first], held: held, last: last, kept: [held, last])
+    #expect(groups.count == 3)
+    #expect(groups.first { $0.id == held.id.uuidString }?.items == [second, first])
+    #expect(groups.first { $0.id == last.id.uuidString }?.items == [other])
+    #expect(groups.first { $0.id == loose.id }?.items == [loose])
+  }
+
+  @Test func clearingOneCaptureOrTheShelfPreservesPinsAndUndoRestoresFilesInPlace() throws {
+    let b = SnapBench()
+    defer { b.end() }
+    let photo = try snap(b, ago: 90), film = try snap(b, .video, ago: 60)
+    let saved = try snap(b, ago: 30), loose = try snap(b)
+    b.s.snaps.pin(film, true)
+    let kept = Shelf(shots: [Shot(number: 1, url: saved.url, start: 0, end: 1)], pinned: true)
+    let groups = ShelfCapture.groups(
+      snaps: b.s.snaps.shelved, recent: [], held: nil, last: nil,
+      kept: [kept, Shelf(shots: [
+        Shot(number: 1, url: photo.url, start: 0, end: 1), Shot(number: 2, url: film.url, start: 1, end: 2),
+      ])])
+    let group = try #require(groups.first { $0.items.contains { $0.id == photo.id } })
+    #expect(group.clearable.map(\.id) == [photo.id])
+    b.s.archiveSnaps(group.clearable)
+    #expect(b.s.snaps.shelved.count == 3 && !b.s.snaps.isArchived(loose.url))
+    b.s.undoShelf()
+    b.s.archiveSnaps(groups.flatMap(\.clearable))
+    #expect(Set(b.s.snaps.shelved.map(\.id)) == Set([film.id, saved.id]))
+    b.s.undoShelf()
+    #expect(b.s.snaps.shelved.count == 4)
+    #expect(b.s.snaps.shelved.allSatisfy { FileManager.default.fileExists(atPath: $0.id) })
+  }
+
   @Test func clearTakesAllOfItAndANewCaptureStillArrives() throws {
     let b = SnapBench()
     defer { b.end() }

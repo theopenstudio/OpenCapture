@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.49.0
+
+- **Command Mode.** With a compatible add-on, hold ⌃⇧Space to speak and release to run one command. Pause between steps as long as you need within a minute. Esc cancels before release.
+- **Capture Shelf.** Find pictures and videos by recording time. Remove one attachment, clear a recording or clear the shelf. Clearing keeps pins and leaves files and prompts intact. **Undo** puts things back.
+- Capture Shelf grouping and clearing tests (ARI-1410). <!-- developers -->
+- ARI-1408 adds the version 2 `OpenCaptureCommandMode` flag and the `command <words>` line. <!-- developers -->
+
 ## 1.48.0
 
 - **Find a recording in the menu bar.** Each recording has a date and time. Choose one to read every word and see the pictures and videos where they belong.

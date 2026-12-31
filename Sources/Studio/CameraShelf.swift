@@ -433,6 +433,53 @@ struct ShelfTab: View {
 /// Which snaps the shelf shows: the recording's own, or all of them.
 enum ShelfFilter { case last, all }
 
+/// Membership comes from the original files, never proximity in time. A standalone snap
+/// stays a capture of its own even if it was made in the same second as a recording.
+struct ShelfCapture: Identifiable {
+  let id: String
+  let made: Date
+  var items: [Snap]
+  let protected: Set<String>
+
+  var clearable: [Snap] { items.filter { !$0.pinned && !protected.contains($0.id) } }
+  var pinned: Bool { items.contains { $0.pinned || protected.contains($0.id) } }
+  var title: String {
+    let time = made.formatted(.dateTime.month(.abbreviated).day().hour().minute())
+    return (id.hasPrefix("/") ? "Snap · " : "Recording · ") + time
+  }
+
+  static func groups(
+    snaps: [Snap], recent: [Snap], held: Shelf?, last: Shelf?, kept: [Shelf]
+  ) -> [ShelfCapture] {
+    let prompts = [held, last].compactMap { $0 } + kept
+    let pins = Set(prompts.filter(\.pinned).map(\.id))
+    var protected = Set<String>()
+    var owner = [String: String](), dates = [String: Date]()
+    for prompt in prompts {
+      let id = (prompt.take ?? prompt.id).uuidString
+      dates[id] = dates[id] ?? prompt.made
+      for shot in prompt.shots {
+        let key = shot.url.path
+        if pins.contains(prompt.id) { protected.insert(key) }
+        if owner[key] == nil { owner[key] = id }
+      }
+    }
+    // A video and its accompanying pictures may only be known to the last-take list.
+    let current = recent.lazy.compactMap { owner[$0.id] }.first ?? "recent"
+    var seen = Set<String>()
+    let all = (recent + snaps).filter { seen.insert($0.id).inserted }
+    for item in recent where owner[item.id] == nil { owner[item.id] = current }
+    let members = Dictionary(grouping: all) { owner[$0.id] ?? $0.id }
+    return members.map { id, items in
+      ShelfCapture(id: id, made: dates[id] ?? items.map(\.made).max()!, items: SnapList.shelf(items),
+                   protected: protected)
+    }.sorted { left, right in
+      if left.pinned != right.pinned { return left.pinned }
+      return (left.made, left.id) > (right.made, right.id)
+    }
+  }
+}
+
 /// Open: the last recording's captures, or the snaps with the pinned first.
 struct ShelfDrop: View {
   @ObservedObject var s: Studio
@@ -451,6 +498,7 @@ struct ShelfDrop: View {
   /// Goes up when the last thumbnail of the strip left, which may move the one before it.
   @ViewState private var looks = 0
   @ObservedObject private var player: ShelfPlayer
+  @ObservedObject private var prompts: PromptStore
 
   init(
     s: Studio, store: SnapStore, lip: CGFloat, scrolls: Bool = true, filter: ShelfFilter = .all,
@@ -458,6 +506,7 @@ struct ShelfDrop: View {
   ) {
     (self.s, self.store, self.lip, self.scrolls, self.close) = (s, store, lip, scrolls, close)
     player = s.shelfPlayer
+    prompts = s.prompts
     _over = ViewState(initialValue: over)
     _filter = ViewState(initialValue: filter)
     _chose = ViewState(initialValue: !Self.recent(s).isEmpty)
@@ -492,7 +541,10 @@ struct ShelfDrop: View {
     // A recording whose captures are all cleared stays on show: falling through to older ones
     // would put them under a pointer that is still clicking.
     let last = filter == .last && (!recent.isEmpty || chose)
-    let snaps = last ? recent : SnapList.shelf(store.shelved)
+    let groups = ShelfCapture.groups(
+      snaps: store.shelved, recent: recent, held: s.shelf, last: s.pastedShelf, kept: prompts.prompts)
+    let snaps = last ? recent : groups.flatMap(\.items)
+    let selected = groups.first { $0.items.contains { $0.id == picked } }
     VStack(alignment: .leading, spacing: 7) {
       HStack(spacing: 12) {
         // Undo takes the place of the heading, so nothing below moves.
@@ -517,11 +569,9 @@ struct ShelfDrop: View {
           s.revealSnap(nil)
         }.tip("Open the folder your snaps are in")
         if !snaps.isEmpty {
-          Button("Clear") {
-            var seen = Set<String>()
-            s.archiveSnaps((store.shelved + recent).filter { seen.insert($0.id).inserted })
-          }.tip("Take everything off the shelf. Nothing is deleted.")
-            .accessibilityLabel("Clear the shelf")
+          Button("Clear Shelf") { clear(groups.flatMap(\.clearable)) }
+            .disabled(groups.allSatisfy { $0.clearable.isEmpty })
+            .tip("Take all unpinned captures off the shelf. Your files stay.")
         }
         // A recording has its own camera.
         if !s.recordsNow {
@@ -543,10 +593,10 @@ struct ShelfDrop: View {
           .foregroundStyle(.white.opacity(0.75)).frame(maxWidth: .infinity, minHeight: 56)
       } else if scrolls {
         ScrollView(.horizontal, showsIndicators: false) {
-          LazyHStack(alignment: .top, spacing: 9) { ForEach(snaps) { item($0, in: snaps) } }.padding(2)
-        }.frame(height: 82)
+          strip(groups, snaps: snaps, last: last)
+        }.frame(height: last ? 84 : 104)
       } else {
-        HStack(alignment: .top, spacing: 9) { ForEach(snaps.prefix(5)) { item($0, in: snaps) } }.padding(2)
+        strip(groups, snaps: snaps, last: last)
           .frame(width: CameraPlace.width - 28, alignment: .leading).clipped()
       }
       if let snap = snaps.first(where: { $0.id == picked }) {
@@ -561,7 +611,13 @@ struct ShelfDrop: View {
             if inside { player.rest(snap, at: spot) } else { player.leave(spot) }
           }
         HStack {
-          Text("Drag it anywhere.").font(.system(size: 11)).foregroundStyle(.white.opacity(0.62))
+          Button("Remove Attachment") { remove(snap, from: snaps) { s.shelveAway($0) } }
+            .tip(ShelfRemoval.archiveHelp)
+          if let selected {
+            Button("Clear Capture") { clear(selected.clearable) }
+              .disabled(selected.clearable.isEmpty)
+              .tip("Take the unpinned items of this capture off the shelf. Your files stay.")
+          }
           Spacer()
           // A circled picture belongs to its prompt, so it cannot be pinned or tossed alone.
           SnapActions(
@@ -570,7 +626,7 @@ struct ShelfDrop: View {
             shelf: ShelfRemoval(
               archive: { remove(snap, from: snaps) { s.shelveAway($0) } },
               trash: { remove(snap, from: snaps) { s.trashAway($0) } }))
-        }
+        }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(paleFill)
       }
     }
     .padding(.horizontal, 14).padding(.top, lip + 8).padding(.bottom, 11)
@@ -583,6 +639,31 @@ struct ShelfDrop: View {
     .accessibilityElement(children: .contain)
     .accessibilityAction(.escape) { close() }
   }
+  private func clear(_ items: [Snap]) {
+    player.stop()
+    if items.contains(where: { $0.id == picked }) { picked = nil }
+    over = nil
+    s.archiveSnaps(items)
+  }
+
+  private func strip(_ groups: [ShelfCapture], snaps: [Snap], last: Bool) -> some View {
+    LazyHStack(alignment: .top, spacing: 9) {
+      if last {
+        ForEach(snaps) { item($0, in: snaps) }
+      } else {
+        ForEach(groups) { group in
+          VStack(alignment: .leading, spacing: 4) {
+            Label(group.made.formatted(.dateTime.month(.abbreviated).day().hour().minute()),
+                  systemImage: group.id.hasPrefix("/") ? "camera" : "waveform")
+              .font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.8))
+              .accessibilityLabel(group.title)
+            HStack(spacing: 6) { ForEach(group.items) { item($0, in: snaps) } }
+          }
+        }
+      }
+    }.padding(2)
+  }
+
   private func choice(_ name: String, _ value: ShelfFilter, on: Bool) -> some View {
     Button {
       filter = value
@@ -611,9 +692,9 @@ struct ShelfDrop: View {
     .tip("Drag it into another app")
     .accessibilityElement()
     .accessibilityLabel(SnapList.label(snap))
-    .accessibilityAddTraits(.isButton)
+    .accessibilityAddTraits(picked == snap.id ? [.isButton, .isSelected] : .isButton)
     .accessibilityAction { picked = snap.id }
-    .accessibilityAction(named: "Archive") {
+    .accessibilityAction(named: "Remove Attachment") {
       remove(snap, from: snaps) { s.shelveAway($0) }
     }
     .videoActions(snap, spot: spot, player: player)
@@ -622,7 +703,7 @@ struct ShelfDrop: View {
       ZStack(alignment: .topTrailing) {
         controls(snap, spot: spot)
         if over == snap.id {
-          small("archivebox", "Archive", ShelfRemoval.archiveHelp) {
+          small("archivebox", "Remove Attachment", ShelfRemoval.archiveHelp) {
             remove(snap, from: snaps, underPointer: true) { s.shelveAway($0) }
           }.padding(3)
         }

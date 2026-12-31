@@ -32,6 +32,10 @@ extension Recorder: Ear {}
   var state: AddOnState?
   /// Counts the times jobs were turned on, so that words from before are not handed over.
   var turn = 0
+  /// Only the shortcut that started a command can finish it on key-up.
+  var heldTurn: Int?
+  /// Invalidate released commands still being transcribed when the Mac locks.
+  var lastCancelled = 0
   /// Words go to the add-on one after another, in the order they were said.
   var sending: Task<Void, Never>?
   /// The takes whose words are on their way to it.
@@ -88,14 +92,35 @@ extension Studio {
   private var jobState: AddOnState? { jobsOn.flatMap { addOns?.states[$0.id] } }
   /// Escape is the add-on's own while it works on something.
   var escapeStopsJobs: Bool {
-    jobsOn != nil && snapState == .off && jobState == .ready
+    jobsOn != nil && snapState == .off && (jobsOn?.commandMode == true || jobState == .ready)
   }
 
-  func toggleJobs() {
-    if jobsOn != nil { stopJobs() } else { startJobs() }
+  func toggleJobs(heldKey: Bool = false) {
+    if jobsOn?.commandMode == true { return finishCommand() }
+    if jobsOn != nil { return stopJobs() }
+    startJobs()
+    if heldKey, jobsOn?.commandMode == true { ear.heldTurn = ear.turn }
+  }
+  func releaseCommand() {
+    guard ear.heldTurn == ear.turn else { return }
+    finishCommand()
+  }
+  private func finishCommand() {
+    guard let helper = jobsOn, helper.commandMode, let path = ear.path else { return }
+    let seconds = ear.mic.elapsed
+    ear.mic.stop()
+    ear.path = nil
+    jobsOn = nil
+    onHUD(true)
+    guard seconds > 0 else {
+      try? Files.fm.removeItem(at: path)
+      return
+    }
+    write(path, seconds, Listened(helper: helper, turn: ear.turn))
   }
   func startJobs() {
     guard jobsOn == nil, let helper, !quitting else { return }
+    if helper.commandMode, phase != .idle || snapState != .off || working { return }
     guard ready || warming else { return toast("Open Settings to prepare models", "cpu") }
     guard
       recorder.fixtureInput != nil
@@ -110,8 +135,15 @@ extension Studio {
       Task { @MainActor in self?.stopJobs(saying: "\(helper.name) is off · microphone lost") }
     }
     jobsOn = helper
-    // Before anything else it is told.
-    addOns?.turn(true, helper)
+    if helper.commandMode {
+      // A missed key-up or second click must never leave a microphone open.
+      let turn = ear.turn
+      Task { [weak self] in
+        try? await Task.sleep(for: .seconds(Self.silentTake))
+        guard let self, self.ear.turn == turn, self.jobsOn != nil else { return }
+        self.stopJobs(saying: "Command timed out")
+      }
+    } else { addOns?.turn(true, helper) }
     followEar()
     onHUD(true)
   }
@@ -119,12 +151,13 @@ extension Studio {
     guard let helper = jobsOn else { return }
     putAwayEar(said: ear.speech.speaking ? Self.keptInHistory : nil)
     jobsOn = nil
-    addOns?.turn(false, helper)
+    if !helper.commandMode { addOns?.turn(false, helper) }
     if let saying { held.append(HeldReceipt(text: saying, icon: "exclamationmark.circle")) }
     onHUD(true)
   }
   /// Nobody is at the Mac, so nothing listens.
   func leftTheMac() {
+    ear.lastCancelled = ear.turn
     if let helper = jobsOn { stopJobs(saying: "\(helper.name) is off") }
   }
   func watchForAway() {
@@ -147,7 +180,10 @@ extension Studio {
   func followEar() {
     guard jobsOn != nil, !quitting else { return }
     if tourShowing { return stopJobs() }
-    if phase == .recording || phase == .paused || snapState == .filming { return putAwayEar() }
+    if phase == .recording || phase == .paused || snapState == .filming {
+      if jobsOn?.commandMode == true { return stopJobs() }
+      return putAwayEar()
+    }
     if ear.path == nil { openEar() }
   }
   private func earFile() -> URL {
@@ -160,7 +196,7 @@ extension Studio {
     (ear.since, ear.last, ear.speech) = (0, 0, SpeechEnd())
     ear.sentence += 1
     // Less than the pause that ends a sentence, so no word is in two jobs.
-    ear.mic.keepsTail = 0.7
+    ear.mic.keepsTail = helper.commandMode ? 0 : 0.7
     ear.mic.choose(library.preferences.microphone?.id)
     ear.mic.start(path) { [weak self] error in
       guard error != nil else { return }
@@ -169,7 +205,7 @@ extension Studio {
         self.stopJobs(saying: "\(helper.name) is off · microphone lost")
       }
     }
-    addOns?.tell("listening", helper)
+    if !helper.commandMode { addOns?.tell("listening", helper) }
   }
   /// Stops listening. No words are lost: what was said goes to History, and a take with nothing
   /// noticed in it is still heard if it is long enough to have been missed.
@@ -180,7 +216,7 @@ extension Studio {
     ear.mic.stop()
     ear.sentence += 1
     if ear.speech.speaking { addOns?.tell("heard nothing", helper) }
-    addOns?.tell("quiet", helper)
+    if !helper.commandMode { addOns?.tell("quiet", helper) }
     if ear.speech.speaking || CancelCountdown.applies(to: seconds) {
       write(path, seconds, Listened(helper: helper, turn: nil, said: said))
     } else {
@@ -197,7 +233,7 @@ extension Studio {
       ear.mic.stop()
       ear.path = nil
       // One that cannot be written down now is found at the next launch.
-      if !speaking { try? Files.fm.removeItem(at: path) }
+      if !speaking && jobsOn?.commandMode != true { try? Files.fm.removeItem(at: path) }
       else if CancelCountdown.applies(to: seconds) {
         try? drafts.add(Draft(kind: .speech, reason: .leftOpen, seconds: seconds, app: "", bundle: ""), moving: path)
       }
@@ -206,7 +242,7 @@ extension Studio {
   }
   /// What the microphone has to say, a few times a second.
   func hearJobs() {
-    guard let helper = jobsOn, ear.path != nil, let level = ear.mic.takeLevel() else { return }
+    guard let helper = jobsOn, !helper.commandMode, ear.path != nil, let level = ear.mic.takeLevel() else { return }
     let now = ear.mic.elapsed, passed = max(0, now - ear.last)
     ear.last = now
     let event = ear.speech.hear(level, at: now)
@@ -374,7 +410,9 @@ extension Studio {
         if let said = listened.said { note(said, "clock") }
         return
       }
-      guard turn == ear.turn, jobsOn != nil else {
+      let valid = listened.helper.commandMode
+        ? turn > ear.lastCancelled && !quitting : turn == ear.turn && jobsOn != nil
+      guard valid else {
         unheard(listened)
         return note(Self.keptInHistory, "clock")
       }
@@ -390,7 +428,7 @@ extension Studio {
         note("That job is too long · words are in History", "text.badge.xmark")
       case .unreachable:
         note("\(helper.name) did not answer · words are in History", "exclamationmark.circle")
-        stopJobs()
+        if !helper.commandMode { stopJobs() }
       }
     }
   }

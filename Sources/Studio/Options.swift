@@ -291,7 +291,7 @@ struct Options: View {
         }
       }
       if let helper = s.addOns?.helper {
-        SettingRow(helper.name, "Press to turn it on or off", listed: false) {
+        SettingRow(helper.name, helper.commandMode ? "Command Mode · Hold to speak, release to run" : "Press to turn it on or off", listed: false) {
           KeyButton(name: helper.name, keys: s.jobShortcut?.label, learning: s.jobLearning) {
             if s.jobLearning { s.stopLearning() } else { s.learnJob() }
           }

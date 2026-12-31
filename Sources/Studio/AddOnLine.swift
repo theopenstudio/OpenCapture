@@ -96,8 +96,8 @@ enum AddOnPeer {
   func open() async {
     if let session = await connected(by: deadline()) { send("open", session) }
   }
-  func job(_ words: String) async -> JobResult {
-    let line = "job " + Self.plain(words)
+  func job(_ words: String, command: Bool = false) async -> JobResult {
+    let line = (command ? "command " : "job ") + Self.plain(words)
     guard line.utf8.count <= Self.longest else { return .tooLong }
     guard let session = await connected(by: deadline()) else { return .unreachable }
     receive(session)

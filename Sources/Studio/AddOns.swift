@@ -6,7 +6,7 @@ import SwiftUI
 struct AddOn: Identifiable, Equatable, Sendable {
   let app: URL, name: String, executable: String, symbol: String, detail: String
   /// Version 2. It takes the words said for it, and starts only when it is needed.
-  var takesJobs = false
+  var takesJobs = false, commandMode = false
   var id: URL { app }
 
   static func read(_ app: URL) -> AddOn? {
@@ -22,7 +22,10 @@ struct AddOn: Identifiable, Equatable, Sendable {
     }
     return AddOn(
       app: app, name: name, executable: executable, symbol: symbol ?? "puzzlepiece.extension",
-      detail: info["OpenCaptureAddOnDetail"] as? String ?? "", takesJobs: version == 2)
+      detail: info["OpenCaptureAddOnDetail"] as? String ?? "", takesJobs: version == 2,
+      commandMode: version == 2 && (info["OpenCaptureCommandMode"] as? NSNumber).map {
+        CFGetTypeID($0) == CFBooleanGetTypeID() && $0.boolValue
+      } == true)
   }
   /// Where a link really leads. Nil when that is outside the folder.
   static func resolved(_ url: URL, in folder: URL) -> URL? {
@@ -155,7 +158,7 @@ struct AddOnWorkspace: AddOnSystem {
   func turn(_ on: Bool, _ addOn: AddOn) { line(addOn)?.turn(on) }
   func tell(_ line: String, _ addOn: AddOn) { lines[addOn.id]?.tell(line) }
   func job(_ words: String, _ addOn: AddOn) async -> JobResult {
-    await line(addOn)?.job(words) ?? .unreachable
+    await line(addOn)?.job(words, command: addOn.commandMode) ?? .unreachable
   }
   private func line(_ addOn: AddOn) -> AddOnLine? {
     guard !stopped else { return nil }
