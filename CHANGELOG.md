@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.52.4
+
+- **Follow your feedback.** With a feedback service connected, see who picked up a note, open its Linear issue and catch up on fixes since your last visit.
+
 ## 1.52.3
 
 - **⌥⌘2 works while you highlight.** Hold ⇧ to draw over a screen video and the screen shortcut still stops it.

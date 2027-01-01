@@ -167,6 +167,9 @@ struct StoragePanel: View {
 }
 
 struct FeedbackPage: View {
+  @ViewState private var receipts: [UUID: FeedbackReceipt] = [:]
+  @ViewState private var previous = Set<String>()
+  @AppStorage("seenFeedbackFixes") private var seen = ""
   @ObservedObject var s: Studio
   @ViewState private var draft = ""
   @ViewState private var category = "Idea"
@@ -196,6 +199,15 @@ struct FeedbackPage: View {
               .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.count > 4000)
           }
         }
+        let fixes = notes.filter { receipts[$0.id]?.shipped == true && !previous.contains($0.id.uuidString) }
+        if !fixes.isEmpty {
+          SettingGroup("Fixed since your last visit") {
+            ForEach(fixes) { note in
+              Text(note.text).lineLimit(2).font(.words)
+              Text(receipts[note.id]?.label ?? "").font(.small).foregroundStyle(dim)
+            }
+          }
+        }
         if !notes.isEmpty {
           SettingGroup("Your notes") {
             ForEach(notes) { note in
@@ -206,6 +218,13 @@ struct FeedbackPage: View {
                     Text(note.date.formatted(date: .abbreviated, time: .shortened)).font(.small)
                       .foregroundStyle(dim)
                   }
+                  let receipt = receipts[note.id]
+                  HStack {
+                    Text(receipt?.label ?? "Saved locally")
+                    if let owner = receipt?.owner { Text("· " + owner) }
+                    if let link = receipt?.link, let issue = receipt?.issue { Link(issue, destination: link) }
+                  }.font(.small).foregroundStyle(muted)
+                  if let reason = receipt?.reason { Text(reason).font(.small).foregroundStyle(dim) }
                   Text(note.text).font(.words).foregroundStyle(muted).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                 }.frame(maxWidth: .infinity, alignment: .leading)
@@ -219,5 +238,17 @@ struct FeedbackPage: View {
       }.frame(maxWidth: 760, alignment: .leading).padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
     }.foregroundStyle(ink).dataRemovalAlert($removal, studio: s)
+      .task {
+        previous = Set(seen.components(separatedBy: ","))
+        let file = s.root.appendingPathComponent("feedback-results.json")
+        while !Task.isCancelled {
+          if let report = FeedbackReceipt.read(file) {
+            receipts = report
+            seen = (s.library.feedback ?? []).filter { report[$0.id]?.shipped == true }
+              .map { $0.id.uuidString }.joined(separator: ",")
+          }
+          do { try await Task.sleep(for: .seconds(15)) } catch { return }
+        }
+      }
   }
 }
