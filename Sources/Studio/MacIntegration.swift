@@ -768,7 +768,14 @@ final class Keys {
       if repeated {
         return key == snapHeld
       }
-      let chord = BindingKey(mods, key), inSession = learn == nil && sessionOn()
+      // While highlighting a running screen video, its held modifier is part of the pointer
+      // gesture, not the record binding. Other shortcuts and shortcut learning keep exact matches.
+      let exact = BindingKey(mods, key)
+      let recordWithoutHighlight = BindingKey(mods & ~beside, key)
+      let endsScreenVideo = learn == nil && filming() && highlightHold.isOn
+        && (recordKey == recordWithoutHighlight || recordFaceKey == recordWithoutHighlight)
+      let chord = endsScreenVideo ? recordWithoutHighlight : exact
+      let inSession = learn == nil && sessionOn()
       if learn == nil, chord == previewKey, filming() {
         snapHeld = key
         passBy(input)

@@ -17,7 +17,7 @@ import Testing
     if on { b.s.library.preferences.snapFace = true }
     return (b, camera)
   }
-  private func recording(_ b: SnapBench, face: Bool = false) async throws {
+  private func recording(_ b: SnapBench, face: Bool? = nil) async throws {
     b.s.record(face: face)
     try await b.until { b.s.snapFilmRunning }
   }
@@ -50,7 +50,7 @@ import Testing
     b.s.record(face: true)
     try await finished(b)
   }
-  @Test func theFaceKeyIsForThisVideoOnly() async throws {
+  @Test func theFaceKeyIsForThisVideoOnlyAndScreenKeyFollowsSavedChoice() async throws {
     let (b, camera) = bench()
     defer { b.end() }
     try await recording(b, face: true)
@@ -64,14 +64,45 @@ import Testing
     #expect(!camera.on && camera.starts == 1 && !b.s.filmsFace)
     b.s.record()
     try await finished(b)
-    // Picking Video + face once turns the setting on. The plain key still means no face.
+    // The ordinary screen key follows the saved camera choice.
     b.s.library.preferences.snapFace = true
     b.s.dismissReceipt()
     try await recording(b)
-    #expect(!camera.on && camera.starts == 1 && !b.s.filmsFace)
+    #expect(camera.on && camera.starts == 2 && b.s.filmsFace)
     b.s.record()
     try await finished(b)
     #expect(b.s.library.preferences.snapFace == true)
+    b.s.dismissReceipt()
+    try await recording(b, face: true)
+    #expect(camera.on && b.s.filmsFace)
+    b.s.record()
+    try await finished(b)
+    #expect(b.s.library.preferences.snapFace == true)
+  }
+
+  @Test func thePickerAndOrdinaryScreenKeyRememberCameraChoice() async throws {
+    for on in [false, true] {
+      let (b, camera) = bench(on: on)
+      defer { b.end() }
+      try Files.dir(b.folder)
+      b.s.setFace(on)
+      b.s.writer.flush()
+      b.s.library = try JSONDecoder().decode(
+        Library.self, from: Data(contentsOf: b.folder.appendingPathComponent("Library.json")))
+      #expect(b.s.library.preferences.snapFace == (on ? true : nil))
+      try await recording(b)
+      #expect(b.s.filmsFace == on && camera.on == on)
+      b.s.record()
+      try await finished(b)
+      b.s.dismissReceipt()
+      b.s.startSnap(video: true)
+      #expect(b.picker.offered?.camera == on)
+      b.picker.choose(SnapChoice(target: b.anywhere, video: true))
+      try await b.until { b.s.snapFilmRunning }
+      #expect(b.s.filmsFace == on && camera.on == on)
+      b.s.record()
+      try await finished(b)
+    }
   }
   @Test func theCameraIsAskedBeforeTheVideoAndNeverBlocksIt() async throws {
     for answer in [true, false] {
