@@ -537,6 +537,25 @@ import Testing
     try await b.until { s.shownSnap?.kind == .video }
     #expect(s.phase == .idle)
   }
+  @Test func normalSpeechPasteIncludesTheFinishedScreenVideo() async throws {
+    let b = try bench(), s = b.s
+    defer { b.end() }
+    s.library.preferences.mode = .verbatim
+    s.listen = { _ in ("Look at this screen", [SpokenWord("Look at this screen", 0, 1)]) }
+    let target = FakeTarget("com.t3tools.t3code", b.board)
+    s.promptTarget = { target }
+    try await speak(b, 0.4)
+    s.toggleEyes()
+    try await run(b) { s.snapFilmRunning }
+    age(s)
+    s.toggleEyes()
+    try await run(b) { s.captured.first?.url != nil }
+    let movie = try #require(s.captured.first?.url)
+    s.finish()
+    try await run(b) { target.got.count == 2 && !s.pasting }
+    #expect(target.got.first?.contains("Look at this screen") == true)
+    #expect(target.got.last == "file " + movie.lastPathComponent)
+  }
   @Test func aMicrophoneThatFailsLeavesTheVideoAlone() async throws {
     let b = try bench(), s = b.s
     defer { b.end() }
@@ -624,6 +643,7 @@ import Testing
     keys.agentTake = { s.agentTake }
     keys.locked = { s.recordingLocked }
     keys.sessionOn = { s.inSession }
+    keys.filming = { s.snapState == .filming }
     keys.onRecord = { s.recordPressed(face: $0) }
     keys.onRecordHold = { s.recordHeld($0) }
     let chord = PressShortcut.record.standard
@@ -662,6 +682,30 @@ import Testing
     try await run(b) { s.phase == .idle && s.snapState == .off && (s.shelf ?? s.shownPrompt) != nil }
     // One result with the video in it, and nothing new began.
     #expect((s.shelf ?? s.shownPrompt)?.shots.count == 1 && b.film.starts == 1 && s.snaps.snaps.count == 1)
+  }
+  @Test func recordShortcutStopsTheVideoWhileTheHighlightKeyIsHeld() async throws {
+    let b = try bench(), s = b.s
+    defer { b.end() }
+    _ = keyboard(b)
+    s.keys.highlightKey = BindingKey(4)
+    var pictures = 0
+    s.keys.snapKey = BindingKey(2, 19)
+    s.keys.onSnap = { pictures += 1 }
+    try await film(b)
+    age(s)
+    _ = s.keys.route(.flags(4))
+    #expect(s.keys.highlighting)
+    #expect(!s.keys.route(.down(19, 2 | 4, false)))
+    #expect(pictures == 0 && s.snapState == .filming)
+    _ = s.keys.route(.flags(0))
+    _ = s.keys.route(.flags(4))
+    let record = try #require(s.pressShortcuts[.record])
+    _ = s.keys.route(.flags(record.mods | 4))
+    #expect(s.keys.route(.down(record.key!, record.mods | 4, false)))
+    try await run(b) { s.snapState == .off && b.film.stopped == 1 }
+    #expect(s.snaps.snaps.last?.kind == .video)
+    _ = s.keys.route(.up(record.key!))
+    _ = s.keys.route(.flags(0))
   }
   /// Held on a voice recording, the screen is there for as long as the keys are.
   @Test func aHoldShowsTheScreenOnlyWhileTheKeysAreDown() async throws {
