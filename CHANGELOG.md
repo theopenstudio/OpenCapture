@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.52.3
+
+- **⌥⌘2 works while you highlight.** Hold ⇧ to draw over a screen video and the screen shortcut still stops it.
+- **Remember your camera choice.** The normal screen video shortcut and Video in the picker follow **Show my face in videos**. The face shortcut still always adds your face for that video.
+- A screen video from a speech capture goes with the words when the destination accepts files.
+- Screen shortcut, camera choice and completed video paste coverage (ARI-1468). <!-- developers -->
+
 ## 1.52.2
 
 - Activity Monitor shows **OpenCapture Dictation Cleanup** and **OpenCapture Model Supervisor**, so you can see which app runs each process.

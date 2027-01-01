@@ -289,7 +289,7 @@ enum FeatureCatalog {
         "Drag to make it just an area, or click a window, in the first 3 seconds.",
         "While you hold, press Space to lock the recording. Let go and use your hands, then press {record} to finish.",
         "Esc while you hold cancels it. After 3 seconds it asks first.",
-        "{recordFace} works the same and adds your face, which joins as soon as the camera is ready. {record} is always without it, whatever **Show my face in videos** says.",
+        "{recordFace} works the same and always adds your face for that video. {record} and Video in the picker follow **Show my face in videos** in **Settings → Screen Snap**.",
         "Move the pointer to another display and rest it there, and the same video goes on with that display.",
         "Either of the two finishes a video that runs, however it was started.",
         "Or click **Screen** in the widget, the menu bar or on **Home**.",
@@ -429,10 +429,10 @@ enum FeatureCatalog {
       summary:
         "Press {recordFace} and the screen records with your face in a round bubble. Drag it where you want it, also while recording.",
       highlights: [
-        "**Show my face in videos** in **Settings → Screen Snap** is for videos you start in the {snap} picker. The two record shortcuts decide for themselves.",
+        "**Show my face in videos** in **Settings → Screen Snap** is the saved camera choice for {record} and Video in the {snap} picker.",
         "While the screen records, click the person button in the pill to show your live face in the bottom right corner, or where you left it. Click again to hide it. The video goes on.",
         "The small arrow beside it picks the camera. It takes the one you chose, else the Mac's, else any that is connected.",
-        "{recordFace} is for one video only. The next one is as you had it.",
+        "{recordFace} is always with your face and leaves the saved camera choice alone. The next video follows that choice.",
         "It works for an area, a window and the whole screen. In a window video the bubble sits inside the window.",
         "The camera is on only while your face is set up or in a video, and you are mirrored, as on screen.",
         "Without a camera, or with it unplugged or not allowed, the screen is still recorded and OpenCapture says so.",
@@ -505,6 +505,7 @@ enum FeatureCatalog {
         "Click in a text box and press {paste}. Paste your last capture again, including its pictures and videos.",
       highlights: [
         "A prompt with pictures that is waiting is pasted first.",
+        "A screen video in a speech capture goes with its words to destinations that accept files.",
         "If you corrected the words in **History**, you get the corrected ones.",
         "**Paste Back** is also in the menu bar.",
       ],

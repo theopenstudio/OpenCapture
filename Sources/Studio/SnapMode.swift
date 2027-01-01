@@ -34,7 +34,7 @@ extension Studio {
     heldFilm = nil
     if snapState == .off || snapState == .picking { filmPressed = uptime }
     let before = filmID, asked = askingToRecord
-    record(face: face)
+    record(face: face ? true : nil)
     if snapState == .filming, filmID != before { heldFilm = filmID }
     if askingToRecord, !asked { heldQuestion = true }
     if filmID == before { filmPressed = nil }
@@ -61,9 +61,9 @@ extension Studio {
   }
   /// The record keys: the display under the pointer at once, and again to finish. In a recording of
   /// your voice they add the screen, and while the screen is on they finish all of it. Only the eyes
-  /// in the pill take the screen away alone. `face` puts you in this one video and leaves the setting
-  /// alone.
-  func record(face: Bool = false) {
+  /// in the pill take the screen away alone. Nil follows the saved camera setting; true is the
+  /// explicit face shortcut and leaves that setting alone.
+  func record(face: Bool? = nil) {
     // What Finish in the pill does.
     if speaking, eyesOpen { return act(.toggle) }
     switch snapState {
@@ -80,7 +80,7 @@ extension Studio {
       followPointer()
     }
     guard speaking || mayCapture() else { return }
-    guard face, !speaking || screenAllowed(), cameraAccess() == .notDetermined else { return recordScreen(face: face) }
+    guard face == true, !speaking || screenAllowed(), cameraAccess() == .notDetermined else { return recordScreen(face: face) }
     // Ask before the video starts, or its first seconds would have no face.
     let session = speaking, id = sessionID
     let question = UUID()
@@ -102,7 +102,7 @@ extension Studio {
       if holding, snapState == .filming { heldFilm = filmID }
     }
   }
-  private func recordScreen(face: Bool) {
+  private func recordScreen(face: Bool?) {
     if speaking { return openEyes(Eyes(face: face)) }
     guard phase == .idle, !pasting else { return }
     clearForCapture()
