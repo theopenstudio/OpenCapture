@@ -747,7 +747,7 @@ enum FeatureCatalog {
         "The light bulb is also in the menu bar panel, and **Give Feedback…** is in the list a right-click on the menu bar icon or the widget opens.",
         "It works while you record too. The box sits above the recording bar, without **Speak**, and what you type does nothing to the recording.",
         "If you close the box, your words are kept until OpenCapture quits.",
-        "The **Feedback** page lists every note. They stay on this Mac.",
+        "The **Feedback** page lists your local notes. If you use a separate feedback service, it can send notes to your tracker and show progress, issue links and new fixes here.",
       ],
       intents: ["report a bug", "light bulb", "suggest a feature", "notes"],
       since: "1.11.0", icon: .symbol("lightbulb"), destination: .feedback),
@@ -756,7 +756,7 @@ enum FeatureCatalog {
       summary:
         "Open **Settings → Storage** to see how much space everything takes. Delete retained audio, dictations or logs with the buttons there.",
       highlights: [
-        "Your history, settings and feedback are saved only on this Mac.",
+        "OpenCapture saves your history, settings and feedback on this Mac.",
         "Diagnostic logs hold times, models and errors, never your words. Turn them off with **Keep local diagnostic logs**.",
       ],
       intents: ["disk space", "privacy", "delete everything", "logs", "where is my data"],

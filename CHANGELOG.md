@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.52.4
+
+- **Follow your feedback.** With a feedback service connected, see who picked up a note, open its Linear issue and catch up on fixes since your last visit.
+
 ## 1.52.2
 
 - Activity Monitor shows **OpenCapture Dictation Cleanup** and **OpenCapture Model Supervisor**, so you can see which app runs each process.

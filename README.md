@@ -505,7 +505,7 @@ Click the light bulb to leave an idea or a problem: in the widget (rest the poin
 
 It also opens while something is being recorded, turned into words or pasted. Then the box has its own place just above the recording bar, without **Speak**. The app in front stays in front, and the recording goes on. What you type there, Return and Escape included, does nothing to the recording, and ⇧ for a capital does not highlight. Your shortcuts with ⌃ or ⌘ still work. When the words are ready, the box lets go of the keyboard so they reach your app, and it stays until you save or close it. It is never in your pictures or videos.
 
-The **Feedback** page lists every note, and you can write one there too. Each note records the app version and stays on this Mac. To give your notes to a coding agent, run `python3 Scripts/feedback.py`. It prints only the notes, never your dictations.
+The **Feedback** page lists every note, and you can write one there too. OpenCapture saves each note and app version locally. A separately configured collector can send feedback to a tracker. OpenCapture reads its optional `feedback-results.json` beside the library every 15 seconds while Feedback is open. Each matching note shows its latest reported status, owner and Linear link when available. New fixes appear together until your next visit. Saved locally means no receipt is available. Deleting a note does not withdraw an external ticket. To give your notes to a coding agent, run `python3 Scripts/feedback.py`. It prints only the notes, never your dictations.
 
 Transcription-specific ratings, corrections and approval for training live in **History**.
 
